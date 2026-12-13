@@ -100,6 +100,24 @@ export function PayTray() {
     return () => window.clearTimeout(id);
   }, [kind]);
 
+  // After a result (sent, or nothing to send to) the next thing to press is a tab: "My
+  // number", to see the money arrive. If the page was scrolled to reach "Review", the tabs
+  // are behind the header bar by now, so the page goes back to the top when the tray
+  // closes. Closing the confirm step without paying leaves the page where it is.
+  const kindBefore = useRef(kind);
+  useEffect(() => {
+    const before = kindBefore.current;
+    kindBefore.current = kind;
+    if (kind !== "closed" || before === "closed" || before === "confirm") return;
+    // After the tray has given the page back: a drawer restores the scroll position it found.
+    const id = window.setTimeout(() => {
+      if (window.scrollY <= 0) return;
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    }, 60);
+    return () => window.clearTimeout(id);
+  }, [kind]);
+
   if (!shown) return null;
 
   let title = "";

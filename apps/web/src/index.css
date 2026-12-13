@@ -304,6 +304,16 @@
 }
 
 /*
+ * The header bar stays at the top of the screen (components/mergen/header-bar.tsx,
+ * 72 px). Whatever the browser scrolls into view by itself (the next control on
+ * Tab, the target of a link, a field that takes focus) stops below it instead
+ * of under it.
+ */
+html {
+  scroll-padding-top: 88px;
+}
+
+/*
  * Changing the look (components/mergen/theme-toggle.tsx). The page is captured
  * whole and the new look opens as a circle from the switch. While that runs,
  * nothing else takes part in the transition and the default crossfade is off.

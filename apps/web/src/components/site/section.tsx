@@ -32,7 +32,7 @@ export function Section({
       data-slot="section"
       data-tone={tone}
       className={cn(
-        "relative scroll-mt-20",
+        "relative",
         spacing === "default" ? "py-11 md:py-[72px]" : "py-6 md:py-10",
         tone === "card" && "border-y border-border bg-card",
         className,

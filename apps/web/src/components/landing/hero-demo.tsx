@@ -17,6 +17,8 @@ import { WalletTag } from "./wallet-tag";
 
 const AUTOPLAY = "215";
 const AUTOPLAY_DELAY_MS = 700;
+/** After a press on Replay the digits start almost at once: a button answers the press. */
+const REPLAY_DELAY_MS = 120;
 const AUTOPLAY_STEP_MS = 170;
 
 /**
@@ -44,29 +46,32 @@ export function HeroDemo({ className }: { className?: string }) {
     timers.current = [];
   }, []);
 
-  const autoplay = useCallback(() => {
-    stopAutoplay();
-    setDigits("");
-    if (reduce) {
-      setDigits(AUTOPLAY);
-      return;
-    }
-    AUTOPLAY.split("").forEach((_, i) => {
-      timers.current.push(
-        window.setTimeout(
-          () => setDigits(AUTOPLAY.slice(0, i + 1)),
-          AUTOPLAY_DELAY_MS + i * AUTOPLAY_STEP_MS,
-        ),
-      );
-    });
-  }, [reduce, stopAutoplay]);
+  const autoplay = useCallback(
+    (delay: number) => {
+      stopAutoplay();
+      setDigits("");
+      if (reduce) {
+        setDigits(AUTOPLAY);
+        return;
+      }
+      AUTOPLAY.split("").forEach((_, i) => {
+        timers.current.push(
+          window.setTimeout(
+            () => setDigits(AUTOPLAY.slice(0, i + 1)),
+            delay + i * AUTOPLAY_STEP_MS,
+          ),
+        );
+      });
+    },
+    [reduce, stopAutoplay],
+  );
 
   // Play once, the first time the card is on screen.
   useEffect(() => {
     if (!inView || played.current) return;
     const id = window.setTimeout(() => {
       played.current = true;
-      autoplay();
+      autoplay(AUTOPLAY_DELAY_MS);
     }, 0);
     return () => window.clearTimeout(id);
   }, [inView, autoplay]);
@@ -109,7 +114,11 @@ export function HeroDemo({ className }: { className?: string }) {
         <Button
           variant="ghost"
           size="sm"
-          onClick={autoplay}
+          onClick={() => {
+            // A press before the first run (the card just scrolled in) counts as that run.
+            played.current = true;
+            autoplay(REPLAY_DELAY_MS);
+          }}
           className="h-8 gap-1.5 rounded-full px-3 text-[13px] text-muted-foreground hover:text-foreground"
         >
           <RotateCcw aria-hidden className="size-3.5" />
