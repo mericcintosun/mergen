@@ -35,6 +35,12 @@ jobs:
       - run: pnpm build
       # The one file the hosted deployment runs the three services from.
       - run: pnpm --filter @mergen/hosted build
+      # A build can be broken in ways the dev server never shows, so open every page of it.
+      - run: pnpm --filter @mergen/web exec playwright install --with-deps --only-shell chromium
+      - name: Open every page of the production build
+        run: pnpm --filter @mergen/web exec playwright test pages --project=desktop --project=phone
+        env:
+          E2E_TARGET: build
 
   contracts:
     name: Contracts (fmt, clippy, test, build)

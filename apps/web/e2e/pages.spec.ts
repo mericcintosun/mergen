@@ -1,0 +1,35 @@
+/**
+ * Every page of the production build opens and shows its content.
+ *
+ * The other tests run against `pnpm dev` unless they are pointed elsewhere, and a build can
+ * fail in ways the dev server never does (a module dropped by the bundler once left a blank
+ * page). CI runs this file against `vite preview`, so it needs no service and no test money:
+ *
+ *   E2E_TARGET=build pnpm exec playwright test pages
+ */
+import { expect, test } from "@playwright/test";
+
+const PAGES = [
+  { path: "/", title: /^Mergen: pay a phone number/, shows: "Pay a phone number from the" },
+  { path: "/how-it-works", title: "How it works \u00b7 Mergen", shows: "How Mergen works" },
+  { path: "/privacy", title: "Privacy \u00b7 Mergen", shows: "Privacy, in plain words" },
+  { path: "/app", title: "Mergen", shows: "Get a demo number" },
+  { path: "/app/pay", title: "Mergen", shows: "Review" },
+  { path: "/app/activity", title: "Mergen", shows: "Activity" },
+  {
+    path: "/no-such-page",
+    title: "Page not found \u00b7 Mergen",
+    shows: "Nothing is linked to this",
+  },
+];
+
+for (const { path, title, shows } of PAGES) {
+  test(`${path} opens and shows its content`, async ({ page }) => {
+    const crashes: string[] = [];
+    page.on("pageerror", (error) => crashes.push(String(error)));
+    await page.goto(path);
+    await expect(page.locator("#root").getByText(shows).first()).toBeVisible();
+    await expect(page).toHaveTitle(title);
+    expect(crashes, "errors thrown while the page opened").toEqual([]);
+  });
+}

@@ -17,6 +17,9 @@ const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
  */
 const deployedUrl = process.env.E2E_BASE_URL?.replace(/\/+$/, "");
 
+/** E2E_TARGET=build opens the production build (`pnpm build` first) and not the dev server. */
+const testsTheBuild = process.env.E2E_TARGET === "build";
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
@@ -26,22 +29,29 @@ export default defineConfig({
   expect: { timeout: 30_000 },
   reporter: [["list"]],
   use: {
-    baseURL: deployedUrl ?? "http://localhost:5173",
+    baseURL: deployedUrl ?? (testsTheBuild ? "http://localhost:4173" : "http://localhost:5173"),
     actionTimeout: 30_000,
     navigationTimeout: 60_000,
     trace: "retain-on-failure",
   },
   webServer: deployedUrl
     ? undefined
-    : {
-        command: "pnpm dev",
-        cwd: repoRoot,
-        url: "http://localhost:5173/app",
-        reuseExistingServer: true,
-        timeout: 240_000,
-        stdout: "ignore",
-        stderr: "pipe",
-      },
+    : testsTheBuild
+      ? {
+          command: "pnpm exec vite preview --port 4173 --strictPort",
+          url: "http://localhost:4173/",
+          reuseExistingServer: true,
+          timeout: 60_000,
+        }
+      : {
+          command: "pnpm dev",
+          cwd: repoRoot,
+          url: "http://localhost:5173/app",
+          reuseExistingServer: true,
+          timeout: 240_000,
+          stdout: "ignore",
+          stderr: "pipe",
+        },
   projects: [
     {
       name: "desktop",
