@@ -203,7 +203,8 @@ export function Keypad({
           transition={press}
           onClick={() => onDigit(digit)}
         >
-          <span className="font-mono text-2xl leading-7 nums">{digit}</span>
+          <span className="font-mono text-2xl leading-7 nums">{digit}</span>{" "}
+          {/* The space is not drawn. Without it the key reads "2ABC" to a checker and not "2 ABC". */}
           <span
             aria-hidden
             className="h-3 font-mono text-[10px] leading-3 font-medium tracking-[0.08em] text-muted-foreground"
@@ -238,7 +239,7 @@ export function Keypad({
         {...(onPlus ? whenHeld(() => handlers.current.onPlus?.()) : {})}
         onClick={unlessHeld(() => onDigit("0"))}
       >
-        <span className="font-mono text-2xl leading-7 nums">0</span>
+        <span className="font-mono text-2xl leading-7 nums">0</span>{" "}
         <span aria-hidden className="h-3 font-mono text-[10px] leading-3 text-muted-foreground">
           +
         </span>
