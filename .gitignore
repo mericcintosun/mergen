@@ -1,0 +1,15 @@
+node_modules
+dist
+.wrangler
+target
+.env*
+!.env.example
+.dev.vars*
+.vercel
+test-results
+playwright-report
+*.tsbuildinfo
+.DS_Store
+
+# Original generated images; the exported files next to this folder are the ones in use.
+design/images/source/

@@ -1,0 +1,34 @@
+{
+  "name": "mergen",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.20.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @mergen/core --filter @mergen/sdk build && node scripts/chain-setup.mjs && pnpm -r --parallel --filter ./apps/web --filter './services/*' dev",
+    "dev:services": "pnpm --filter @mergen/core --filter @mergen/sdk build && node scripts/chain-setup.mjs && pnpm -r --parallel --filter './services/*' dev",
+    "build": "pnpm -r --filter \"./packages/**\" --filter \"./apps/**\" build",
+    "test": "pnpm --filter @mergen/core --filter @mergen/sdk build && pnpm -r test",
+    "typecheck": "pnpm --filter @mergen/core --filter @mergen/sdk build && pnpm -r typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "contracts:build": "cd contracts && stellar contract build",
+    "chain:setup": "node scripts/chain-setup.mjs",
+    "chain:deploy": "node scripts/chain-deploy.mjs",
+    "chain:proof": "node scripts/chain-proof.mjs",
+    "chain:verify": "node scripts/chain-verify.mjs",
+    "chain:keepalive": "node scripts/chain-keepalive.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}
