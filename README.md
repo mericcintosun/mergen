@@ -361,9 +361,9 @@ sequenceDiagram
   O->>N: POST /v1/demo/voucher with the owner's address
   N->>D: Is this demo number free (a simulated read)
   N-->>O: A demo number and a voucher for one register call
-  Note over O: Checks that the voucher is for this contract, this owner and this number
+  Note over O: Checks the voucher:<br/>this contract, this owner<br/>and this number
   O->>D: register, signed by the owner, carrying the voucher
-  Note over D: Requires both signatures and a fresh issue time
+  Note over D: Requires both signatures<br/>and a fresh issue time
   D-->>O: Record stored
   O->>D: Reads the record back
 ```
@@ -378,10 +378,10 @@ sequenceDiagram
   participant B as Blind lookup service
   participant D as Directory contract
 
-  Note over P: H is the number hashed to a curve point. B is H times a random r.
+  Note over P: H is the number,<br/>hashed to a curve point.<br/>B is H times a random r.
   P->>B: B, which looks random
   B-->>P: Z, which is B times the service key
-  Note over P: Checks Z against the public key, removes r, derives the identifier
+  Note over P: Checks Z against<br/>the public key, removes r,<br/>derives the identifier
   P->>D: resolve(identifier, attesters) as a simulated call
   D-->>P: The owner's address, or NotFound, Expired or Conflict
 ```
