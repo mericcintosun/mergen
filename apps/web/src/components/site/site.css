@@ -1,0 +1,57 @@
+/*
+ * Page transitions (React <ViewTransition> on router navigations).
+ * The old page fades out quickly; the new one fades in and rises 8 px.
+ * The site header has its own name, so it stays put above the content.
+ * Under reduced motion every transition is instant.
+ */
+@keyframes mergen-page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes mergen-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes mergen-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+::view-transition-old(.page-exit) {
+  animation: 140ms cubic-bezier(0.23, 1, 0.32, 1) both mergen-page-out;
+}
+::view-transition-new(.page-enter) {
+  animation: 220ms cubic-bezier(0.23, 1, 0.32, 1) 40ms both mergen-page-in;
+}
+
+/* The header: identical before and after, so show the new one at once. */
+::view-transition-group(site-header) {
+  animation: none;
+}
+::view-transition-old(site-header),
+::view-transition-new(site-header) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(site-header):not(:only-child) {
+  display: none;
+}
+/* Leaving the site for the app, or arriving from it: fade with the page. */
+::view-transition-old(site-header):only-child {
+  animation: 140ms cubic-bezier(0.23, 1, 0.32, 1) both mergen-page-out;
+}
+::view-transition-new(site-header):only-child {
+  animation: 220ms cubic-bezier(0.23, 1, 0.32, 1) 40ms both mergen-fade-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
