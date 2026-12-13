@@ -47,8 +47,14 @@ try {
 }
 
 const { Horizon, Keypair, StrKey, rpc } = (await import("./lib/stellar.mjs")).stellar;
-const core = await import(pathToFileURL(at("packages/core/dist/index.js")).href);
-const sdk = await import(pathToFileURL(at("packages/sdk/dist/index.js")).href);
+// The packages are used as built. `pnpm dev` builds them; a checkout that only runs this
+// script against a deployment has to build them once.
+const built = (name) =>
+  import(pathToFileURL(at("packages", name, "dist/index.js")).href).catch(() =>
+    fail(`packages/${name} is not built yet. Run \`pnpm build\` once, then try again.`),
+  );
+const core = await built("core");
+const sdk = await built("sdk");
 
 // The number service must keep its records in the directory contract this script reads.
 // Records in it are stored per attester and every copy of this repository signs with an
