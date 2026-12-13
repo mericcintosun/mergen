@@ -8,12 +8,16 @@ import { i18n } from "@/i18n";
 import App from "@/App";
 import { ThemeColorMeta } from "@/components/mergen/theme-toggle";
 import { AppToaster } from "@/screens/shell/app-toaster";
+import { installPressThrough } from "@/lib/press-through";
 import "@/index.css";
 
 const motionFeatures = () => import("@/lib/motion-features").then((mod) => mod.default);
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root");
+
+// A press that comes while the page is changing still counts (lib/press-through.ts).
+installPressThrough();
 
 createRoot(root).render(
   <StrictMode>

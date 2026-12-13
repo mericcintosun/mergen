@@ -14,10 +14,14 @@ const SWITCH_CLASS = "theme-switch";
 const REVEAL_MS = 520;
 const REVEAL_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 
+/** The change of look that started last. An earlier one that ends late leaves the page alone. */
+let latest: ViewTransition | null = null;
+
 /**
  * Changes the look. Where the browser can, the new look opens as a circle
  * from the point that was pressed; otherwise (and under reduced motion) it
- * changes at once.
+ * changes at once. A press during the animation ends it (lib/press-through.ts),
+ * so a second change can start before the first has finished.
  */
 function switchLook(next: Look, apply: (look: Look) => void, from: { x: number; y: number }) {
   const root = document.documentElement;
@@ -37,8 +41,10 @@ function switchLook(next: Look, apply: (look: Look) => void, from: { x: number; 
     root.classList.toggle("dark", next === "dark");
     root.style.colorScheme = next;
   });
+  latest = transition;
   transition.ready
     .then(() => {
+      if (latest !== transition) return;
       root.animate(
         {
           clipPath: [
@@ -54,7 +60,12 @@ function switchLook(next: Look, apply: (look: Look) => void, from: { x: number; 
       );
     })
     .catch(() => undefined);
-  void transition.finished.finally(() => root.classList.remove(SWITCH_CLASS));
+  const done = () => {
+    if (latest !== transition) return;
+    latest = null;
+    root.classList.remove(SWITCH_CLASS);
+  };
+  transition.finished.then(done, done);
 }
 
 const RAYS = [0, 45, 90, 135, 180, 225, 270, 315];
