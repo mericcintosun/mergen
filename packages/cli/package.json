@@ -1,0 +1,25 @@
+{
+  "name": "@mergen/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "mergen resolve: find the wallet linked to a phone number from a terminal",
+  "bin": {
+    "mergen": "./dist/cli.mjs"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mergen/sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsdown": "^0.23.10"
+  }
+}
