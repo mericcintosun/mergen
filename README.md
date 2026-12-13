@@ -247,7 +247,7 @@ Run these with `pnpm dev` running.
 | The same lookup from a terminal, with the number kept on this machine                  | `pnpm --filter @mergen/cli build && node packages/cli/dist/cli.mjs resolve +447700900100 --pepper http://localhost:8793 --json` | `"status": "found"`, `"path": "blind"` and `"store": "stellar"`                                                         |
 | The unit tests pass                                                                    | `pnpm test`                                                                                                                     | Every workspace passes; the counts are in [Tests and CI](#tests-and-ci)                                                 |
 | The contract tests pass                                                                | `cd contracts && cargo test`                                                                                                    | `36 passed` for the directory and `14 passed` for the pay contract                                                      |
-| The whole loop works in a browser on testnet, and no number or key leaks from the page | `pnpm --filter @mergen/web exec playwright install chromium` once, then `pnpm --filter @mergen/web e2e`                         | 4 tests in each of 3 projects (desktop, phone, reduced motion)                                                          |
+| The whole loop works in a browser on testnet, and no number or key leaks from the page | `pnpm --filter @mergen/web exec playwright install chromium` once, then `pnpm --filter @mergen/web e2e`                         | 63 tests pass: the trail, the presses and every page, in 3 projects (desktop, phone, reduced motion)                    |
 | Types, lint and formatting are clean                                                   | `pnpm typecheck && pnpm lint && pnpm exec prettier --check .`                                                                   | No errors                                                                                                               |
 
 ### Against the live site
@@ -316,29 +316,29 @@ The site around the app is three plain pages: `/` (landing), `/how-it-works` and
 ## How it works
 
 ```mermaid
-flowchart LR
-  app["Web app"]
+flowchart TB
   wallet["Another Stellar wallet"]
+  app["Web app"]
 
   subgraph services["Three small services"]
+    addresses["Wallet address service"]
     numbers["Number service"]
     blind["Blind lookup service"]
-    addresses["Wallet address service"]
   end
 
   subgraph stellar["Stellar testnet"]
+    horizon["Horizon"]
     directory["Directory contract"]
     pay["Pay contract"]
-    horizon["Horizon"]
   end
 
+  wallet -- "standard address lookup" --> addresses
+  addresses -- "asks for a record" --> numbers
   app -- "asks for a voucher" --> numbers
   app -- "sends a blinded point" --> blind
+  numbers -- "reads records" --> directory
   app -- "register, revoke, resolve" --> directory
   app -- "XLM payment" --> horizon
-  numbers -- "reads records" --> directory
-  addresses -- "asks for a record" --> numbers
-  wallet -- "standard address lookup" --> addresses
   pay -- "resolve, inside a payment" --> directory
 ```
 
@@ -627,24 +627,24 @@ More detail on every part is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Th
 
 ## Tests and CI
 
-| Suite              | Command                               | Tests | What it covers                                                                                    |
-| ------------------ | ------------------------------------- | ----- | ------------------------------------------------------------------------------------------------- |
-| `@mergen/core`     | `pnpm --filter @mergen/core test`     | 30    | Phone formats, blind BLS, identifier derivation, wire formats                                     |
-| `@mergen/sdk`      | `pnpm --filter @mergen/sdk test`      | 46    | Lookup paths, link and unlink, the directory client, payments and wallet signatures               |
-| `@mergen/cli`      | `pnpm --filter @mergen/cli test`      | 4     | Output, exit codes, and that the number is never printed                                          |
-| `@mergen/attester` | `pnpm --filter @mergen/attester test` | 23    | Vouchers, lookups, limits, both record stores                                                     |
-| `@mergen/pepper`   | `pnpm --filter @mergen/pepper test`   | 6     | Blind evaluation and bad points                                                                   |
-| `@mergen/bridge`   | `pnpm --filter @mergen/bridge test`   | 19    | The SEP-0002 serving rules, GET and POST                                                          |
-| `@mergen/hosted`   | `pnpm --filter @mergen/hosted test`   | 18    | The three services behind one handler, and the routing of rewritten paths                         |
-| `@mergen/web`      | `pnpm --filter @mergen/web test`      | 283   | The state machine, effects, the phone field, notes, wallets, and the word list for interface copy |
-| Contracts          | `cd contracts && cargo test`          | 50    | 36 for the directory, 14 for the pay contract                                                     |
-| End to end         | `pnpm --filter @mergen/web e2e`       | 12    | 4 tests in each of 3 browser projects, on real testnet                                            |
+| Suite              | Command                               | Tests | What it covers                                                                                                                              |
+| ------------------ | ------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@mergen/core`     | `pnpm --filter @mergen/core test`     | 30    | Phone formats, blind BLS, identifier derivation, wire formats                                                                               |
+| `@mergen/sdk`      | `pnpm --filter @mergen/sdk test`      | 46    | Lookup paths, link and unlink, the directory client, payments and wallet signatures                                                         |
+| `@mergen/cli`      | `pnpm --filter @mergen/cli test`      | 4     | Output, exit codes, and that the number is never printed                                                                                    |
+| `@mergen/attester` | `pnpm --filter @mergen/attester test` | 23    | Vouchers, lookups, limits, both record stores                                                                                               |
+| `@mergen/pepper`   | `pnpm --filter @mergen/pepper test`   | 6     | Blind evaluation and bad points                                                                                                             |
+| `@mergen/bridge`   | `pnpm --filter @mergen/bridge test`   | 19    | The SEP-0002 serving rules, GET and POST                                                                                                    |
+| `@mergen/hosted`   | `pnpm --filter @mergen/hosted test`   | 18    | The three services behind one handler, and the routing of rewritten paths                                                                   |
+| `@mergen/web`      | `pnpm --filter @mergen/web test`      | 322   | The state machine, effects, the phone field, notes, wallets, presses during a page change, page heads, and the word list for interface copy |
+| Contracts          | `cd contracts && cargo test`          | 50    | 36 for the directory, 14 for the pay contract                                                                                               |
+| End to end         | `pnpm --filter @mergen/web e2e`       | 63    | The whole trail on real testnet, presses that must never be lost, and every page opening, in 3 browser projects                             |
 
-That is 429 unit tests in 8 workspaces and 50 contract tests. The unit and contract counts are from runs on 2026-12-13. `pnpm test` runs every unit suite; it calls nothing on Stellar. The end-to-end suite makes throwaway keys, takes test money from Friendbot and sends real testnet transactions, so it is started by hand.
+That is 468 unit tests in 8 workspaces and 50 contract tests. The counts are from runs on 2026-12-14. `pnpm test` runs every unit suite; it calls nothing on Stellar. The end-to-end suite makes throwaway keys, takes test money from Friendbot and sends real testnet transactions, so it is started by hand.
 
 CI is [.github/workflows/ci.yml](.github/workflows/ci.yml), on every push to `main` and every pull request. It has two jobs:
 
-- **Format, lint, typecheck, test, build:** `prettier --check`, `eslint`, `tsc`, the unit tests, the production build and the hosted handler's build.
+- **Format, lint, typecheck, test, build:** `prettier --check`, `eslint`, `tsc`, the unit tests, the production build and the hosted handler's build. It then opens every page of that production build in a browser.
 - **Contracts:** `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` and `stellar contract build`. It prints the SHA-256 of both built contracts and then runs `pnpm chain:verify`; that last step reads from the public testnet, so it is informational and never fails the job.
 
 ## Brand and assets

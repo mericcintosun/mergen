@@ -21,7 +21,7 @@ pnpm lint
 pnpm test
 pnpm build
 pnpm exec prettier --check .
-pnpm --filter @mergen/web e2e      # Playwright on real testnet: the trail and the /app/pay link (desktop, phone, reduced motion)
+pnpm --filter @mergen/web e2e      # Playwright on real testnet: the trail, and presses that must not be lost (desktop, phone, reduced motion)
 pnpm --filter <workspace> <script> # run one workspace, e.g. pnpm --filter @mergen/web test
 cd contracts && cargo test         # Soroban contract tests
 ```
@@ -67,7 +67,7 @@ Rule one: an ordinary person must understand every screen in five seconds and ne
 - Where the link is kept depends on the build, so that copy has two wordings and `apps/web/src/lib/link-store.ts` picks one: "saved on the Stellar test network" when the directory contract is configured (the default after `pnpm dev`), and "kept by the demo service on this computer, not saved on Stellar" when the local stand-in store is in use. Add both wordings whenever a new sentence describes the link, and keep both true.
 - That dialog is the only label of its kind. No "Simulated" chip or tooltip on individual elements.
 - Things that are not built yet are labelled "Coming later", in plain words.
-- No claim of mainnet or real money, and none of security or privacy that the demo does not deliver. Paying from a person's own wallet works on the test network only, and the copy beside that choice says so. Do not call the project open source.
+- No claim of mainnet or real money, and none of security or privacy that the demo does not deliver. Paying from a person's own wallet works on the test network only, and the copy beside that choice says so. The interface never calls the project open source (the word test checks it); the docs say what is true: the code is public under the MIT licence ([LICENSE](LICENSE)).
 - "On Stellar" is said about the number link only in the wording for builds that keep it in the directory contract (see above), and it is always the test network.
 - The full list of what is real, simulated and planned is in [README.md](README.md#what-is-real-simulated-and-planned). Every stub also says so in a code comment.
 - Never fake a delay, a step, a count or a result. The figures on the site pages are drawings of the product, not results: they make no network calls, they use demo numbers, and the interactive one on the landing page is labelled "Illustration".

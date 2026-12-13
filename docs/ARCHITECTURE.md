@@ -180,19 +180,20 @@ Nothing has to be set by hand to run the project. `pnpm dev` writes the two loca
 
 ### Web app (`apps/web`, read at build time in `src/lib/config.ts`)
 
-| Name                         | Default                                                              | Purpose                                                                                      |
-| ---------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `VITE_ATTESTER_URL`          | `/svc/attester`                                                      | The number service                                                                           |
-| `VITE_PEPPER_URL`            | `/svc/pepper`                                                        | The blind lookup service. An empty value turns the blind path off                            |
-| `VITE_BRIDGE_URL`            | `/svc/wallets`                                                       | The wallet address service                                                                   |
-| `VITE_DIRECTORY_CONTRACT_ID` | written to `.env.local` by `pnpm dev`                                | The directory contract. Without this and the next one, the app uses the local stand-in store |
-| `VITE_DIRECTORY_ATTESTER`    | written to `.env.local` by `pnpm dev`                                | The attester whose records the app reads                                                     |
-| `VITE_RPC_URL`               | `https://soroban-testnet.stellar.org`                                | Soroban RPC                                                                                  |
-| `VITE_HORIZON_URL`           | `https://horizon-testnet.stellar.org`                                | Horizon                                                                                      |
-| `VITE_FRIENDBOT_URL`         | `https://friendbot.stellar.org`                                      | Friendbot                                                                                    |
-| `VITE_EXPLORER_URL`          | `https://stellar.expert/explorer/testnet`                            | The explorer behind "View on Stellar"                                                        |
-| `VITE_FEDERATION_DOMAIN`     | `sandbox.localhost` on a local host, otherwise the page's own domain | The domain in the wallet address the app asks about after an unlink                          |
-| `VITE_SOURCE_URL`            | empty                                                                | Reserved for a link to the source repository. No page shows it yet                           |
+| Name                         | Default                                                                 | Purpose                                                                                                 |
+| ---------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `VITE_ATTESTER_URL`          | `/svc/attester`                                                         | The number service                                                                                      |
+| `VITE_PEPPER_URL`            | `/svc/pepper`                                                           | The blind lookup service. An empty value turns the blind path off                                       |
+| `VITE_BRIDGE_URL`            | `/svc/wallets`                                                          | The wallet address service                                                                              |
+| `VITE_DIRECTORY_CONTRACT_ID` | written to `.env.local` by `pnpm dev`                                   | The directory contract. Without this and the next one, the app uses the local stand-in store            |
+| `VITE_DIRECTORY_ATTESTER`    | written to `.env.local` by `pnpm dev`                                   | The attester whose records the app reads                                                                |
+| `VITE_RPC_URL`               | `https://soroban-testnet.stellar.org`                                   | Soroban RPC                                                                                             |
+| `VITE_HORIZON_URL`           | `https://horizon-testnet.stellar.org`                                   | Horizon                                                                                                 |
+| `VITE_FRIENDBOT_URL`         | `https://friendbot.stellar.org`                                         | Friendbot                                                                                               |
+| `VITE_EXPLORER_URL`          | `https://stellar.expert/explorer/testnet`                               | The explorer behind "View on Stellar"                                                                   |
+| `VITE_FEDERATION_DOMAIN`     | `sandbox.localhost` on a local host, otherwise the page's own domain    | The domain in the wallet address the app asks about after an unlink                                     |
+| `VITE_SOURCE_URL`            | empty                                                                   | Reserved for a link to the source repository. No page shows it yet                                      |
+| `VITE_SITE_URL`              | `https://mergen-pi.vercel.app` (`DEFAULT_SITE_URL` in `src/lib/seo.ts`) | The site's public address, for canonical links, the sitemap and link previews. Read in `vite.config.ts` |
 
 ### Number service (`services/attester`)
 
@@ -417,6 +418,17 @@ React Router 8, with `createBrowserRouter` in `src/router.tsx`.
 
 No route carries a phone number in a path, a parameter or a query string. The site pages have fixed titles, and the app's title is always "Mergen".
 
+### Page heads and search
+
+The app is one script that draws every page, and link previews and many crawlers never run scripts. So the build writes one HTML file per page, and the files differ only in `<head>`.
+
+- **One table.** `src/lib/seo.ts` lists the pages (`PAGES`): the path, the file, whether search engines may list it, and the route modules that draw it. The words are in `src/content/seo.ts`, which the word test reads with the rest of the copy.
+- **The build.** `vite.seo.ts` is a Vite plugin. It writes `index.html`, `how-it-works.html`, `privacy.html`, `app.html`, `app/pay.html`, `app/activity.html` and `404.html`. Each carries its page's title, description, robots rule and Open Graph and Twitter card tags. The three public pages also carry a canonical link and a small block of structured data (`WebSite` on the landing page, `BreadcrumbList` on the other two), with no ratings, counts or prices. The plugin writes `robots.txt` and `sitemap.xml` from the same table.
+- **What search may list.** `/`, `/how-it-works` and `/privacy`. The three app paths and the not-found page say `noindex`. `robots.txt` lets crawlers read every page, so that they can see that tag; it keeps them away from `/svc/` and `/address`.
+- **Moves inside the app.** The root route calls `applyHead()` after every navigation, so the title, the description, the canonical link and the robots rule follow the page when no new HTML is loaded. Pages set none of this themselves; only an error screen names the tab.
+- **The site's address.** Canonical links, the sitemap and the preview tags need the public address. It comes from one place: `VITE_SITE_URL` at build time, or `DEFAULT_SITE_URL` in `src/lib/seo.ts`. A value that is not a web address fails the build.
+- **The dev server** fills the same tags in for the path it is asked for, and answers `/robots.txt` and `/sitemap.xml`.
+
 ### Layouts
 
 - **Root** (in `src/router.tsx`): `ScrollRestoration`, and React's `<ViewTransition>` keyed by layout, so moving between the site and the app crossfades the whole page. Error boundaries at the root, the site and the app keep the surrounding layout when a page fails.
@@ -427,6 +439,8 @@ No route carries a phone number in a path, a parameter or a query string. The si
 ### Code splitting
 
 Every route is lazy, so each page is its own chunk. The site pages carry neither `@stellar/stellar-sdk` nor the app state: those load with `/app`. The code that talks to wallet extensions (`src/state/wallet-kit.ts`) is loaded only when a person opens the wallet list. The figure in the landing hero is built from the product's components and makes no network calls.
+
+Four things keep the first load short. Each page's HTML file hints at that page's chunks (`modulepreload`, low priority, last in `<head>`), so the browser fetches them together with the first script instead of one round trip later, and still fetches the stylesheet and the first script ahead of them. `@mergen/core` is built as one file per source file and marked free of side effects, so a page that only needs a phone helper does not take the curve arithmetic of the blind lookup along. `apps/web/package.json` names its only files with side effects, so a page that uses one component of the `components/mergen` index does not take the others (the country picker, the command menu) along. The toaster, which only shows money arriving in the app, is fetched after the first paint.
 
 ### State
 
@@ -620,16 +634,19 @@ flowchart LR
 
 ### How requests are routed
 
-| Public path                             | Goes to                                                                                                                   |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `/svc/attester/...`                     | The function, then the number service                                                                                     |
-| `/svc/pepper/...`                       | The function, then the blind lookup service                                                                               |
-| `/svc/wallets/...`                      | The function, then the wallet address service                                                                             |
-| `/address`, `/.well-known/stellar.toml` | The function, then the wallet address service                                                                             |
-| A file of the built site                | That file                                                                                                                 |
-| Any other path                          | `index.html`, so that a link to `/app/pay` opens the app. Missing files under `/assets`, `/flags` and `/icons` stay a 404 |
+| Public path                                            | Goes to                                                                                                                  |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `/svc/attester/...`                                    | The function, then the number service                                                                                    |
+| `/svc/pepper/...`                                      | The function, then the blind lookup service                                                                              |
+| `/svc/wallets/...`                                     | The function, then the wallet address service                                                                            |
+| `/address`, `/.well-known/stellar.toml`                | The function, then the wallet address service                                                                            |
+| A file of the built site                               | That file                                                                                                                |
+| A page (`/`, `/how-it-works`, `/app/pay` and the rest) | That page's own HTML file, served without the `.html` (`cleanUrls`). The same path with a trailing slash redirects to it |
+| Any other path                                         | `404.html` with status 404. It loads the same app, which shows the not-found page                                        |
 
-`vercel.json` sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` on every answer, `Cache-Control: no-store` on the services, and a long cache lifetime on the hashed files under `/assets`.
+There is no catch-all rewrite to `index.html`: the build writes a file for every page the router knows (see [Page heads and search](#page-heads-and-search)), and a path that is not one of them is a real 404.
+
+`vercel.json` sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` on every answer, `Cache-Control: no-store` on the services, a long cache lifetime on the hashed files under `/assets`, one day (and a week of serving a stale copy while it is refreshed) on the flags and icons, and `X-Robots-Tag: noindex` on the app's pages and on the services.
 
 ### Settings
 

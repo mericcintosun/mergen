@@ -15,21 +15,25 @@ It is built with Vite, React 19, React Router, Tailwind CSS 4, shadcn/ui and Mot
 | `/app/pay`      | "Pay": pick a country, type a number, set an amount and a note, choose a wallet, hold to send |
 | `/app/activity` | "Activity": what happened in this visit, each row with "View on Stellar"                      |
 
-Any other path shows the not-found page. Every route is loaded on demand ([src/router.tsx](src/router.tsx)), so the three site pages carry neither the Stellar SDK nor the app's state.
+Any other path shows the not-found page, and on the host it answers with status 404. Every route is loaded on demand ([src/router.tsx](src/router.tsx)), so the three site pages carry neither the Stellar SDK nor the app's state.
+
+The build writes one HTML file per page (`index.html`, `how-it-works.html`, `app/pay.html` and the rest, plus `404.html`). They differ only in `<head>`: each has its page's title, description, canonical link, robots rule and link preview tags, and preloads the scripts that page needs. The three site pages may be listed by search engines; the app's pages and the not-found page say `noindex`. The build also writes `robots.txt` and `sitemap.xml`. All of it comes from one table in [src/lib/seo.ts](src/lib/seo.ts), through the plugin in [vite.seo.ts](vite.seo.ts).
 
 ## Where things live
 
-| Folder                                  | What is in it                                                                                                                        |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/state`                             | The app's logic. `machine.ts` is a pure reducer; `effects.ts` does the network work (link, lookup, pay, unlink, watch for payments). |
-| `src/screens`                           | The three app tabs (`mine`, `pay`, `activity`), the payment tray and the app shell.                                                  |
-| `src/components/mergen`                 | The product's own components: number card, keypad, country picker, hold to send, slide to unlink, the arc.                           |
-| `src/components/ui`                     | The shadcn/ui base components, added with the shadcn CLI and themed through CSS variables.                                           |
-| `src/components/site`, `src/routes`     | The site's layout kit and the page of each route.                                                                                    |
-| `src/content`, `src/i18n/locales/en.ts` | Every word on screen: the site pages' copy and the app's copy.                                                                       |
-| `src/lib/config.ts`                     | Settings, read from `VITE_*` variables with defaults that work for `pnpm dev`.                                                       |
-| `src/index.css`                         | The theme: both looks (paper and graphite) as CSS variables.                                                                         |
-| `e2e`                                   | The end-to-end trail (Playwright).                                                                                                   |
+| Folder                                  | What is in it                                                                                                                            |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/state`                             | The app's logic. `machine.ts` is a pure reducer; `effects.ts` does the network work (link, lookup, pay, unlink, watch for payments).     |
+| `src/screens`                           | The three app tabs (`mine`, `pay`, `activity`), the payment tray and the app shell.                                                      |
+| `src/components/mergen`                 | The product's own components: number card, keypad, country picker, hold to send, slide to unlink, the arc.                               |
+| `src/components/ui`                     | The shadcn/ui base components, added with the shadcn CLI and themed through CSS variables.                                               |
+| `src/components/site`, `src/routes`     | The site's layout kit and the page of each route.                                                                                        |
+| `src/content`, `src/i18n/locales/en.ts` | Every word on screen: the site pages' copy and the app's copy.                                                                           |
+| `src/lib/config.ts`                     | Settings, read from `VITE_*` variables with defaults that work for `pnpm dev`.                                                           |
+| `src/lib/seo.ts`, `src/content/seo.ts`  | The table of pages and what each says in search results and link previews. `VITE_SITE_URL` sets the site's public address at build time. |
+| `vite.seo.ts`                           | The build step that writes one HTML file per page, `robots.txt` and `sitemap.xml` from that table.                                       |
+| `src/index.css`                         | The theme: both looks (paper and graphite) as CSS variables.                                                                             |
+| `e2e`                                   | The end-to-end trail (Playwright).                                                                                                       |
 
 The design rules are in [design/BRAND.md](../../design/BRAND.md), and the structure is described in [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#web-app).
 
@@ -41,13 +45,13 @@ From this folder:
 
 ```sh
 pnpm dev         # Vite only. The app also needs the three services, which the root `pnpm dev` starts.
-pnpm test        # 283 unit tests (Vitest)
+pnpm test        # 322 unit tests (Vitest)
 pnpm typecheck
 pnpm build       # type-checks, then writes dist/
 pnpm e2e         # the end-to-end trail on Stellar testnet (Playwright)
 ```
 
-`pnpm e2e` needs Chromium once: `pnpm exec playwright install chromium`. It starts the root `pnpm dev` itself when nothing is listening on port 5173. With `E2E_BASE_URL=https://<site>` it walks the same trail against a deployment and starts nothing locally. It has three projects, run one after another: `desktop` (1440 by 900), `phone` (390 by 844) and `reduced-motion`. Each runs the same four tests, and the longest one walks the whole trail with throwaway keys and test money: get a number, pay it with a note, see the money arrive, unlink, pay again and read "No one has linked this number. Nothing was sent.", then check Activity.
+`pnpm e2e` needs Chromium once: `pnpm exec playwright install chromium`. It starts the root `pnpm dev` itself when nothing is listening on port 5173. With `E2E_BASE_URL=https://<site>` it walks the same trail against a deployment and starts nothing locally. It has three projects, run one after another: `desktop` (1440 by 900), `phone` (390 by 844) and `reduced-motion`. There are three files. [e2e/trail.spec.ts](e2e/trail.spec.ts) walks the whole trail with throwaway keys and test money: get a number, pay it with a note, see the money arrive, unlink, pay again and read "No one has linked this number. Nothing was sent.", then check Activity. [e2e/presses.spec.ts](e2e/presses.spec.ts) needs no test money: it presses with raw input while something is still changing (the look, the page, a menu or a dialog on its way out) and checks that no press is lost. [e2e/pages.spec.ts](e2e/pages.spec.ts) opens every page; CI runs it against the production build (`E2E_TARGET=build pnpm exec playwright test pages`, after `pnpm build`).
 
 The dev server proxies `/svc/attester`, `/svc/pepper` and `/svc/wallets` to the local services ([vite.config.ts](vite.config.ts)), so the browser only calls paths on its own origin.
 
