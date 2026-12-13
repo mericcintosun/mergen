@@ -12,8 +12,8 @@
  * - every screen has exactly one primary button, and every primary looks the
  *   same at rest;
  * - no word from the frontend word list appears in the visible text;
- * - on phones the arrival toast never covers the header, and the guide pill
- *   never covers a button.
+ * - on phones the arrival toast never covers the header or the tabs, it takes
+ *   no press anywhere, and the guide pill never covers a button.
  * Every key here is a throwaway testnet key made by the page.
  *
  * Two short tests need no test money. One opens /app/pay directly and
@@ -130,11 +130,21 @@ async function checkScreen(page: Page, where: string) {
   await expectTrailClear(page, where);
 }
 
-type ToastWindow = { __arrivalToast?: { top: number; headerBottom: number } };
+type ToastWindow = {
+  __arrivalToast?: {
+    top: number;
+    headerBottom: number;
+    tabsBottom: number;
+    pointerEvents: string;
+    /** Tabs whose centre is under something else while the toast shows. */
+    coveredTabs: string[];
+  };
+};
 
 /**
- * Records where the "XLM arrived" toast settles (400 ms after it appears) and
- * where the header ends at that moment.
+ * Records where the "XLM arrived" toast settles (400 ms after it appears), where
+ * the header and the tabs end at that moment, and whether the toast is in the way
+ * of a press on a tab.
  */
 async function recordArrivalToast(page: Page) {
   await page.evaluate(() => {
@@ -146,9 +156,23 @@ async function recordArrivalToast(page: Page) {
         seen.add(el);
         setTimeout(() => {
           const header = document.querySelector('[data-slot="header-bar"]');
+          const tabs = document.querySelector('nav[aria-label="Mergen"]');
+          const coveredTabs = [...(tabs?.querySelectorAll("a") ?? [])]
+            .filter((a) => {
+              const box = a.getBoundingClientRect();
+              const y = box.top + box.height / 2;
+              // Only the toast counts. The money can arrive while the "Sent" tray is still
+              // open, and then the tray's own backdrop is over the tabs, as it should be.
+              const at = document.elementFromPoint(box.left + box.width / 2, y);
+              return !!at?.closest("[data-sonner-toaster]");
+            })
+            .map((a) => a.textContent?.trim() ?? "");
           w.__arrivalToast = {
             top: el.getBoundingClientRect().top,
             headerBottom: header?.getBoundingClientRect().bottom ?? 0,
+            tabsBottom: tabs?.getBoundingClientRect().bottom ?? 0,
+            pointerEvents: getComputedStyle(el).pointerEvents,
+            coveredTabs,
           };
         }, 400);
       }
@@ -383,7 +407,13 @@ test("the whole trail on testnet, with no number or key leaking", async ({
     expect(toastRect.top, "the toast starts below the header").toBeGreaterThanOrEqual(
       toastRect.headerBottom,
     );
+    // It used to sit exactly on the tabs and take every tap on them for four seconds.
+    expect(toastRect.top, "the toast starts below the tabs").toBeGreaterThanOrEqual(
+      toastRect.tabsBottom,
+    );
   }
+  expect(toastRect.coveredTabs, "tabs under the toast").toEqual([]);
+  expect(toastRect.pointerEvents, "a toast takes no press").toBe("none");
   await expect(page.locator("main").getByText(/^\+1 XLM$/)).toBeVisible();
   // The note came with the money, read back from the network.
   await expect(page.locator("main").getByText(NOTE, { exact: true })).toBeVisible();
