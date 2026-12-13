@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <title>Mergen</title>
+  <!-- The same drawing as src/components/mergen/logo-mark.tsx: an ink tile on a light browser, a paper tile on a dark one. -->
+  <style>
+    .tile { fill: #17181a; }
+    .dot { fill: #f5f3ee; opacity: 0.2; }
+    .arc { fill: none; stroke: #f5f3ee; stroke-width: 2.25; stroke-linecap: round; }
+    .number { fill: #e59a74; }
+    .wallet { fill: #7fc4a8; }
+    @media (prefers-color-scheme: dark) {
+      .tile { fill: #ece9e3; }
+      .dot { fill: #17181a; }
+      .arc { stroke: #17181a; }
+      .number { fill: #a94a26; }
+      .wallet { fill: #1e5a47; }
+    }
+  </style>
+  <rect class="tile" x="0" y="0" width="32" height="32" rx="9" />
+  <circle class="dot" cx="16" cy="9" r="1.3" />
+  <circle class="dot" cx="9" cy="16" r="1.3" />
+  <circle class="dot" cx="16" cy="16" r="1.3" />
+  <circle class="dot" cx="23" cy="16" r="1.3" />
+  <circle class="dot" cx="16" cy="23" r="1.3" />
+  <circle class="dot" cx="23" cy="23" r="1.3" />
+  <path class="arc" d="M9 23 C9 14.5 14.5 9 23 9" />
+  <circle class="number" cx="9" cy="23" r="3.6" />
+  <rect class="wallet" x="19.5" y="5.5" width="7" height="7" rx="2" />
+</svg>

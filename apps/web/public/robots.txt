@@ -1,0 +1,4 @@
+# Mergen: a demo on the Stellar test network.
+User-agent: *
+Allow: /
+Disallow: /app

@@ -1,0 +1,465 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/schibsted-grotesk";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Mergen theme. shadcn/ui components read the semantic variables below; the
+ * Mergen meaning tokens are added next to them and exposed as --color-* so
+ * Tailwind utilities such as bg-number-tint or text-wallet-ink exist.
+ * Clay always means a phone number, pine always means a wallet, amber is
+ * kept for "new number". There are no other hues.
+ */
+@theme inline {
+  --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Meaning tokens */
+  --color-number: var(--number);
+  --color-number-tint: var(--number-tint);
+  --color-number-ink: var(--number-ink);
+  --color-wallet: var(--wallet);
+  --color-wallet-tint: var(--wallet-tint);
+  --color-wallet-ink: var(--wallet-ink);
+  --color-success: var(--success);
+  --color-caution: var(--caution);
+  --color-caution-tint: var(--caution-tint);
+  --color-danger-tint: var(--danger-tint);
+
+  /* Material */
+  --shadow-card: var(--elevation-card);
+  --shadow-lift: var(--elevation-lift);
+  --shadow-sheet: var(--elevation-sheet);
+  --shadow-key: var(--elevation-key);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-card: 20px;
+  --radius-sheet: 28px;
+  --radius-key: 16px;
+
+  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-path: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Light: warm paper and ink (the look of a first visit; the switch in the header changes it). */
+:root {
+  --radius: 0.75rem;
+
+  --background: #f5f3ee;
+  --foreground: #17181a;
+  --card: #fdfcf9;
+  --card-foreground: #17181a;
+  --popover: #fdfcf9;
+  --popover-foreground: #17181a;
+  --primary: #17181a;
+  --primary-foreground: #f5f3ee;
+  --secondary: #ece9e2;
+  --secondary-foreground: #17181a;
+  --muted: #ece9e2;
+  --muted-foreground: #5e5b55;
+  --accent: #e6e2d9;
+  --accent-foreground: #17181a;
+  --destructive: #b42318;
+  --border: #e2ded6;
+  --input: #8a8478;
+  --ring: #1e5a47;
+
+  --number: #a94a26;
+  --number-tint: #f6e4da;
+  --number-ink: #8a3a1c;
+  --wallet: #1e5a47;
+  --wallet-tint: #ddebe4;
+  --wallet-ink: #174a3a;
+  --success: var(--wallet);
+  --caution: #8a5a00;
+  --caution-tint: #fbefd5;
+  --danger-tint: #f6e6e3;
+
+  --chart-1: #17181a;
+  --chart-2: #5e5b55;
+  --chart-3: #a94a26;
+  --chart-4: #1e5a47;
+  --chart-5: #8a8478;
+  --sidebar: #fdfcf9;
+  --sidebar-foreground: #17181a;
+  --sidebar-primary: #17181a;
+  --sidebar-primary-foreground: #f5f3ee;
+  --sidebar-accent: #e6e2d9;
+  --sidebar-accent-foreground: #17181a;
+  --sidebar-border: #e2ded6;
+  --sidebar-ring: #1e5a47;
+
+  /* Warm ink-tinted layered shadows with a 1px inner highlight; never a coloured halo. */
+  --elevation-card:
+    0 0 0 1px rgb(23 24 26 / 0.06), 0 1px 2px rgb(23 24 26 / 0.04),
+    0 4px 12px -4px rgb(23 24 26 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.7);
+  --elevation-lift:
+    0 0 0 1px rgb(23 24 26 / 0.06), 0 2px 6px rgb(23 24 26 / 0.06),
+    0 10px 28px -8px rgb(23 24 26 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.7);
+  --elevation-sheet: 0 -1px 0 rgb(23 24 26 / 0.06), 0 -16px 48px -16px rgb(23 24 26 / 0.22);
+  --elevation-key:
+    0 0 0 1px rgb(23 24 26 / 0.07), 0 1px 1px rgb(23 24 26 / 0.05),
+    inset 0 1px 0 rgb(255 255 255 / 0.8);
+
+  --grain-opacity: 0.03;
+  --grain-blend: multiply;
+  --rule-opacity: 0.04;
+
+  /* The logo tile is drawn in the opposite palette of the page. */
+  --logo-tile: #17181a;
+  --logo-ink: #f5f3ee;
+  --logo-number: #e59a74;
+  --logo-wallet: #7fc4a8;
+}
+
+/* Dark: graphite, not black. */
+.dark {
+  --background: #121314;
+  --foreground: #ece9e3;
+  --card: #1c1d1f;
+  --card-foreground: #ece9e3;
+  --popover: #1c1d1f;
+  --popover-foreground: #ece9e3;
+  --primary: #ece9e3;
+  --primary-foreground: #17181a;
+  --secondary: #232427;
+  --secondary-foreground: #ece9e3;
+  --muted: #232427;
+  --muted-foreground: #a19d95;
+  --accent: #26272a;
+  --accent-foreground: #ece9e3;
+  --destructive: #f2877b;
+  --border: #2a2b2e;
+  --input: #6e6c68;
+  --ring: #7fc4a8;
+
+  --number: #e59a74;
+  --number-tint: #3a241b;
+  --number-ink: #e59a74;
+  --wallet: #7fc4a8;
+  --wallet-tint: #16302a;
+  --wallet-ink: #7fc4a8;
+  --success: var(--wallet);
+  --caution: #f0c060;
+  --caution-tint: #33270f;
+  --danger-tint: #312828;
+
+  --chart-1: #ece9e3;
+  --chart-2: #a19d95;
+  --chart-3: #e59a74;
+  --chart-4: #7fc4a8;
+  --chart-5: #6e6c68;
+  --sidebar: #1c1d1f;
+  --sidebar-foreground: #ece9e3;
+  --sidebar-primary: #ece9e3;
+  --sidebar-primary-foreground: #17181a;
+  --sidebar-accent: #26272a;
+  --sidebar-accent-foreground: #ece9e3;
+  --sidebar-border: #2a2b2e;
+  --sidebar-ring: #7fc4a8;
+
+  --elevation-card:
+    0 0 0 1px rgb(0 0 0 / 0.4), 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 12px -4px rgb(0 0 0 / 0.4),
+    inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --elevation-lift:
+    0 0 0 1px rgb(0 0 0 / 0.45), 0 2px 6px rgb(0 0 0 / 0.35), 0 10px 28px -8px rgb(0 0 0 / 0.5),
+    inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --elevation-sheet: 0 -1px 0 rgb(255 255 255 / 0.04), 0 -16px 48px -16px rgb(0 0 0 / 0.5);
+  --elevation-key:
+    0 0 0 1px rgb(0 0 0 / 0.45), 0 1px 1px rgb(0 0 0 / 0.3), inset 0 1px 0 rgb(255 255 255 / 0.05);
+
+  --grain-opacity: 0.02;
+  --grain-blend: screen;
+  --rule-opacity: 0.05;
+
+  --logo-tile: #ece9e3;
+  --logo-ink: #17181a;
+  --logo-number: #a94a26;
+  --logo-wallet: #1e5a47;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  /* Focus ring: 2px pine, offset 2px, never animated away. */
+  :where(
+    button,
+    a,
+    [role="button"],
+    [role="slider"],
+    [role="spinbutton"],
+    [tabindex]
+  ):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  /* Every changing number uses tabular figures. */
+  .nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Keypad keys: squircle corners where the browser supports corner-shape. */
+  .squircle {
+    border-radius: var(--radius-key);
+  }
+  @supports (corner-shape: squircle) {
+    .squircle {
+      corner-shape: squircle;
+      border-radius: calc(var(--radius-key) * 1.6);
+    }
+  }
+
+  /* Index-card rules: ink at 4% every 28px, drawn with a mask so it follows the theme. */
+  .index-rules {
+    position: relative;
+    isolation: isolate;
+  }
+  .index-rules::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    background-color: var(--foreground);
+    opacity: var(--rule-opacity);
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='28'%3E%3Crect y='27' width='8' height='1' fill='black'/%3E%3C/svg%3E");
+    mask-repeat: repeat;
+    mask-position: 0 12px;
+  }
+}
+
+/*
+ * Paper grain: a 3% feTurbulence overlay (2% on dark). Static: it never moves.
+ */
+.paper-grain::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--grain-opacity);
+  mix-blend-mode: var(--grain-blend);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.dark .paper-grain::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/*
+ * Changing the look (components/mergen/theme-toggle.tsx). The page is captured
+ * whole and the new look opens as a circle from the switch. While that runs,
+ * nothing else takes part in the transition and the default crossfade is off.
+ */
+html.theme-switch *,
+html.theme-switch *::before,
+html.theme-switch *::after {
+  view-transition-name: none !important;
+}
+html.theme-switch::view-transition-old(root),
+html.theme-switch::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.theme-switch::view-transition-old(root) {
+  z-index: 0;
+}
+html.theme-switch::view-transition-new(root) {
+  z-index: 1;
+}
+
+/*
+ * ── Landing hero ───────────────────────────────────────────────────────────
+ * The hero of the landing page is set on ink: one very large disc
+ * (routes/landing/hero-ink.tsx). Its lower-left edge is the arc the paper of
+ * the page rises under. The disc hangs from the point of its edge nearest the
+ * hero text. At the top of the page it hangs steeper; as the page scrolls it
+ * swings up to rest, so the paper comes up faster than the page. Only
+ * scrolling moves it, and under reduced motion it stays at rest.
+ *
+ * Paper look: ink disc, paper page, and the hero's parts in the dark look.
+ * Dark look: the disc is graphite, two steps lighter than the page, with a
+ * hairline rim, so the arc stays clear without a bright surface.
+ */
+.landing-hero {
+  /* Where the edge passes nearest the text: left of and below its last line. */
+  --ink-qx: -24px;
+  --ink-qy: 44px;
+  /* The disc: its diameter, the slope of its edge at that point once at rest,
+     how much steeper it hangs at the top of the page, and the scroll that
+     brings it to rest. */
+  --ink-d: 520vw;
+  --ink-slope: 19deg;
+  --ink-swing: 6deg;
+  --ink-range: 320px;
+  --ink-surface: #121314;
+  --ink-rim: transparent;
+  position: relative;
+  isolation: isolate;
+  /* The disc is far wider than the page; its sides are cut off here. */
+  overflow-x: clip;
+}
+.dark .landing-hero {
+  --ink-surface: #232427;
+  --ink-rim: rgb(255 255 255 / 0.1);
+}
+/* On the lifted graphite the hero's own surfaces step up with it. */
+.dark .landing-hero .dark {
+  --card: #292a2e;
+  --popover: #292a2e;
+  --secondary: #303136;
+  --muted: #303136;
+  --accent: #36373c;
+  --border: #3b3c41;
+}
+.landing-ink {
+  /* The point of the edge the disc hangs from, in the disc's own box. */
+  --ink-ox: calc(50% - 50% * sin(var(--ink-slope)));
+  --ink-oy: calc(50% + 50% * cos(var(--ink-slope)));
+  position: absolute;
+  z-index: -1;
+  top: calc(100% + var(--ink-qy));
+  left: var(--ink-qx);
+  width: var(--ink-d);
+  height: var(--ink-d);
+  border-radius: 50%;
+  background-color: var(--ink-surface);
+  box-shadow: inset 0 0 0 1px var(--ink-rim);
+  pointer-events: none;
+  transform-origin: var(--ink-ox) var(--ink-oy);
+  translate: calc(-1 * var(--ink-ox)) calc(-1 * var(--ink-oy));
+  rotate: 0deg;
+}
+/* Stacked: the illustration starts on the paper, clear of the arc at its steepest. */
+.landing-hero-demo {
+  margin-top: calc(var(--ink-qy) + 24.2vw + 36px);
+}
+@media (min-width: 1024px) {
+  .landing-hero {
+    /* Wide pages keep the arc by the left edge instead of following the text inwards. */
+    --ink-qx: min(-24px, calc(560px - 40.6vw));
+    --ink-d: 169.4vw;
+    --ink-slope: 43deg;
+    --ink-swing: 10deg;
+    --ink-range: 420px;
+    /* Room for the disc at rest; the next section starts on paper under it. */
+    padding-bottom: calc(var(--ink-d) / 2 * (1 - cos(var(--ink-slope))) + var(--ink-qy) - 20px);
+    /* The hero fills the first screen, so the next heading is never in view
+       while the disc still hangs at its steepest. */
+    min-height: 100svh;
+  }
+  .landing-hero-demo {
+    margin-top: 0;
+  }
+}
+@keyframes landing-ink-settle {
+  from {
+    rotate: var(--ink-swing);
+  }
+  to {
+    rotate: 0deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .landing-ink {
+      animation: landing-ink-settle linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px var(--ink-range);
+      /* Ignored with a scroll timeline, but some browsers need it to be more than zero. */
+      animation-duration: 1ms;
+    }
+  }
+}
+/*
+ * The header rests on the ink at the top of the landing page, so there it
+ * takes the dark look's inks. Once the page scrolls it is its own strip of
+ * card stock again (components/mergen/header-bar.tsx).
+ */
+html:not(.dark):has(.landing-hero) [data-slot="header-bar"]:not([data-condensed]) {
+  --foreground: #ece9e3;
+  --muted-foreground: #a19d95;
+  --accent: #26272a;
+  --accent-foreground: #ece9e3;
+  --input: #6e6c68;
+  --ring: #7fc4a8;
+  --logo-tile: #ece9e3;
+  --logo-ink: #17181a;
+  --logo-number: #a94a26;
+  --logo-wallet: #1e5a47;
+  /* Text that takes its colour from the page would stay in the page's ink. */
+  color: var(--foreground);
+}
+/* ── End of landing hero ──────────────────────────────────────────────── */
+
+/* Sonner, themed with the tokens. */
+[data-sonner-toaster] [data-sonner-toast] {
+  font-family: var(--font-sans);
+  box-shadow: var(--elevation-lift);
+  border-radius: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}

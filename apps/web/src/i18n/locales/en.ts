@@ -1,0 +1,328 @@
+/**
+ * All app copy for Mergen. English only: there is no other language and no
+ * language switch.
+ *
+ * Rules (checked by the word scan in src/i18n/*.test.ts and by the e2e):
+ * - Plain words for an ordinary person. No technical words at all: the full
+ *   list lives in the art direction and the word scan.
+ * - Short sentences, sentence case, no exclamation marks.
+ * - Every result says what happened, says "Nothing was sent." where true, and
+ *   offers one next step.
+ * - Honesty in plain words: "About this demo" in the menu says this is a demo
+ *   with test money, and where the number link is kept in this build: on the
+ *   Stellar test network (body), or by the demo service on this computer
+ *   (bodyLocal). See lib/link-store.ts.
+ *
+ * Numbers, amounts and times come in through {{name}} interpolation.
+ */
+export const en = {
+  shell: {
+    wordmark: "Mergen",
+    home: "Mergen home",
+    theme: {
+      toLight: "Switch to the light look",
+      toDark: "Switch to the dark look",
+    },
+    about: {
+      title: "About this demo",
+      body: "This is a demo. It uses test money, not real money, and made-up demo numbers. Your link is saved on the Stellar test network and ends by itself after 24 hours.",
+      bodyLocal:
+        "This is a demo. It uses test money, not real money, and made-up demo numbers. Your link is kept by the Mergen demo service on this computer for 24 hours. It is not saved on Stellar.",
+      close: "Got it",
+    },
+    tabs: {
+      label: "Mergen",
+      mine: "My number",
+      pay: "Pay",
+    },
+    menu: {
+      label: "More",
+      howItWorks: "How it works",
+      privacy: "Privacy",
+      about: "About this demo",
+      startOver: "Start over",
+    },
+  },
+
+  trail: {
+    title: "Try it · {{current}} of {{total}}",
+    step1: "Get a number",
+    step2: "Get paid",
+    step3: "Unlink it",
+    step4: "Try paying again",
+    hints: {
+      step1: "Tap “Get a demo number”.",
+      step2: "Tap “Pay it from our test wallet”.",
+      step3: "Slide to unlink your number.",
+      step4: "Pay the same number again.",
+    },
+    done: "All done. That is the whole idea.",
+    hide: "Hide",
+    restart: "Start again",
+  },
+
+  mine: {
+    title: "My number",
+    take: "Get a demo number",
+    helper: "Demo numbers are made up and last 24 hours.",
+  },
+
+  claiming: {
+    wallet: "Creating your demo wallet…",
+    money: "Adding test money…",
+    linking: "Linking your number…",
+    errors: {
+      money: "The test money did not arrive. Nothing was linked.",
+      pool_exhausted: "Every demo number is taken right now. Try again later.",
+      rate_limited: "Too many tries from here. Wait {{remaining}}.",
+      bad_signature: "Something went wrong. Nothing was linked.",
+      unavailable: "The demo service did not answer. Nothing was linked.",
+    },
+    retry: "Try again",
+  },
+
+  getPaid: {
+    wallet: "Your demo wallet",
+    linkLabel: "This number is linked to your demo wallet",
+    anyone: "Anyone with Mergen can now pay this number.",
+    payWithTest: "Pay it from our test wallet",
+    receivedTitle: "Received",
+    noPayments: "Nothing yet.",
+    amount: "+{{amount}} XLM",
+    arrivedToast: "{{amount}} XLM arrived",
+    offline: "Can’t check for payments right now.",
+    expires: "Expires in {{hours}} hours",
+    expiresHour: "Expires in 1 hour",
+    expiresMinutes: "Expires in {{minutes}} min",
+  },
+
+  revoke: {
+    slide: "Slide to unlink",
+    revoking: "Unlinking…",
+    failed: "Unlinking did not work. Your number is still linked. Try again.",
+    keyboardTitle: "Unlink this number?",
+    keyboardBody: "No one will be able to pay it. Money already sent stays sent.",
+    confirm: "Unlink",
+    cancel: "Cancel",
+  },
+
+  revoked: {
+    title: "Unlinked. No one can pay this number now.",
+    checking: "Checking…",
+    checked: "Checked just now",
+    stillFound: "It still shows as linked. Try again in a moment.",
+    couldNotCheck: "Couldn’t check right now.",
+    payAgain: "Try paying it again",
+  },
+
+  pay: {
+    title: "Pay",
+    to: "To",
+    placeholder: "Phone number",
+    prefilled: "A sample number to try",
+    looking: "Checking…",
+    linked: "Linked to a wallet",
+    invalid: "This does not look like a phone number.",
+    check: {
+      short: "Keep typing.",
+      long: "Too many digits for {{country}}.",
+      wrong: "This is not a phone number in {{country}}.",
+      noCountry: "No country uses this code.",
+    },
+    lookup: {
+      none: "No one has linked this number.",
+      expired: "This number’s link has expired.",
+      conflict: "This number can’t be paid right now.",
+      rateLimited: "Too many tries. Try again in {{remaining}}.",
+      unavailable: "Couldn’t check this number. Try again.",
+    },
+    review: "Review",
+    keypad: {
+      group: "Number pad",
+      backspace: "Delete last digit",
+      clearShort: "Clear",
+    },
+    country: {
+      label: "Country: {{country}}, {{code}}. Change country",
+      title: "Choose a country",
+      search: "Search countries",
+      empty: "No country found.",
+      suggested: "Suggested",
+      all: "All countries",
+      current: "Current country",
+    },
+    amount: {
+      label: "Amount",
+      inc: "Add 1 XLM",
+      dec: "Remove 1 XLM",
+    },
+  },
+
+  note: {
+    add: "Add a note",
+    label: "Note",
+    placeholder: "What is it for?",
+    helper: "Anyone can see this note. Keep private details out.",
+    remove: "Remove note",
+    left: "{{left}} left",
+    full: "No room left",
+  },
+
+  source: {
+    from: "From:",
+    title: "Pay from",
+    test: "Our test wallet",
+    testHint: "Free test money. Nothing to set up.",
+    own: "My own wallet",
+    ownHint: "A Stellar wallet you use in this browser.",
+    another: "Use another wallet",
+    footnote: "Both use the test network. No real money moves.",
+    walletsTitle: "Choose your wallet",
+    looking: "Looking for wallets in this browser…",
+    approveNote: "You approve each payment in your wallet.",
+    formerly: "Formerly Freighter",
+    noneTitle: "No wallet found",
+    none: "No wallet that works with Mergen was found in this browser.",
+    noneNext: "You can pay from our test wallet instead.",
+    searchFailed: "Couldn’t look for wallets right now.",
+    useTest: "Use our test wallet",
+    lookAgain: "Look again",
+    back: "Back",
+    asking: {
+      title: "Waiting for {{wallet}}",
+      body: "Allow Mergen in {{wallet}} to pay from it.",
+      cancel: "Cancel",
+    },
+    askFailed: {
+      title: "Not connected",
+      cancelled: "You said no in {{wallet}}. Nothing changed.",
+      no_answer: "{{wallet}} did not answer. Open it, then try again.",
+      failed: "{{wallet}} could not connect. Try again.",
+      retry: "Try again",
+    },
+  },
+
+  activity: {
+    title: "Activity",
+    received: "Received {{amount}} XLM",
+    sent: "Sent {{amount}} XLM to {{number}}",
+    unconfirmed: "Couldn’t confirm {{amount}} XLM to {{number}}",
+    linked: "Linked {{number}}",
+    unlinked: "Unlinked {{number}}",
+    viewLabel: "View on Stellar: {{what}}, {{when}}",
+    empty: {
+      title: "Nothing here yet.",
+      body: "Money you send or receive and numbers you link show up here.",
+    },
+    footnote: "This list lives in this page only. It clears when you close the page.",
+  },
+
+  tray: {
+    close: "Close",
+    confirm: {
+      title: "Send {{amount}} XLM to {{number}}",
+      isNew: "This number was linked {{ago}}. Make sure it is the right person.",
+      hold: "Hold to send",
+      holding: "Keep holding…",
+      holdDescription: "Press and hold to send {{amount}} XLM",
+      cancel: "Cancel",
+      fromTest: "From our test wallet.",
+      fromOwn: "From your wallet, {{wallet}}.",
+    },
+    sending: {
+      title: "Sending…",
+      body: "Sending {{amount}} XLM to {{number}}.",
+      approveTitle: "Waiting for your wallet",
+      approve: "Approve the payment in your wallet.",
+      stop: "Cancel",
+    },
+    receipt: {
+      title: "Sent",
+      sent: "{{amount}} XLM to {{number}}",
+      view: "View on Stellar",
+      done: "Done",
+    },
+    failed: {
+      title: "Not sent",
+      body: "The payment did not go through. Nothing was sent.",
+      reasons: {
+        cancelled: "You cancelled in your wallet. Nothing was sent.",
+        stopped: "You stopped before your wallet answered. Nothing was sent.",
+        wrong_network:
+          "Your wallet is on a different network. Switch it to the test network, then try again. Nothing was sent.",
+        other_account:
+          "Your wallet answered with a different account. Switch back, then try again. Nothing was sent.",
+        no_funds: "Your wallet has no test money yet. Nothing was sent.",
+        not_enough: "Your wallet does not have enough test money. Nothing was sent.",
+        no_answer: "Your wallet did not answer. Open it, then try again. Nothing was sent.",
+        changed: "Your wallet sent back a different payment. Nothing was sent.",
+        wallet_failed: "Your wallet could not approve the payment. Nothing was sent.",
+      },
+      useTest: "Pay from our test wallet",
+      unknownTitle: "Not sure it went through",
+      unknown: "We couldn’t confirm this payment. Check before you try again.",
+      retry: "Try again",
+    },
+    outcome: {
+      none: {
+        title: "Not linked",
+        body: "No one has linked this number. Nothing was sent.",
+        afterRevoke: "You unlinked it, so it can’t be paid.",
+        action: "Done",
+      },
+      expired: {
+        title: "Link expired",
+        body: "This number’s link has expired. Nothing was sent.",
+        action: "Pay a different number",
+      },
+      conflict: {
+        title: "Can’t pay this number",
+        body: "This number can’t be paid right now. Nothing was sent.",
+        action: "Pay a different number",
+      },
+      rateLimited: {
+        title: "Too many tries",
+        body: "Try again in {{remaining}}. Nothing was sent.",
+        action: "Try again",
+      },
+      unavailable: {
+        title: "Couldn’t check",
+        body: "We couldn’t check this number. Nothing was sent.",
+        action: "Try again",
+      },
+    },
+  },
+
+  command: {
+    title: "Commands",
+    placeholder: "Type a command…",
+    empty: "No matches.",
+    groups: {
+      actions: "Actions",
+      help: "Help",
+      appearance: "Appearance",
+    },
+    actions: {
+      take: "Get a demo number",
+      paySample: "Pay the sample number",
+      payMine: "Pay my number",
+      revoke: "Unlink my number",
+      showTrail: "Show the guide",
+      restartTrail: "Start the guide again",
+      startOver: "Start over",
+      activity: "See my activity",
+      howItWorks: "How it works",
+      privacy: "Privacy",
+      themeSystem: "Match my device",
+      themeLight: "Light look",
+      themeDark: "Dark look",
+    },
+  },
+
+  time: {
+    justNow: "just now",
+    remainingSeconds: "{{minutes}}:{{seconds}}",
+  },
+} as const;
+
+export type Copy = typeof en;

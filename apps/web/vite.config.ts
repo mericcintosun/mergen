@@ -1,0 +1,62 @@
+import path from "node:path";
+import tailwindcss from "@tailwindcss/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig, type ProxyOptions } from "vite";
+import { configDefaults } from "vitest/config";
+
+/**
+ * Same-origin proxy for the local Workers: the browser only calls /svc/*.
+ * /svc/wallets -> 8791, /svc/attester -> 8792, /svc/pepper -> 8793 (prefix stripped).
+ * Port 8787 is never used.
+ */
+function service(prefix: string, port: number): ProxyOptions {
+  return {
+    target: `http://localhost:${port}`,
+    changeOrigin: true,
+    rewrite: (p) => p.slice(prefix.length) || "/",
+    configure(proxy) {
+      // Some request paths (the wallet address lookup) contain a phone number.
+      // Vite's default proxy error handler logs the full request URL, so this
+      // handler answers 502 without logging, and later "error" listeners
+      // (Vite's own) are not attached.
+      proxy.on("error", (_err, _req, res) => {
+        if ("writeHead" in res) {
+          if (!res.headersSent && !res.writableEnded) {
+            res.writeHead(502, { "Content-Type": "text/plain", "Cache-Control": "no-store" }).end();
+          }
+        } else {
+          res.end();
+        }
+      });
+      const on = proxy.on.bind(proxy);
+      proxy.on = ((event: string, listener: (...args: unknown[]) => void) =>
+        event === "error" ? proxy : on(event as "error", listener)) as typeof proxy.on;
+    },
+  };
+}
+
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  // e2e/ holds the Playwright trail; it runs with `pnpm --filter @mergen/web e2e`.
+  test: { exclude: [...configDefaults.exclude, "e2e/**"] },
+  resolve: {
+    alias: {
+      "@": path.resolve(import.meta.dirname, "./src"),
+    },
+  },
+  server: {
+    port: 5173,
+    proxy: {
+      "/svc/wallets": service("/svc/wallets", 8791),
+      "/svc/attester": service("/svc/attester", 8792),
+      "/svc/pepper": service("/svc/pepper", 8793),
+    },
+  },
+  preview: {
+    proxy: {
+      "/svc/wallets": service("/svc/wallets", 8791),
+      "/svc/attester": service("/svc/attester", 8792),
+      "/svc/pepper": service("/svc/pepper", 8793),
+    },
+  },
+});
