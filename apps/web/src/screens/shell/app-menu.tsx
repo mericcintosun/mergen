@@ -43,7 +43,9 @@ export function AppMenu({ onStartOver, canStartOver }: AppMenuProps) {
   const menuButton = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <DropdownMenu>
+      {/* Not modal: a press outside the menu closes it and still reaches what was pressed.
+          A modal menu took that press for itself, so a tab needed a second one. */}
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <Button
             ref={menuButton}
