@@ -474,7 +474,10 @@ describe("checkEntry", () => {
     expect(entryToE164("GB", "")).toBeNull();
   });
 
-  it("never follows an error with 'keep typing', in any country", () => {
+  // Every country, four entries, every prefix: about 17 000 checks. That is under two
+  // seconds on a laptop and has taken more than eight on a shared CI runner, so this
+  // test carries its own time limit instead of the default five seconds.
+  it("never follows an error with 'keep typing', in any country", { timeout: 60_000 }, () => {
     const typed = ["0".repeat(17), "1".repeat(17), "5".repeat(17), "0123456789012345"];
     const broken: string[] = [];
     for (const { code } of COUNTRIES) {
