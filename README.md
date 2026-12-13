@@ -260,7 +260,7 @@ MERGEN_ORIGIN=https://mergen-pi.vercel.app pnpm chain:proof
 E2E_BASE_URL=https://mergen-pi.vercel.app pnpm --filter @mergen/web e2e
 ```
 
-On 2026-12-13 the proof exited 0 against that address and the browser trail passed 12 of 12.
+On 2026-12-14 the proof exited 0 against that address and all 63 browser tests passed.
 
 ## On Stellar testnet
 
