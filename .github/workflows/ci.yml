@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Format, lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      # The pnpm version comes from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec prettier --check .
+      - run: pnpm lint
+      - run: pnpm typecheck
+      # Unit tests only: nothing here calls Stellar. The end-to-end trail runs on testnet
+      # and is started by hand (see README, "Verify it").
+      - run: pnpm test
+      - run: pnpm build
+      # The one file the hosted deployment runs the three services from.
+      - run: pnpm --filter @mergen/hosted build
+
+  contracts:
+    name: Contracts (fmt, clippy, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: contracts
+    steps:
+      - uses: actions/checkout@v7
+      # The same toolchain as contracts/rust-toolchain.toml.
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.96.0
+          targets: wasm32v1-none
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: contracts
+      # soroban-sdk 30 builds a contract only through the Stellar CLI.
+      - uses: stellar/stellar-cli@v30.0.1
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: stellar contract build
+      - name: SHA-256 of the built contracts
+        run: sha256sum target/wasm32v1-none/release/mergen_directory.wasm target/wasm32v1-none/release/mergen_pay.wasm
+
+      # Informational: is the code on Stellar testnet what this commit builds on this runner?
+      # It reads from the public testnet RPC, so it never fails the job.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - name: Compare with the code on Stellar testnet (informational)
+        run: pnpm chain:verify
+        working-directory: .
+        continue-on-error: true
