@@ -1,0 +1,5 @@
+# One pinned toolchain for local builds and CI, so the contracts build the same everywhere.
+[toolchain]
+channel = "1.96.0"
+targets = ["wasm32v1-none"]
+components = ["rustfmt", "clippy"]
