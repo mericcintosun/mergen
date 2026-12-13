@@ -661,4 +661,5 @@ Replace `<site>` with the deployment's domain.
 curl -s https://<site>/svc/attester/health          # "store":"stellar", the contract and the attester
 curl -s https://<site>/.well-known/stellar.toml     # FEDERATION_SERVER on the same domain
 MERGEN_ORIGIN=https://<site> pnpm chain:proof       # the unlink proof, run against the deployment
+E2E_BASE_URL=https://<site> pnpm --filter @mergen/web e2e   # the browser trail, run against the deployment
 ```

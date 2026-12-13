@@ -10,6 +10,13 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 
+/**
+ * Set E2E_BASE_URL to walk the same trail against a deployment instead of the
+ * local stack, for example E2E_BASE_URL=https://<site> pnpm e2e. Nothing is
+ * started locally in that case.
+ */
+const deployedUrl = process.env.E2E_BASE_URL?.replace(/\/+$/, "");
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
@@ -19,20 +26,22 @@ export default defineConfig({
   expect: { timeout: 30_000 },
   reporter: [["list"]],
   use: {
-    baseURL: "http://localhost:5173",
+    baseURL: deployedUrl ?? "http://localhost:5173",
     actionTimeout: 30_000,
     navigationTimeout: 60_000,
     trace: "retain-on-failure",
   },
-  webServer: {
-    command: "pnpm dev",
-    cwd: repoRoot,
-    url: "http://localhost:5173/app",
-    reuseExistingServer: true,
-    timeout: 240_000,
-    stdout: "ignore",
-    stderr: "pipe",
-  },
+  webServer: deployedUrl
+    ? undefined
+    : {
+        command: "pnpm dev",
+        cwd: repoRoot,
+        url: "http://localhost:5173/app",
+        reuseExistingServer: true,
+        timeout: 240_000,
+        stdout: "ignore",
+        stderr: "pipe",
+      },
   projects: [
     {
       name: "desktop",
