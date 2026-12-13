@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "noEmit": true
+  },
+  // The number service's app is typed against its Workers settings, so its generated
+  // declarations are part of this program too.
+  "include": ["src", "tsdown.config.ts", "../attester/worker-configuration.d.ts"]
+}

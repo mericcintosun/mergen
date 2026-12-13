@@ -1,0 +1,25 @@
+{
+  "name": "@mergen/hosted",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The three services behind one handler, for a deployment that serves them next to the site.",
+  "scripts": {
+    "build": "tsdown",
+    "build:all": "node scripts/build-all.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mergen/attester": "workspace:*",
+    "@mergen/bridge": "workspace:*",
+    "@mergen/pepper": "workspace:*"
+  },
+  "devDependencies": {
+    "@mergen/core": "workspace:*",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "@types/node": "^26.6.12",
+    "tsdown": "^0.23.10",
+    "vitest": "^5.1.2"
+  }
+}

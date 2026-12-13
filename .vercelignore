@@ -1,0 +1,26 @@
+# What `vercel deploy` leaves out of the upload. The deployment builds from source, so it
+# needs the workspace packages, the lockfile and contracts/testnet.json, and nothing else.
+
+# Secrets and local settings. Never uploaded: the attester key is set on Vercel itself.
+.dev.vars*
+.env*
+!.env.example
+
+# Local state and build output.
+.vercel
+.wrangler
+node_modules
+dist
+*.tsbuildinfo
+test-results
+playwright-report
+.DS_Store
+
+# Not needed to build the site or the services.
+/contracts/*
+!/contracts/testnet.json
+/design
+/docs
+/scripts
+/.github
+**/worker-configuration.d.ts
