@@ -235,7 +235,7 @@ pay  CAJZL6KBSFZLSIJXBK2YFE4NX5CSWBKGDYRHXYZYG4DBEYDZAGMVVO3U
 Both contracts on Stellar testnet are byte for byte what this checkout builds.
 ```
 
-The exit code is 0 when both match, 1 when one differs or the check could not finish, and 2 when there is no local build to compare with. This result was reproduced on 2026-12-13 on one machine (macOS, Apple silicon) from two folders, each built from scratch. It has not been tried on another platform.
+The exit code is 0 when both match, 1 when one differs or the check could not finish, and 2 when there is no local build to compare with. This result was reproduced on 2026-12-13 on two platforms: macOS on Apple silicon (two folders, each built from scratch) and Linux on GitHub Actions (`ubuntu-latest`). Both builds gave the same two SHA-256 values, the ones the code on testnet has.
 
 ### More checks
 
@@ -249,6 +249,18 @@ Run these with `pnpm dev` running.
 | The contract tests pass                                                                | `cd contracts && cargo test`                                                                                                    | `36 passed` for the directory and `14 passed` for the pay contract                                                      |
 | The whole loop works in a browser on testnet, and no number or key leaks from the page | `pnpm --filter @mergen/web exec playwright install chromium` once, then `pnpm --filter @mergen/web e2e`                         | 4 tests in each of 3 projects (desktop, phone, reduced motion)                                                          |
 | Types, lint and formatting are clean                                                   | `pnpm typecheck && pnpm lint && pnpm exec prettier --check .`                                                                   | No errors                                                                                                               |
+
+### Against the live site
+
+The proof and the browser trail also run against the public deployment instead of the local services. Neither needs `pnpm dev`; the proof needs the packages built once.
+
+```sh
+pnpm build
+MERGEN_ORIGIN=https://mergen-pi.vercel.app pnpm chain:proof
+E2E_BASE_URL=https://mergen-pi.vercel.app pnpm --filter @mergen/web e2e
+```
+
+On 2026-12-13 the proof exited 0 against that address and the browser trail passed 12 of 12.
 
 ## On Stellar testnet
 

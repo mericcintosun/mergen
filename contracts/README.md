@@ -54,7 +54,7 @@ Both contracts on Stellar testnet are byte for byte what this checkout builds.
 | 1         | One differs, the contracts did not build, or testnet did not return the code                  |
 | 2         | Nothing was built here to compare with. The script still prints the hashes that testnet holds |
 
-This result was reproduced on 2026-12-13 on one machine (macOS, Apple silicon) from two folders, each built from scratch with Stellar CLI 30.0.1. It has not been tried on another platform, so a build elsewhere may produce different bytes.
+This result was reproduced on 2026-12-13 on two platforms with Stellar CLI 30.0.1: macOS on Apple silicon (two folders, each built from scratch) and Linux on GitHub Actions (`ubuntu-latest`). Both gave the SHA-256 values in the table above. Other versions of the toolchain have not been tried and may produce different bytes.
 
 ## The directory contract
 
