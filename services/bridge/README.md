@@ -1,0 +1,81 @@
+# services/bridge: the wallet address service
+
+The wallet address service is a SEP-0002 federation server. It lets a Stellar wallet that knows nothing about Mergen turn `+447700900100*<domain>` into a wallet address, the way it resolves any other federation address.
+
+It keeps no records. For every question it asks the [number service](../attester/README.md), which reads the directory contract.
+
+It is one request handler ([src/app.ts](src/app.ts)) with a Cloudflare Workers entry ([src/index.ts](src/index.ts)). `pnpm dev` runs it with `wrangler dev` on port 8791. The hosted deployment runs the same handler inside [services/hosted](../hosted/README.md).
+
+## Endpoints
+
+| Method and path                                                      | Answer                                                                                              |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `GET /.well-known/stellar.toml`                                      | 200, `text/plain`: `FEDERATION_SERVER="<PUBLIC_ORIGIN>/address"` and the testnet network passphrase |
+| `GET /address?q=+<number>*<domain>&type=name`                        | 200 `{ stellar_address, account_id, memo_type: "text", memo: "TESTNET" }`                           |
+| `POST /address` with `{ "q": "+<number>*<domain>", "type": "name" }` | The same answer as the GET                                                                          |
+| `GET /health`                                                        | 200 `{ "ok": true, "service": "bridge" }`                                                           |
+| Any miss                                                             | 404 `{"detail":"not found"}`                                                                        |
+| The number service cannot be reached                                 | 503 `{"detail":"unavailable"}`                                                                      |
+
+Wallets use the GET, as SEP-0002 defines it, and that puts the number in the query string. The POST is for a caller that must keep the number out of a URL: the Mergen app uses it for the check it runs after an unlink. A POST reads its body only (at most 1024 bytes) and ignores any query string.
+
+## Example
+
+With `pnpm dev` running:
+
+```sh
+curl -s http://localhost:8791/.well-known/stellar.toml
+```
+
+```text
+FEDERATION_SERVER="http://localhost:8791/address"
+NETWORK_PASSPHRASE="Test SDF Network ; September 2015"
+```
+
+```sh
+curl -s 'http://localhost:8791/address?q=%2B447700900100*sandbox.localhost&type=name'
+```
+
+```json
+{
+  "stellar_address": "+447700900100*sandbox.localhost",
+  "account_id": "G…",
+  "memo_type": "text",
+  "memo": "TESTNET"
+}
+```
+
+The Stellar SDK's own client gets the same answer: `new Federation.Server("http://localhost:8791/address", "sandbox.localhost", { allowHttp: true }).resolveAddress("+447700900100*sandbox.localhost")`.
+
+A wallet can only reach this service on a public HTTPS domain. On `localhost` it answers curl and the SDK, not a wallet.
+
+## Serving rules
+
+Wallets and the Stellar SDK depend on these, and the tests pin each one.
+
+- Every answer carries `Access-Control-Allow-Origin: *` and `Cache-Control: no-store`, the 404 and the 503 included. `OPTIONS` is answered with 204.
+- There is never a redirect: `/address/` is a 404.
+- The name must be `+` followed by 8 to 15 digits. The domain must equal `FEDERATION_DOMAIN`, in any letter case.
+- In a query string, a leading space in `q` is read as `+`, because a literal `+` arrives as a space. `%2B` works as sent.
+- Every miss gets the same 404, byte for byte: an unknown, unlinked or expired number, a short name, another domain, `type=id` or any other type, a missing `q`, a body that is not that JSON object, an unknown path, any other method. A caller cannot tell these apart.
+- Only a record owned by a `G…` address is served.
+- The number service must answer within 2.5 seconds, or the answer is the 503.
+- Nothing is logged: not a URL, not a body, not a number. Observability is off in [wrangler.jsonc](wrangler.jsonc). A host that runs this service keeps its own request log, which this code does not control; see [services/hosted](../hosted/README.md#how-it-differs-from-local-development).
+
+## Settings
+
+| Name                | Default in `wrangler.jsonc` | Purpose                                                            |
+| ------------------- | --------------------------- | ------------------------------------------------------------------ |
+| `FEDERATION_DOMAIN` | `sandbox.localhost`         | The domain after the `*` in the addresses this service answers for |
+| `PUBLIC_ORIGIN`     | `http://localhost:8791`     | This service's own origin, written into `stellar.toml`             |
+| `ATTESTER`          | a service binding           | The number service, reached without a network hop                  |
+| `ATTESTER_ORIGIN`   | `http://localhost:8792`     | The number service's origin, used when the binding is missing      |
+
+## Test
+
+```sh
+pnpm --filter @mergen/bridge test       # 19 tests
+pnpm --filter @mergen/bridge typecheck
+```
+
+The tests run in the Workers runtime with a fake number service. They cover `stellar.toml`, the GET and the POST lookups, every kind of miss, the answer after an unlink, the 503 and the preflight answer.

@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mergen-bridge",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-11",
+  "compatibility_flags": ["nodejs_compat"],
+  // Off on purpose: federation URLs carry the phone number, and request logs would record them.
+  "observability": { "enabled": false },
+  "dev": { "port": 8791, "inspector_port": 9291 },
+  "vars": {
+    "FEDERATION_DOMAIN": "sandbox.localhost",
+    "PUBLIC_ORIGIN": "http://localhost:8791",
+    // HTTP fallback when the ATTESTER service binding is not connected locally.
+    "ATTESTER_ORIGIN": "http://localhost:8792",
+  },
+  "services": [{ "binding": "ATTESTER", "service": "mergen-attester" }],
+}
