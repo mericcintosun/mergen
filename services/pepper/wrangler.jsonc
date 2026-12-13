@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mergen-pepper",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-11",
+  "compatibility_flags": ["nodejs_compat"],
+  // Off on purpose: this service logs nothing about requests.
+  "observability": { "enabled": false },
+  "dev": { "port": 8793, "inspector_port": 9293 },
+  "vars": {
+    // bls-test-key: blind evaluation with the published test key. hmac-dev: blind path off.
+    "IDENTIFIER_MODE": "bls-test-key",
+  },
+}
