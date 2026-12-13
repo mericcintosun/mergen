@@ -29,8 +29,6 @@ export const site = {
     home: "Go to the home page",
   },
   notFound: {
-    metaTitle: "Page not found",
-    metaDescription: "This page does not exist.",
     title: "Nothing is linked to this page.",
     body: "The page may have moved, or the link has a typo.",
     home: "Back to the home page",

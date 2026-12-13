@@ -1,0 +1,315 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from "vitest";
+import manifestSource from "../../public/site.webmanifest?raw";
+import { seo } from "../content/seo";
+import routerSource from "../router.tsx?raw";
+import {
+  DEFAULT_SITE_URL,
+  NOT_FOUND_PAGE,
+  PAGES,
+  PREVIEW_IMAGE,
+  applyHead,
+  canonicalUrl,
+  headTags,
+  pageFor,
+  renderHead,
+  resolveSiteUrl,
+  robotsTxt,
+  sitemapXml,
+  type HeadTag,
+} from "./seo";
+
+const SITE = "https://example.test";
+/** Source files the table may name, as "src/…" paths. Nothing is loaded. */
+const sourceFiles = new Set(
+  Object.keys(
+    import.meta.glob([
+      "../routes/**/*.tsx",
+      "../layouts/*.tsx",
+      "../screens/shell/*.tsx",
+      "./*.ts",
+    ]),
+  ).map((path) => (path.startsWith("./") ? `src/lib/${path.slice(2)}` : `src/${path.slice(3)}`)),
+);
+/** Files in public/, as the addresses they are served at. */
+const publicFiles = new Set(
+  Object.keys(import.meta.glob(["../../public/*", "../../public/icons/*"])).map((path) =>
+    path.replace("../../public", ""),
+  ),
+);
+/** The preview picture's bytes. */
+const previewImage = Object.values(
+  import.meta.glob<string>("../../public/og.jpg", {
+    query: "?inline",
+    import: "default",
+    eager: true,
+  }),
+)[0];
+const listed = PAGES.filter((page) => page.index);
+
+const content = (tags: HeadTag[], key: string) =>
+  tags.find((t) => t.attrs.name === key || t.attrs.property === key)?.attrs.content;
+const titleOf = (tags: HeadTag[]) => tags.find((t) => t.tag === "title")?.text;
+
+describe("the site address", () => {
+  it("has one default", () => {
+    expect(resolveSiteUrl(undefined)).toBe(DEFAULT_SITE_URL);
+    expect(resolveSiteUrl("  ")).toBe(DEFAULT_SITE_URL);
+    expect(DEFAULT_SITE_URL).toMatch(/^https:\/\/[^/]+$/);
+  });
+
+  it("keeps only the origin of what it is given", () => {
+    expect(resolveSiteUrl("https://pay.example.com/")).toBe("https://pay.example.com");
+    expect(resolveSiteUrl("https://pay.example.com/some/path?x=1")).toBe("https://pay.example.com");
+  });
+
+  it("refuses what is not a web address, so a build cannot publish broken links", () => {
+    expect(() => resolveSiteUrl("pay.example.com")).toThrow(/VITE_SITE_URL/);
+    expect(() => resolveSiteUrl("ftp://pay.example.com")).toThrow(/https/);
+  });
+});
+
+describe("the table of pages", () => {
+  it("finds a page whatever the query, the fragment or a trailing slash", () => {
+    expect(pageFor("/").key).toBe("home");
+    expect(pageFor("").key).toBe("home");
+    expect(pageFor("/how-it-works/").key).toBe("howItWorks");
+    expect(pageFor("/privacy?x=1#top").key).toBe("privacy");
+    expect(pageFor("/app/pay").path).toBe("/app/pay");
+  });
+
+  it("treats every other address as not found", () => {
+    for (const path of ["/nope", "/app/nope", "/how-it-works/more", "/index.html"]) {
+      expect(pageFor(path)).toBe(NOT_FOUND_PAGE);
+    }
+  });
+
+  it("lists the public pages and keeps the app and the not-found page out of search", () => {
+    expect(listed.map((page) => page.path)).toEqual(["/", "/how-it-works", "/privacy"]);
+    expect(PAGES.filter((page) => page.path.startsWith("/app")).every((p) => !p.index)).toBe(true);
+    expect(NOT_FOUND_PAGE.index).toBe(false);
+  });
+
+  it("writes each page to its own file, at the address without the extension", () => {
+    const files = [...PAGES, NOT_FOUND_PAGE].map((page) => page.file);
+    expect(new Set(files).size).toBe(files.length);
+    for (const page of PAGES.filter((p) => p.path !== "/")) {
+      expect(page.file).toBe(`${page.path.slice(1)}.html`);
+    }
+    expect(NOT_FOUND_PAGE.file).toBe("404.html");
+  });
+
+  it("names route files that exist", () => {
+    const modules = [...PAGES, NOT_FOUND_PAGE].flatMap((p) => p.modules);
+    for (const module of modules) expect(sourceFiles.has(module), module).toBe(true);
+  });
+
+  it("covers every page the router can show", () => {
+    // Each lazy route in src/router.tsx has to be preloaded by some page's file.
+    const lazy = [...routerSource.matchAll(/import\("@\/([^"]+)"\)/g)].map((m) => `src/${m[1]}`);
+    expect(lazy.length).toBeGreaterThanOrEqual(7);
+    const named = new Set([...PAGES, NOT_FOUND_PAGE].flatMap((page) => page.modules));
+    for (const module of lazy) {
+      expect(
+        [...named].some((file) => file.replace(/\.tsx?$/, "") === module),
+        module,
+      ).toBe(true);
+    }
+    // And the router and this table name the same path segments, so a route cannot be
+    // added without the HTML file the host needs to serve it ("app" is the tabs' parent).
+    const routed = [...routerSource.matchAll(/\bpath: "([^"]+)"/g)]
+      .map((m) => m[1] ?? "")
+      .filter((path) => path !== "*");
+    const tabled = new Set(PAGES.flatMap((page) => page.path.split("/").filter(Boolean)));
+    expect([...new Set(routed)].sort()).toEqual([...tabled].sort());
+  });
+});
+
+describe("the tags of a page", () => {
+  it("gives every listed page its own title and description, at a length results show whole", () => {
+    const titles = listed.map((page) => titleOf(headTags(page, SITE)));
+    const descriptions = listed.map((page) => content(headTags(page, SITE), "description"));
+    expect(new Set(titles).size).toBe(listed.length);
+    expect(new Set(descriptions).size).toBe(listed.length);
+    for (const title of titles) expect(title?.length).toBeLessThanOrEqual(60);
+    for (const description of descriptions) {
+      expect(description?.length).toBeGreaterThanOrEqual(70);
+      expect(description?.length).toBeLessThanOrEqual(160);
+    }
+  });
+
+  it("invites people to the demo in words that say it is one", () => {
+    expect(seo.pages.home.description).toMatch(/demo with test money/);
+    expect(seo.pages.app.description).toMatch(/made-up demo number and test money/);
+  });
+
+  it("gives a listed page a canonical address and lets it be indexed", () => {
+    for (const page of listed) {
+      const tags = headTags(page, SITE);
+      const canonical = tags.find((t) => t.attrs.rel === "canonical")?.attrs.href;
+      expect(canonical).toBe(canonicalUrl(page, SITE));
+      expect(canonical?.endsWith("/") && page.path !== "/").toBe(false);
+      expect(content(tags, "robots")).toMatch(/^index, follow/);
+      expect(content(tags, "og:url")).toBe(canonical);
+    }
+    expect(canonicalUrl(pageFor("/"), SITE)).toBe(`${SITE}/`);
+  });
+
+  it("marks the app and the not-found page noindex, with no canonical address", () => {
+    for (const page of [...PAGES.filter((p) => !p.index), NOT_FOUND_PAGE]) {
+      const tags = headTags(page, SITE);
+      expect(content(tags, "robots")).toBe("noindex");
+      expect(tags.some((t) => t.attrs.rel === "canonical")).toBe(false);
+      expect(tags.some((t) => t.tag === "script")).toBe(false);
+    }
+    expect(content(headTags(NOT_FOUND_PAGE, SITE), "og:url")).toBeUndefined();
+  });
+
+  it("points link previews at the picture by its full address", () => {
+    for (const page of [...PAGES, NOT_FOUND_PAGE]) {
+      const tags = headTags(page, SITE);
+      expect(content(tags, "og:image")).toBe(`${SITE}${PREVIEW_IMAGE.path}`);
+      expect(content(tags, "og:image:alt")).toBe(seo.imageAlt);
+      expect(content(tags, "twitter:card")).toBe("summary_large_image");
+      expect(content(tags, "og:title")).toBe(titleOf(tags));
+      expect(content(tags, "og:description")).toBe(content(tags, "description"));
+    }
+  });
+
+  it("ships the preview picture at the size the tags state", () => {
+    expect(publicFiles.has(PREVIEW_IMAGE.path)).toBe(true);
+    const bytes = Uint8Array.from(atob((previewImage ?? "").split(",")[1] ?? ""), (c) =>
+      c.charCodeAt(0),
+    );
+    // Previews are skipped by some apps when the picture is heavier than about 300 kB.
+    expect(bytes.length).toBeGreaterThan(10_000);
+    expect(bytes.length).toBeLessThan(300_000);
+    // A JPEG states its size in the first start-of-frame segment (marker FFC0 to FFC2).
+    const view = new DataView(bytes.buffer);
+    let at = 2;
+    while (
+      at < bytes.length - 9 &&
+      !(
+        view.getUint8(at) === 0xff &&
+        view.getUint8(at + 1) >= 0xc0 &&
+        view.getUint8(at + 1) <= 0xc2
+      )
+    ) {
+      at += 2 + view.getUint16(at + 2);
+    }
+    expect(view.getUint16(at + 5)).toBe(PREVIEW_IMAGE.height);
+    expect(view.getUint16(at + 7)).toBe(PREVIEW_IMAGE.width);
+  });
+
+  it("states only what is on the page in its structured data", () => {
+    for (const page of listed) {
+      const script = headTags(page, SITE).find((t) => t.tag === "script");
+      const data = JSON.parse(script?.text ?? "null") as Record<string, unknown>;
+      expect(data["@context"]).toBe("https://schema.org");
+      expect(data["@type"]).toBe(page.key === "home" ? "WebSite" : "BreadcrumbList");
+      expect(script?.text).not.toMatch(/rating|review|price|offer|userInteraction|"author"/i);
+    }
+  });
+
+  it("writes HTML that cannot be broken by a quote or an angle bracket", () => {
+    const html = renderHead([
+      { tag: "title", attrs: {}, text: 'A & B <script>"' },
+      { tag: "meta", attrs: { name: "description", content: 'say "hi" <b> & go' } },
+      { tag: "script", attrs: { type: "application/ld+json" }, text: '{"a":"\\u003c/script>"}' },
+    ]);
+    expect(html).toContain('<title>A &amp; B &lt;script>"</title>');
+    expect(html).toContain('content="say &quot;hi&quot; &lt;b&gt; &amp; go"');
+    expect(html.match(/<\/script>/g)).toHaveLength(1);
+    const data = headTags(pageFor("/"), "https://x.test/</script>").find((t) => t.tag === "script");
+    expect(data?.text).not.toContain("</script>");
+  });
+});
+
+describe("keeping a live page's head in step", () => {
+  const head = () => document.head;
+  const fresh = (path: string) => {
+    document.head.innerHTML =
+      '<meta charset="UTF-8" />' + renderHead(headTags(pageFor(path), SITE));
+  };
+
+  it("changes nothing when the server already sent the right tags", () => {
+    fresh("/how-it-works");
+    const before = head().innerHTML;
+    applyHead(document, headTags(pageFor("/how-it-works"), SITE));
+    expect(head().innerHTML).toBe(before);
+    expect(document.title).toBe(seo.pages.howItWorks.title);
+  });
+
+  it("follows a move from a listed page to another", () => {
+    fresh("/");
+    applyHead(document, headTags(pageFor("/privacy"), SITE));
+    expect(document.title).toBe(seo.pages.privacy.title);
+    expect(head().querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(
+      `${SITE}/privacy`,
+    );
+    expect(head().querySelector('meta[name="description"]')?.getAttribute("content")).toBe(
+      seo.pages.privacy.description,
+    );
+    expect(head().querySelector('script[type="application/ld+json"]')?.textContent).toContain(
+      "BreadcrumbList",
+    );
+    expect(head().querySelectorAll('link[rel="canonical"], meta[name="robots"]')).toHaveLength(2);
+  });
+
+  it("drops the canonical link and the structured data on the way into the app, and restores them", () => {
+    fresh("/");
+    applyHead(document, headTags(pageFor("/app"), SITE));
+    expect(head().querySelector('link[rel="canonical"]')).toBeNull();
+    expect(head().querySelector('script[type="application/ld+json"]')).toBeNull();
+    expect(head().querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex");
+    expect(head().querySelector('meta[property="og:url"]')?.getAttribute("content")).toBe(
+      `${SITE}/app`,
+    );
+    applyHead(document, headTags(NOT_FOUND_PAGE, SITE));
+    expect(head().querySelector('meta[property="og:url"]')).toBeNull();
+    applyHead(document, headTags(pageFor("/"), SITE));
+    expect(head().querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(`${SITE}/`);
+    expect(head().querySelector('meta[name="robots"]')?.getAttribute("content")).toMatch(/^index/);
+    // Nothing was added twice on the way.
+    for (const selector of ["title", 'meta[name="description"]', 'meta[property="og:title"]']) {
+      expect(head().querySelectorAll(selector), selector).toHaveLength(1);
+    }
+    expect(head().querySelector('meta[charset="UTF-8"]')).not.toBeNull();
+  });
+
+  it("has the last word over a title a page set for itself", () => {
+    fresh("/");
+    document.title = "Mergen";
+    applyHead(document, headTags(pageFor("/"), SITE));
+    expect(document.title).toBe(seo.pages.home.title);
+  });
+});
+
+describe("robots.txt, the sitemap and the web manifest", () => {
+  it("lists exactly the public pages in the sitemap, by canonical address", () => {
+    const xml = sitemapXml(SITE);
+    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+    expect(locs).toEqual([`${SITE}/`, `${SITE}/how-it-works`, `${SITE}/privacy`]);
+    expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+  });
+
+  it("lets crawlers read every page, so the app's noindex tag can be seen", () => {
+    const robots = robotsTxt(SITE);
+    expect(robots).toContain("User-agent: *\nAllow: /\n");
+    expect(robots).not.toMatch(/Disallow: \/app/);
+    expect(robots).toContain(`Sitemap: ${SITE}/sitemap.xml`);
+  });
+
+  it("describes the site in the manifest with the same line", () => {
+    const manifest = JSON.parse(manifestSource) as {
+      name: string;
+      description: string;
+      start_url: string;
+      icons: { src: string }[];
+    };
+    expect(manifest.name).toBe(seo.siteName);
+    expect(manifest.description).toBe(seo.tagline);
+    expect(pageFor(manifest.start_url).key).toBe("app");
+    for (const icon of manifest.icons) expect(publicFiles.has(icon.src), icon.src).toBe(true);
+  });
+});

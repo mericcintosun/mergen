@@ -3,7 +3,7 @@
  * are drawn in code from the product's own pieces, so all four match and move.
  */
 import type { ReactNode } from "react";
-import { Container, Faq, LinkButton, PageMeta, Section, SectionHeading } from "@/components/site";
+import { Container, Faq, LinkButton, Section, SectionHeading } from "@/components/site";
 import { OffFigure, PaidFigure, PayFigure, TakeFigure } from "@/components/pages/step-figures";
 import { howItWorks as copy } from "@/content/how-it-works";
 import { cn } from "@/lib/utils";
@@ -32,8 +32,6 @@ export default function HowItWorksPage() {
   const steps = copy.steps;
   return (
     <>
-      <PageMeta title={copy.meta.title} description={copy.meta.description} />
-
       <Section aria-labelledby="how-title" className="pt-14 md:pt-24 md:pb-8">
         <Container>
           <SectionHeading
@@ -53,7 +51,7 @@ export default function HowItWorksPage() {
               key={step.id}
               id={step.id}
               aria-labelledby={`${step.id}-title`}
-              className="grid scroll-mt-24 gap-7 py-10 md:grid-cols-12 md:gap-6 md:py-0"
+              className="grid gap-7 py-10 md:grid-cols-12 md:gap-6 md:py-0"
             >
               <div className="flex gap-6 md:col-span-5">
                 <StepRail n={i + 1} first={i === 0} last={i === steps.length - 1} />

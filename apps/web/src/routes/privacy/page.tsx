@@ -3,7 +3,7 @@
  * and what is not real yet. Plain words; every line is true of the demo
  * (see docs/ARCHITECTURE.md).
  */
-import { Container, Figure, PageMeta, Section, SectionHeading, TextLink } from "@/components/site";
+import { Container, Figure, Section, SectionHeading, TextLink } from "@/components/site";
 import { DeviceFigure, KeptCard, NeverCard } from "@/components/pages/privacy-figures";
 import { privacy as copy } from "@/content/privacy";
 
@@ -15,8 +15,6 @@ const body =
 export default function PrivacyPage() {
   return (
     <>
-      <PageMeta title={copy.meta.title} description={copy.meta.description} />
-
       <Section aria-labelledby="privacy-title" className="pt-14 md:pt-24">
         <Container>
           <SectionHeading

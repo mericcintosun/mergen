@@ -3,7 +3,6 @@ import {
   Container,
   LinkButton,
   OptionalImage,
-  PageMeta,
   Section,
   SectionHeading,
   TextLink,
@@ -28,7 +27,6 @@ function UnlinkedCard() {
 export default function NotFoundPage() {
   return (
     <>
-      <PageMeta title={copy.metaTitle} description={copy.metaDescription} />
       <Section aria-labelledby="not-found-title" className="flex flex-1 items-center">
         <Container className="grid items-center gap-y-10 md:grid-cols-12 md:gap-x-6">
           <div className="md:col-span-6">

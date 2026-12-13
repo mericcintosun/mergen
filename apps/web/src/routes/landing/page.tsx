@@ -11,7 +11,6 @@ import {
   Figure,
   LinkButton,
   OptionalImage,
-  PageMeta,
   Section,
   SectionHeading,
   TextLink,
@@ -21,7 +20,7 @@ import { Extras } from "@/components/landing/extras";
 import { HeroDemo } from "@/components/landing/hero-demo";
 import { SendFigure } from "@/components/landing/send-figure";
 import { Story } from "@/components/landing/story";
-import { closing, hero, landingMeta, noAddress, privacy } from "@/content/landing";
+import { closing, hero, noAddress, privacy } from "@/content/landing";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 import { HeroInk } from "./hero-ink";
@@ -155,7 +154,6 @@ function Closing() {
 export default function LandingPage() {
   return (
     <>
-      <PageMeta description={landingMeta.description} />
       <Hero />
       <Story />
       <NoAddress />

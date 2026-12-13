@@ -28,12 +28,6 @@ export interface FaqItem {
 }
 
 export const howItWorks = {
-  meta: {
-    title: "How it works",
-    description:
-      "Mergen links your phone number to your Stellar wallet, so people can pay you by number.",
-  },
-
   title: "How Mergen works",
   lead: "Your phone number becomes a way to get paid. Four steps, no long addresses.",
 

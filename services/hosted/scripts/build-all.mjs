@@ -11,6 +11,10 @@
 // cannot drift apart; the attester in contracts/testnet.json is used otherwise. The key is
 // only read here: it is never printed and never reaches the site's files.
 //
+// The site's own address (for canonical links, the sitemap and link previews) is not set
+// here: the site build reads VITE_SITE_URL when the host sets it, and otherwise uses the
+// default in apps/web/src/lib/seo.ts. This script passes the variable through untouched.
+//
 // Usage: node scripts/build-all.mjs [--skip-packages]
 //   --skip-packages  keep the built @mergen/core and @mergen/sdk (a local dev server may be
 //                    reading them)

@@ -13,11 +13,6 @@ export const linkKept = {
 };
 
 export const privacy = {
-  meta: {
-    title: "Privacy",
-    description: "What Mergen keeps, what it never keeps, and what is not real yet.",
-  },
-
   title: "Privacy, in plain words",
   lead: "What Mergen keeps, what it never keeps, and what is not real yet.",
 

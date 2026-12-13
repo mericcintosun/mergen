@@ -4,9 +4,17 @@
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "pnpm --filter @mergen/hosted run build:all",
   "outputDirectory": "apps/web/dist",
+  "cleanUrls": true,
   "functions": {
     "api/svc.js": { "maxDuration": 30 }
   },
+  "redirects": [
+    { "source": "/how-it-works/", "destination": "/how-it-works", "permanent": true },
+    { "source": "/privacy/", "destination": "/privacy", "permanent": true },
+    { "source": "/app/", "destination": "/app", "permanent": true },
+    { "source": "/app/pay/", "destination": "/app/pay", "permanent": true },
+    { "source": "/app/activity/", "destination": "/app/activity", "permanent": true }
+  ],
   "rewrites": [
     { "source": "/svc/:__path*", "destination": "/api/svc?__path=/svc/:__path*" },
     { "source": "/address", "destination": "/api/svc?__path=/address" },
@@ -14,10 +22,6 @@
     {
       "source": "/.well-known/stellar.toml",
       "destination": "/api/svc?__path=/.well-known/stellar.toml"
-    },
-    {
-      "source": "/((?!api/|svc/|assets/|flags/|icons/|\\.well-known/).*)",
-      "destination": "/index.html"
     }
   ],
   "headers": [
@@ -34,14 +38,34 @@
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     },
     {
+      "source": "/(flags|icons)/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/(favicon\\.svg|favicon-32\\.png|og\\.jpg|og\\.png)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }
+      ]
+    },
+    {
+      "source": "/app/:path*",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+    },
+    {
       "source": "/(api|svc)/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "no-store" }]
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "X-Robots-Tag", "value": "noindex" }
+      ]
     },
     {
       "source": "/address(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "no-store" },
-        { "key": "Access-Control-Allow-Origin", "value": "*" }
+        { "key": "Access-Control-Allow-Origin", "value": "*" },
+        { "key": "X-Robots-Tag", "value": "noindex" }
       ]
     },
     {

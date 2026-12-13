@@ -1,7 +1,7 @@
 // Renders every brand image that is drawn from code:
 //
 //   - the favicon PNG and the app icons in apps/web/public
-//   - the social card, apps/web/public/og.png
+//   - the social card: apps/web/public/og.png, and og.jpg, the lighter copy link previews load
 //   - the titled images in design/images/titled: the product name and the
 //     promise, set in the brand type on the generated paper backgrounds
 //
@@ -109,6 +109,7 @@ const icons = [
 const cards = [
   {
     file: `${web}og.png`,
+    jpeg: `${web}og.jpg`,
     width: 1200,
     height: 630,
     paper: PAPER,
@@ -209,6 +210,7 @@ try {
       <body>${card.body}</body>`);
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: card.file });
+    if (card.jpeg) await page.screenshot({ path: card.jpeg, type: "jpeg", quality: 88 });
     await page.close();
     console.log(shown(card.file));
   }

@@ -1,24 +1,18 @@
 import { useEffect } from "react";
 
 export interface PageMetaProps {
-  /** Without a title the document title is just "Mergen". Never put a phone number here. */
-  title?: string;
-  description?: string;
+  /** Shown as "<title> · Mergen" in the tab. Never put a phone number here. */
+  title: string;
 }
 
-const DEFAULT_DESCRIPTION = "Pay a phone number from the Stellar wallet you already have.";
-
-/** Sets document.title to "<title> · Mergen" and the meta description. Renders nothing. */
-export function PageMeta({ title, description }: PageMetaProps) {
+/**
+ * Names the tab after an error screen. Every real page gets its title and description from
+ * src/lib/seo.ts (written into its HTML by the build, kept in step by src/router.tsx); an
+ * error screen can take the place of any of them, so it names itself. Renders nothing.
+ */
+export function PageMeta({ title }: PageMetaProps) {
   useEffect(() => {
-    document.title = title ? `${title} · Mergen` : "Mergen";
-    let meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
-    if (!meta) {
-      meta = document.createElement("meta");
-      meta.name = "description";
-      document.head.appendChild(meta);
-    }
-    meta.content = description ?? DEFAULT_DESCRIPTION;
-  }, [title, description]);
+    document.title = `${title} · Mergen`;
+  }, [title]);
   return null;
 }

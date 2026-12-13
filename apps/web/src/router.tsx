@@ -12,16 +12,18 @@
  *
  * No route carries a phone number, in a path, a param or a search string.
  */
-import { ViewTransition, type ComponentType } from "react";
+import { useEffect, ViewTransition, type ComponentType } from "react";
 import {
   Outlet,
   ScrollRestoration,
   createBrowserRouter,
+  useLocation,
   useMatches,
   type RouteObject,
 } from "react-router";
 import { RouteError } from "@/components/site/route-error";
 import SiteLayout from "@/layouts/site-layout";
+import { applyHead, headTags, pageFor, resolveSiteUrl } from "@/lib/seo";
 import "@/components/site/site.css";
 
 /** Turns a module with a default export into a lazy route definition. */
@@ -52,6 +54,24 @@ function forgetFirstPageScroll() {
   }
 }
 
+/** The site's public address, as the build resolved it (see vite.config.ts). */
+const SITE_URL = resolveSiteUrl(import.meta.env.VITE_SITE_URL);
+
+/**
+ * Keeps <head> in step with the page while a visitor moves around: the title, the
+ * description, the canonical link, the robots rule and the preview tags, all from
+ * src/lib/seo.ts. A fresh visit already has them in the HTML the server sent (see
+ * vite.seo.ts); this covers the moves that load no new HTML.
+ */
+function useHeadSync() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    // An error screen names itself in the title. Leave that alone.
+    if (router.state.errors) return;
+    applyHead(document, headTags(pageFor(pathname), SITE_URL));
+  }, [pathname]);
+}
+
 /**
  * The root: scroll restoration (top on a new page, the old position on back)
  * and the cross-layout transition. Moving between the site and the app
@@ -60,6 +80,7 @@ function forgetFirstPageScroll() {
  */
 function Root() {
   const layout = useMatches()[1]?.id ?? "site";
+  useHeadSync();
   return (
     <>
       <ScrollRestoration storageKey={SCROLL_STORE} />

@@ -3,10 +3,6 @@
  * word test scans this file. Keep every sentence under about 14 words.
  */
 
-export const landingMeta = {
-  description: "Pay a phone number from the Stellar wallet you already have.",
-} as const;
-
 export const hero = {
   title: "Pay a phone number from the Stellar wallet you already have.",
   lead: "Link your number to your wallet once. Then anyone can pay you by number.",

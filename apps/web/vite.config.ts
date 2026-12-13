@@ -1,8 +1,10 @@
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, type ProxyOptions } from "vite";
+import { defineConfig, loadEnv, type ProxyOptions } from "vite";
 import { configDefaults } from "vitest/config";
+import { resolveSiteUrl } from "./src/lib/seo.ts";
+import { seoPages } from "./vite.seo.ts";
 
 /**
  * Same-origin proxy for the local Workers: the browser only calls /svc/*.
@@ -35,28 +37,36 @@ function service(prefix: string, port: number): ProxyOptions {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  // e2e/ holds the Playwright trail; it runs with `pnpm --filter @mergen/web e2e`.
-  test: { exclude: [...configDefaults.exclude, "e2e/**"] },
-  resolve: {
-    alias: {
-      "@": path.resolve(import.meta.dirname, "./src"),
+export default defineConfig(({ mode }) => {
+  // The one place the site's public address comes from: VITE_SITE_URL, or the default in
+  // src/lib/seo.ts. Canonical links, the sitemap and link previews are built from it.
+  const siteUrl = resolveSiteUrl(loadEnv(mode, import.meta.dirname, "VITE_").VITE_SITE_URL);
+
+  return {
+    plugins: [react(), tailwindcss(), seoPages(siteUrl)],
+    // The app reads the same address the build used, whether or not the variable was set.
+    define: { "import.meta.env.VITE_SITE_URL": JSON.stringify(siteUrl) },
+    // e2e/ holds the Playwright trail; it runs with `pnpm --filter @mergen/web e2e`.
+    test: { exclude: [...configDefaults.exclude, "e2e/**"] },
+    resolve: {
+      alias: {
+        "@": path.resolve(import.meta.dirname, "./src"),
+      },
     },
-  },
-  server: {
-    port: 5173,
-    proxy: {
-      "/svc/wallets": service("/svc/wallets", 8791),
-      "/svc/attester": service("/svc/attester", 8792),
-      "/svc/pepper": service("/svc/pepper", 8793),
+    server: {
+      port: 5173,
+      proxy: {
+        "/svc/wallets": service("/svc/wallets", 8791),
+        "/svc/attester": service("/svc/attester", 8792),
+        "/svc/pepper": service("/svc/pepper", 8793),
+      },
     },
-  },
-  preview: {
-    proxy: {
-      "/svc/wallets": service("/svc/wallets", 8791),
-      "/svc/attester": service("/svc/attester", 8792),
-      "/svc/pepper": service("/svc/pepper", 8793),
+    preview: {
+      proxy: {
+        "/svc/wallets": service("/svc/wallets", 8791),
+        "/svc/attester": service("/svc/attester", 8792),
+        "/svc/pepper": service("/svc/pepper", 8793),
+      },
     },
-  },
+  };
 });
