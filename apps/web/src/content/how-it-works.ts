@@ -52,7 +52,7 @@ export const howItWorks = {
     {
       id: "off",
       title: "Turn it off",
-      body: "Slide to unlink. From then on, no one can pay that number.",
+      body: "Slide to unlink. From then on, the number no longer leads to your wallet.",
     },
   ] satisfies HowStep[],
 
@@ -68,7 +68,7 @@ export const howItWorks = {
     holdToSend: "Hold to send",
     sent: "Sent",
     slideToUnlink: "Slide to unlink",
-    unlinked: "Unlinked. No one can pay this number now.",
+    unlinked: "Unlinked. This number no longer leads to your wallet.",
   },
 
   faqTitle: "Questions",
@@ -88,7 +88,7 @@ export const howItWorks = {
     },
     {
       q: "What happens when I turn it off?",
-      a: "The link is gone. Anyone who tries to pay that number is told no one has linked it, and nothing is sent. Money you already received stays in your wallet.",
+      a: "The link is gone. Anyone who tries to pay that number with Mergen is told no one has linked it, and nothing is sent. Money you already received stays in your wallet.",
     },
     {
       q: "Can someone else link my number?",

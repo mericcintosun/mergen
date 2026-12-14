@@ -338,6 +338,14 @@ export function createEffects(ctx: EffectContext) {
     }
   }
 
+  /** One look-up, the way this app is set up to make them. */
+  const resolve = (e164: string) =>
+    sdk.resolvePhone(e164, {
+      attesterUrl: config.attesterUrl,
+      pepperUrl: config.pepperUrl || undefined,
+      directory: config.directory ?? undefined,
+    });
+
   /**
    * Looks a number up. With config.pepperUrl set the SDK takes the blind path
    * (only a blinded point leaves the tab); with it empty, the server path sends
@@ -346,15 +354,29 @@ export function createEffects(ctx: EffectContext) {
   async function lookup(seq: number, e164: string): Promise<void> {
     let result: ResolveResult;
     try {
-      result = await sdk.resolvePhone(e164, {
-        attesterUrl: config.attesterUrl,
-        pepperUrl: config.pepperUrl || undefined,
-        directory: config.directory ?? undefined,
-      });
+      result = await resolve(e164);
     } catch {
       result = { status: "unavailable" };
     }
     dispatch({ type: "LOOKUP_RESULT", seq, result: toLookupResult(result), at: now() });
+  }
+
+  /**
+   * Looks the number up once more, right before money moves. The person may have had the
+   * confirm step open for minutes, and the owner may have unlinked the number, or moved it to
+   * another wallet, in the meantime. True when it still leads to the wallet they confirmed;
+   * otherwise the tray says what changed, and nothing is sent.
+   */
+  async function stillTheRecipient(tray: Extract<Tray, { kind: "sending" }>): Promise<boolean> {
+    let result: ResolveResult;
+    try {
+      result = await resolve(tray.recipient.e164);
+    } catch {
+      result = { status: "unavailable" };
+    }
+    if (result.status === "found" && result.destination === tray.recipient.destination) return true;
+    dispatch({ type: "RECIPIENT_LOST", result: toLookupResult(result), at: now() });
+    return false;
   }
 
   /** Builds, signs in this tab and submits the payment in the open tray. Never retries by itself. */
@@ -369,6 +391,7 @@ export function createEffects(ctx: EffectContext) {
       const payer = getPayerKey();
       if (!payer) throw new Error("no payer");
       dispatch({ type: "SEND_STAGE", stage: "signing" });
+      if (!(await stillTheRecipient(tray))) return;
       const server = getHorizon();
       const tx = await sdk.buildPayment({
         horizon: server,
@@ -445,6 +468,8 @@ export function createEffects(ctx: EffectContext) {
       if (!current()) return;
       if (funds === "no_account") return stop("no_funds");
       if (funds === "not_enough") return stop("not_enough");
+      // Before the wallet is asked for anything.
+      if (!(await stillTheRecipient(tray)) || !current()) return;
 
       const tx = await sdk.buildPayment({
         horizon: server,
@@ -473,6 +498,8 @@ export function createEffects(ctx: EffectContext) {
 
       // From here the person can no longer stop it: the payment built above is submitted.
       dispatch({ type: "SEND_STAGE", stage: "signing" });
+      // And once more: an approval in a wallet can take minutes.
+      if (!(await stillTheRecipient(tray))) return;
       submittedHash = bytesToHex(tx.hash());
       const { hash, ledger } = await sdk.submitPayment(server, tx);
       dispatch({ type: "SEND_SUCCEEDED", hash, ledger, href: txHref(hash), at: now() });

@@ -545,7 +545,7 @@ A failed payment with `unknown: true` is one whose answer never arrived. The app
 | My number: before    | An empty number card and "Demo numbers are made up and last 24 hours."                                           | "Get a demo number"           |
 | My number: linking   | One changing line: "Creating your demo wallet…", "Adding test money…", "Linking your number…"                    | none                          |
 | My number: linked    | The number card, the arc to "Your demo wallet", "Received" with a total, when the link ends, "Slide to unlink"   | "Pay it from our test wallet" |
-| My number: unlinked  | The card greyed out, "Unlinked. No one can pay this number now." and "Checked just now"                          | "Try paying it again"         |
+| My number: unlinked  | The card greyed out, "Unlinked. This number no longer leads to your wallet." and "Checked just now"              | "Try paying it again"         |
 | Pay                  | The country picker and number field, the keypad, the amount, a note, which wallet pays, and "Linked to a wallet" | "Review"                      |
 | Tray: confirm        | "Send 1 XLM to +44 7700 900 215", and an amber line when the number was linked under 7 days ago                  | "Hold to send"                |
 | Tray: sent           | "Sent", the amount and the number, and "View on Stellar"                                                         | "Done"                        |

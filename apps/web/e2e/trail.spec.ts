@@ -426,14 +426,16 @@ test("the whole trail on testnet, with no number or key leaking", async ({
     await handle.evaluate((el) => el.scrollIntoView({ block: "center" }));
     await handle.focus();
     await page.keyboard.press("Enter");
-    await expect(dialog.getByText(/^No one will be able to pay it/)).toBeVisible();
+    await expect(dialog.getByText(/^It will stop leading to your wallet/)).toBeVisible();
     await dialog.getByRole("button", { name: "Unlink", exact: true }).click();
   } else {
     await slideToUnlink(page);
   }
-  await expect(page.getByText("Unlinked. No one can pay this number now.")).toBeVisible({
-    timeout: 60_000,
-  });
+  await expect(page.getByText("Unlinked. This number no longer leads to your wallet.")).toBeVisible(
+    {
+      timeout: 60_000,
+    },
+  );
   // "Checked just now" appears only when every real lookup after unlinking found nothing.
   await expect(page.getByTestId("unlink-check")).toHaveText("Checked just now", {
     timeout: 30_000,
@@ -512,4 +514,57 @@ test("the whole trail on testnet, with no number or key leaking", async ({
   const logged = consoleLines.join("\n");
   expect(SECRET_KEY.test(logged), "secret key in the console").toBe(false);
   expect(hasNumber(logged), "number in the console").toBe(false);
+});
+
+test("an unlink in one browser stops a payment confirmed in another", async ({
+  browser,
+}, testInfo) => {
+  // Two people: each has a browser of their own, and nothing but Stellar joins them.
+  const viewport = testInfo.project.use.viewport ?? undefined;
+  const baseURL = testInfo.project.use.baseURL;
+  const ownerSide = await browser.newContext({ baseURL, viewport });
+  const payerSide = await browser.newContext({ baseURL, viewport });
+  try {
+    const owner = await ownerSide.newPage();
+    await owner.goto("/app");
+    await owner.getByRole("button", { name: "Get a demo number" }).click();
+    await expect(owner.getByText("Anyone with Mergen can now pay this number.")).toBeVisible({
+      timeout: 120_000,
+    });
+    const spoken = await owner.locator('[data-slot="number-card"] .sr-only').first().textContent();
+    const digits = (spoken ?? "").replace(/\D/g, "");
+    expect(digits, "the demo number on the owner's card").toMatch(/^447700900\d{3}$/);
+
+    // The other person types the number, sees that it is linked, and opens the confirm step.
+    const payer = await payerSide.newPage();
+    await payer.goto("/app/pay");
+    await payer.getByRole("button", { name: "Clear" }).click();
+    await payer.keyboard.type(digits.slice(2));
+    await expect(payer.getByText("Linked to a wallet").first()).toBeVisible({ timeout: 30_000 });
+    await payer.getByRole("button", { name: "Review" }).click();
+    const tray = payer.getByRole("dialog");
+    const send = tray.getByRole("button", { name: /Hold to send/ });
+    await expect(send).toBeVisible();
+
+    // Now the owner unlinks, and is told that the number no longer leads to them.
+    await owner.getByRole("button", { name: "Slide to unlink" }).focus();
+    await owner.keyboard.press("Enter");
+    const confirm = owner.getByRole("dialog");
+    await confirm.getByRole("button", { name: "Unlink", exact: true }).click();
+    await expect(
+      owner.getByText("Unlinked. This number no longer leads to your wallet."),
+    ).toBeVisible({
+      timeout: 90_000,
+    });
+
+    // The confirm step is still open on the other side. It must not pay any more.
+    await holdToSend(payer);
+    await expect(tray.getByText("No one has linked this number. Nothing was sent.")).toBeVisible({
+      timeout: 90_000,
+    });
+    await expect(payer.getByText("Sent", { exact: true })).toHaveCount(0);
+  } finally {
+    await ownerSide.close();
+    await payerSide.close();
+  }
 });

@@ -110,7 +110,17 @@ export interface Recipient {
   path: LookupPath;
 }
 
-export type OutcomeKind = "none" | "expired" | "conflict" | "rate_limited" | "unavailable";
+export type OutcomeKind =
+  | "none"
+  | "expired"
+  | "conflict"
+  | "rate_limited"
+  | "unavailable"
+  /** The number leads to another wallet than the one the person confirmed. */
+  | "moved";
+
+/** A look-up whose answer is not "found": there is nobody to pay. */
+type Miss = Exclude<LookupResult, { status: "found" }>;
 
 /**
  * What every tray of one payment carries from confirm to receipt.
@@ -345,6 +355,11 @@ export type Event =
   | { type: "CLAIM_FAILED"; reason: ClaimFailure; retryAfter: number | null; at: number }
   | { type: "LOOKUP_RESULT"; seq: number; result: LookupResult; at: number }
   | { type: "SEND_STAGE"; stage: SendStage }
+  /**
+   * The check made right before sending did not find the recipient the person confirmed.
+   * Nothing was sent. `result` is what the check found.
+   */
+  | { type: "RECIPIENT_LOST"; result: LookupResult; at: number }
   | { type: "SEND_SUCCEEDED"; hash: string; ledger: number; href: string; at: number }
   | {
       type: "SEND_FAILED";
@@ -468,6 +483,35 @@ function setTray(state: State, tray: Tray): State {
   return { ...state, pay: { ...state.pay, tray } };
 }
 
+/** The tray that says why nothing was sent. */
+function outcomeTray(
+  outcome: OutcomeKind,
+  e164: string,
+  over: Partial<Extract<Tray, { kind: "outcome" }>> = {},
+): Tray {
+  return {
+    kind: "outcome",
+    outcome,
+    e164,
+    expiredAt: null,
+    retryUntil: null,
+    afterRevoke: false,
+    nothingSent: true,
+    ...over,
+  };
+}
+
+/** Shows that a number cannot be paid, in the words of what the look-up found. */
+function missed(state: State, e164: string, result: Miss, retryUntil: number | null): State {
+  if (result.status === "none" || result.status === "invalid") {
+    const afterRevoke = state.mine.kind === "revoked" && claimOf(state.mine)?.number === e164;
+    const next = setTray(state, outcomeTray("none", e164, { afterRevoke }));
+    return afterRevoke ? markTrail(next, 3) : next;
+  }
+  const expiredAt = result.status === "expired" ? result.expiredAt : null;
+  return setTray(state, outcomeTray(result.status, e164, { expiredAt, retryUntil }));
+}
+
 /** What one payment keeps from tray to tray. */
 function paymentOf(tray: Payment): Payment {
   return { recipient: tray.recipient, amount: tray.amount, note: tray.note, wallet: tray.wallet };
@@ -520,9 +564,17 @@ export function reducer(state: State, event: Event): State {
 function step(state: State, event: Event): State {
   switch (event.type) {
     /* ----- navigation */
-    case "TAB_CHANGED":
+    case "TAB_CHANGED": {
       if (state.tab === event.tab || TRAY_LOCKED.has(state.pay.tray.kind)) return state;
-      return { ...state, tab: event.tab };
+      const next = { ...state, tab: event.tab };
+      // The answer from an earlier visit to Pay may be out of date: the owner may have unlinked
+      // the number since, in this very tab even. "Too many tries" keeps its waiting time.
+      const { lookup } = state.pay;
+      if (event.tab !== "pay" || lookup.status !== "done") return next;
+      if (lookup.result.status === "rate_limited") return next;
+      const { country, national, prefill } = state.pay;
+      return { ...next, pay: withEntry(state.pay, country, national, prefill) };
+    }
 
     /* ----- My number: claim */
     case "TAKE_NUMBER": {
@@ -745,36 +797,10 @@ function step(state: State, event: Event): State {
         }
         case "invalid":
           return state;
-        case "none": {
-          const claim = claimOf(state.mine);
-          const afterRevoke = state.mine.kind === "revoked" && claim?.number === lookup.e164;
-          // No transaction is built for a number no one has claimed.
-          const next = setTray(state, {
-            kind: "outcome",
-            outcome: "none",
-            e164: lookup.e164,
-            expiredAt: null,
-            retryUntil: null,
-            afterRevoke,
-            nothingSent: true,
-          });
-          return afterRevoke ? markTrail(next, 3) : next;
-        }
-        case "expired":
-        case "conflict":
-        case "rate_limited":
-        case "unavailable":
-          return setTray(state, {
-            kind: "outcome",
-            outcome: result.status,
-            e164: lookup.e164,
-            expiredAt: result.status === "expired" ? result.expiredAt : null,
-            retryUntil: lookup.retryUntil,
-            afterRevoke: false,
-            nothingSent: true,
-          });
+        default:
+          // No transaction is built for a number that cannot be paid.
+          return missed(state, lookup.e164, result, lookup.retryUntil);
       }
-      return state;
     }
     case "SEND_CONFIRMED": {
       const tray = state.pay.tray;
@@ -788,6 +814,24 @@ function step(state: State, event: Event): State {
       if (tray.kind !== "failed") return state;
       const payment = paymentOf(tray);
       return setTray(state, { kind: "sending", ...payment, stage: firstStage(state, payment) });
+    }
+    case "RECIPIENT_LOST": {
+      const tray = state.pay.tray;
+      if (tray.kind !== "sending") return state;
+      const { result } = event;
+      const { e164 } = tray.recipient;
+      const retryUntil =
+        result.status === "rate_limited" ? event.at + result.retryAfter * 1000 : null;
+      // The line under the number says what the check found, not what it said before.
+      const checked: State = {
+        ...state,
+        pay: {
+          ...state.pay,
+          lookup: { status: "done", e164, seq: state.pay.seq, result, retryUntil },
+        },
+      };
+      if (result.status === "found") return setTray(checked, outcomeTray("moved", e164));
+      return missed(checked, e164, result, retryUntil);
     }
     case "SEND_STAGE": {
       const tray = state.pay.tray;

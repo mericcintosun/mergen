@@ -312,6 +312,7 @@ export function PayTray() {
           conflict: "conflict",
           rate_limited: "rateLimited",
           unavailable: "unavailable",
+          moved: "moved",
         } as const;
         const k = keyMap[o];
         const waitMs = shown.retryUntil ? shown.retryUntil - now : 0;
@@ -321,10 +322,8 @@ export function PayTray() {
             ? t("tray.outcome.rateLimited.body", {
                 remaining: shown.retryUntil ? clockText(t, shown.retryUntil, now) : "",
               })
-            : t(
-                `tray.outcome.${o === "expired" ? "expired" : o === "conflict" ? "conflict" : "unavailable"}.body`,
-              );
-        const retry = o === "rate_limited" || o === "unavailable";
+            : t(`tray.outcome.${k === "rateLimited" ? "unavailable" : k}.body`);
+        const retry = o === "rate_limited" || o === "unavailable" || o === "moved";
         body = (
           <div className="flex flex-col gap-4">
             <Sentence>{text}</Sentence>

@@ -35,7 +35,7 @@ export const steps = {
     },
     {
       title: "Turn it off anytime",
-      body: "Slide to unlink. After that, no one can pay this number.",
+      body: "Slide to unlink. After that, the number no longer leads to your wallet.",
     },
   ],
   figure: {
@@ -97,7 +97,7 @@ export const extras = {
     testWallet: "Our test wallet",
     testWalletHint: "Free test money",
     ownWallet: "My own wallet",
-    ownWalletHint: "Any Stellar wallet",
+    ownWalletHint: "A wallet in this browser",
     received: "Received",
     justNow: "just now",
     minutesAgo: "2 min ago",

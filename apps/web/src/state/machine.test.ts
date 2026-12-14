@@ -841,6 +841,26 @@ describe("activity", () => {
     expect(new Set(s.activity.map((a) => a.id)).size).toBe(50);
   });
 
+  it("looks the number up again when Pay is opened later, unless it has to wait", () => {
+    let s = run(createInitialState(), { type: "TAB_CHANGED", tab: "pay" });
+    const first = lookingSeq(s);
+    s = lookupDone(s, found);
+
+    // Elsewhere in the app nothing is looked up; back in Pay, the old answer is not trusted.
+    s = reducer(s, { type: "TAB_CHANGED", tab: "activity" });
+    expect(s.pay.lookup).toMatchObject({ status: "done", result: { status: "found" } });
+    s = reducer(s, { type: "TAB_CHANGED", tab: "pay" });
+    expect(s.pay.lookup).toMatchObject({ status: "looking", e164: SAMPLE });
+    expect(lookingSeq(s)).toBeGreaterThan(first);
+    expect(s.pay).toMatchObject({ prefill: "sample", tray: { kind: "closed" } });
+
+    // Asked too often: the waiting time stays, and no new question is asked.
+    s = lookupDone(s, { status: "rate_limited", retryAfter: 60 });
+    s = reducer(s, { type: "TAB_CHANGED", tab: "mine" });
+    s = reducer(s, { type: "TAB_CHANGED", tab: "pay" });
+    expect(s.pay.lookup).toMatchObject({ status: "done", result: { status: "rate_limited" } });
+  });
+
   it("is a tab of its own, locked like the others while a payment is being sent", () => {
     let s = reducer(createInitialState(), { type: "TAB_CHANGED", tab: "activity" });
     expect(s.tab).toBe("activity");

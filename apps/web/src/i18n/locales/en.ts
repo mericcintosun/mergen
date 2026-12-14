@@ -103,13 +103,13 @@ export const en = {
     failed: "Unlinking did not work. Your number is still linked. Try again.",
     unknown: "The connection dropped. Your number may still be linked. Try again.",
     keyboardTitle: "Unlink this number?",
-    keyboardBody: "No one will be able to pay it. Money already sent stays sent.",
+    keyboardBody: "It will stop leading to your wallet. Money already sent stays sent.",
     confirm: "Unlink",
     cancel: "Cancel",
   },
 
   revoked: {
-    title: "Unlinked. No one can pay this number now.",
+    title: "Unlinked. This number no longer leads to your wallet.",
     checking: "Checking…",
     checked: "Checked just now",
     stillFound: "It still shows as linked. Try again in a moment.",
@@ -276,6 +276,11 @@ export const en = {
         title: "Link expired",
         body: "This number’s link has expired. Nothing was sent.",
         action: "Pay a different number",
+      },
+      moved: {
+        title: "Number changed",
+        body: "This number now leads to a different wallet. Nothing was sent.",
+        action: "Check it again",
       },
       conflict: {
         title: "Can’t pay this number",

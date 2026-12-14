@@ -210,6 +210,52 @@ describe("effects", () => {
     expect(store.getState().pay.note).toBe("");
   });
 
+  it("looks the number up again right before sending, and stops when it changed", async () => {
+    const elsewhere = Keypair.random().publicKey();
+    const linked = (to: string): ResolveResult => ({
+      status: "found",
+      path: "server",
+      e164: OWN,
+      record: record(to),
+      destination: to,
+    });
+    for (const [again, outcome] of [
+      [{ status: "none", path: "server" }, "none"],
+      [{ status: "expired", path: "server", expiredAt: "2026-12-14T00:00:00.000Z" }, "expired"],
+      [linked(elsewhere), "moved"],
+      [{ status: "unavailable" }, "unavailable"],
+    ] as Array<[ResolveResult, string]>) {
+      const submitPayment = vi.fn();
+      const buildPayment = vi.fn();
+      // The first look-up is the one the person sees; the next one is made when they send.
+      const resolvePhone = vi
+        .fn(async () => again)
+        .mockResolvedValueOnce(linked(owner.publicKey()));
+      const { store, effects } = setup({ submitPayment, buildPayment, resolvePhone });
+      store.dispatch({ type: "TAKE_NUMBER" });
+      await effects.claim();
+      store.dispatch({ type: "PAY_OWN" });
+      const lookup = store.getState().pay.lookup;
+      if (lookup.status !== "looking") throw new Error("no look-up started");
+      await effects.lookup(lookup.seq, lookup.e164);
+      store.dispatch({ type: "REVIEW", now: Date.now() });
+      expect(store.getState().pay.tray.kind).toBe("confirm");
+
+      store.dispatch({ type: "SEND_CONFIRMED" });
+      await effects.send();
+      expect(store.getState().pay.tray).toMatchObject({ kind: "outcome", outcome });
+      expect(resolvePhone).toHaveBeenCalledTimes(2);
+      // Nothing was built, so nothing could be sent.
+      expect(buildPayment).not.toHaveBeenCalled();
+      expect(submitPayment).not.toHaveBeenCalled();
+      // The line under the number says the new answer too.
+      expect(store.getState().pay.lookup).toMatchObject({
+        status: "done",
+        result: { status: again.status },
+      });
+    }
+  });
+
   it("a refused payment keeps the tray open with the code, and is not resent", async () => {
     const submitPayment = vi.fn(async () =>
       Promise.reject(new PaymentError(["tx_failed", "op_underfunded"])),

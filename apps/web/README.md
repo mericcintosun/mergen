@@ -45,13 +45,13 @@ From this folder:
 
 ```sh
 pnpm dev         # Vite only. The app also needs the three services, which the root `pnpm dev` starts.
-pnpm test        # 329 unit tests (Vitest)
+pnpm test        # 331 unit tests (Vitest)
 pnpm typecheck
 pnpm build       # type-checks, then writes dist/
 pnpm e2e         # the end-to-end trail on Stellar testnet (Playwright)
 ```
 
-`pnpm e2e` needs Chromium once: `pnpm exec playwright install chromium`. It starts the root `pnpm dev` itself when nothing is listening on port 5173. With `E2E_BASE_URL=https://<site>` it walks the same trail against a deployment and starts nothing locally. It has three projects, run one after another: `desktop` (1440 by 900), `phone` (390 by 844) and `reduced-motion`. There are three files. [e2e/trail.spec.ts](e2e/trail.spec.ts) walks the whole trail with throwaway keys and test money: get a number, pay it with a note, see the money arrive, unlink, pay again and read "No one has linked this number. Nothing was sent.", then check Activity. [e2e/presses.spec.ts](e2e/presses.spec.ts) needs no test money: it presses with raw input while something is still changing (the look, the page, a menu or a dialog on its way out) and checks that no press is lost. [e2e/pages.spec.ts](e2e/pages.spec.ts) opens every page; CI runs it against the production build (`E2E_TARGET=build pnpm exec playwright test pages`, after `pnpm build`).
+`pnpm e2e` needs Chromium once: `pnpm exec playwright install chromium`. It starts the root `pnpm dev` itself when nothing is listening on port 5173. With `E2E_BASE_URL=https://<site>` it walks the same trail against a deployment and starts nothing locally. It has three projects, run one after another: `desktop` (1440 by 900), `phone` (390 by 844) and `reduced-motion`. There are three files. [e2e/trail.spec.ts](e2e/trail.spec.ts) walks the whole trail with throwaway keys and test money: get a number, pay it with a note, see the money arrive, unlink, pay again and read "No one has linked this number. Nothing was sent.", then check Activity. A second test in that file gives each of two people a browser of their own: one has the confirm step open while the other unlinks, and the payment must stop. [e2e/presses.spec.ts](e2e/presses.spec.ts) needs no test money: it presses with raw input while something is still changing (the look, the page, a menu or a dialog on its way out) and checks that no press is lost. [e2e/pages.spec.ts](e2e/pages.spec.ts) opens every page; CI runs it against the production build (`E2E_TARGET=build pnpm exec playwright test pages`, after `pnpm build`).
 
 The dev server proxies `/svc/attester`, `/svc/pepper` and `/svc/wallets` to the local services ([vite.config.ts](vite.config.ts)), so the browser only calls paths on its own origin.
 
