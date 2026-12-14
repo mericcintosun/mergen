@@ -629,9 +629,9 @@ More detail on every part is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Th
 | Suite              | Command                               | Tests | What it covers                                                                                                                              |
 | ------------------ | ------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@mergen/core`     | `pnpm --filter @mergen/core test`     | 30    | Phone formats, blind BLS, identifier derivation, wire formats                                                                               |
-| `@mergen/sdk`      | `pnpm --filter @mergen/sdk test`      | 67    | Lookup paths, link and unlink, the directory client, payments and wallet signatures                                                         |
+| `@mergen/sdk`      | `pnpm --filter @mergen/sdk test`      | 68    | Lookup paths, link and unlink, the directory client, payments and wallet signatures                                                         |
 | `@mergen/cli`      | `pnpm --filter @mergen/cli test`      | 4     | Output, exit codes, and that the number is never printed                                                                                    |
-| `@mergen/attester` | `pnpm --filter @mergen/attester test` | 23    | Vouchers, lookups, limits, both record stores                                                                                               |
+| `@mergen/attester` | `pnpm --filter @mergen/attester test` | 30    | Vouchers, lookups, limits, both record stores                                                                                               |
 | `@mergen/pepper`   | `pnpm --filter @mergen/pepper test`   | 6     | Blind evaluation and bad points                                                                                                             |
 | `@mergen/bridge`   | `pnpm --filter @mergen/bridge test`   | 19    | The SEP-0002 serving rules, GET and POST                                                                                                    |
 | `@mergen/hosted`   | `pnpm --filter @mergen/hosted test`   | 18    | The three services behind one handler, and the routing of rewritten paths                                                                   |
@@ -639,7 +639,7 @@ More detail on every part is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Th
 | Contracts          | `cd contracts && cargo test`          | 50    | 36 for the directory, 14 for the pay contract                                                                                               |
 | End to end         | `pnpm --filter @mergen/web e2e`       | 63    | The whole trail on real testnet, presses that must never be lost, and every page opening, in 3 browser projects                             |
 
-That is 496 unit tests in 8 workspaces and 50 contract tests. The counts are from runs on 2026-12-14. `pnpm test` runs every unit suite; it calls nothing on Stellar. The end-to-end suite makes throwaway keys, takes test money from Friendbot and sends real testnet transactions, so it is started by hand.
+That is 504 unit tests in 8 workspaces and 50 contract tests. The counts are from runs on 2026-12-14. `pnpm test` runs every unit suite; it calls nothing on Stellar. The end-to-end suite makes throwaway keys, takes test money from Friendbot and sends real testnet transactions, so it is started by hand.
 
 CI is [.github/workflows/ci.yml](.github/workflows/ci.yml), on every push to `main` and every pull request. It has two jobs:
 

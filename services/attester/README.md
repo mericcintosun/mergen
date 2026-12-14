@@ -44,7 +44,7 @@ In the other mode the answer is `{ "ok": true, "service": "attester", "store": "
 
 ## A voucher
 
-`POST /v1/demo/voucher` picks demo numbers at random from +44 7700 900 000 to 999 (never 900 100, the sample) and takes the first one that has no live record in the contract. It tries up to 8 numbers. It answers with the number and a voucher:
+`POST /v1/demo/voucher` picks demo numbers at random from +44 7700 900 000 to 999 (never 900 100, the sample) and takes the first one that has no live record in the contract. It asks about one number first, then about 7, 16 and 24 more at once. It answers with the number and a voucher:
 
 ```ts
 type RegisterVoucher = {
@@ -79,14 +79,14 @@ A voucher is free: the service gives one to any address that asks, because demo 
 
 ## Limits and logging
 
-- Limits are counters in memory, per client address: 30 vouchers or claims an hour, 120 lookups a minute, 10 funding requests an hour. They reset when the process restarts and are not shared between instances.
+- Limits are counters in memory. Per client address: 30 vouchers or claims an hour, 120 lookups a minute, 10 funding requests an hour; the addresses of one IPv6 /64 count as one client. Per owner: 10 vouchers an hour. For everyone together: 240 vouchers an hour, so that the pool of 999 numbers cannot go within the hour. They reset when the process restarts and are not shared between instances.
 - Nothing is logged: no URL, body, number or identifier. Observability is off in [wrangler.jsonc](wrangler.jsonc).
 - A lookup by number means this service sees that number. It stores nothing about it.
 
 ## Test
 
 ```sh
-pnpm --filter @mergen/attester test       # 23 tests
+pnpm --filter @mergen/attester test       # 30 tests
 pnpm --filter @mergen/attester typecheck
 ```
 

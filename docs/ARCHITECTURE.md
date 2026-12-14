@@ -120,7 +120,7 @@ The [README](../README.md#how-it-works) shows these as diagrams. Here they are a
 2. It blinds the number: `B = r·H`, where `H` is the number hashed to a curve point and `r` is random. It sends `POST /v1/evaluate` with `B` to the blind lookup service, which answers `Z = k·B`.
 3. It checks `Z` against the lookup service's public key, which is compiled into `@mergen/core`, removes `r`, and derives the identifier. An answer that fails the check ends the lookup as `unavailable`. The blind path never falls back to sending the number.
 4. `readDirectory` simulates `resolve(identifier, [attester], 0)` on the directory contract through Soroban RPC. A simulated call needs no key and no fee, and writes nothing.
-5. The result is `found` with the owner's address, or `none`, `expired` or `conflict`.
+5. The result is `found` with the owner's address, or `none`, `expired` or `conflict`. A record whose owner asked not to be found, or that names one customer inside a shared account (`muxed_id`), reads as `none`: a plain payment to the address would not do what the record says.
 
 The app does this 250 ms after the last key press, and only for a number that passes the field's checks.
 
@@ -256,7 +256,7 @@ With the stand-in store the answer is `{ "ok": true, "service": "attester", "sto
 - **With the stand-in store**, linking and unlinking are the two signed requests `POST /v1/demo/claim` and `POST /v1/demo/revoke`, and `POST /v1/demo/voucher` answers 404.
 - A lookup by number means that this service sees the number. It derives the identifier, reads the record and stores nothing.
 - `POST /v1/dev/fund` passes a request on to Friendbot. The app uses it only when the browser cannot reach Friendbot itself.
-- Limits are counted per client address, in memory: 30 vouchers or claims an hour, 120 lookups a minute, 10 funding requests an hour. A 429 carries `retryAfter` in seconds.
+- Limits are counted in memory. Per client address (one IPv6 /64 is one client): 30 vouchers or claims an hour, 120 lookups a minute, 10 funding requests an hour. Vouchers also have a limit of 10 an hour per owner and 240 an hour in all. A 429 carries `retryAfter` in seconds.
 
 ```ts
 type RecordView = {

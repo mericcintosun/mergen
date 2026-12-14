@@ -129,7 +129,7 @@ The package also re-exports `toE164`, `tryToE164`, `formatGrouped`, `isDemoNumbe
 ## Test
 
 ```sh
-pnpm --filter @mergen/sdk test       # 67 tests
+pnpm --filter @mergen/sdk test       # 68 tests
 pnpm --filter @mergen/sdk typecheck
 pnpm --filter @mergen/sdk build      # writes dist/, which the app, the services and the scripts import
 ```
