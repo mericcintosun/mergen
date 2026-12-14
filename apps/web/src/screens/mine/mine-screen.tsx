@@ -158,6 +158,7 @@ function Claimed() {
   const { state, actions } = useMergen();
   const revoking = state.mine.kind === "revoking";
   const revokeFailed = state.mine.kind === "claimed" && state.mine.revokeFailed;
+  const revokeUnknown = state.mine.kind === "claimed" && state.mine.revokeUnknown === true;
 
   return (
     <>
@@ -173,7 +174,7 @@ function Claimed() {
       <section className="flex flex-col gap-3" aria-label={t("revoke.slide")}>
         {revokeFailed && (
           <p role="alert" className="text-center text-[15px] leading-[22px] text-destructive">
-            {t("revoke.failed")}
+            {t(revokeUnknown ? "revoke.unknown" : "revoke.failed")}
           </p>
         )}
         {revoking ? (

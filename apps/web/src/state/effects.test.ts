@@ -60,6 +60,7 @@ function setup(
   overrides: Partial<Sdk> = {},
   fetchImpl?: typeof fetch,
   wallets?: () => Promise<WalletKit>,
+  settings: Partial<Config> = {},
 ) {
   const store = createMergenStore();
   const sdk: Partial<Sdk> = {
@@ -79,7 +80,7 @@ function setup(
   const effects = createEffects({
     dispatch: store.dispatch,
     getState: store.getState,
-    config,
+    config: { ...config, ...settings },
     sdk,
     fetch: fetchImpl,
     // The test-wallet flows must never load the code that talks to wallets.
@@ -282,6 +283,126 @@ describe("effects", () => {
       ],
     });
     expect(s.trail.done[2]).toBe(true);
+  });
+
+  describe("when the connection drops after something was sent", () => {
+    // With the directory contract configured, as after `pnpm dev`.
+    const directory = { rpcUrl: "http://127.0.0.1:9", contractId: "C", attester: "G" };
+    const IDENTIFIER = "d".repeat(64);
+    const HASH = "e".repeat(64);
+    const timeout = {
+      ok: false as const,
+      error: "timeout" as const,
+      number: OWN,
+      identifier: IDENTIFIER,
+      hash: HASH,
+    };
+    const held = (recordOwner: string) => ({
+      status: "found" as const,
+      attester: "G",
+      record: {
+        owner: recordOwner,
+        ownerSince: 1_799_990_000,
+        verifiedAt: 1_799_990_000,
+        expiresAt: 1_800_000_000,
+        keyVersion: 0,
+        discoverable: true,
+      },
+    });
+
+    it("a link is not called failed, and the next try finds it before asking for another", async () => {
+      const claimDemoNumber = vi.fn(async () => timeout);
+      const readDirectory = vi
+        .fn()
+        .mockResolvedValueOnce({ status: "unavailable" })
+        .mockResolvedValue(held(owner.publicKey()));
+      const { store, effects } = setup({ claimDemoNumber, readDirectory }, undefined, undefined, {
+        directory,
+      });
+      const tryIt = async () => {
+        store.dispatch({ type: "TAKE_NUMBER" });
+        await effects.claim();
+        return store.getState().mine;
+      };
+      const unconfirmed = { kind: "claiming", error: { step: "writing", reason: "unconfirmed" } };
+      expect(await tryIt()).toMatchObject(unconfirmed);
+      // Still offline: it says the same, and takes no second number.
+      expect(await tryIt()).toMatchObject(unconfirmed);
+      expect(claimDemoNumber).toHaveBeenCalledTimes(1);
+      // Back online: the first number was linked after all.
+      expect(await tryIt()).toMatchObject({
+        kind: "claimed",
+        claim: { number: OWN, record: { identifier: IDENTIFIER } },
+      });
+      expect(claimDemoNumber).toHaveBeenCalledTimes(1);
+      expect(readDirectory).toHaveBeenCalledWith(IDENTIFIER, directory);
+    });
+
+    it("asks for a new number once the earlier one is known not to be linked", async () => {
+      const claimDemoNumber = vi
+        .fn()
+        .mockResolvedValueOnce(timeout)
+        .mockResolvedValue({ ok: true, number: OWN, record: record(owner.publicKey()) });
+      const readDirectory = vi.fn(async () => ({ status: "none" as const }));
+      const { store, effects } = setup({ claimDemoNumber, readDirectory }, undefined, undefined, {
+        directory,
+      });
+      for (let i = 0; i < 2; i++) {
+        store.dispatch({ type: "TAKE_NUMBER" });
+        await effects.claim();
+      }
+      expect(store.getState().mine).toMatchObject({ kind: "claimed" });
+      expect(claimDemoNumber).toHaveBeenCalledTimes(2);
+    });
+
+    it("an unlink is checked before anything is said about it", async () => {
+      for (const [answer, expected] of [
+        [{ status: "none" as const }, { kind: "revoked" }],
+        [held(owner.publicKey()), { kind: "claimed", revokeFailed: true }],
+        [
+          { status: "unavailable" as const },
+          { kind: "claimed", revokeFailed: true, revokeUnknown: true },
+        ],
+      ] as const) {
+        const { store, effects } = setup(
+          {
+            revokeDemoNumber: vi.fn(async () => ({
+              ok: false as const,
+              error: "timeout" as const,
+              hash: HASH,
+            })),
+            readDirectory: vi.fn(async () => answer),
+            resolvePhone: vi.fn(async () => ({ status: "none" as const, path: "server" as const })),
+          },
+          async () => new Response("{}", { status: 404 }),
+          undefined,
+          { directory },
+        );
+        store.dispatch({ type: "TAKE_NUMBER" });
+        await effects.claim();
+        store.dispatch({ type: "REVOKE_REQUESTED" });
+        await effects.revoke();
+        expect(store.getState().mine).toMatchObject(expected);
+      }
+    });
+
+    it("an unlink of something already gone counts as unlinked", async () => {
+      const { store, effects } = setup(
+        {
+          revokeDemoNumber: vi.fn(async () => ({
+            ok: false as const,
+            error: "not_found" as const,
+          })),
+          resolvePhone: vi.fn(async () => ({ status: "none" as const, path: "server" as const })),
+        },
+        async () => new Response("{}", { status: 404 }),
+      );
+      store.dispatch({ type: "TAKE_NUMBER" });
+      await effects.claim();
+      store.dispatch({ type: "REVOKE_REQUESTED" });
+      await effects.revoke();
+      expect(store.getState().mine).toMatchObject({ kind: "revoked" });
+    });
   });
 
   it("a failed revoke leaves the record unchanged", async () => {

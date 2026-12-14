@@ -30,20 +30,23 @@ import {
   createGuestKeys,
   explorerUrl,
   keySigner,
+  readDirectory,
   readPaymentMemo,
   recentIncomingPayments,
   resolvePhone,
   revokeDemoNumber,
   submitPayment,
+  toRecordView,
   watchPayments,
   type ResolveResult,
   type WalletApproval,
 } from "@mergen/sdk";
-import { bytesToHex } from "@mergen/core";
+import { bytesToHex, type RecordView } from "@mergen/core";
 import type { Config } from "@/lib/config";
 import { getOwnerKey, getPayerKey, guestPublicKeys, hasGuestKeys, setGuestKeys } from "./key-vault";
 import {
   claimOf,
+  type ClaimFailure,
   type Event,
   type LookupResult,
   type ReaderId,
@@ -66,6 +69,7 @@ export interface Sdk {
   createGuestKeys: typeof createGuestKeys;
   claimDemoNumber: typeof claimDemoNumber;
   revokeDemoNumber: typeof revokeDemoNumber;
+  readDirectory: typeof readDirectory;
   resolvePhone: typeof resolvePhone;
   buildPayment: typeof buildPayment;
   submitPayment: typeof submitPayment;
@@ -81,6 +85,7 @@ export const defaultSdk: Sdk = {
   createGuestKeys,
   claimDemoNumber,
   revokeDemoNumber,
+  readDirectory,
   resolvePhone,
   buildPayment,
   submitPayment,
@@ -143,6 +148,35 @@ const UNDERFUNDED = new Set(["op_underfunded", "tx_insufficient_balance"]);
  */
 let guestInflight: Promise<boolean> | null = null;
 let guestFundingHash: string | null = null;
+
+/**
+ * A link that was sent and never confirmed, kept in memory only. It may have worked, so the
+ * next try looks it up before it asks for another number. Otherwise the first number could
+ * stay linked with nobody able to unlink it.
+ */
+interface UnconfirmedLink {
+  owner: string;
+  number: string;
+  identifier: string;
+  hash: string;
+}
+let unconfirmedLink: UnconfirmedLink | null = null;
+
+type ClaimAnswer = Awaited<ReturnType<typeof claimDemoNumber>>;
+
+/** The SDK's reason in the words the screen has. */
+function claimFailure(error: Extract<ClaimAnswer, { ok: false }>["error"]): ClaimFailure {
+  switch (error) {
+    case "pool_exhausted":
+    case "rate_limited":
+    case "bad_signature":
+      return error;
+    case "timeout":
+      return "unconfirmed";
+    default:
+      return "unavailable";
+  }
+}
 
 function joinUrl(base: string, path: string): string {
   return `${base.replace(/\/+$/, "")}${path}`;
@@ -217,6 +251,23 @@ export function createEffects(ctx: EffectContext) {
     return guestInflight;
   }
 
+  /** Whether the directory on Stellar has this owner's record right now. */
+  async function linkedOnStellar(
+    identifier: string,
+    owner: string,
+  ): Promise<{ state: "yes"; record: RecordView } | { state: "no" | "unknown" }> {
+    if (!config.directory) return { state: "unknown" };
+    try {
+      const read = await sdk.readDirectory(identifier, config.directory);
+      if (read.status === "unavailable") return { state: "unknown" };
+      return read.status === "found" && read.record.owner === owner
+        ? { state: "yes", record: toRecordView(identifier, read.record) }
+        : { state: "no" };
+    } catch {
+      return { state: "unknown" };
+    }
+  }
+
   /**
    * Take a demo number: guest keys, then the link. With config.directory set the guest's own
    * key registers the number in the directory contract on Stellar testnet; without it, a
@@ -230,7 +281,29 @@ export function createEffects(ctx: EffectContext) {
       const owner = getOwnerKey();
       if (!owner) return;
       dispatch({ type: "CLAIM_WRITING" });
-      let result: Awaited<ReturnType<Sdk["claimDemoNumber"]>>;
+
+      // An earlier try that was never confirmed comes first: that number may be ours already.
+      const earlier = unconfirmedLink;
+      if (earlier && earlier.owner === owner.publicKey()) {
+        const linked = await linkedOnStellar(earlier.identifier, earlier.owner);
+        if (linked.state === "unknown") {
+          dispatch({ type: "CLAIM_FAILED", reason: "unconfirmed", retryAfter: null, at: now() });
+          return;
+        }
+        unconfirmedLink = null;
+        if (linked.state === "yes") {
+          dispatch({
+            type: "CLAIM_SUCCEEDED",
+            number: earlier.number,
+            record: linked.record,
+            href: txHref(earlier.hash),
+            at: now(),
+          });
+          return;
+        }
+      }
+
+      let result: ClaimAnswer;
       try {
         result = await sdk.claimDemoNumber({
           attesterUrl: config.attesterUrl,
@@ -249,10 +322,14 @@ export function createEffects(ctx: EffectContext) {
           at: now(),
         });
       } else {
+        if (result.error === "timeout") {
+          const { number, identifier, hash } = result;
+          unconfirmedLink = { owner: owner.publicKey(), number, identifier, hash };
+        }
         dispatch({
           type: "CLAIM_FAILED",
-          reason: result.error,
-          retryAfter: result.retryAfter ?? null,
+          reason: claimFailure(result.error),
+          retryAfter: "retryAfter" in result ? (result.retryAfter ?? null) : null,
           at: now(),
         });
       }
@@ -481,6 +558,19 @@ export function createEffects(ctx: EffectContext) {
         });
       } catch {
         result = { ok: false, error: "unavailable" };
+      }
+      if (!result.ok && result.error === "timeout") {
+        // Sent, and the answer never came. The directory says whether it worked.
+        const linked = await linkedOnStellar(mine.claim.record.identifier, owner.publicKey());
+        if (linked.state === "no") {
+          result = { ok: true, revokedAt: new Date(now()).toISOString(), hash: result.hash };
+        } else {
+          dispatch({ type: "REVOKE_FAILED", at: now(), unknown: linked.state === "unknown" });
+          return;
+        }
+      } else if (!result.ok && result.error === "not_found") {
+        // Nothing is linked any more: an earlier try went through, or the link had ended.
+        result = { ok: true, revokedAt: new Date(now()).toISOString() };
       }
       if (!result.ok) {
         dispatch({ type: "REVOKE_FAILED", at: now() });

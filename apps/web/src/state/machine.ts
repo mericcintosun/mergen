@@ -59,7 +59,13 @@ export interface Claim {
   record: RecordInfo;
 }
 
-export type ClaimFailure = "pool_exhausted" | "rate_limited" | "bad_signature" | "unavailable";
+export type ClaimFailure =
+  | "pool_exhausted"
+  | "rate_limited"
+  | "bad_signature"
+  | "unavailable"
+  /** The connection dropped after the link was sent: it may have worked. A retry checks first. */
+  | "unconfirmed";
 
 export type ClaimError =
   { step: "funding" } | { step: "writing"; reason: ClaimFailure; retryUntil: number | null };
@@ -74,7 +80,13 @@ export interface Reader {
 export type Mine =
   | { kind: "take" }
   | { kind: "claiming"; writing: StepState; error: ClaimError | null }
-  | { kind: "claimed"; claim: Claim; revokeFailed: boolean }
+  | {
+      kind: "claimed";
+      claim: Claim;
+      revokeFailed: boolean;
+      /** The last unlink was sent and nobody could say how it ended: it may be unlinked. */
+      revokeUnknown?: boolean;
+    }
   | { kind: "revoking"; claim: Claim }
   | { kind: "revoked"; claim: Claim; revokedAt: string; readers: Reader[] };
 
@@ -357,7 +369,7 @@ export type Event =
       at: number;
     }
   | { type: "REVOKE_SUCCEEDED"; revokedAt: string; href?: string; at: number }
-  | { type: "REVOKE_FAILED"; at: number }
+  | { type: "REVOKE_FAILED"; at: number; unknown?: boolean }
   | { type: "READER_STARTED"; id: ReaderId }
   | { type: "READER_RESULT"; id: ReaderId; status: Exclude<ReaderStatus, "checking">; at: number };
 
@@ -984,7 +996,12 @@ function step(state: State, event: Event): State {
       if (state.mine.kind !== "revoking") return state;
       return {
         ...state,
-        mine: { kind: "claimed", claim: state.mine.claim, revokeFailed: true },
+        mine: {
+          kind: "claimed",
+          claim: state.mine.claim,
+          revokeFailed: true,
+          ...(event.unknown ? { revokeUnknown: true } : {}),
+        },
       };
     }
     case "READER_STARTED": {
