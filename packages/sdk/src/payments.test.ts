@@ -10,7 +10,7 @@ import {
   TransactionBuilder,
   type Transaction,
 } from "@stellar/stellar-sdk";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   acceptWalletSignature,
   buildPayment,
@@ -51,27 +51,37 @@ function payment(id: string, over: Rec = {}, tx: Rec | null = { memo_type: "none
   };
 }
 
-/** Just enough of Horizon.Server for these calls. It records what each request asked for. */
+/**
+ * Just enough of Horizon.Server for these calls. It records what each request asked for, and
+ * it treats cursors as Horizon does: records after the cursor in ascending order, the newest
+ * ones in descending order, and nothing at all for cursor=now.
+ */
 function fakeHorizon(opts: { records?: Rec[]; transactions?: Record<string, Rec> } = {}) {
-  const requests: Array<{ kind: "call" | "stream"; join: string | null; order: string | null }> =
-    [];
+  type Query = { join: string | null; order: string | null; cursor: string | null };
+  const requests: Array<{ kind: "call" | "stream" } & Query> = [];
   let streamHandlers: { onmessage: (rec: unknown) => void; onerror: (e: unknown) => void } | null =
     null;
   let closed = false;
   const server = {
     loadAccount: async (id: string) => new Account(id, "41"),
     payments: () => {
-      const q = { join: null as string | null, order: null as string | null };
+      const q: Query = { join: null, order: null, cursor: null };
+      let limit = 200;
       const builder = {
         forAccount: () => builder,
         join: (what: string) => ((q.join = what), builder),
-        cursor: () => builder,
+        cursor: (c: string) => ((q.cursor = c), builder),
         order: (o: string) => ((q.order = o), builder),
-        limit: () => builder,
+        limit: (n: number) => ((limit = n), builder),
         call: async () => {
           requests.push({ kind: "call", ...q });
-          const records = [...(opts.records ?? [])];
-          return { records: q.order === "desc" ? records.reverse() : records };
+          const { cursor } = q;
+          const after = (opts.records ?? []).filter(
+            (rec) =>
+              cursor === null ||
+              (cursor !== "now" && Number(rec.paging_token as string) > Number(cursor)),
+          );
+          return { records: (q.order === "desc" ? after.reverse() : after).slice(0, limit) };
         },
         stream: (handlers: NonNullable<typeof streamHandlers>) => {
           requests.push({ kind: "stream", ...q });
@@ -97,6 +107,8 @@ function fakeHorizon(opts: { records?: Rec[]; transactions?: Record<string, Rec>
     server: server as unknown as Horizon.Server,
     requests,
     emit: (rec: Rec) => streamHandlers?.onmessage(rec),
+    /** The stream reports an error, as it does when a network blocks event streams. */
+    breakStream: () => streamHandlers?.onerror(new Error("no stream")),
     isClosed: () => closed,
   };
 }
@@ -158,7 +170,9 @@ describe("watchPayments", () => {
       account: ME,
       onPayment: (p) => got.push(p),
     });
-    expect(horizon.requests).toEqual([{ kind: "stream", join: "transactions", order: null }]);
+    expect(horizon.requests.filter((r) => r.kind === "stream")).toEqual([
+      { kind: "stream", join: "transactions", order: null, cursor: "now" },
+    ]);
 
     horizon.emit(payment("1", {}, { memo_type: "text", memo: "Lunch, thanks" }));
     horizon.emit(payment("2"));
@@ -221,6 +235,57 @@ describe("watchPayments", () => {
     horizon.emit(payment("6"));
     expect(got.map((p) => p.id)).toEqual(["1"]);
   });
+
+  describe("where event streams are blocked", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("finds a new payment by asking, and leaves out what was there before", async () => {
+      const records = [payment("1"), payment("2")];
+      const horizon = fakeHorizon({ records });
+      const got: IncomingPayment[] = [];
+      const stop = watchPayments({
+        horizon: horizon.server,
+        account: ME,
+        onPayment: (p) => got.push(p),
+      });
+      await vi.advanceTimersByTimeAsync(10);
+      horizon.breakStream();
+      records.push(payment("3", {}, { memo_type: "text", memo: "Taxi home" }));
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(got.map((p) => [p.id, p.memo])).toEqual([["3", "Taxi home"]]);
+
+      records.push(payment("4"));
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(got.map((p) => p.id)).toEqual(["3", "4"]);
+      // Horizon answers cursor=now with an empty page, so a poll must never use it.
+      const polls = horizon.requests.filter((r) => r.kind === "call" && r.order === "asc");
+      expect(polls.length).toBeGreaterThan(0);
+      expect(polls.map((r) => r.cursor)).not.toContain("now");
+      stop();
+    });
+
+    it("finds the very first payment of an account", async () => {
+      const records: Rec[] = [];
+      const horizon = fakeHorizon({ records });
+      const got: IncomingPayment[] = [];
+      const stop = watchPayments({
+        horizon: horizon.server,
+        account: ME,
+        onPayment: (p) => got.push(p),
+      });
+      await vi.advanceTimersByTimeAsync(10);
+      horizon.breakStream();
+      records.push(payment("1"));
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(got.map((p) => p.id)).toEqual(["1"]);
+      stop();
+    });
+  });
 });
 
 describe("recentIncomingPayments and readPaymentMemo", () => {
@@ -253,7 +318,7 @@ describe("recentIncomingPayments and readPaymentMemo", () => {
         at: "2026-01-01T00:00:05Z",
       },
     ]);
-    expect(horizon.requests).toEqual([{ kind: "call", join: null, order: "desc" }]);
+    expect(horizon.requests).toEqual([{ kind: "call", join: null, order: "desc", cursor: null }]);
   });
 
   it("reads the text memo of one transaction", async () => {

@@ -230,7 +230,8 @@ const POLL_MS = 4_000;
 
 /**
  * Watches native XLM payments into account, starting from now. Uses the Horizon stream;
- * if the stream reports an error it also polls every 4 s from the last seen cursor.
+ * if the stream reports an error it also polls every 4 s, from the last payment it has seen
+ * or, when the stream never opened, from the newest one there was when watching started.
  * Each payment is delivered once, with its text memo: both requests ask Horizon to
  * include the transaction (join=transactions), so no second request is made. Returns stop().
  */
@@ -241,9 +242,24 @@ export function watchPayments(opts: {
   onError?: (e: unknown) => void;
 }): () => void {
   const seen = new Set<string>();
-  let cursor = "now";
+  /** The last record seen, or null while none has been. */
+  let cursor: string | null = null;
   let stopped = false;
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const payments = () => opts.horizon.payments().forAccount(opts.account).join("transactions");
+
+  // Where "now" was when watching started. A poll cannot use the word: Horizon answers
+  // cursor=now with an empty page every time, so a poll from there never sees anything.
+  // "0" is the beginning: an account with no payments yet has none to skip.
+  const start: Promise<string | null> = payments()
+    .order("desc")
+    .limit(1)
+    .call()
+    .then(
+      (page) => page.records[0]?.paging_token ?? "0",
+      () => null,
+    );
 
   const handle = (rec: Horizon.ServerApi.OperationRecord) => {
     if (stopped) return;
@@ -259,15 +275,13 @@ export function watchPayments(opts: {
   const poll = async () => {
     if (stopped) return;
     try {
-      // On the first poll after a stream error, "now" has no records behind it; keep it.
-      const page = await opts.horizon
-        .payments()
-        .forAccount(opts.account)
-        .join("transactions")
-        .cursor(cursor)
-        .order("asc")
-        .limit(50)
-        .call();
+      cursor ??= await start;
+      if (cursor === null) {
+        // Not even the starting point could be read: take it now.
+        const newest = await payments().order("desc").limit(1).call();
+        cursor = newest.records[0]?.paging_token ?? "0";
+      }
+      const page = await payments().cursor(cursor).order("asc").limit(50).call();
       for (const rec of page.records) handle(rec as Horizon.ServerApi.OperationRecord);
     } catch (e) {
       opts.onError?.(e);
@@ -275,10 +289,7 @@ export function watchPayments(opts: {
     if (!stopped) pollTimer = setTimeout(() => void poll(), POLL_MS);
   };
 
-  const closeStream = opts.horizon
-    .payments()
-    .forAccount(opts.account)
-    .join("transactions")
+  const closeStream = payments()
     .cursor("now")
     .stream({
       onmessage: (rec) => handle(rec as unknown as Horizon.ServerApi.OperationRecord),
