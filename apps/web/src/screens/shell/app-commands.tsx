@@ -15,12 +15,20 @@ export interface AppCommandsProps {
   onOpenChange: (open: boolean) => void;
   /** Opens the two-button unlink confirm. */
   onRevoke: () => void;
+  /** Starts over, after a question when a number is still linked. */
+  onStartOver: () => void;
   canStartOver: boolean;
 }
 
 type Item = { id: string; label: string; onSelect: () => void };
 
-export function AppCommands({ open, onOpenChange, onRevoke, canStartOver }: AppCommandsProps) {
+export function AppCommands({
+  open,
+  onOpenChange,
+  onRevoke,
+  onStartOver,
+  canStartOver,
+}: AppCommandsProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { setTheme } = useTheme();
@@ -70,7 +78,7 @@ export function AppCommands({ open, onOpenChange, onRevoke, canStartOver }: AppC
     items.push({
       id: "start-over",
       label: t("command.actions.startOver"),
-      onSelect: actions.startOver,
+      onSelect: onStartOver,
     });
   }
 

@@ -4,8 +4,7 @@
  * header; there is one language.
  *
  * "About this demo" is where the app says, in plain words, what is not real
- * yet: the money is test money and the number link is kept by the demo
- * service, not saved on Stellar.
+ * yet, and where the number link is kept in this build (lib/link-store.ts).
  */
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";

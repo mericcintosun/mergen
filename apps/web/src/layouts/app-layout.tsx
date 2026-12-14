@@ -26,6 +26,7 @@ import { MergenProvider, useMergen } from "@/state/store";
 import { RevokeConfirm } from "@/screens/mine/revoke-confirm";
 import { AppCommands } from "@/screens/shell/app-commands";
 import { AppMenu } from "@/screens/shell/app-menu";
+import { StartOverConfirm } from "@/screens/shell/start-over-confirm";
 import { Trail } from "@/screens/shell/trail";
 import { useArrivalToast } from "@/screens/shell/use-arrival-toast";
 import { useWarmUp } from "@/screens/shell/use-warm-up";
@@ -80,6 +81,7 @@ function AppFrame() {
   const navigate = useNavigate();
   const [commandsOpen, setCommandsOpen] = useState(false);
   const [revokeOpen, setRevokeOpen] = useState(false);
+  const [startOverOpen, setStartOverOpen] = useState(false);
 
   useTabSync();
   useArrivalToast();
@@ -98,6 +100,9 @@ function AppFrame() {
   // There is something to start over from: a number, a list of activity, or another tab.
   const canStartOver =
     !busy && (state.mine.kind !== "take" || state.tab !== "mine" || state.activity.length > 0);
+  // A number that is still linked is worth a question: it cannot be unlinked here afterwards.
+  const startOver = () =>
+    state.mine.kind === "claimed" ? setStartOverOpen(true) : actions.startOver();
 
   return (
     <AppShell
@@ -107,7 +112,7 @@ function AppFrame() {
           actions={
             <>
               <ThemeToggle />
-              <AppMenu onStartOver={actions.startOver} canStartOver={canStartOver} />
+              <AppMenu onStartOver={startOver} canStartOver={canStartOver} />
             </>
           }
         />
@@ -140,12 +145,18 @@ function AppFrame() {
         open={commandsOpen}
         onOpenChange={setCommandsOpen}
         onRevoke={() => setRevokeOpen(true)}
+        onStartOver={startOver}
         canStartOver={canStartOver}
       />
       <RevokeConfirm
         open={revokeOpen}
         onOpenChange={setRevokeOpen}
         onConfirmed={() => navigate(PATHS.mine)}
+      />
+      <StartOverConfirm
+        open={startOverOpen}
+        onOpenChange={setStartOverOpen}
+        onUnlink={() => navigate(PATHS.mine)}
       />
     </AppShell>
   );

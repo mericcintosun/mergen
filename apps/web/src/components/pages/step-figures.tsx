@@ -219,6 +219,8 @@ export function PayFigure() {
         </div>
 
         <div
+          // Drawn faded, like the real button, until the number is found.
+          aria-disabled={found ? undefined : true}
           className={cn(
             "relative mt-5 flex h-12 items-center justify-center overflow-hidden rounded-xl text-[15px] font-medium transition-opacity duration-200",
             sent ? "bg-wallet-tint text-wallet-ink" : "bg-primary text-primary-foreground",

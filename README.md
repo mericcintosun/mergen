@@ -638,7 +638,7 @@ The limits, stated plainly:
 - **Rate limits are kept in each instance's memory.** They reset when an instance restarts, including a cold start on a host, and they are not shared between instances.
 - **The directory cannot be upgraded.** It has no admin. A fix means a new deployment and a new address.
 - **Contract storage has a lifetime.** A record is stored for up to 180 days. The contracts themselves stay on testnet only while someone extends them: `pnpm chain:keepalive` does that for both, and anyone can run it. The date they are stored until is in [contracts/README.md](contracts/README.md#storage-lifetime).
-- **A lost tab is a lost key.** The demo wallet lives in the tab. If the tab closes before an unlink, the link stays until it ends by itself after 24 hours.
+- **A link is forgotten with its tab.** If the tab closes before an unlink, this app cannot unlink that number any more, and the link ends by itself after 24 hours. A demo wallet's key is gone with the tab. Your own wallet still has its key, and the directory accepts its `revoke` at any time, but the app has no screen for that yet.
 - **A note is public.** It is part of the payment.
 - **Another wallet can still pay an address it looked up before an unlink.** Stellar checks the link inside a payment only when the payment goes through the pay contract. Every payment in this app does; a plain payment from another wallet does not.
 - **A stolen attester key is slowed down, not stopped.** It cannot give a linked number to somebody else for up to 7 days, but it can take numbers offline, and it can link numbers that nobody has linked.

@@ -30,6 +30,12 @@ export const en = {
         "This is a demo. It uses test money, not real money, and made-up demo numbers. Your link is kept by the Mergen demo service on this computer for 24 hours. It is not saved on Stellar.",
       close: "Got it",
     },
+    stillLinked: {
+      title: "Your number is still linked",
+      body: "If you start over, you can’t unlink it here any more. It ends by itself after 24 hours.",
+      unlink: "Unlink it first",
+      anyway: "Start over anyway",
+    },
     tabs: {
       label: "Mergen",
       mine: "My number",

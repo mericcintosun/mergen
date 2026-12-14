@@ -17,6 +17,8 @@ Every change that a user or a developer can notice, newest first. Dates are in U
 **Payments and unlinking**
 
 - The Pay tab looks the number up again every time it is opened.
+- "Start over" asks first while a number is still linked, and offers to unlink it.
+- Paying a number you unlinked says "Nothing was sent" as its headline.
 - The app no longer says that "no one can pay" an unlinked number. It says what is true: the number no longer leads to your wallet.
 - Bitget and Klever are no longer offered as wallets. Bitget's extension has no test network, and Klever's has no Stellar.
 

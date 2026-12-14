@@ -609,7 +609,7 @@ English only, with no language switch. All of the app's words are in `src/i18n/l
 - **Contract storage has a lifetime.** A record is stored for up to 180 days. The contracts themselves stay on testnet only while someone extends them, which `pnpm chain:keepalive` does.
 - **The directory cannot be upgraded.** It has no admin, so a fix means a new deployment and a new address.
 - **The contracts are not audited.**
-- **A lost tab is a lost key.** The demo wallet lives in the tab. If the tab closes before an unlink, the link stays until it ends by itself after 24 hours.
+- **A link is forgotten with its tab.** If the tab closes before an unlink, the app cannot unlink that number any more, and the link ends by itself after 24 hours. A demo wallet's key is gone with the tab. A person's own wallet still has its key, and the directory accepts its `revoke` at any time, but the app has no screen for that yet.
 - **A wallet can use the standard address only on a public HTTPS domain.** On `localhost` the wallet address service answers curl and the Stellar SDK, not a wallet.
 
 ## Hosting

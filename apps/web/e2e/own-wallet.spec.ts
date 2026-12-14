@@ -96,6 +96,15 @@ test("a person links the wallet they already have, gets paid in it and unlinks w
   const found = () => resolvePhone(number, { attesterUrl: `${baseURL}/svc/attester` });
   expect(await found()).toMatchObject({ status: "found", destination: wallet.address });
 
+  // Starting over would leave the number linked with no way to unlink it here: the app asks.
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Start over" }).click();
+  const question = page.getByRole("dialog", { name: "Your number is still linked" });
+  await expect(question.getByRole("button", { name: "Unlink it first" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(chip).toHaveText("Rabet");
+
   // Money sent to the number arrives in that wallet. This payment is in XLM.
   await page.getByRole("button", { name: "Pay it from our test wallet" }).click();
   await expect(page.getByText("Linked to a wallet").first()).toBeVisible();
