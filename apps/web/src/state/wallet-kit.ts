@@ -16,15 +16,14 @@
  * Which wallets: the ones the kit can detect as installed in this browser and
  * that need no set-up of ours. Web wallets that the kit always reports as
  * available (xBull, Albedo) are left out, because "found in this browser" would
- * not be true for them. LOBSTR is left out as well: it has no test network.
+ * not be true for them. Three more are left out because they cannot pay here:
+ * LOBSTR and Bitget have no test network, and Klever's extension has no Stellar.
  *
  * Testnet only: the wallet is always asked to sign for the test network, and
  * what it returns is checked by the caller before anything is submitted.
  */
 import { Networks, StrKey } from "@stellar/stellar-sdk";
-import { BitgetModule } from "@creit.tech/stellar-wallets-kit/modules/bitget";
 import { HanaModule } from "@creit.tech/stellar-wallets-kit/modules/hana";
-import { KleverModule } from "@creit.tech/stellar-wallets-kit/modules/klever";
 import { OneKeyModule } from "@creit.tech/stellar-wallets-kit/modules/onekey";
 import { RabetModule } from "@creit.tech/stellar-wallets-kit/modules/rabet";
 import { VarialModule } from "@creit.tech/stellar-wallets-kit/modules/varial";
@@ -38,14 +37,7 @@ const NETWORK_MS = 5_000;
 
 /** Fresh modules for every search, so a wallet installed a moment ago is found. */
 function modules(): ModuleInterface[] {
-  return [
-    new VarialModule(),
-    new RabetModule(),
-    new HanaModule(),
-    new KleverModule(),
-    new OneKeyModule(),
-    new BitgetModule(),
-  ];
+  return [new VarialModule(), new RabetModule(), new HanaModule(), new OneKeyModule()];
 }
 
 /** The modules of the wallets found by the last search, by id. */
