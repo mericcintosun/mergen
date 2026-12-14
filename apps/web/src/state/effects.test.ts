@@ -307,6 +307,7 @@ describe("effects", () => {
         expiresAt: 1_800_000_000,
         keyVersion: 0,
         discoverable: true,
+        muxedId: null,
       },
     });
 

@@ -55,6 +55,11 @@ export type DirectoryRecord = {
   expiresAt: number;
   keyVersion: number;
   discoverable: boolean;
+  /**
+   * The number of one customer inside a shared account, for example at an exchange, or null.
+   * Mergen writes none today. Another attester's record may carry one.
+   */
+  muxedId: string | null;
 };
 
 export type DirectoryRead =
@@ -295,6 +300,7 @@ function parseRecord(value: unknown): DirectoryRecord | null {
   if (ownerSince === null || verifiedAt === null || expiresAt === null || keyVersion === null) {
     return null;
   }
+  const muxed = value.muxed_id;
   return {
     owner,
     ownerSince,
@@ -302,15 +308,26 @@ function parseRecord(value: unknown): DirectoryRecord | null {
     expiresAt,
     keyVersion,
     discoverable: value.discoverable === true,
+    muxedId: typeof muxed === "bigint" || typeof muxed === "number" ? String(muxed) : null,
   };
+}
+
+/**
+ * Whether a plain payment to the owner's address does what the record says. Not when the
+ * owner asked not to be found, and not when the money belongs to one customer of a shared
+ * account: paid without that customer's number, it would reach the account and nobody in it.
+ */
+function canBePaidPlainly(record: DirectoryRecord): boolean {
+  return record.discoverable && record.muxedId === null;
 }
 
 /**
  * Reads the live record for an identifier. One simulated `resolve` call: no key, no fee, and
  * nothing is written. Never throws for network or service errors ("unavailable").
  *
- * Only records whose owner is a G address are returned: a wallet cannot send a plain payment
- * to anything else.
+ * Only records that a plain payment can serve are returned: the owner is a G address, the
+ * record may be shown, and it names no customer inside a shared account. Every other record
+ * reads as "none".
  */
 export async function readDirectory(
   identifier: string,
@@ -349,7 +366,7 @@ export async function readDirectory(
   const native = answer.value;
   if (!isObject(native) || typeof native.attester !== "string") return { status: "unavailable" };
   const record = parseRecord(native.record);
-  if (!record) return { status: "none" };
+  if (!record || !canBePaidPlainly(record)) return { status: "none" };
   return { status: "found", attester: native.attester, record };
 }
 

@@ -71,12 +71,16 @@ function symbolEntry(key: string, val: xdr.ScVal): xdr.ScMapEntry {
 const u64 = (n: number) => xdr.ScVal.scvU64(BigInt(n));
 
 /** A `Record` as the contract stores it (struct fields are a map sorted by name). */
-function recordVal(recordOwner: string, expiresAt = 1_800_000_000): xdr.ScVal {
+function recordVal(
+  recordOwner: string,
+  expiresAt = 1_800_000_000,
+  over: { discoverable?: boolean; muxedId?: number } = {},
+): xdr.ScVal {
   return xdr.ScVal.scvMap([
-    symbolEntry("discoverable", xdr.ScVal.scvBool(true)),
+    symbolEntry("discoverable", xdr.ScVal.scvBool(over.discoverable ?? true)),
     symbolEntry("expires_at", u64(expiresAt)),
     symbolEntry("key_version", xdr.ScVal.scvU32(0)),
-    symbolEntry("muxed_id", xdr.ScVal.scvVoid()),
+    symbolEntry("muxed_id", over.muxedId === undefined ? xdr.ScVal.scvVoid() : u64(over.muxedId)),
     symbolEntry("owner", new Address(recordOwner).toScVal()),
     symbolEntry("owner_since", u64(1_799_000_000)),
     symbolEntry("verified_at", u64(1_799_500_000)),
@@ -84,10 +88,10 @@ function recordVal(recordOwner: string, expiresAt = 1_800_000_000): xdr.ScVal {
 }
 
 /** A `Resolved` value as the contract returns it. */
-function resolvedXdr(recordOwner: string): string {
+function resolvedXdr(recordOwner: string, over: Parameters<typeof recordVal>[2] = {}): string {
   return xdr.ScVal.scvMap([
     symbolEntry("attester", new Address(attester.publicKey()).toScVal()),
-    symbolEntry("record", recordVal(recordOwner)),
+    symbolEntry("record", recordVal(recordOwner, undefined, over)),
   ]).toXdr("base64");
 }
 
@@ -139,6 +143,7 @@ describe("readDirectory", () => {
         expiresAt: 1_800_000_000,
         keyVersion: 0,
         discoverable: true,
+        muxedId: null,
       },
     });
     expect(calls).toHaveLength(1);
@@ -198,6 +203,15 @@ describe("readDirectory", () => {
     const { calls, fetchImpl } = fakeRpc({});
     expect(await readDirectory("+447700900123", cfg(fetchImpl))).toEqual({ status: "none" });
     expect(calls).toHaveLength(0);
+  });
+
+  it("does not return a record that asks not to be found or names a customer of a shared account", async () => {
+    for (const over of [{ discoverable: false }, { muxedId: 42 }, { muxedId: 0 }]) {
+      const { fetchImpl } = fakeRpc({ results: [{ xdr: resolvedXdr(owner.publicKey(), over) }] });
+      expect(await readDirectory(IDENTIFIER, cfg(fetchImpl)), JSON.stringify(over)).toEqual({
+        status: "none",
+      });
+    }
   });
 
   it("does not return a record whose owner a wallet cannot pay directly", async () => {

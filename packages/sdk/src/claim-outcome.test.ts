@@ -49,6 +49,7 @@ const found = (recordOwner: string): DirectoryRead => ({
     expiresAt: EXPIRES,
     keyVersion: 0,
     discoverable: true,
+    muxedId: null,
   },
 });
 

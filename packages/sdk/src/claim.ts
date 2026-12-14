@@ -262,6 +262,7 @@ async function readBack(
     expiresAt: voucher.expiresAt,
     keyVersion: TEST_KEY.keyVersion,
     discoverable: true,
+    muxedId: null,
   });
 }
 
