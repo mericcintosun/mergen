@@ -18,7 +18,7 @@ This repository is a working prototype on **Stellar testnet**. The link between 
 
 - **Source:** https://github.com/mericcintosun/mergen
 - **Live site:** https://mergen-pi.vercel.app (the site, the app and the three services on one origin; test money only)
-- **Contracts on testnet:** [directory](https://stellar.expert/explorer/testnet/contract/CAOHNW4D7H36G5TFE5MUPT6TCYIO3C5KBFSZKG677ZAAIRQVMHHL25GU) and [pay](https://stellar.expert/explorer/testnet/contract/CAJZL6KBSFZLSIJXBK2YFE4NX5CSWBKGDYRHXYZYG4DBEYDZAGMVVO3U)
+- **Contracts on testnet:** [directory](https://stellar.expert/explorer/testnet/contract/CCGRXVOIROKMTYUKYB36DX4LJCLNAZWRT7PAONT3PS2DLUBM5QVK6UAT) and [pay](https://stellar.expert/explorer/testnet/contract/CC4ZT63HEH2WRK4R4W5OEB3DVGDKUQZTTABGFNSUXAOMLJKABHODLBZE)
 - **Check it yourself:** three commands, in [Verify it](#verify-it)
 - **What changed, and when:** [CHANGELOG.md](CHANGELOG.md)
 
@@ -27,7 +27,7 @@ This repository is a working prototype on **Stellar testnet**. The link between 
 <table>
   <tr>
     <td width="312" valign="top">
-      <img src="docs/media/mergen-demo.webp" width="300" alt="The app on a phone: a demo number is linked, 1 XLM is sent to it with a note, the money arrives, the owner slides to unlink, and a second payment answers that nothing was sent">
+      <img src="docs/media/mergen-demo.webp" width="300" alt="The app on a phone: a demo number is linked, $1 is sent to it with a note, the money arrives, the owner slides to unlink, and a second payment answers that nothing was sent">
     </td>
     <td valign="top">
 
@@ -36,7 +36,7 @@ This repository is a working prototype on **Stellar testnet**. The link between 
 1. **Get a demo number.** The app makes a wallet in the tab and links a made-up number to it with the owner's own transaction.
 2. **Pay the number.** Type it, add a note, review, hold to send. The money arrives under "Received" with its note.
 3. **Slide to unlink.** One transaction by the owner. The app then asks two readers and says "Checked just now".
-4. **Pay it again.** "No one has linked this number. Nothing was sent."
+4. **Pay it again.** "Nothing was sent. You unlinked this number, so it leads to no wallet now."
 5. **Activity.** Every row opens its transaction on a public explorer.
 
 Steps 1 to 3 are real testnet transactions, and step 4 sends nothing. Only the waits on the network are cut from the recording.
@@ -45,9 +45,9 @@ Steps 1 to 3 are real testnet transactions, and step 4 sends nothing. Only the w
   </tr>
 </table>
 
-|                                Linked                                 |                                 Review                                  |                              Sent                              |                              Unlinked                              |                            Nothing was sent                            |                          Activity                           |
-| :-------------------------------------------------------------------: | :---------------------------------------------------------------------: | :------------------------------------------------------------: | :----------------------------------------------------------------: | :--------------------------------------------------------------------: | :---------------------------------------------------------: |
-| ![My number: a linked demo number](docs/screenshots/app-1-linked.png) | ![Review: send 1 XLM to the number](docs/screenshots/app-2-confirm.png) | ![Sent: 1 XLM, with its note](docs/screenshots/app-3-sent.png) | ![Unlinked, checked just now](docs/screenshots/app-4-unlinked.png) | ![Not linked: nothing was sent](docs/screenshots/app-5-not-linked.png) | ![Activity: four rows](docs/screenshots/app-6-activity.png) |
+|                                Linked                                 |                                Review                                |                            Sent                             |                              Unlinked                              |                                  Nothing was sent                                   |                          Activity                           |
+| :-------------------------------------------------------------------: | :------------------------------------------------------------------: | :---------------------------------------------------------: | :----------------------------------------------------------------: | :---------------------------------------------------------------------------------: | :---------------------------------------------------------: |
+| ![My number: a linked demo number](docs/screenshots/app-1-linked.png) | ![Review: send $1 to the number](docs/screenshots/app-2-confirm.png) | ![Sent: $1, with its note](docs/screenshots/app-3-sent.png) | ![Unlinked, checked just now](docs/screenshots/app-4-unlinked.png) | ![Nothing was sent: the number was unlinked](docs/screenshots/app-5-not-linked.png) | ![Activity: four rows](docs/screenshots/app-6-activity.png) |
 
 The site and the app come in two looks:
 
@@ -84,7 +84,7 @@ The design in four sentences:
 1. A record in the **directory contract** links an identifier to a wallet address. The identifier is derived from the number; the number itself is never written to Stellar.
 2. An app derives the identifier through a **blind evaluation**, so the service that helps does not see the number, and then reads the record from the contract.
 3. The owner **unlinks** with one transaction of their own. No service takes part, so no service can refuse or delay it.
-4. A payment sent through the **pay contract** checks the record again inside the same transaction. A payment signed before an unlink fails after it.
+4. Every payment in the app goes through the **pay contract**, which checks the record again inside the same transaction. A payment signed before an unlink fails after it.
 
 Mergen never holds money. A payment goes from the payer's account to the recipient's account.
 
@@ -125,7 +125,7 @@ The first run prints this (your attester and transaction differ):
 ```text
 First run: preparing this machine to keep links on Stellar testnet…
 Ready. This machine's records on Stellar testnet:
-  Directory     https://stellar.expert/explorer/testnet/contract/CAOHNW4D7H36G5TFE5MUPT6TCYIO3C5KBFSZKG677ZAAIRQVMHHL25GU
+  Directory     https://stellar.expert/explorer/testnet/contract/CCGRXVOIROKMTYUKYB36DX4LJCLNAZWRT7PAONT3PS2DLUBM5QVK6UAT
   Attester      https://stellar.expert/explorer/testnet/account/G…
   Sample payee  https://stellar.expert/explorer/testnet/tx/…
 ```
@@ -155,12 +155,12 @@ pnpm dev
 
 Open http://localhost:5173/app. The guide in the corner of the app ("Try it · 1 of 4") names each step.
 
-| Step | What you do                                             | What you see                                                                   |
-| ---- | ------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| 1    | "Get a demo number"                                     | A made-up number, linked to a demo wallet made in the tab                      |
-| 2    | "Pay it from our test wallet", "Review", "Hold to send" | "Sent", and the money under "Received" on the My number tab                    |
-| 3    | "Slide to unlink"                                       | "Unlinked. This number no longer leads to your wallet." and "Checked just now" |
-| 4    | "Try paying it again", "Review"                         | "No one has linked this number. Nothing was sent."                             |
+| Step | What you do                                             | What you see                                                                     |
+| ---- | ------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 1    | "Get a demo number"                                     | A made-up number, linked to a demo wallet made in the tab                        |
+| 2    | "Pay it from our test wallet", "Review", "Hold to send" | "Sent", and the money under "Received" on the My number tab                      |
+| 3    | "Slide to unlink"                                       | "Unlinked. This number no longer leads to your wallet." and "Checked just now"   |
+| 4    | "Try paying it again", "Review"                         | "Nothing was sent" and "You unlinked this number, so it leads to no wallet now." |
 
 Steps 1 to 3 send transactions on Stellar testnet, and step 4 sends nothing. The Activity tab lists what happened, and each row opens its transaction on a public explorer ("View on Stellar").
 
@@ -171,7 +171,7 @@ curl -s http://localhost:8792/health
 ```
 
 ```text
-{"ok":true,"service":"attester","store":"stellar","contractId":"CAOHNW4D7H36G5TFE5MUPT6TCYIO3C5KBFSZKG677ZAAIRQVMHHL25GU","attester":"G…"}
+{"ok":true,"service":"attester","store":"stellar","contractId":"CCGRXVOIROKMTYUKYB36DX4LJCLNAZWRT7PAONT3PS2DLUBM5QVK6UAT","attester":"G…"}
 ```
 
 `"store":"stellar"` means the directory contract. The attester is this machine's own.
@@ -184,11 +184,11 @@ With `pnpm dev` still running, in a second terminal:
 pnpm chain:proof
 ```
 
-[scripts/chain-proof.mjs](scripts/chain-proof.mjs) links a demo number the way the app does, pays it through the pay contract, signs a second payment and keeps it, unlinks, and then sends the payment it kept. It uses new throwaway keys and test money, and holds no secret of the project. It prints (numbers, balances and links differ on every run):
+[scripts/chain-proof.mjs](scripts/chain-proof.mjs) links a demo number the way the app does, pays it through the pay contract in test dollars with a note, signs a second payment and keeps it, unlinks, and then sends the payment it kept. It uses new throwaway keys and test money, and holds no secret of the project. It prints (numbers, balances and links differ on every run):
 
 ```text
-Getting test money for a new owner and a new payer…
-Linking a demo number to the owner's wallet…
+Making a new owner and a new payer, with test money…
+Linking a demo number to the owner's wallet, in one approval…
   +44 7700 900 … is linked.
 
 Before the unlink, who finds the number?
@@ -196,10 +196,11 @@ Before the unlink, who finds the number?
   found    the SDK lookup (number stays on this machine)
   found    the wallet address service
 
-While the number is linked, the payer sends 1 XLM to it…
-  Paid. Owner's balance: … -> … XLM
+While the number is linked, the payer sends 1 USDC to it…
+  Paid. Owner's balance: … -> … USDC
+  The note that came with it: Lunch, thanks
 
-The payer signs a second payment of 1 XLM and keeps it unsent…
+The payer signs a second payment of 1 USDC and keeps it unsent…
 The owner unlinks. Nobody else signs…
 
 After the unlink, who finds the number?
@@ -211,7 +212,7 @@ Sending the payment that was signed before the unlink…
 
 Result
   The payment signed before the unlink: failed on Stellar
-  Owner's balance before: … XLM, after: … XLM
+  Owner's balance before: … USDC, after: … USDC
 
 Check it yourself
   Link                  https://stellar.expert/explorer/testnet/tx/…
@@ -220,7 +221,7 @@ Check it yourself
   Payment after unlink  https://stellar.expert/explorer/testnet/tx/…
 ```
 
-The exit code is 0 only when the last payment is on the ledger as failed and the owner's balance did not change. [A recorded run](#a-recorded-run-of-the-proof) lists the four transactions of one earlier run.
+The exit code is 0 only when the last payment is on the ledger as failed and the owner's balance did not change. The payments are in XLM instead when nobody on testnet's market is selling test dollars at that moment. [A recorded run](#a-recorded-run-of-the-proof) lists the four transactions of one earlier run.
 
 ### 3. The deployed code is this source
 
@@ -233,20 +234,20 @@ pnpm chain:verify
 ```text
 Building both contracts from this checkout…
 
-directory  CAOHNW4D7H36G5TFE5MUPT6TCYIO3C5KBFSZKG677ZAAIRQVMHHL25GU
-  https://stellar.expert/explorer/testnet/contract/CAOHNW4D7H36G5TFE5MUPT6TCYIO3C5KBFSZKG677ZAAIRQVMHHL25GU
-  on Stellar testnet  a05f2eedf403a4306ae05d7f11a7f19ea0977c84fd363573634ba7a79fc4c992
-  built here          a05f2eedf403a4306ae05d7f11a7f19ea0977c84fd363573634ba7a79fc4c992  same
+directory  CCGRXVOIROKMTYUKYB36DX4LJCLNAZWRT7PAONT3PS2DLUBM5QVK6UAT
+  https://stellar.expert/explorer/testnet/contract/CCGRXVOIROKMTYUKYB36DX4LJCLNAZWRT7PAONT3PS2DLUBM5QVK6UAT
+  on Stellar testnet  850aa581c944e50291b72d33a1a7acf357389b2b02d1f2e15fde4a1d9cddfaa5
+  built here          850aa581c944e50291b72d33a1a7acf357389b2b02d1f2e15fde4a1d9cddfaa5  same
 
-pay  CAJZL6KBSFZLSIJXBK2YFE4NX5CSWBKGDYRHXYZYG4DBEYDZAGMVVO3U
-  https://stellar.expert/explorer/testnet/contract/CAJZL6KBSFZLSIJXBK2YFE4NX5CSWBKGDYRHXYZYG4DBEYDZAGMVVO3U
-  on Stellar testnet  0b06d64d3b576486910aba87163316b65d9f6f079e371772565b6fce7dc9b532
-  built here          0b06d64d3b576486910aba87163316b65d9f6f079e371772565b6fce7dc9b532  same
+pay  CC4ZT63HEH2WRK4R4W5OEB3DVGDKUQZTTABGFNSUXAOMLJKABHODLBZE
+  https://stellar.expert/explorer/testnet/contract/CC4ZT63HEH2WRK4R4W5OEB3DVGDKUQZTTABGFNSUXAOMLJKABHODLBZE
+  on Stellar testnet  c73515204cb6766cca5a24abd8acc3b338d781d31ba1c20ff9d2fbd16e059b55
+  built here          c73515204cb6766cca5a24abd8acc3b338d781d31ba1c20ff9d2fbd16e059b55  same
 
 Both contracts on Stellar testnet are byte for byte what this checkout builds.
 ```
 
-The exit code is 0 when both match, 1 when one differs or the check could not finish, and 2 when there is no local build to compare with. This result was reproduced on 2026-12-13 on two platforms: macOS on Apple silicon (two folders, each built from scratch) and Linux on GitHub Actions (`ubuntu-latest`). Both builds gave the same two SHA-256 values, the ones the code on testnet has.
+The exit code is 0 when both match, 1 when one differs or the check could not finish, and 2 when there is no local build to compare with. This result was reproduced on 2026-12-14 on macOS on Apple silicon, in two folders, each built from scratch.
 
 ### More checks
 
@@ -257,8 +258,8 @@ Run these with `pnpm dev` running.
 | A wallet can turn a number into an address through the standard lookup                 | `curl -i 'http://localhost:8791/address?q=%2B447700900100*sandbox.localhost&type=name'`                                         | `200` and `{"stellar_address":"+447700900100*sandbox.localhost","account_id":"G…","memo_type":"text","memo":"TESTNET"}` |
 | The same lookup from a terminal, with the number kept on this machine                  | `pnpm --filter @mergen/cli build && node packages/cli/dist/cli.mjs resolve +447700900100 --pepper http://localhost:8793 --json` | `"status": "found"`, `"path": "blind"` and `"store": "stellar"`                                                         |
 | The unit tests pass                                                                    | `pnpm test`                                                                                                                     | Every workspace passes; the counts are in [Tests and CI](#tests-and-ci)                                                 |
-| The contract tests pass                                                                | `cd contracts && cargo test`                                                                                                    | `36 passed` for the directory and `14 passed` for the pay contract                                                      |
-| The whole loop works in a browser on testnet, and no number or key leaks from the page | `pnpm --filter @mergen/web exec playwright install chromium` once, then `pnpm --filter @mergen/web e2e`                         | 63 tests pass: the trail, the presses and every page, in 3 projects (desktop, phone, reduced motion)                    |
+| The contract tests pass                                                                | `cd contracts && cargo test`                                                                                                    | `49 passed` for the directory and `34 passed` for the pay contract                                                      |
+| The whole loop works in a browser on testnet, and no number or key leaks from the page | `pnpm --filter @mergen/web exec playwright install chromium` once, then `pnpm --filter @mergen/web e2e`                         | 72 tests pass: the trail, an own wallet, the presses and every page, in 3 projects (desktop, phone, reduced motion)     |
 | Types, lint and formatting are clean                                                   | `pnpm typecheck && pnpm lint && pnpm exec prettier --check .`                                                                   | No errors                                                                                                               |
 
 ### Against the live site
@@ -275,31 +276,33 @@ On 2026-12-14 the proof exited 0 against that address and all 63 browser tests p
 
 ## On Stellar testnet
 
-The addresses are in [contracts/testnet.json](contracts/testnet.json). `pnpm chain:deploy` wrote that file when it deployed the contracts on 2026-12-11.
+The addresses are in [contracts/testnet.json](contracts/testnet.json). `pnpm chain:deploy` wrote that file when it deployed the contracts on 2026-12-14.
 
-| What                                     | Address                                                                                                                                                                 |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Directory contract                       | [`CAOHNW4D7H36G5TFE5MUPT6TCYIO3C5KBFSZKG677ZAAIRQVMHHL25GU`](https://stellar.expert/explorer/testnet/contract/CAOHNW4D7H36G5TFE5MUPT6TCYIO3C5KBFSZKG677ZAAIRQVMHHL25GU) |
-| Pay contract                             | [`CAJZL6KBSFZLSIJXBK2YFE4NX5CSWBKGDYRHXYZYG4DBEYDZAGMVVO3U`](https://stellar.expert/explorer/testnet/contract/CAJZL6KBSFZLSIJXBK2YFE4NX5CSWBKGDYRHXYZYG4DBEYDZAGMVVO3U) |
-| XLM as a contract (the network's own)    | [`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`](https://stellar.expert/explorer/testnet/contract/CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC) |
-| Attester of the deployment in that file  | [`GDNNW4FTXVVXTPFDT5JJTPXPCGMP6U6QGOSRQAO3XYCQTZASL6YW4Z25`](https://stellar.expert/explorer/testnet/account/GDNNW4FTXVVXTPFDT5JJTPXPCGMP6U6QGOSRQAO3XYCQTZASL6YW4Z25)  |
-| Sample payee, linked to +44 7700 900 100 | [`GD7LRONXDPGNPCNNSHZJSXHSSBCJREV5VBZRDA7QL7O5WEVYTJY44OMD`](https://stellar.expert/explorer/testnet/account/GD7LRONXDPGNPCNNSHZJSXHSSBCJREV5VBZRDA7QL7O5WEVYTJY44OMD)  |
+| What                                      | Address                                                                                                                                                                 |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Directory contract                        | [`CCGRXVOIROKMTYUKYB36DX4LJCLNAZWRT7PAONT3PS2DLUBM5QVK6UAT`](https://stellar.expert/explorer/testnet/contract/CCGRXVOIROKMTYUKYB36DX4LJCLNAZWRT7PAONT3PS2DLUBM5QVK6UAT) |
+| Pay contract                              | [`CC4ZT63HEH2WRK4R4W5OEB3DVGDKUQZTTABGFNSUXAOMLJKABHODLBZE`](https://stellar.expert/explorer/testnet/contract/CC4ZT63HEH2WRK4R4W5OEB3DVGDKUQZTTABGFNSUXAOMLJKABHODLBZE) |
+| XLM as a contract (the network's own)     | [`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`](https://stellar.expert/explorer/testnet/contract/CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC) |
+| Circle's test dollar, USDC, as a contract | [`CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA) |
+| Attester of the deployment in that file   | [`GDNNW4FTXVVXTPFDT5JJTPXPCGMP6U6QGOSRQAO3XYCQTZASL6YW4Z25`](https://stellar.expert/explorer/testnet/account/GDNNW4FTXVVXTPFDT5JJTPXPCGMP6U6QGOSRQAO3XYCQTZASL6YW4Z25)  |
+| Sample payee, linked to +44 7700 900 100  | [`GDBH427CX2A5LLE7WKBJZ6SEB2CY7OEF6NZPTHJW4TNX3X5CK2I5X4BD`](https://stellar.expert/explorer/testnet/account/GDBH427CX2A5LLE7WKBJZ6SEB2CY7OEF6NZPTHJW4TNX3X5CK2I5X4BD)  |
 
 - The directory was deployed **without an admin**. Its `upgrade` function fails with `NoAdmin`, so the code at that address cannot be replaced by anyone.
 - The directory is one public contract. Records are stored per attester, and anyone may be an attester. A clone of this repository does not deploy anything: its first `pnpm dev` registers its own attester and sample record in the same contract.
-- The sample record was registered in transaction [`c10049f0…2427`](https://stellar.expert/explorer/testnet/tx/c10049f0a18845f707f80c9ae79478ee42a508b496ecfcbec4a0e16df1392427).
+- The sample record was registered in transaction [`dfdd9394…edb6`](https://stellar.expert/explorer/testnet/tx/dfdd93940eec94d5b2e016e275a6a8e5140e980f17db13f67a7f56c06fcfedb6).
+- The first version of both contracts, deployed on 2026-12-11, stays on testnet. The app, the services and the scripts no longer use it.
 - Testnet stores a contract only for a limited time. `pnpm chain:keepalive` extends it for both contracts; anyone can run it, and it needs no key of this project.
 
 ### A recorded run of the proof
 
-One run of `pnpm chain:proof`, on 2026-12-11. Four transactions in four consecutive ledgers:
+One run of `pnpm chain:proof`, on 2026-12-14. Four transactions in four consecutive ledgers:
 
-| Step                                                         | Result on Stellar | Ledger  | Transaction                                                                                                                    |
-| ------------------------------------------------------------ | ----------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Link: the owner registers the number                         | Successful        | 6201976 | [`6306003f…847b`](https://stellar.expert/explorer/testnet/tx/6306003f13c687dd4d2f6ecf22b5d333a0ccc1dd8e1cfddaacf14b58af31847b) |
-| Payment of 1 XLM through the pay contract, while linked      | Successful        | 6201977 | [`bdc6bd10…634d`](https://stellar.expert/explorer/testnet/tx/bdc6bd1054fcbec8a1a012d967b351279c8b963bc588e24d03994ae7d2e2634d) |
-| Unlink: the owner revokes, and nobody else signs             | Successful        | 6201978 | [`85f3f8b5…4649`](https://stellar.expert/explorer/testnet/tx/85f3f8b527cbe6c38c92b155688aab19c3874e785421453ae6b08296d02c4649) |
-| The payment that was signed before the unlink, sent after it | **Failed**        | 6201979 | [`76089e50…a8c3`](https://stellar.expert/explorer/testnet/tx/76089e50e09ba1e38acc01e78362e92c17365dd4862104d8f4cf0fcd8a50a8c3) |
+| Step                                                                       | Result on Stellar | Ledger  | Transaction                                                                                                                    |
+| -------------------------------------------------------------------------- | ----------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Link: one approval by the owner links the number and opens the dollar line | Successful        | 6249698 | [`8a1551b0…1a57`](https://stellar.expert/explorer/testnet/tx/8a1551b0ae932dca6277ecd267a4c1a448d353196376e6f7b365e280a26e1a57) |
+| Payment of 1 USDC with a note through the pay contract, while linked       | Successful        | 6249699 | [`d9921b24…01bf`](https://stellar.expert/explorer/testnet/tx/d9921b2495f81b9907a1ba1802212b05ead727668960186340567fc794e901bf) |
+| Unlink: the owner revokes, and nobody else signs                           | Successful        | 6249700 | [`8a394b84…0efe`](https://stellar.expert/explorer/testnet/tx/8a394b8453cd51bda1b4235bfea9520a3f3fe7d2fb1dade847b0991e8bb30efe) |
+| The payment that was signed before the unlink, sent after it               | **Failed**        | 6249701 | [`3e2513c8…3f1f`](https://stellar.expert/explorer/testnet/tx/3e2513c8801e3b70a8d727fe55d06eef355b330e54d236fcf83b14c5c0a23f1f) |
 
 The fourth transaction is on the ledger as failed: Stellar ran the check inside the payment, found no record, and moved no money.
 
@@ -313,13 +316,16 @@ The app is three tabs, and each tab is a route. No route, title or stored value 
 | `/app/pay`      | Pay       | Pick a country, type a number, see whether it is linked, set an amount and a note, choose which wallet pays, review, hold to send                    |
 | `/app/activity` | Activity  | One list of what happened in this visit: money sent and received, numbers linked and unlinked. Each row opens its transaction with "View on Stellar" |
 
-- **Link a number.** "Get a demo number" makes two wallets in the browser tab (an owner and a payer), funds them with test money, and links a made-up number to the owner's wallet with the owner's own transaction on Stellar testnet. The link ends by itself after 24 hours.
-- **Get paid.** Payments to the number show up under "Received" as they arrive, each with the note the payer wrote.
-- **Pay a number.** The country picker has 245 flags and a search. The field formats the number as you type and says what is wrong in plain words ("Keep typing.", "Too many digits for …", "This is not a phone number in …", "No country uses this code."). The amount is 1 to 100 XLM.
-- **Add a note.** Up to 28 bytes. It travels as the payment's text memo, so it is public, and the field says so.
-- **Pay from our test wallet or from your own.** The app looks for wallet extensions in the browser (Varial, formerly Freighter, and Rabet, Hana and OneKey). The app builds the test-network payment, the wallet only signs it, and the app accepts the answer only if it is the same payment signed by the same account.
+- **Link a number to a demo wallet.** "Get a demo number" links a made-up number to a wallet made in the browser tab, with that wallet's own transaction on Stellar testnet. The link ends by itself after 24 hours.
+- **Link it to the wallet you already have.** "Use my own wallet" looks for wallet extensions in the browser (Varial, formerly Freighter, and Rabet, Hana and OneKey). The wallet approves the link and the unlink itself, and the money lands in it. A wallet that is new to the test network gets free test money first.
+- **Get paid.** Payments to the number show up under "Received" as they arrive, each with the note the payer wrote. Dollars and XLM are added up apart.
+- **Pay a number.** The country picker has 245 flags and a search. The field formats the number as you type and says what is wrong in plain words ("Keep typing.", "Too many digits for …", "This is not a phone number in …", "No country uses this code."). The amount is 1 to 100.
+- **In dollars, or in XLM.** A payment is in dollars (USDC, a test dollar here) unless you change it with one press.
+- **Add a note.** Up to 64 bytes. It travels inside the payment, so it is public, and the field says so.
+- **Pay from our test wallet or from your own.** The app builds the payment for the test network, the wallet only approves it, and the app accepts the answer only if it is the same payment signed by the same account.
+- **An unlink stops payments on their way.** Stellar checks the link again inside each payment. One that was approved before the unlink moves nothing after it, and the app says so.
 - **Unlink.** Slide to unlink. The app then asks two readers whether they still find the number, and says "Checked just now".
-- **Pay it again.** The answer is "No one has linked this number. Nothing was sent."
+- **Pay it again.** The answer is "Nothing was sent. You unlinked this number, so it leads to no wallet now."
 - **Two looks.** Paper and ink, or graphite. The switch is in every header.
 
 The site around the app is three plain pages: `/` (landing), `/how-it-works` and `/privacy`. The interface never shows an address, a transaction ID or a technical word; that depth lives in this file and in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -348,8 +354,9 @@ flowchart TB
   app -- "asks for a voucher" --> numbers
   app -- "sends a blinded point" --> blind
   numbers -- "reads records" --> directory
-  app -- "register, revoke, resolve" --> directory
-  app -- "XLM payment" --> horizon
+  app -- "revoke, resolve" --> directory
+  app -- "pay, and link with a dollar line" --> pay
+  app -- "watches for money that arrives" --> horizon
   pay -- "resolve, inside a payment" --> directory
 ```
 
@@ -380,6 +387,8 @@ sequenceDiagram
 ```
 
 The voucher is a Soroban authorization entry signed by the attester for one exact `register` call. It names the contract, the identifier, the owner and the two times, and it stops working after about five minutes. The number service never sends a transaction: the owner's wallet does, and pays the fee.
+
+The app sends `register` through the pay contract's `link` function. It registers the number and, in the same approval by the owner, opens the owner's line for dollars, so whoever links a number can be paid in dollars from the start. The voucher is the same one, because the attester signs for the `register` call alone. If any part fails, nothing is kept.
 
 ### Looking a number up without sending it
 
@@ -418,11 +427,11 @@ sequenceDiagram
   C-->>P: The transaction fails and no money moves
 ```
 
-`revoke` needs one signature: the owner's (the attester may also revoke a record it vouched for). The entry is deleted, so `resolve` answers `NotFound` as soon as that transaction is in a ledger.
+`revoke` needs one signature: the owner's (the attester may also revoke a record it vouched for). The entry is deleted, so `resolve` answers `NotFound` as soon as that transaction is in a ledger. When the attester deletes a live record, the number stays reserved for its owner for up to 7 days, so a stolen attester key cannot hand it to somebody else at once.
 
-The pay contract's `pay` function resolves the record, requires that the recipient the payer confirmed is still the record's owner, asks for an explicit yes when the owner changed less than 7 days ago, and only then moves XLM straight from the payer to the recipient. This is what [the recorded run](#a-recorded-run-of-the-proof) shows.
+The pay contract's `pay` function resolves the record, requires that the recipient the payer confirmed is still the record's owner, asks for an explicit yes when the owner changed less than 7 days ago, and only then moves the money, XLM or USDC, straight from the payer to the recipient. This is what [the recorded run](#a-recorded-run-of-the-proof) shows.
 
-The web app does not use the pay contract yet. Its payments are classic XLM payments, sent to the address the lookup returned a moment earlier. See the table below.
+Every payment in the web app takes this path. So an approval that waits for minutes in somebody's wallet is safe too: if the number was unlinked in the meantime, Stellar refuses the payment and the app says that nothing was sent. A wallet that knows nothing about Mergen is different. It sends a plain payment to the address it looked up, so it can still pay an address it looked up before the unlink.
 
 ### The standard address for other wallets
 
@@ -452,25 +461,23 @@ sequenceDiagram
 
 "Real" means it runs against Stellar testnet with test money. The app says the same in plain words under "About this demo" in its menu.
 
-| Part                                         | Status                    | Today                                                                                                                                                                        |
-| -------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The link between a number and a wallet       | Real, on testnet          | A record in the directory contract. The owner's wallet sends `register` with the attester's voucher and pays the fee.                                                        |
-| Unlinking                                    | Real, on testnet          | The owner's own `revoke` transaction. No service takes part.                                                                                                                 |
-| Lookup in the app                            | Real, on testnet          | Blind evaluation, then the browser reads the contract through Soroban RPC.                                                                                                   |
-| Payments in the app                          | Real, on testnet          | Classic XLM payments with an optional text memo. The app looks the number up again right before it sends, and stops when the answer changed.                                 |
-| Incoming payments and Activity               | Real, on testnet          | A Horizon payment stream with a 4-second poll beside it. Activity is an in-memory list of real results and clears when the page closes.                                      |
-| Guest wallets and test money                 | Real, on testnet          | Two keys made in the browser and kept in memory only. Friendbot funds the payer, and the payer creates the owner account with 5 XLM.                                         |
-| Paying from your own wallet                  | Real, with a limit        | Works in the app through Stellar Wallets Kit, for four browser wallet extensions. It was checked with a stand-in for the extension, not with an installed extension.         |
-| The pay contract (re-check inside a payment) | Real, not used by the app | Deployed on testnet and exercised by `pnpm chain:proof`. The web app's payments do not go through it.                                                                        |
-| Wallet address service (SEP-0002)            | Real, with a limit        | Answers curl and the Stellar SDK. A wallet can only reach it on a public HTTPS domain, not on localhost.                                                                     |
-| Demo numbers                                 | Real                      | Made-up numbers from +44 7700 900 000 to 999, a range the UK regulator reserves for fiction. No real person can hold one.                                                    |
-| The blind lookup key                         | **Simulated**             | A published test key. The blind step runs for real, but anyone can compute any identifier, so it gives no privacy here.                                                      |
-| Rate limits                                  | **Simulated**             | Counters in the memory of each instance. They reset on a restart or a cold start and are not shared between instances.                                                       |
-| The local record store                       | **Simulated**             | A local store that stands in for the contract. It is used only when the directory is not configured, for example when testnet could not be reached on a machine's first run. |
-| Proving that a real number is yours          | Planned                   | Not built. Only demo numbers handed out by the number service can be linked. The interface says "Coming later".                                                              |
-| A secret lookup key, held by several parties | Planned                   | Not built.                                                                                                                                                                   |
-| Assets other than XLM                        | Planned                   | The pay contract accepts only native XLM and rejects any other token.                                                                                                        |
-| Mainnet                                      | Not in this prototype     | Every script and every transaction uses the testnet passphrase. No flag changes the network.                                                                                 |
+| Part                                         | Status                | Today                                                                                                                                                                                                                                              |
+| -------------------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The link between a number and a wallet       | Real, on testnet      | A record in the directory contract. The owner's wallet sends `register` with the attester's voucher and pays the fee.                                                                                                                              |
+| Unlinking                                    | Real, on testnet      | The owner's own `revoke` transaction. No service takes part.                                                                                                                                                                                       |
+| Lookup in the app                            | Real, on testnet      | Blind evaluation, then the browser reads the contract through Soroban RPC.                                                                                                                                                                         |
+| Payments in the app                          | Real, on testnet      | Every payment goes through the pay contract, in USDC (Circle's test dollar) or XLM, with an optional note. Stellar checks the link again inside the payment.                                                                                       |
+| Incoming payments and Activity               | Real, on testnet      | A Horizon payment stream with a 4-second poll beside it: dollars and XLM, sent plainly or through a contract. Activity is an in-memory list of real results and clears when the page closes.                                                       |
+| Demo wallets and test money                  | Real, on testnet      | Two keys made in the browser and kept in memory only. Friendbot funds the payer. In one transaction the payer creates the owner account with 5 XLM and buys test dollars on testnet's own market. When nobody is selling any, the app pays in XLM. |
+| Your own wallet, to link or to pay from      | Real, with a limit    | Works through Stellar Wallets Kit, for four browser wallet extensions. It was checked with a stand-in for the extension, not with an installed extension.                                                                                          |
+| Wallet address service (SEP-0002)            | Real, with a limit    | Answers curl and the Stellar SDK. A wallet can only reach it on a public HTTPS domain, not on localhost.                                                                                                                                           |
+| Demo numbers                                 | Real                  | Made-up numbers from +44 7700 900 000 to 999, a range the UK regulator reserves for fiction. No real person can hold one.                                                                                                                          |
+| The blind lookup key                         | **Simulated**         | A published test key. The blind step runs for real, but anyone can compute any identifier, so it gives no privacy here.                                                                                                                            |
+| Rate limits                                  | **Simulated**         | Counters in the memory of each instance. They reset on a restart or a cold start and are not shared between instances.                                                                                                                             |
+| The local record store                       | **Simulated**         | A local store that stands in for the contract. It is used only when the directory is not configured, for example when testnet could not be reached on a machine's first run.                                                                       |
+| Proving that a real number is yours          | Planned               | Not built. Only demo numbers handed out by the number service can be linked. The interface says "Coming later".                                                                                                                                    |
+| A secret lookup key, held by several parties | Planned               | Not built.                                                                                                                                                                                                                                         |
+| Mainnet                                      | Not in this prototype | Every script and every transaction uses the testnet passphrase. No flag changes the network.                                                                                                                                                       |
 
 ## For developers
 
@@ -481,16 +488,17 @@ Each workspace has its own short README: [apps/web](apps/web/README.md), [packag
 `@mergen/sdk` is a workspace package (it is not published to npm). This example links a demo number, looks it up, pays it and unlinks it on testnet. It expects `pnpm dev` to be running.
 
 ```ts
+import { readFile } from "node:fs/promises";
 import { Horizon } from "@stellar/stellar-sdk";
 import {
   TESTNET,
-  buildPayment,
   claimDemoNumber,
   createGuestKeys,
-  keySigner,
+  prepareCheckedPayment,
+  recentIncomingPayments,
   resolvePhone,
   revokeDemoNumber,
-  submitPayment,
+  submitSigned,
 } from "@mergen/sdk";
 
 const attesterUrl = "http://localhost:8792";
@@ -504,30 +512,48 @@ const directory = {
   attester: health.attester,
 };
 
-// Two throwaway testnet accounts: Friendbot funds the payer, and the payer creates the owner.
-const { owner, payer } = await createGuestKeys({
+// The pay contract, and the two assets it moves: XLM and USDC, a test dollar here.
+const deployment = JSON.parse(await readFile("contracts/testnet.json", "utf8"));
+const pay = { payContractId: deployment.pay, assets: deployment.assets };
+const [xlm, usdc] = ["XLM", "USDC"].map((code) => pay.assets.find((a) => a.code === code));
+
+// Two throwaway testnet accounts: Friendbot funds the payer, the payer creates the owner and
+// buys some test dollars. `dollars` is false when nobody on testnet is selling any.
+const { owner, payer, dollars } = await createGuestKeys({
   horizonUrl: TESTNET.horizonUrl,
   friendbotUrl: TESTNET.friendbotUrl,
+  dollars: usdc,
 });
 
-// Link a demo number. The service signs a voucher; the owner sends the transaction.
-const link = await claimDemoNumber({ attesterUrl, owner, directory });
+// Link a demo number. The service signs a voucher; the owner sends the transaction. The same
+// approval lets the owner receive dollars.
+const link = await claimDemoNumber({ attesterUrl, owner, directory, pay });
 if (!link.ok) throw new Error(link.error);
 
 // Look it up. Only a blinded point leaves this process, and the record comes from the contract.
 const found = await resolvePhone(link.number, { attesterUrl, pepperUrl, directory });
 if (found.status !== "found") throw new Error(found.status);
 
-// Pay it: a classic XLM payment on testnet, with a public note.
-const horizon = new Horizon.Server(TESTNET.horizonUrl);
-const tx = await buildPayment({
-  horizon,
+// Pay it. Stellar reads the record again inside the payment, and moves the money only if the
+// number still leads to the recipient the payer confirmed.
+const payment = await prepareCheckedPayment({
+  rpcUrl: TESTNET.rpcUrl,
+  payContractId: pay.payContractId,
+  attester: directory.attester,
+  identifier: found.record.identifier,
   from: payer.publicKey(),
   to: found.destination,
-  amountXlm: "1",
-  memoText: "Lunch, thanks",
+  assetId: (dollars ? usdc : xlm).contractId,
+  amount: "1",
+  note: "Lunch, thanks",
+  acceptNewOwner: true, // the number was linked a moment ago
 });
-const { hash } = await submitPayment(horizon, keySigner(payer)(tx));
+payment.sign(payer);
+const { hash } = await submitSigned(TESTNET.rpcUrl, payment);
+
+// What the owner received, with the note.
+const horizon = new Horizon.Server(TESTNET.horizonUrl);
+const [received] = await recentIncomingPayments({ horizon, account: owner.publicKey(), ...pay });
 
 // Unlink. The owner's own transaction; no service takes part.
 const unlink = await revokeDemoNumber({
@@ -540,7 +566,7 @@ const unlink = await revokeDemoNumber({
 
 After the unlink, `resolvePhone` returns `{ status: "none", path: "blind" }` for the same number. `resolvePhone` never throws for a network or service error; it returns one of `found`, `none`, `expired`, `conflict`, `invalid`, `rate_limited` or `unavailable`.
 
-For a payment that Stellar checks against the record when it runs, use `prepareCheckedPayment` and `submitSigned`. [scripts/chain-proof.mjs](scripts/chain-proof.mjs) is a complete program that does so. The full list of exports is in [packages/sdk/README.md](packages/sdk/README.md).
+`owner` can also be a wallet that signs elsewhere: `{ address, signTransaction }`. [scripts/chain-proof.mjs](scripts/chain-proof.mjs) is a complete program that uses the same calls. The full list of exports is in [packages/sdk/README.md](packages/sdk/README.md).
 
 ### Command line
 
@@ -598,7 +624,7 @@ What the code does:
 - **Lookups do not send the number.** The app sends a blinded point, then reads the contract by identifier. The number itself goes to a service in two cases only: the number service names the demo number it hands out, and the check after an unlink sends the number in two POST bodies.
 - **The services write nothing to a log.** No service writes a URL, a body, a number or an identifier to a log, and request logging is switched off in each service's `wrangler.jsonc`. That holds for the services as this repository runs them; a hosting platform's own log is a separate matter, listed below.
 - **Keys made in the browser stay in memory.** They are never stored or logged, and they are gone when the tab closes.
-- **A wallet only signs.** When a payment comes from a person's own wallet, the app builds the transaction and accepts only a signature by the connected account over that exact transaction.
+- **A wallet only signs.** When a person links or pays with their own wallet, the app builds the transaction and accepts only a signature by the connected account over that exact transaction.
 - **The attester key signs vouchers only.** It never sends a transaction and never holds funds that matter: it is a throwaway testnet key, kept in a file that git ignores.
 
 The limits, stated plainly:
@@ -611,8 +637,10 @@ The limits, stated plainly:
 - **The directory cannot be upgraded.** It has no admin. A fix means a new deployment and a new address.
 - **Contract storage has a lifetime.** A record is stored for up to 180 days. The contracts themselves stay on testnet only while someone extends them: `pnpm chain:keepalive` does that for both, and anyone can run it. The date they are stored until is in [contracts/README.md](contracts/README.md#storage-lifetime).
 - **A lost tab is a lost key.** The demo wallet lives in the tab. If the tab closes before an unlink, the link stays until it ends by itself after 24 hours.
-- **A note is public.** It is the payment's text memo.
-- **Paying from your own wallet was checked with a stand-in for the wallet extension, not with an installed extension.**
+- **A note is public.** It is part of the payment.
+- **Another wallet can still pay an address it looked up before an unlink.** Stellar checks the link inside a payment only when the payment goes through the pay contract. Every payment in this app does; a plain payment from another wallet does not.
+- **A stolen attester key is slowed down, not stopped.** It cannot give a linked number to somebody else for up to 7 days, but it can take numbers offline, and it can link numbers that nobody has linked.
+- **Linking and paying with your own wallet was checked with a stand-in for the wallet extension, not with an installed extension.**
 - **The contracts are not audited.**
 
 To report a problem, see [SECURITY.md](SECURITY.md).
@@ -640,20 +668,20 @@ More detail on every part is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Th
 
 ## Tests and CI
 
-| Suite              | Command                               | Tests | What it covers                                                                                                                                                     |
-| ------------------ | ------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@mergen/core`     | `pnpm --filter @mergen/core test`     | 30    | Phone formats, blind BLS, identifier derivation, wire formats                                                                                                      |
-| `@mergen/sdk`      | `pnpm --filter @mergen/sdk test`      | 68    | Lookup paths, link and unlink, the directory client, payments and wallet signatures                                                                                |
-| `@mergen/cli`      | `pnpm --filter @mergen/cli test`      | 4     | Output, exit codes, and that the number is never printed                                                                                                           |
-| `@mergen/attester` | `pnpm --filter @mergen/attester test` | 30    | Vouchers, lookups, limits, both record stores                                                                                                                      |
-| `@mergen/pepper`   | `pnpm --filter @mergen/pepper test`   | 6     | Blind evaluation and bad points                                                                                                                                    |
-| `@mergen/bridge`   | `pnpm --filter @mergen/bridge test`   | 19    | The SEP-0002 serving rules, GET and POST                                                                                                                           |
-| `@mergen/hosted`   | `pnpm --filter @mergen/hosted test`   | 18    | The three services behind one handler, and the routing of rewritten paths                                                                                          |
-| `@mergen/web`      | `pnpm --filter @mergen/web test`      | 331   | The state machine, effects, the phone field, notes, wallets, presses during a page change, page heads, and the word list for interface copy                        |
-| Contracts          | `cd contracts && cargo test`          | 50    | 36 for the directory, 14 for the pay contract                                                                                                                      |
-| End to end         | `pnpm --filter @mergen/web e2e`       | 66    | The whole trail on real testnet, an unlink that stops a payment in another browser, presses that must never be lost, and every page opening, in 3 browser projects |
+| Suite              | Command                               | Tests | What it covers                                                                                                                                                                                                           |
+| ------------------ | ------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@mergen/core`     | `pnpm --filter @mergen/core test`     | 30    | Phone formats, blind BLS, identifier derivation, wire formats                                                                                                                                                            |
+| `@mergen/sdk`      | `pnpm --filter @mergen/sdk test`      | 84    | Lookup paths, link and unlink, the directory client, payments and links through the pay contract, notes, incoming payments, wallet signatures                                                                            |
+| `@mergen/cli`      | `pnpm --filter @mergen/cli test`      | 4     | Output, exit codes, and that the number is never printed                                                                                                                                                                 |
+| `@mergen/attester` | `pnpm --filter @mergen/attester test` | 30    | Vouchers, lookups, limits, both record stores                                                                                                                                                                            |
+| `@mergen/pepper`   | `pnpm --filter @mergen/pepper test`   | 6     | Blind evaluation and bad points                                                                                                                                                                                          |
+| `@mergen/bridge`   | `pnpm --filter @mergen/bridge test`   | 19    | The SEP-0002 serving rules, GET and POST                                                                                                                                                                                 |
+| `@mergen/hosted`   | `pnpm --filter @mergen/hosted test`   | 18    | The three services behind one handler, and the routing of rewritten paths                                                                                                                                                |
+| `@mergen/web`      | `pnpm --filter @mergen/web test`      | 351   | The state machine, effects, dollars, an own wallet, the phone field, notes, presses during a page change, page heads, and the word list for interface copy                                                               |
+| Contracts          | `cd contracts && cargo test`          | 83    | 49 for the directory, 34 for the pay contract, some of them with real signatures                                                                                                                                         |
+| End to end         | `pnpm --filter @mergen/web e2e`       | 72    | The whole trail on real testnet, linking an own wallet (a stand-in for the extension), an unlink that stops a payment in another browser, presses that must never be lost, and every page opening, in 3 browser projects |
 
-That is 506 unit tests in 8 workspaces and 50 contract tests. The counts are from runs on 2026-12-14. `pnpm test` runs every unit suite; it calls nothing on Stellar. The end-to-end suite makes throwaway keys, takes test money from Friendbot and sends real testnet transactions, so it is started by hand.
+That is 542 unit tests in 8 workspaces and 83 contract tests. The counts are from runs on 2026-12-14. `pnpm test` runs every unit suite; it calls nothing on Stellar. The end-to-end suite makes throwaway keys, takes test money from Friendbot and sends real testnet transactions, so it is started by hand.
 
 CI is [.github/workflows/ci.yml](.github/workflows/ci.yml), on every push to `main` and every pull request. It has two jobs:
 
@@ -665,7 +693,7 @@ CI is [.github/workflows/ci.yml](.github/workflows/ci.yml), on every push to `ma
 - [design/BRAND.md](design/BRAND.md): colour, type, grid, motion, the rule that the interface uses no technical words, and the list of things this design never does.
 - [design/ASSET-PROMPTS.md](design/ASSET-PROMPTS.md): the prompts and export steps for the generated images.
 - [design/images](design/images): the generated stills and the three loops at the top of this file. The image at the very top is `apps/web/public/og.png`, rendered from code.
-- [docs/screenshots](docs/screenshots) and [docs/media/mergen-demo.webp](docs/media/mergen-demo.webp): taken from the running app on Stellar testnet on 2026-12-13. The recording is one real run; only the waits on the network are cut from it.
+- [docs/screenshots](docs/screenshots) and [docs/media/mergen-demo.webp](docs/media/mergen-demo.webp): taken from the running app on Stellar testnet, the app and the recording on 2026-12-14. The recording is one real run; only the waits on the network are cut from it.
 
 ## Licence
 
