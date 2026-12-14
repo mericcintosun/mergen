@@ -342,7 +342,7 @@ describe("helpers", () => {
     expect(isAccountId("not-an-address")).toBe(false);
   });
 
-  it("createGuestKeys reports a funding failure without touching Horizon", async () => {
+  it("createGuestKeys reports a funding failure only after looking at the account", async () => {
     const svc = mockFetch(() => json(500, {}));
     await expect(
       createGuestKeys({
@@ -352,9 +352,29 @@ describe("helpers", () => {
         fetch: svc.fetch,
       }),
     ).rejects.toBeInstanceOf(FundingError);
-    expect(svc.calls.map((c) => c.url.split("?")[0])).toEqual([
+    expect(svc.calls.map((c) => c.url.split("?")[0]!.replace(/G[A-Z2-7]{55}$/, "G…"))).toEqual([
       "http://friendbot.test/",
+      "http://horizon.test/accounts/G…",
       `${ATTESTER}/v1/dev/fund`,
+      "http://horizon.test/accounts/G…",
     ]);
+  });
+
+  it("createGuestKeys counts test money that arrived although the answer did not", async () => {
+    const svc = mockFetch(({ url }) => {
+      if (url.startsWith("http://friendbot.test")) throw new TypeError("the connection dropped");
+      const id = url.split("/accounts/")[1];
+      return id ? json(200, { id }) : json(500, {});
+    });
+    const failure = await createGuestKeys({
+      horizonUrl: "http://horizon.test",
+      friendbotUrl: "http://friendbot.test",
+      fundProxyUrl: ATTESTER,
+      fetch: svc.fetch,
+    }).catch((err: unknown) => err);
+    // It went on to the next step, which has no server here. The faucet is not the failure,
+    // and nobody was asked to fund the account a second time.
+    expect(failure).toMatchObject({ name: "FundingError", stage: "create_account" });
+    expect(svc.calls.some((c) => c.url.includes("/v1/dev/fund"))).toBe(false);
   });
 });

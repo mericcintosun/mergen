@@ -2,7 +2,7 @@
 
 export type FetchLike = typeof fetch;
 
-/** Request timeout for every service call. */
+/** Request timeout for every service call, unless the call says otherwise. */
 export const REQUEST_TIMEOUT_MS = 10_000;
 
 /** Calls the given fetch, or the global one bound correctly (browsers reject an unbound window.fetch). */
@@ -14,9 +14,9 @@ export function joinUrl(base: string, path: string): string {
   return `${base.replace(/\/+$/, "")}${path}`;
 }
 
-function timeoutSignal(): AbortSignal | undefined {
+function timeoutSignal(ms: number): AbortSignal | undefined {
   return typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
-    ? AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    ? AbortSignal.timeout(ms)
     : undefined;
 }
 
@@ -26,11 +26,11 @@ export type JsonResponse = { status: number; body: unknown; headers: Headers };
 export async function requestJson(
   fetchImpl: FetchLike,
   url: string,
-  init: { method: "GET" | "POST"; body?: unknown },
+  init: { method: "GET" | "POST"; body?: unknown; timeoutMs?: number },
 ): Promise<JsonResponse | null> {
   let res: Response;
   try {
-    const signal = timeoutSignal();
+    const signal = timeoutSignal(init.timeoutMs ?? REQUEST_TIMEOUT_MS);
     res = await fetchImpl(url, {
       method: init.method,
       headers:

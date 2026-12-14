@@ -36,14 +36,29 @@ export class FundingError extends Error {
   }
 }
 
+/** Friendbot answers when its payment is in a ledger. That took 5.3 s in one run, and more under load. */
+const FAUCET_TIMEOUT_MS = 45_000;
+
 async function friendbot(
   friendbotUrl: string,
   address: string,
   fetchImpl: typeof fetch,
 ): Promise<boolean> {
   const url = `${friendbotUrl.replace(/\/+$/, "")}/?addr=${encodeURIComponent(address)}`;
-  const res = await requestJson(fetchImpl, url, { method: "GET" });
+  const res = await requestJson(fetchImpl, url, { method: "GET", timeoutMs: FAUCET_TIMEOUT_MS });
   return res !== null && res.status >= 200 && res.status < 300;
+}
+
+/** Whether the account exists on testnet. A funding whose answer was lost still counts. */
+async function accountExists(
+  horizonUrl: string,
+  address: string,
+  fetchImpl: typeof fetch,
+): Promise<boolean> {
+  const res = await requestJson(fetchImpl, joinUrl(horizonUrl, `/accounts/${address}`), {
+    method: "GET",
+  });
+  return res !== null && res.status === 200 && isObject(res.body) && res.body.id === address;
 }
 
 async function fundProxy(
@@ -55,7 +70,11 @@ async function fundProxy(
   const url = /\/v1\/dev\/fund\/?$/.test(fundProxyUrl)
     ? fundProxyUrl
     : joinUrl(fundProxyUrl, "/v1/dev/fund");
-  const res = await requestJson(fetchImpl, url, { method: "POST", body: { address } });
+  const res = await requestJson(fetchImpl, url, {
+    method: "POST",
+    body: { address },
+    timeoutMs: FAUCET_TIMEOUT_MS,
+  });
   return res !== null && res.status === 200 && isObject(res.body) && res.body.funded === true;
 }
 
@@ -79,9 +98,14 @@ export async function createGuestKeys(opts: {
   const payer = Keypair.random();
 
   opts.onStep?.("funding");
-  let funded = await friendbot(opts.friendbotUrl, payer.publicKey(), fetchImpl);
-  if (!funded && opts.fundProxyUrl)
-    funded = await fundProxy(opts.fundProxyUrl, payer.publicKey(), fetchImpl);
+  // The money can arrive although the answer did not, so the account is asked each time
+  // before the next step: a second request for a funded account is refused.
+  const address = payer.publicKey();
+  const arrived = () => accountExists(opts.horizonUrl, address, fetchImpl);
+  let funded = (await friendbot(opts.friendbotUrl, address, fetchImpl)) || (await arrived());
+  if (!funded && opts.fundProxyUrl) {
+    funded = (await fundProxy(opts.fundProxyUrl, address, fetchImpl)) || (await arrived());
+  }
   if (!funded) throw new FundingError("friendbot");
 
   const horizon = new Horizon.Server(opts.horizonUrl, {
