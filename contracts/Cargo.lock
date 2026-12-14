@@ -1181,6 +1181,7 @@ dependencies = [
 name = "mergen-pay"
 version = "0.0.0"
 dependencies = [
+ "ed25519-dalek",
  "mergen-directory",
  "soroban-sdk",
 ]

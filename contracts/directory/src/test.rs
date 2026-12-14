@@ -3,8 +3,8 @@ extern crate std;
 use crate::*;
 use soroban_sdk::{
     testutils::{
-        Address as _, AuthorizedFunction, AuthorizedInvocation, EnvTestConfig, Events as _,
-        Ledger as _, MockAuth, MockAuthInvoke, MuxedAddress as _,
+        storage::Temporary as _, Address as _, AuthorizedFunction, AuthorizedInvocation,
+        EnvTestConfig, Events as _, Ledger as _, MockAuth, MockAuthInvoke, MuxedAddress as _,
     },
     Bytes, Event as _, IntoVal, MuxedAddress, Symbol, Val,
 };
@@ -96,6 +96,45 @@ impl Ctx {
             &(self.now() + ttl),
             &self.now(),
         )
+    }
+
+    /// Register for one recipient (an owner, and a customer inside its account)
+    /// for 180 days, and return what the contract says.
+    fn link(
+        &self,
+        ident: &BytesN<32>,
+        owner: &Address,
+        muxed_id: Option<u64>,
+    ) -> Result<Record, Error> {
+        match self.client().mock_all_auths().try_register(
+            &self.attester,
+            ident,
+            owner,
+            &muxed_id,
+            &true,
+            &(self.now() + MAX_VALIDITY_SECS),
+            &self.now(),
+        ) {
+            Ok(Ok(r)) => Ok(r),
+            Err(Ok(e)) => Err(e),
+            other => panic!("unexpected result: {other:?}"),
+        }
+    }
+
+    fn revoke(&self, ident: &BytesN<32>, caller: &Address) -> Result<(), Error> {
+        match self
+            .client()
+            .mock_all_auths()
+            .try_revoke(caller, &self.attester, ident)
+        {
+            Ok(Ok(())) => Ok(()),
+            Err(Ok(e)) => Err(e),
+            other => panic!("unexpected result: {other:?}"),
+        }
+    }
+
+    fn hold(&self, ident: &BytesN<32>) -> Option<Hold> {
+        self.client().hold(ident, &self.attester)
     }
 
     fn try_register_at(
@@ -439,6 +478,32 @@ fn renewal_keeps_owner_since() {
 }
 
 #[test]
+fn another_customer_of_the_same_account_starts_a_new_period() {
+    let c = Ctx::new();
+    let i = id(&c.env, 1);
+    let register = |muxed_id: Option<u64>| {
+        c.client().mock_all_auths().register(
+            &c.attester,
+            &i,
+            &c.owner,
+            &muxed_id,
+            &true,
+            &(c.now() + 30 * DAY),
+            &c.now(),
+        )
+    };
+    register(Some(1));
+    c.set_time(T0 + 10 * DAY);
+    // The same customer again: a renewal.
+    assert_eq!(register(Some(1)).owner_since, T0);
+    // Another customer of the account is another recipient, one second old, and a payer who
+    // does not accept a new owner must be able to see that.
+    assert_eq!(register(Some(2)).owner_since, T0 + 10 * DAY);
+    c.set_time(T0 + 11 * DAY);
+    assert_eq!(register(None).owner_since, T0 + 11 * DAY);
+}
+
+#[test]
 fn another_owner_is_rejected_while_the_record_is_live() {
     let c = Ctx::new();
     let i = id(&c.env, 1);
@@ -552,18 +617,238 @@ fn revoking_a_missing_record_is_not_found() {
 }
 
 #[test]
-fn a_new_owner_can_register_right_after_a_revoke() {
+fn a_new_owner_can_register_right_after_the_owners_own_revoke() {
     let c = Ctx::new();
     let i = id(&c.env, 1);
     c.register(&c.attester, &i, &c.owner, DAY);
     c.set_time(T0 + 60);
     c.client()
         .mock_all_auths()
-        .revoke(&c.attester, &c.attester, &i);
+        .revoke(&c.owner, &c.attester, &i);
+    assert_eq!(c.client().hold(&i, &c.attester), None);
     let other = g_account(&c.env);
     let r = c.register(&c.attester, &i, &other, DAY);
     assert_eq!(r.owner, other);
     assert_eq!(r.owner_since, T0 + 60);
+}
+
+// ---------------------------------------------------------------- reservation
+
+#[test]
+fn an_attester_cannot_move_a_live_number_to_somebody_else() {
+    let c = Ctx::new();
+    let i = id(&c.env, 1);
+    let thief = g_account(&c.env);
+    c.link(&i, &c.owner, None).unwrap();
+    let off = T0 + 30 * DAY;
+    c.set_time(off);
+    assert_eq!(c.link(&i, &thief, None), Err(Error::RecordTaken));
+    c.revoke(&i, &c.attester).unwrap();
+
+    // The number is off at once, and reserved for the owner it had.
+    assert_eq!(c.resolve(&i, &[&c.attester], 0), Err(Error::NotFound));
+    let until = off + HOLD_SECS;
+    assert_eq!(
+        c.hold(&i),
+        Some(Hold {
+            owner: c.owner.clone(),
+            muxed_id: None,
+            owner_since: T0,
+            until,
+        })
+    );
+    for at in [off, off + 11, off + DAY, until - 1] {
+        c.set_time(at);
+        assert_eq!(c.link(&i, &thief, None), Err(Error::OnHold));
+    }
+    // With no record to delete, the attester cannot touch the reservation.
+    assert_eq!(c.revoke(&i, &c.attester), Err(Error::NotFound));
+    assert_eq!(c.hold(&i).unwrap().until, until);
+
+    // When it ends, the number is free, and whoever takes it is a new owner.
+    c.set_time(until);
+    assert_eq!(c.hold(&i), None);
+    assert_eq!(c.link(&i, &thief, None).unwrap().owner_since, until);
+}
+
+#[test]
+fn a_reservation_is_never_longer_than_the_link_it_replaces() {
+    let c = Ctx::new();
+    let real_owner = g_account(&c.env);
+    for (n, held_for) in [(1, 1), (2, 3_600), (3, HOLD_SECS - 1)] {
+        // A link that should not have been there, found and deleted after `held_for`.
+        let i = id(&c.env, n);
+        let start = c.now();
+        c.link(&i, &c.owner, None).unwrap();
+        c.set_time(start + held_for);
+        c.revoke(&i, &c.attester).unwrap();
+        let until = start + 2 * held_for;
+        assert_eq!(c.hold(&i).unwrap().until, until);
+        c.set_time(until - 1);
+        assert_eq!(c.link(&i, &real_owner, None), Err(Error::OnHold));
+        c.set_time(until);
+        assert_eq!(c.link(&i, &real_owner, None).unwrap().owner, real_owner);
+    }
+}
+
+#[test]
+fn a_link_deleted_in_the_second_it_was_made_reserves_nothing() {
+    let c = Ctx::new();
+    let i = id(&c.env, 1);
+    c.link(&i, &c.owner, None).unwrap();
+    c.revoke(&i, &c.attester).unwrap();
+    assert_eq!(c.hold(&i), None);
+    assert!(c.link(&i, &g_account(&c.env), None).is_ok());
+}
+
+#[test]
+fn the_last_owner_can_come_back_and_keeps_the_date() {
+    let c = Ctx::new();
+    let i = id(&c.env, 1);
+    c.link(&i, &c.owner, Some(7)).unwrap();
+    c.set_time(T0 + 30 * DAY);
+    c.revoke(&i, &c.attester).unwrap();
+    c.set_time(T0 + 31 * DAY);
+    let r = c.link(&i, &c.owner, Some(7)).unwrap();
+    assert_eq!(r.owner_since, T0);
+    assert_eq!(r.verified_at, T0 + 31 * DAY);
+    assert!(c.resolve(&i, &[&c.attester], 0).is_ok());
+
+    // Coming back used the reservation up, so the owner's own revoke frees the
+    // number at once, even for somebody else.
+    assert_eq!(c.hold(&i), None);
+    c.revoke(&i, &c.owner).unwrap();
+    assert!(c.link(&i, &g_account(&c.env), None).is_ok());
+}
+
+#[test]
+fn a_second_delete_reserves_the_number_again() {
+    let c = Ctx::new();
+    let i = id(&c.env, 1);
+    let thief = g_account(&c.env);
+    c.link(&i, &c.owner, None).unwrap();
+    c.set_time(T0 + 30 * DAY);
+    for _ in 0..3 {
+        c.revoke(&i, &c.attester).unwrap();
+        assert_eq!(c.hold(&i).unwrap().until, c.now() + HOLD_SECS);
+        assert_eq!(c.link(&i, &thief, None), Err(Error::OnHold));
+        // The owner is back a minute later and loses the link again after another.
+        c.set_time(c.now() + 60);
+        c.link(&i, &c.owner, None).unwrap();
+        c.set_time(c.now() + 60);
+    }
+}
+
+#[test]
+fn another_customer_of_the_reserved_account_starts_a_new_period() {
+    let c = Ctx::new();
+    let i = id(&c.env, 1);
+    c.link(&i, &c.owner, Some(1)).unwrap();
+    c.set_time(T0 + 30 * DAY);
+    c.revoke(&i, &c.attester).unwrap();
+    // The account may register, as it may while its record is live. A payer can
+    // see that the number now belongs to somebody else inside it.
+    let r = c.link(&i, &c.owner, Some(2)).unwrap();
+    assert_eq!(r.muxed_id, Some(2));
+    assert_eq!(r.owner_since, T0 + 30 * DAY);
+}
+
+#[test]
+fn only_the_owner_can_end_a_reservation_early() {
+    let c = Ctx::new();
+    let i = id(&c.env, 1);
+    let other = g_account(&c.env);
+    c.link(&i, &c.owner, None).unwrap();
+    c.set_time(T0 + 30 * DAY);
+    c.revoke(&i, &c.attester).unwrap();
+    for caller in [&other, &c.attester, &Address::generate(&c.env)] {
+        assert_eq!(c.revoke(&i, caller), Err(Error::NotFound));
+    }
+    // Naming the owner is not enough: the owner has to sign.
+    c.env.mock_auths(&[]);
+    assert!(c
+        .client()
+        .try_revoke(&c.owner, &c.attester, &i)
+        .is_err_and(|e| e.is_err()));
+    assert_eq!(c.link(&i, &other, None), Err(Error::OnHold));
+
+    c.revoke(&i, &c.owner).unwrap();
+    assert_eq!(
+        c.env.events().all().filter_by_contract(&c.dir),
+        [Revoked {
+            identifier: i.clone(),
+            attester: c.attester.clone(),
+            by: c.owner.clone(),
+        }
+        .to_xdr(&c.env, &c.dir)]
+    );
+    assert_eq!(c.hold(&i), None);
+    assert_eq!(c.revoke(&i, &c.owner), Err(Error::NotFound));
+    assert_eq!(c.link(&i, &other, None).unwrap().owner, other);
+}
+
+#[test]
+fn an_ended_reservation_gives_nothing_back() {
+    let c = Ctx::new();
+    let i = id(&c.env, 1);
+    c.link(&i, &c.owner, None).unwrap();
+    c.set_time(T0 + 30 * DAY);
+    c.revoke(&i, &c.attester).unwrap();
+    let end = T0 + 30 * DAY + HOLD_SECS;
+    c.set_time(end);
+    assert_eq!(c.revoke(&i, &c.owner), Err(Error::NotFound));
+    assert_eq!(c.link(&i, &c.owner, None).unwrap().owner_since, end);
+    // The old reservation is still stored, and means nothing to the new link.
+    assert_eq!(c.hold(&i), None);
+    c.revoke(&i, &c.owner).unwrap();
+    assert!(c.link(&i, &g_account(&c.env), None).is_ok());
+}
+
+#[test]
+fn a_reservation_counts_for_one_attester_only() {
+    let c = Ctx::new();
+    let i = id(&c.env, 1);
+    c.link(&i, &c.owner, None).unwrap();
+    c.set_time(T0 + DAY);
+    c.revoke(&i, &c.attester).unwrap();
+    let other_attester = Address::generate(&c.env);
+    let other = g_account(&c.env);
+    assert_eq!(c.client().hold(&i, &other_attester), None);
+    assert_eq!(c.register(&other_attester, &i, &other, DAY).owner, other);
+}
+
+#[test]
+fn deleting_an_ended_record_reserves_nothing() {
+    let c = Ctx::new();
+    let i = id(&c.env, 1);
+    c.register(&c.attester, &i, &c.owner, DAY);
+    c.set_time(T0 + DAY);
+    c.revoke(&i, &c.attester).unwrap();
+    assert_eq!(c.hold(&i), None);
+    assert!(c.link(&i, &g_account(&c.env), None).is_ok());
+}
+
+#[test]
+fn a_reservation_is_stored_for_longer_than_it_counts() {
+    let c = Ctx::new();
+    let i = id(&c.env, 1);
+    let key = DataKey::Held(i.clone(), c.attester.clone());
+    c.link(&i, &c.owner, None).unwrap();
+    c.set_time(T0 + 30 * DAY);
+    c.revoke(&i, &c.attester).unwrap();
+    let ledgers = c
+        .env
+        .as_contract(&c.dir, || c.env.storage().temporary().get_ttl(&key));
+    // Seven days fit even if a ledger closes every 1.25 seconds instead of every 5.
+    assert!(u64::from(ledgers) * 5 >= 4 * HOLD_SECS);
+
+    // The last second of the seven days, at that pace.
+    c.client().keepalive();
+    c.env
+        .ledger()
+        .set_sequence_number(u32::try_from(HOLD_SECS * 4 / 5).unwrap());
+    c.set_time(T0 + 30 * DAY + HOLD_SECS - 1);
+    assert_eq!(c.link(&i, &g_account(&c.env), None), Err(Error::OnHold));
 }
 
 // ---------------------------------------------------------------- resolve
@@ -720,4 +1005,138 @@ fn upgrade_needs_the_admins_signature() {
     assert!(client
         .try_upgrade(&BytesN::from_array(&env, &[0u8; 32]))
         .is_err());
+}
+
+// ---------------------------------------------------------------- random walk
+
+#[derive(Clone, Copy, PartialEq)]
+enum Phase {
+    Free,
+    Linked,
+    Reserved,
+}
+
+/// The rules for one number, written down a second time as plain values: what
+/// happened last, to whom, since when, and when that link or reservation ends.
+#[derive(Clone, Copy)]
+struct Rules {
+    phase: Phase,
+    who: usize,
+    mux: Option<u64>,
+    since: u64,
+    ends: u64,
+}
+
+impl Rules {
+    /// The `owner_since` the new record must carry, or why there is none.
+    fn register(&mut self, who: usize, mux: Option<u64>, t: u64, ends: u64) -> Result<u64, Error> {
+        let running = t < self.ends;
+        match self.phase {
+            Phase::Linked if running && who != self.who => return Err(Error::RecordTaken),
+            Phase::Reserved if running && who != self.who => return Err(Error::OnHold),
+            _ => {}
+        }
+        // A link that ran out still knows its date. A reservation that ran out does not.
+        let dated = self.phase == Phase::Linked || (self.phase == Phase::Reserved && running);
+        let since = if dated && (who, mux) == (self.who, self.mux) {
+            self.since
+        } else {
+            t
+        };
+        *self = Rules {
+            phase: Phase::Linked,
+            who,
+            mux,
+            since,
+            ends,
+        };
+        Ok(since)
+    }
+
+    /// `by` is one of the owners, or the attester when it is none.
+    fn revoke(&mut self, by: Option<usize>, t: u64) -> Result<(), Error> {
+        let running = t < self.ends;
+        self.phase = match (self.phase, by) {
+            (Phase::Linked, Some(who)) if who != self.who => return Err(Error::NotAuthorized),
+            (Phase::Linked, None) if running => {
+                self.ends = t + (t - self.since).min(7 * DAY);
+                Phase::Reserved
+            }
+            (Phase::Linked, _) => Phase::Free,
+            (Phase::Reserved, Some(who)) if running && who == self.who => Phase::Free,
+            _ => return Err(Error::NotFound),
+        };
+        Ok(())
+    }
+}
+
+#[test]
+fn a_thousand_random_steps_follow_the_rules() {
+    let c = Ctx::new();
+    let i = id(&c.env, 1);
+    let owners = [g_account(&c.env), Address::generate(&c.env)];
+    let mut rules = Rules {
+        phase: Phase::Free,
+        who: 0,
+        mux: None,
+        since: 0,
+        ends: 0,
+    };
+    // xorshift: the same walk every time.
+    let mut seed = 0x2545_f491_4f6c_dd1d_u64;
+    let mut roll = |n: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % n) as usize
+    };
+    let (mut refused_live, mut refused_reserved, mut came_back) = (0, 0, 0);
+    for _ in 0..1_000 {
+        let t = c.now() + [0, 60, 3_600, DAY, 3 * DAY, 8 * DAY][roll(6)];
+        c.set_time(t);
+        if roll(2) == 0 {
+            let (who, mux) = (roll(2), [None, None, Some(1)][roll(3)]);
+            let ends = t + [60, 30 * DAY, 180 * DAY][roll(3)];
+            let before = rules.phase;
+            let expected = rules.register(who, mux, t, ends);
+            let result = c.client().mock_all_auths().try_register(
+                &c.attester,
+                &i,
+                &owners[who],
+                &mux,
+                &true,
+                &ends,
+                &t,
+            );
+            match expected {
+                Ok(since) => {
+                    let r = result.unwrap().unwrap();
+                    assert_eq!((r.owner_since, r.verified_at), (since, t));
+                    came_back += u32::from(before == Phase::Reserved && since < t);
+                }
+                Err(e) => {
+                    assert_eq!(result, Err(Ok(e)));
+                    refused_live += u32::from(e == Error::RecordTaken);
+                    refused_reserved += u32::from(e == Error::OnHold);
+                }
+            }
+        } else {
+            let by = [None, None, Some(0), Some(1)][roll(4)];
+            let caller = by.map_or(&c.attester, |who| &owners[who]);
+            assert_eq!(c.revoke(&i, caller), rules.revoke(by, t));
+        }
+        // What a reader sees follows from the same state.
+        let running = t < rules.ends;
+        assert_eq!(
+            c.resolve(&i, &[&c.attester], 0).is_ok(),
+            rules.phase == Phase::Linked && running
+        );
+        assert_eq!(
+            c.hold(&i).is_some(),
+            rules.phase == Phase::Reserved && running
+        );
+    }
+    // The walk met every one of these rules at least ten times.
+    let met = [refused_live, refused_reserved, came_back];
+    assert!(met.iter().all(|&n| n >= 10), "{met:?}");
 }

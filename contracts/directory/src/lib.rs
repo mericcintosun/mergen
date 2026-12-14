@@ -5,9 +5,14 @@
 //! address". The contract never sees a phone number. It holds no funds, has no
 //! reverse lookup and no way to list records.
 //!
-//! Status: deployed on Stellar testnet (the contract id is in
-//! contracts/testnet.json). The web app registers, reads and revokes its demo
-//! records here. Not audited, and it has never been on mainnet.
+//! What an attester's key can do: link a number that nobody has linked, if the
+//! new owner signs too, and take any of its own numbers offline. What it cannot
+//! do: move a live number to somebody else. If it deletes the record first, the
+//! number stays reserved for the owner it had, for up to 7 days (`Hold`).
+//!
+//! Status: for Stellar testnet. contracts/testnet.json names the deployed
+//! contract, and `pnpm chain:verify` says whether its code is this source. Not
+//! audited, and it has never been on mainnet.
 #![no_std]
 // The public functions keep the argument lists of the product spec.
 #![allow(clippy::too_many_arguments)]
@@ -35,6 +40,13 @@ const DAY_SECS: u64 = 86_400;
 const DAY_LEDGERS: u32 = 17_280;
 /// Storage lifetime a `register` gives its record (about 180 days of ledgers).
 const RECORD_TTL_LEDGERS: u32 = 180 * DAY_LEDGERS;
+/// Longest time a number stays reserved for its last owner after the attester,
+/// and not the owner, deleted a live record (7 days).
+pub const HOLD_SECS: u64 = 7 * DAY_SECS;
+/// Storage lifetime of a reservation (30 days of ledgers at 5 s each). Storage is
+/// counted in ledgers and `HOLD_SECS` in seconds, so this leaves room for a
+/// network that closes its ledgers up to four times as fast.
+const HOLD_TTL_LEDGERS: u32 = 30 * DAY_LEDGERS;
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -47,6 +59,9 @@ pub enum DataKey {
     KeyVersion,
     /// Persistent: (identifier, attester) -> Record.
     Rec(BytesN<32>, Address),
+    /// Temporary: (identifier, attester) -> Hold, in place of a live record that
+    /// the attester deleted.
+    Held(BytesN<32>, Address),
 }
 
 #[contracttype]
@@ -60,13 +75,27 @@ pub struct Record {
     pub discoverable: bool,
     /// Ledger time of the latest `register` (set by the contract).
     pub verified_at: u64,
-    /// Ledger time this owner first registered this identifier with this
-    /// attester. A renewal by the same owner keeps it; a new owner restarts it.
+    /// Ledger time this recipient (owner and muxed id) first registered this
+    /// identifier with this attester. A renewal keeps it, and so does coming
+    /// back to a reserved number; a new recipient restarts it.
     pub owner_since: u64,
     /// The record is valid while the ledger time is before this.
     pub expires_at: u64,
     /// Lookup key version the identifier was derived with (set by the contract).
     pub key_version: u32,
+}
+
+/// A number that its attester took offline. Before `until`, only `owner` can
+/// register it again with that attester. The other fields are those of the
+/// deleted record.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Hold {
+    pub owner: Address,
+    pub muxed_id: Option<u64>,
+    pub owner_since: u64,
+    /// Ledger time at which the reservation ends.
+    pub until: u64,
 }
 
 /// A successful `resolve`: the record and the attester that holds it.
@@ -106,6 +135,9 @@ pub enum Error {
     NoAdmin = 110,
     /// An attester cannot register itself as the owner.
     SelfAttestation = 111,
+    /// The attester took this number offline, and it is still reserved for
+    /// another owner.
+    OnHold = 112,
 }
 
 /// Events carry the identifier and addresses only.
@@ -148,6 +180,12 @@ fn fresh_enough(env: &Env, r: &Record, max_age: u64) -> bool {
     max_age == 0 || now(env).saturating_sub(r.verified_at) <= max_age
 }
 
+/// The reservation stored under `key`, unless it has ended.
+fn active_hold(env: &Env, key: &DataKey) -> Option<Hold> {
+    let hold: Option<Hold> = env.storage().temporary().get(key);
+    hold.filter(|h| now(env) < h.until)
+}
+
 #[contract]
 pub struct Directory;
 
@@ -184,6 +222,9 @@ impl Directory {
     /// Needs the authorization of both the attester and the owner. The attester
     /// derives the identifier from a number it has checked; this contract only
     /// stores what both sides signed.
+    ///
+    /// Another owner can take neither a live record nor a reserved number. The
+    /// same recipient (owner and muxed id) keeps its `owner_since`.
     pub fn register(
         env: Env,
         attester: Address,
@@ -211,16 +252,30 @@ impl Directory {
             return Err(Error::InvalidExpiry);
         }
 
+        // Who had the number last, and since when: its record says so or, once
+        // the attester has deleted that, the reservation. Never both, because
+        // only deleting a record starts a reservation and returning ends it.
         let key = DataKey::Rec(identifier.clone(), attester.clone());
-        let prev: Option<Record> = env.storage().persistent().get(&key);
-        let owner_since = match prev {
-            // Renewal by the same owner keeps the original date.
-            Some(p) if p.owner == owner => p.owner_since,
-            // Another owner may not take over a live record.
-            Some(p) if not_expired(&env, &p) => return Err(Error::RecordTaken),
-            // No record, or an expired one: a new ownership period starts.
-            _ => t,
-        };
+        let hold_key = DataKey::Held(identifier.clone(), attester.clone());
+        let mut owner_since = t;
+        if let Some(last) = env.storage().persistent().get::<_, Record>(&key) {
+            if last.owner == owner {
+                // Another customer inside the same account is a new recipient.
+                if last.muxed_id == muxed_id {
+                    owner_since = last.owner_since;
+                }
+            } else if not_expired(&env, &last) {
+                return Err(Error::RecordTaken);
+            }
+        } else if let Some(last) = active_hold(&env, &hold_key) {
+            if last.owner != owner {
+                return Err(Error::OnHold);
+            }
+            if last.muxed_id == muxed_id {
+                owner_since = last.owner_since;
+            }
+            env.storage().temporary().remove(&hold_key);
+        }
 
         let key_version: u32 = env
             .storage()
@@ -248,8 +303,12 @@ impl Directory {
         Ok(rec)
     }
 
-    /// Delete the record. `caller` must be its owner or its attester. Nothing
-    /// is left behind: after a revoke the identifier can be registered again.
+    /// Delete the record. `caller` must be its owner or its attester.
+    ///
+    /// The owner's own revoke leaves nothing behind: the number can be registered
+    /// again at once. When the attester deletes a live record, the number stays
+    /// reserved for its owner for as long as that owner had it, and at most 7
+    /// days. A revoke by that owner ends the reservation early.
     pub fn revoke(
         env: Env,
         caller: Address,
@@ -258,15 +317,30 @@ impl Directory {
     ) -> Result<(), Error> {
         caller.require_auth();
         let key = DataKey::Rec(identifier.clone(), attester.clone());
-        let rec: Record = env
-            .storage()
-            .persistent()
-            .get(&key)
-            .ok_or(Error::NotFound)?;
-        if caller != attester && caller != rec.owner {
-            return Err(Error::NotAuthorized);
+        let hold_key = DataKey::Held(identifier.clone(), attester.clone());
+        if let Some(rec) = env.storage().persistent().get::<_, Record>(&key) {
+            if caller != attester && caller != rec.owner {
+                return Err(Error::NotAuthorized);
+            }
+            env.storage().persistent().remove(&key);
+            if caller != rec.owner && not_expired(&env, &rec) {
+                let t = now(&env);
+                let held_for = t.saturating_sub(rec.owner_since);
+                let hold = Hold {
+                    owner: rec.owner,
+                    muxed_id: rec.muxed_id,
+                    owner_since: rec.owner_since,
+                    until: t.saturating_add(held_for.min(HOLD_SECS)),
+                };
+                let to = HOLD_TTL_LEDGERS.min(env.storage().max_ttl());
+                env.storage().temporary().set(&hold_key, &hold);
+                env.storage().temporary().extend_ttl(&hold_key, to, to);
+            }
+        } else if active_hold(&env, &hold_key).is_some_and(|h| h.owner == caller) {
+            env.storage().temporary().remove(&hold_key);
+        } else {
+            return Err(Error::NotFound);
         }
-        env.storage().persistent().remove(&key);
         Revoked {
             identifier,
             attester,
@@ -329,6 +403,12 @@ impl Directory {
         env.storage()
             .persistent()
             .get(&DataKey::Rec(identifier, attester))
+    }
+
+    /// Who the number is reserved for after its attester took it offline, or
+    /// none when it is not reserved.
+    pub fn hold(env: Env, identifier: BytesN<32>, attester: Address) -> Option<Hold> {
+        active_hold(&env, &DataKey::Held(identifier, attester))
     }
 
     /// The lookup service's public key (BLS12-381 G2, uncompressed).
