@@ -7,7 +7,7 @@
 // 2. Makes a throwaway deployer key and, unless services/attester/.dev.vars already has
 //    one, an attester key. Friendbot funds both with test money.
 // 3. Deploys the directory (no admin, so its code can never be replaced) and the pay
-//    contract that reads it.
+//    contract that reads it and moves XLM and USDC.
 // 4. Registers the sample payee (the sample demo number) in the directory, the same way
 //    the app registers a number: the attester signs a voucher, the owner sends the call.
 // 5. Writes the public addresses to contracts/testnet.json, and the local settings to
@@ -31,6 +31,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   EXPLORER,
   RPC_URL,
+  USDC,
   fund as friendbot,
   readVar,
   registerSample,
@@ -144,9 +145,16 @@ try {
     ),
   );
 
-  const nativeAsset = lastContractId(
-    stellar(configDir, null, ["contract", "id", "asset"], ["--asset", "native"]),
-  );
+  const assetContract = (asset) =>
+    lastContractId(stellar(configDir, null, ["contract", "id", "asset"], ["--asset", asset]));
+  const assets = [
+    { code: "XLM", contractId: assetContract("native"), issuer: null },
+    {
+      code: USDC.code,
+      contractId: assetContract(`${USDC.code}:${USDC.issuer}`),
+      issuer: USDC.issuer,
+    },
+  ];
 
   console.log("Deploying the pay contract…");
   const pay = lastContractId(
@@ -154,7 +162,15 @@ try {
       configDir,
       deployer.secret(),
       ["contract", "deploy"],
-      ["--wasm", WASM.pay, "--", "--directory", directory, "--native", nativeAsset],
+      [
+        "--wasm",
+        WASM.pay,
+        "--",
+        "--directory",
+        directory,
+        "--tokens",
+        JSON.stringify(assets.map((asset) => asset.contractId)),
+      ],
     ),
   );
 
@@ -163,6 +179,7 @@ try {
     sdk,
     core,
     contractId: directory,
+    pay: { payContractId: pay, assets },
     attester,
     owner: sampleOwner,
   }).catch((err) => fail(err.message));
@@ -176,7 +193,7 @@ try {
         rpcUrl: RPC_URL,
         directory,
         pay,
-        nativeAsset,
+        assets,
         attester: attester.publicKey(),
         lookupKeyVersion: core.TEST_KEY.keyVersion,
         deployedAt,

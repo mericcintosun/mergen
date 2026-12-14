@@ -1,11 +1,14 @@
 import {
+  Asset,
   Horizon,
   Keypair,
   Networks,
   Operation,
   TransactionBuilder,
   BASE_FEE,
+  type xdr,
 } from "@stellar/stellar-sdk";
+import { classicAsset, type PayAsset } from "./checked-payment";
 import { getFetch, isObject, joinUrl, requestJson } from "./http";
 import { PaymentError, submitPayment } from "./payments";
 
@@ -78,57 +81,132 @@ async function fundProxy(
   return res !== null && res.status === 200 && isObject(res.body) && res.body.funded === true;
 }
 
+/** Where test money comes from. */
+export type FundingSource = {
+  horizonUrl: string;
+  friendbotUrl: string;
+  /** Asked when Friendbot cannot be reached from here. */
+  fundProxyUrl?: string;
+  fetch?: typeof fetch;
+};
+
+/**
+ * Asks the faucet to give an address free test XLM, and says whether the account is there
+ * afterwards. Testnet only. An account that exists already counts, whatever the faucet says.
+ */
+export async function fundAccount(opts: FundingSource & { address: string }): Promise<boolean> {
+  const fetchImpl = getFetch(opts.fetch);
+  const { address } = opts;
+  // The money can arrive although the answer did not, so the account is asked each time
+  // before the next step: a second request for a funded account is refused.
+  const arrived = () => accountExists(opts.horizonUrl, address, fetchImpl);
+  if ((await friendbot(opts.friendbotUrl, address, fetchImpl)) || (await arrived())) return true;
+  if (!opts.fundProxyUrl) return false;
+  return (await fundProxy(opts.fundProxyUrl, address, fetchImpl)) || (await arrived());
+}
+
+/** How much test XLM is changed into test dollars for the payer. */
+const DOLLARS_FROM_XLM = "250";
+/** The market may move a little between the question and the trade. */
+const SLIPPAGE = 0.95;
+
+/**
+ * The two operations that give `account` some of an issued test asset: a line for it, and a
+ * trade on testnet's own market. Null when nobody is selling it right now.
+ */
+async function buyOperations(
+  horizon: Horizon.Server,
+  account: string,
+  dollars: PayAsset,
+): Promise<xdr.Operation[] | null> {
+  try {
+    const asset = classicAsset(dollars);
+    const found = await horizon.strictSendPaths(Asset.native(), DOLLARS_FROM_XLM, [asset]).call();
+    const best = [...found.records].sort(
+      (a, b) => Number(b.destination_amount) - Number(a.destination_amount),
+    )[0];
+    const least = best ? Number(best.destination_amount) * SLIPPAGE : 0;
+    if (!best || least < 1) return null;
+    return [
+      Operation.changeTrust({ asset }),
+      Operation.pathPaymentStrictSend({
+        sendAsset: Asset.native(),
+        sendAmount: DOLLARS_FROM_XLM,
+        destination: account,
+        destAsset: asset,
+        destMin: least.toFixed(7),
+        path: best.path.map((step) =>
+          step.asset_type === "native"
+            ? Asset.native()
+            : new Asset(step.asset_code, step.asset_issuer),
+        ),
+      }),
+    ];
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Makes two throwaway testnet keys in memory: a payer, funded by Friendbot (or by the
  * fund proxy if Friendbot cannot be reached), and an owner, created by the payer with
- * one createAccount transaction. The keys are returned to the caller and are never
- * stored or logged here. Throws FundingError.
+ * one createAccount operation. With `dollars` set, the payer also gets some of that test
+ * asset in the same transaction, when testnet's market has any; `dollars` in the answer says
+ * whether it did. The keys are returned to the caller and are never stored or logged here.
+ * Throws FundingError.
  */
-export async function createGuestKeys(opts: {
-  horizonUrl: string;
-  friendbotUrl: string;
-  fundProxyUrl?: string;
-  ownerStartXlm?: string;
-  onStep?: (s: GuestKeysStep) => void;
-  fetch?: typeof fetch;
-}): Promise<{ owner: Keypair; payer: Keypair; fundingHash: string }> {
-  const fetchImpl = getFetch(opts.fetch);
+export async function createGuestKeys(
+  opts: FundingSource & {
+    ownerStartXlm?: string;
+    dollars?: PayAsset;
+    onStep?: (s: GuestKeysStep) => void;
+  },
+): Promise<{ owner: Keypair; payer: Keypair; fundingHash: string; dollars: boolean }> {
   opts.onStep?.("keys");
   const owner = Keypair.random();
   const payer = Keypair.random();
+  const address = payer.publicKey();
 
   opts.onStep?.("funding");
-  // The money can arrive although the answer did not, so the account is asked each time
-  // before the next step: a second request for a funded account is refused.
-  const address = payer.publicKey();
-  const arrived = () => accountExists(opts.horizonUrl, address, fetchImpl);
-  let funded = (await friendbot(opts.friendbotUrl, address, fetchImpl)) || (await arrived());
-  if (!funded && opts.fundProxyUrl) {
-    funded = (await fundProxy(opts.fundProxyUrl, address, fetchImpl)) || (await arrived());
-  }
-  if (!funded) throw new FundingError("friendbot");
+  if (!(await fundAccount({ ...opts, address }))) throw new FundingError("friendbot");
 
   const horizon = new Horizon.Server(opts.horizonUrl, {
     allowHttp: opts.horizonUrl.startsWith("http://"),
   });
-  try {
-    const source = await horizon.loadAccount(payer.publicKey());
-    const tx = new TransactionBuilder(source, {
+  const createOwner = Operation.createAccount({
+    destination: owner.publicKey(),
+    startingBalance: opts.ownerStartXlm ?? "5",
+  });
+  const submit = async (operations: xdr.Operation[]): Promise<string> => {
+    const source = await horizon.loadAccount(address);
+    const builder = new TransactionBuilder(source, {
       fee: BASE_FEE,
       networkPassphrase: Networks.TESTNET,
-    })
-      .addOperation(
-        Operation.createAccount({
-          destination: owner.publicKey(),
-          startingBalance: opts.ownerStartXlm ?? "5",
-        }),
-      )
-      .setTimeout(180)
-      .build();
+    });
+    for (const operation of operations) builder.addOperation(operation);
+    const tx = builder.setTimeout(180).build();
     tx.sign(payer);
-    const { hash } = await submitPayment(horizon, tx);
-    return { owner, payer, fundingHash: hash };
-  } catch (err) {
-    throw new FundingError("create_account", err instanceof PaymentError ? err.codes : ["network"]);
+    return (await submitPayment(horizon, tx)).hash;
+  };
+
+  const buy = opts.dollars ? await buyOperations(horizon, address, opts.dollars) : null;
+  if (buy) {
+    try {
+      const fundingHash = await submit([createOwner, ...buy]);
+      return { owner, payer, fundingHash, dollars: true };
+    } catch (err) {
+      // The network refused it, so nothing happened. The wallet can do without dollars.
+      const refused = err instanceof PaymentError && err.codes.includes("tx_failed");
+      if (!refused) throw asFundingError(err);
+    }
   }
+  try {
+    return { owner, payer, fundingHash: await submit([createOwner]), dollars: false };
+  } catch (err) {
+    throw asFundingError(err);
+  }
+}
+
+function asFundingError(err: unknown): FundingError {
+  return new FundingError("create_account", err instanceof PaymentError ? err.codes : ["network"]);
 }

@@ -463,7 +463,7 @@ export function createEffects(ctx: EffectContext) {
       const funds = await sdk.checkPayerFunds({
         horizon: server,
         account: wallet.address,
-        amountXlm,
+        amount: amountXlm,
       });
       if (!current()) return;
       if (funds === "no_account") return stop("no_funds");

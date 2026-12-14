@@ -8,12 +8,15 @@ import {
   Networks,
   Operation,
   TransactionBuilder,
+  scValToNative,
+  xdr,
   type Transaction,
 } from "@stellar/stellar-sdk";
+import type { PayAsset } from "./checked-payment";
 
 /**
- * A classic native XLM payment on testnet, built for Horizon. Nothing here goes
- * through a contract: the record is not re-checked inside this payment.
+ * A plain XLM payment on testnet, built for Horizon. Nothing here goes through a contract, so
+ * the record is not checked again inside this payment: `prepareCheckedPayment` does that.
  */
 export async function buildPayment(opts: {
   horizon: Horizon.Server;
@@ -140,29 +143,35 @@ export function acceptWalletSignature(
   return answer.signatures.length > 0 ? "other_account" : "unsigned";
 }
 
-const STROOPS_PER_XLM = 10_000_000n;
+const UNITS = 10_000_000n;
 /** The network holds back half an XLM for an account, and for each thing the account owns. */
 const BASE_RESERVE_STROOPS = 5_000_000n;
 
 /** "1.5" as 15000000n. Throws on anything that is not a plain positive amount. */
-function xlmToStroops(amount: string): bigint {
+function toUnits(amount: string): bigint {
   const match = /^(\d+)(?:\.(\d{1,7}))?$/.exec(amount.trim());
   if (!match) throw new Error("not an amount");
-  return BigInt(match[1]!) * STROOPS_PER_XLM + BigInt((match[2] ?? "").padEnd(7, "0"));
+  return BigInt(match[1]!) * UNITS + BigInt((match[2] ?? "").padEnd(7, "0"));
 }
 
 export type PayerFunds = "ok" | "no_account" | "not_enough";
 
 /**
- * Whether `account` can send `amountXlm` right now. The account has to exist on testnet,
- * and what it may spend has to cover the amount and the fee: its balance, less what the
- * network holds back for the account and less what is tied up in its open offers.
+ * Whether `account` can send `amount` right now. The account has to exist on testnet, and
+ * what it may spend has to cover the amount and the fee: its balance, less what the network
+ * holds back for the account and less what is tied up in its open offers. For an issued asset
+ * the amount comes from that balance, and only the fee from the XLM.
  * One request. Throws when Horizon cannot be reached.
  */
 export async function checkPayerFunds(opts: {
   horizon: Horizon.Server;
   account: string;
-  amountXlm: string;
+  /** Decimal, for example "1.5". */
+  amount: string;
+  /** XLM when left out. */
+  asset?: Pick<PayAsset, "code" | "issuer">;
+  /** What the payment may cost, in stroops. A contract call costs more than a plain payment. */
+  feeStroops?: bigint;
 }): Promise<PayerFunds> {
   let account: Awaited<ReturnType<Horizon.Server["loadAccount"]>>;
   try {
@@ -173,11 +182,21 @@ export async function checkPayerFunds(opts: {
   }
   const native = account.balances.find((line) => line.asset_type === "native");
   if (!native) return "not_enough";
+  const fee = opts.feeStroops ?? BigInt(BASE_FEE);
+  const amount = toUnits(opts.amount);
   const entries = 2 + account.subentry_count + account.num_sponsoring - account.num_sponsored;
   const heldBack = BigInt(Math.max(0, entries)) * BASE_RESERVE_STROOPS;
-  const spendable =
-    xlmToStroops(native.balance) - xlmToStroops(native.selling_liabilities ?? "0") - heldBack;
-  return spendable >= xlmToStroops(opts.amountXlm) + BigInt(BASE_FEE) ? "ok" : "not_enough";
+  const xlm = toUnits(native.balance) - toUnits(native.selling_liabilities ?? "0") - heldBack;
+
+  const { asset } = opts;
+  if (!asset || asset.issuer === null) return xlm >= amount + fee ? "ok" : "not_enough";
+
+  const line = account.balances.find(
+    (l) => "asset_code" in l && l.asset_code === asset.code && l.asset_issuer === asset.issuer,
+  );
+  if (!line || !("selling_liabilities" in line)) return "not_enough";
+  const held = toUnits(line.balance) - toUnits(line.selling_liabilities ?? "0");
+  return held >= amount && xlm >= fee ? "ok" : "not_enough";
 }
 
 export type IncomingPayment = {
@@ -186,18 +205,31 @@ export type IncomingPayment = {
   from: string;
   /** Horizon 7-decimal string, for example "1.0000000". */
   amount: string;
-  asset: "XLM";
+  /** "XLM", or the code of one of the assets that were asked for. */
+  asset: string;
   /** ISO time. */
   at: string;
   /**
-   * The payment's text memo, or null. A memo is public and written by the payer:
-   * show it as plain text only, never as a link.
+   * The words that came with the payment, or null: the note of a payment through the pay
+   * contract, or the text memo of a plain one. They are public and written by the payer: show
+   * them as plain text only, never as a link.
    */
   memo: string | null;
 };
 
-/** A payment as the payments list gives it. The memo sits on its transaction: see readPaymentMemo. */
-export type IncomingPaymentSummary = Omit<IncomingPayment, "memo">;
+/**
+ * A payment as the payments list gives it. `memo` is left out when the list does not say: a
+ * plain payment keeps its memo on the transaction, see readPaymentMemo.
+ */
+export type IncomingPaymentSummary = Omit<IncomingPayment, "memo"> & { memo?: string | null };
+
+/** What to report besides XLM, and whose notes to read. */
+export type IncomingOptions = {
+  /** Issued assets to report as well. Anything else that arrives is left out. */
+  assets?: readonly PayAsset[];
+  /** The pay contract (C...): its payments carry their note with them. */
+  payContractId?: string;
+};
 
 type MemoFields = { memo_type?: string; memo?: string };
 
@@ -207,40 +239,91 @@ function textMemo(tx: MemoFields | undefined): string | null {
   return typeof tx.memo === "string" && tx.memo.length > 0 ? tx.memo : null;
 }
 
-/** The successful native payment into account that a Horizon record describes, or null. */
+type AssetFields = { asset_type: string; asset_code?: string; asset_issuer?: string };
+
+/** "XLM", the code of an asset that was asked for, or null for any other. */
+function assetCodeOf(rec: AssetFields, opts: IncomingOptions): string | null {
+  if (rec.asset_type === "native") return "XLM";
+  const known = opts.assets?.some(
+    (a) => a.issuer !== null && a.code === rec.asset_code && a.issuer === rec.asset_issuer,
+  );
+  return known && rec.asset_code ? rec.asset_code : null;
+}
+
+/** Where `note` is in a call to `pay`: after the contract, the function and eight arguments. */
+const NOTE_PARAMETER = 10;
+
+/** The note in a direct call to `pay` on the pay contract, or null. */
+function noteOf(
+  parameters: ReadonlyArray<{ value: string }> | undefined,
+  payContractId: string | undefined,
+): string | null {
+  const read = (i: number): unknown => {
+    const parameter = parameters?.[i];
+    return parameter ? scValToNative(xdr.ScVal.fromXDR(parameter.value, "base64")) : null;
+  };
+  try {
+    if (!payContractId || read(0) !== payContractId || read(1) !== "pay") return null;
+    const note = read(NOTE_PARAMETER);
+    return typeof note === "string" && note.length > 0 ? note : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The successful payments into account that a Horizon record describes. Most describe none. */
 function incomingOf(
   rec: Horizon.ServerApi.OperationRecord,
   account: string,
-): IncomingPaymentSummary | null {
-  if (rec.type !== Horizon.HorizonApi.OperationResponseType.payment) return null;
-  const p = rec as Horizon.ServerApi.PaymentOperationRecord;
-  if (p.to !== account || p.asset_type !== "native") return null;
-  if (p.transaction_successful === false) return null;
-  return {
-    id: p.id,
-    hash: p.transaction_hash,
-    from: p.from,
-    amount: p.amount,
-    asset: "XLM",
-    at: p.created_at,
-  };
+  opts: IncomingOptions,
+): IncomingPaymentSummary[] {
+  if (rec.transaction_successful === false) return [];
+  const { OperationResponseType: Type } = Horizon.HorizonApi;
+  const common = { hash: rec.transaction_hash, at: rec.created_at };
+
+  if (
+    rec.type === Type.payment ||
+    rec.type === Type.pathPayment ||
+    rec.type === Type.pathPaymentStrictSend
+  ) {
+    const p = rec as Horizon.ServerApi.PaymentOperationRecord;
+    const asset = assetCodeOf(p, opts);
+    if (p.to !== account || asset === null) return [];
+    return [{ id: p.id, ...common, from: p.from, amount: p.amount, asset }];
+  }
+
+  if (rec.type === Type.invokeHostFunction) {
+    // A contract moved the money. Horizon lists each movement the call made.
+    const call = rec as Horizon.ServerApi.InvokeHostFunctionOperationRecord;
+    const memo = noteOf(call.parameters, opts.payContractId);
+    return (call.asset_balance_changes ?? []).flatMap((change, i) => {
+      const asset = assetCodeOf(change, opts);
+      if (change.type !== "transfer" || change.to !== account || asset === null) return [];
+      const id = i === 0 ? call.id : `${call.id}-${i}`;
+      return [{ id, ...common, from: change.from, amount: change.amount, asset, memo }];
+    });
+  }
+  return [];
 }
 
 const POLL_MS = 4_000;
 
 /**
- * Watches native XLM payments into account, starting from now. Uses the Horizon stream;
+ * Watches payments into account, starting from now: XLM, and the issued assets in `assets`,
+ * whether they were sent plainly or through a contract. Uses the Horizon stream;
  * if the stream reports an error it also polls every 4 s, from the last payment it has seen
  * or, when the stream never opened, from the newest one there was when watching started.
- * Each payment is delivered once, with its text memo: both requests ask Horizon to
- * include the transaction (join=transactions), so no second request is made. Returns stop().
+ * Each payment is delivered once, with the words that came with it: both requests ask Horizon
+ * to include the transaction (join=transactions), so no second request is made. Returns stop().
  */
-export function watchPayments(opts: {
-  horizon: Horizon.Server;
-  account: string;
-  onPayment: (p: IncomingPayment) => void;
-  onError?: (e: unknown) => void;
-}): () => void {
+export function watchPayments(
+  opts: {
+    horizon: Horizon.Server;
+    account: string;
+    onPayment: (p: IncomingPayment) => void;
+    onError?: (e: unknown) => void;
+  } & IncomingOptions,
+): () => void {
   const seen = new Set<string>();
   /** The last record seen, or null while none has been. */
   let cursor: string | null = null;
@@ -264,12 +347,13 @@ export function watchPayments(opts: {
   const handle = (rec: Horizon.ServerApi.OperationRecord) => {
     if (stopped) return;
     if (rec.paging_token) cursor = rec.paging_token;
-    const payment = incomingOf(rec, opts.account);
-    if (!payment || seen.has(payment.id)) return;
-    seen.add(payment.id);
-    // The Stellar SDK keeps the included transaction as it came under "transaction_attr".
-    const tx = (rec as { transaction_attr?: MemoFields }).transaction_attr;
-    opts.onPayment({ ...payment, memo: textMemo(tx) });
+    for (const payment of incomingOf(rec, opts.account, opts)) {
+      if (seen.has(payment.id)) continue;
+      seen.add(payment.id);
+      // The Stellar SDK keeps the included transaction as it came under "transaction_attr".
+      const tx = (rec as { transaction_attr?: MemoFields }).transaction_attr;
+      opts.onPayment({ ...payment, memo: payment.memo ?? textMemo(tx) });
+    }
   };
 
   const poll = async () => {
@@ -307,27 +391,22 @@ export function watchPayments(opts: {
 }
 
 /**
- * The latest native XLM payments into account, oldest first (the newest 20 by default).
- * Memos are not read here, which keeps a repeated call small: see readPaymentMemo.
- * Throws when Horizon cannot be reached.
+ * The latest payments into account, oldest first (the newest 20 records by default): XLM, and
+ * the issued assets in `assets`. The memo of a plain payment is not read here, which keeps a
+ * repeated call small: see readPaymentMemo. Throws when Horizon cannot be reached.
  */
-export async function recentIncomingPayments(opts: {
-  horizon: Horizon.Server;
-  account: string;
-  limit?: number;
-}): Promise<IncomingPaymentSummary[]> {
+export async function recentIncomingPayments(
+  opts: { horizon: Horizon.Server; account: string; limit?: number } & IncomingOptions,
+): Promise<IncomingPaymentSummary[]> {
   const page = await opts.horizon
     .payments()
     .forAccount(opts.account)
     .order("desc")
     .limit(opts.limit ?? 20)
     .call();
-  const found: IncomingPaymentSummary[] = [];
-  for (const rec of [...page.records].reverse()) {
-    const payment = incomingOf(rec as Horizon.ServerApi.OperationRecord, opts.account);
-    if (payment) found.push(payment);
-  }
-  return found;
+  return [...page.records]
+    .reverse()
+    .flatMap((rec) => incomingOf(rec as Horizon.ServerApi.OperationRecord, opts.account, opts));
 }
 
 /**

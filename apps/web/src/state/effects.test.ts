@@ -67,7 +67,7 @@ function setup(
     createGuestKeys: vi.fn(async (opts) => {
       opts.onStep?.("keys");
       opts.onStep?.("funding");
-      return { owner, payer, fundingHash: "f".repeat(64) };
+      return { owner, payer, fundingHash: "f".repeat(64), dollars: false };
     }),
     claimDemoNumber: vi.fn(async () => ({
       ok: true as const,
@@ -799,7 +799,7 @@ describe("paying from your own wallet", () => {
     // Our test wallet is not involved at all.
     expect(sdk.createGuestKeys).not.toHaveBeenCalled();
     expect(sdk.checkPayerFunds).toHaveBeenCalledWith(
-      expect.objectContaining({ account: wallet.key.publicKey(), amountXlm: "1" }),
+      expect.objectContaining({ account: wallet.key.publicKey(), amount: "1" }),
     );
     expect(sdk.buildPayment).toHaveBeenCalledWith(
       expect.objectContaining({

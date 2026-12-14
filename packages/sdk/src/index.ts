@@ -15,6 +15,7 @@ export {
   verifyOwnerSignature,
   type ClaimResult,
   type Owner,
+  type PayTarget,
   type RevokeResult,
   type WalletOwner,
 } from "./claim";
@@ -30,35 +31,55 @@ export {
   recentIncomingPayments,
   submitPayment,
   watchPayments,
+  type IncomingOptions,
   type IncomingPayment,
   type IncomingPaymentSummary,
   type PayerFunds,
   type WalletApproval,
 } from "./payments";
 
-export { FundingError, TESTNET, createGuestKeys, type GuestKeysStep } from "./testnet";
+export {
+  MAX_NOTE_BYTES,
+  buildLinkOperation,
+  linkInDirectory,
+  noteFits,
+  prepareCheckedPayment,
+  type CheckedPayment,
+  type PayAsset,
+} from "./checked-payment";
+
+export {
+  FundingError,
+  TESTNET,
+  createGuestKeys,
+  fundAccount,
+  type FundingSource,
+  type GuestKeysStep,
+} from "./testnet";
 
 export {
   DirectoryError,
-  buildRegisterOperation,
   contractErrorCode,
+  submitSigned,
+  type DirectoryErrorReason,
+  type TransactionSigner,
+} from "./contract-call";
+
+export {
+  buildRegisterOperation,
   latestLedger,
-  prepareCheckedPayment,
   readDirectory,
   registerArgs,
   registerInDirectory,
   registerInvocation,
   revokeInDirectory,
   signRegisterVoucher,
-  submitSigned,
   toRecordView,
   type DirectoryConfig,
-  type DirectoryErrorReason,
   type DirectoryRead,
   type DirectoryRecord,
   type DirectoryTarget,
   type RegisterVoucher,
-  type TransactionSigner,
 } from "./directory";
 
 // Convenience re-exports so an app needs only one import.

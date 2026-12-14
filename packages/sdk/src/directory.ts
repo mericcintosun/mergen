@@ -1,22 +1,28 @@
-import { bytesToHex, hexToBytes, isIdentifier, type RecordView } from "@mergen/core";
+import { isIdentifier, type RecordView } from "@mergen/core";
 import {
-  Account,
   Address,
-  BASE_FEE,
   Contract,
   Keypair,
   Networks,
   Operation,
   StrKey,
-  TransactionBuilder,
   authorizeInvocation,
-  nativeToScVal,
-  rpc,
   inspectAuthEntry,
-  scValToNative,
   xdr,
-  type Transaction,
 } from "@stellar/stellar-sdk";
+import {
+  DirectoryError,
+  ERR_CONFLICT,
+  ERR_EXPIRED,
+  ERR_NOT_FOUND,
+  addressScVal,
+  approvedBySource,
+  identifierScVal,
+  send,
+  simulate,
+  u64ScVal,
+  type TransactionSigner,
+} from "./contract-call";
 import { getFetch, isObject, requestJson } from "./http";
 
 /**
@@ -86,93 +92,6 @@ export type RegisterVoucher = {
   issuedAt: number;
   authEntry: string;
 };
-
-/** Signs a transaction: a key held in memory, or a wallet that asks its owner. */
-export type TransactionSigner = (tx: Transaction) => Transaction | Promise<Transaction>;
-
-export type DirectoryErrorReason =
-  | "bad_voucher"
-  | "taken"
-  | "not_found"
-  | "expired"
-  | "not_authorized"
-  /** The record now points to someone other than the recipient the payer confirmed. */
-  | "recipient_changed"
-  /** The number changed hands less than 7 days ago and the payer has not accepted that. */
-  | "new_owner"
-  | "rejected"
-  /** The wallet, or the person holding it, did not sign. Nothing was sent. */
-  | "declined"
-  /** A ledger took the transaction and the call in it failed. The fee was paid. */
-  | "failed"
-  /** No ledger took the transaction, and none can any more: it was refused or ran out of time. */
-  | "not_included"
-  /** Sent, and the network could not be asked how it ended. `hash` says which transaction. */
-  | "timeout"
-  | "unavailable";
-
-/**
- * A directory write did not go through. `reason` is safe to branch on. Nothing was changed,
- * unless it is "timeout": then the outcome is not known yet, and `hash` is the transaction
- * to look up.
- */
-export class DirectoryError extends Error {
-  override readonly name = "DirectoryError";
-  readonly reason: DirectoryErrorReason;
-  /** The contract's own error code, when the contract refused the call. */
-  readonly code: number | null;
-  /** The transaction, once it has been handed to the network. */
-  readonly hash: string | null;
-  constructor(
-    reason: DirectoryErrorReason,
-    code: number | null = null,
-    hash: string | null = null,
-  ) {
-    super(`Directory call failed: ${reason}${code === null ? "" : ` (#${code})`}`);
-    this.reason = reason;
-    this.code = code;
-    this.hash = hash;
-  }
-}
-
-/** The contract's error numbers (contracts/directory/src/lib.rs). */
-const ERR_NOT_FOUND = 100;
-const ERR_EXPIRED = 101;
-const ERR_CONFLICT = 102;
-const ERR_NOT_AUTHORIZED = 107;
-const ERR_RECORD_TAKEN = 108;
-/** The pay contract's own error numbers (contracts/pay/src/lib.rs). */
-const ERR_RECIPIENT_MISMATCH = 122;
-const ERR_NEW_OWNER_NOT_ACCEPTED = 123;
-
-const POLL_INTERVAL_MS = 1000;
-const TX_TIMEOUT_SECONDS = 90;
-/** How often a transaction is handed over again when the network did not take it. */
-const SEND_ATTEMPTS = 4;
-/** How long to keep asking after a transaction's last valid second, for a ledger to close. */
-const GRACE_SECONDS = 15;
-/** The longest life the contract gives a record (MAX_VALIDITY_SECS in contracts/directory). */
-const MAX_RECORD_SECONDS = 180 * 86_400;
-
-/** The contract error number inside an RPC error text, for example "Error(Contract, #100)". */
-export function contractErrorCode(text: unknown): number | null {
-  if (typeof text !== "string") return null;
-  const match = /Error\(Contract, #(\d+)\)/.exec(text);
-  return match ? Number(match[1]) : null;
-}
-
-function identifierScVal(identifier: string): xdr.ScVal {
-  if (!isIdentifier(identifier)) throw new DirectoryError("bad_voucher");
-  return nativeToScVal(hexToBytes(identifier), { type: "bytes" });
-}
-
-function addressScVal(address: string): xdr.ScVal {
-  return new Address(address).toScVal();
-}
-
-function u64ScVal(value: number): xdr.ScVal {
-  return nativeToScVal(BigInt(value), { type: "u64" });
-}
 
 /** The exact arguments of `register`, in the contract's order. Shared by the attester and by tests. */
 export function registerArgs(v: {
@@ -370,76 +289,30 @@ export async function readDirectory(
   return { status: "found", attester: native.attester, record };
 }
 
-type Simulated =
-  | { kind: "value"; value: unknown }
-  | { kind: "refused"; code: number | null }
-  | { kind: "unavailable" };
-
-/**
- * One simulated contract call: the network runs it and answers, and nothing is signed, paid
- * for or written. The caller's identity does not matter for a read, so the attester's public
- * address stands in as the sender.
- */
-async function simulate(
-  cfg: DirectoryConfig,
-  method: string,
-  args: xdr.ScVal[],
-): Promise<Simulated> {
-  let envelope: string;
-  try {
-    // A simulated call is never submitted, so the sequence number does not matter.
-    envelope = new TransactionBuilder(new Account(cfg.attester, "0"), {
-      fee: BASE_FEE,
-      networkPassphrase: Networks.TESTNET,
-    })
-      .addOperation(new Contract(cfg.contractId).call(method, ...args))
-      .setTimeout(30)
-      .build()
-      .toXDR();
-  } catch {
-    return { kind: "unavailable" };
-  }
-
-  const res = await requestJson(getFetch(cfg.fetch), cfg.rpcUrl, {
-    method: "POST",
-    body: {
-      jsonrpc: "2.0",
-      id: 1,
-      method: "simulateTransaction",
-      params: { transaction: envelope },
-    },
-  });
-  if (!res || res.status !== 200 || !isObject(res.body) || !isObject(res.body.result)) {
-    return { kind: "unavailable" };
-  }
-  const result = res.body.result;
-  if (typeof result.error === "string") {
-    return { kind: "refused", code: contractErrorCode(result.error) };
-  }
-  try {
-    const first = Array.isArray(result.results) ? (result.results[0] as unknown) : null;
-    if (!isObject(first) || typeof first.xdr !== "string") return { kind: "unavailable" };
-    return { kind: "value", value: scValToNative(xdr.ScVal.fromXDR(first.xdr, "base64")) };
-  } catch {
-    return { kind: "unavailable" };
-  }
-}
-
 const isUnixTime = (value: number) => Number.isSafeInteger(value) && value > 0;
 
+/** The longest life the contract gives a record (MAX_VALIDITY_SECS in contracts/directory). */
+const MAX_RECORD_SECONDS = 180 * 86_400;
+
 /**
- * Turns a voucher into the `register` operation, after checking that what the attester signed
- * is exactly what the voucher says it is.
+ * Opens a voucher, after checking that what the attester signed is exactly what the voucher
+ * says it is.
  *
  * The check builds the one call the owner expects (this contract, this attester, this owner,
  * the voucher's identifier and its two times, no muxed id, no nested call) and requires the
  * signed call to equal it byte for byte. So a voucher cannot say one thing and make the owner
  * sign another, in any argument. Throws DirectoryError("bad_voucher").
+ *
+ * Returns the `register` call and the attester's signed entry for it.
  */
-export function buildRegisterOperation(
+export function openVoucher(
   voucher: RegisterVoucher,
   expect: { contractId: string; attester: string; owner: string },
-): xdr.Operation {
+): {
+  call: xdr.InvokeContractArgs;
+  invocation: xdr.SorobanAuthorizedInvocation;
+  entry: xdr.SorobanAuthorizationEntry;
+} {
   let entry: xdr.SorobanAuthorizationEntry;
   try {
     entry = xdr.SorobanAuthorizationEntry.fromXDR(voucher.authEntry, "base64");
@@ -458,210 +331,37 @@ export function buildRegisterOperation(
   ) {
     throw new DirectoryError("bad_voucher");
   }
-  const root = entry.rootInvocation;
+  const invocation = entry.rootInvocation;
   const wanted = registerInvocation({
     ...expect,
     identifier: voucher.identifier,
     expiresAt,
     issuedAt,
   });
-  if (root.toXdr("base64") !== wanted.toXdr("base64")) throw new DirectoryError("bad_voucher");
+  if (invocation.toXdr("base64") !== wanted.toXdr("base64")) {
+    throw new DirectoryError("bad_voucher");
+  }
   // The signature has to be the attester's own, on an authorization of its own address.
   const signed = inspectAuthEntry(entry);
   if (signed.address !== expect.attester || signed.signed !== true) {
     throw new DirectoryError("bad_voucher");
   }
-  const fn = root.function;
+  const fn = invocation.function;
   if (fn.type !== "sorobanAuthorizedFunctionTypeContractFn")
     throw new DirectoryError("bad_voucher");
-  const call = fn.contractFn;
+  return { call: fn.contractFn, invocation, entry };
+}
 
+/** Turns a voucher into the `register` operation. Throws DirectoryError("bad_voucher"). */
+export function buildRegisterOperation(
+  voucher: RegisterVoucher,
+  expect: { contractId: string; attester: string; owner: string },
+): xdr.Operation {
+  const { call, invocation, entry } = openVoucher(voucher, expect);
   return Operation.invokeHostFunction({
     func: xdr.HostFunction.hostFunctionTypeInvokeContract(call),
-    auth: [
-      // The owner is the transaction's source: its signature on the transaction covers this.
-      new xdr.SorobanAuthorizationEntry({
-        credentials: xdr.SorobanCredentials.sorobanCredentialsSourceAccount(),
-        rootInvocation: root,
-      }),
-      // The attester's signed voucher.
-      entry,
-    ],
+    auth: [approvedBySource(invocation), entry],
   });
-}
-
-function asSigner(signer: Keypair | TransactionSigner): TransactionSigner {
-  if (typeof signer === "function") return signer;
-  return (tx) => {
-    tx.sign(signer);
-    return tx;
-  };
-}
-
-function reasonFor(code: number | null): DirectoryErrorReason {
-  switch (code) {
-    case ERR_NOT_FOUND:
-      return "not_found";
-    case ERR_EXPIRED:
-      return "expired";
-    case ERR_NOT_AUTHORIZED:
-      return "not_authorized";
-    case ERR_RECORD_TAKEN:
-      return "taken";
-    case ERR_RECIPIENT_MISMATCH:
-      return "recipient_changed";
-    case ERR_NEW_OWNER_NOT_ACCEPTED:
-      return "new_owner";
-    default:
-      return "rejected";
-  }
-}
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-function server(rpcUrl: string): rpc.Server {
-  return new rpc.Server(rpcUrl, { allowHttp: rpcUrl.startsWith("http://") });
-}
-
-/**
- * Simulates one contract call from `source` and returns the transaction, ready to sign.
- * A contract refusal shows up here, before anything is signed or sent.
- */
-async function prepare(
-  rpcUrl: string,
-  source: string,
-  operation: xdr.Operation,
-  timeoutSeconds = TX_TIMEOUT_SECONDS,
-): Promise<Transaction> {
-  try {
-    const rpcServer = server(rpcUrl);
-    const account = await rpcServer.getAccount(source);
-    const tx = new TransactionBuilder(account, {
-      fee: BASE_FEE,
-      networkPassphrase: Networks.TESTNET,
-    })
-      .addOperation(operation)
-      .setTimeout(timeoutSeconds)
-      .build();
-    return await rpcServer.prepareTransaction(tx);
-  } catch (err) {
-    const code = contractErrorCode(err instanceof Error ? err.message : String(err));
-    throw new DirectoryError(code === null ? "unavailable" : reasonFor(code), code);
-  }
-}
-
-/** The part of the RPC client `submitSigned` needs. Tests pass a stand-in. */
-export type TransactionGateway = {
-  send(tx: Transaction): Promise<{ status: string }>;
-  /** `ledgerTime` is when the newest ledger closed, in unix seconds. */
-  status(hash: string): Promise<{ status: string; ledgerTime: number }>;
-};
-
-function gatewayOf(rpcUrl: string): TransactionGateway {
-  const rpcServer = server(rpcUrl);
-  return {
-    send: (tx) => rpcServer.sendTransaction(tx),
-    status: async (hash) => {
-      const answer = await rpcServer.getTransaction(hash);
-      return { status: answer.status, ledgerTime: Number(answer.latestLedgerCloseTime) };
-    },
-  };
-}
-
-/** The last second at which a ledger may take the transaction, or null when it has no end. */
-function validUntil(tx: Transaction): number | null {
-  const maxTime = Number(tx.timeBounds?.maxTime ?? 0);
-  return Number.isFinite(maxTime) && maxTime > 0 ? maxTime : null;
-}
-
-/**
- * Sends a signed transaction and waits until the network has decided.
- *
- * A dropped connection is not an answer. The transaction may have arrived, so this keeps
- * asking for as long as a ledger could still take it, and says "not_included" only when a
- * ledger has closed after that. Sending the same signed transaction again is safe: it has the
- * same hash, and a ledger takes it once.
- *
- * Throws DirectoryError: "failed" when a ledger took it and the call failed (the fee was paid
- * and nothing else changed), "not_included" when no ledger took it and none can, "timeout"
- * when the network could not be asked until the end. All three carry the hash.
- */
-export async function submitSigned(
-  rpcUrl: string,
-  signed: Transaction,
-  deps: {
-    gateway?: TransactionGateway;
-    pause?: (ms: number) => Promise<void>;
-    now?: () => number;
-  } = {},
-): Promise<{ hash: string }> {
-  const gateway = deps.gateway ?? gatewayOf(rpcUrl);
-  const pause = deps.pause ?? sleep;
-  const now = deps.now ?? (() => Math.floor(Date.now() / 1000));
-  const hash = bytesToHex(signed.hash());
-  const end = validUntil(signed) ?? now() + TX_TIMEOUT_SECONDS;
-
-  // True once the network has the transaction, or may have it.
-  let handedOver = false;
-  for (let attempt = 1; attempt <= SEND_ATTEMPTS; attempt++) {
-    let status: string | null = null;
-    try {
-      status = (await gateway.send(signed)).status;
-    } catch {
-      // The request may have arrived even though the answer did not.
-      handedOver = true;
-    }
-    if (status === "PENDING" || status === "DUPLICATE") {
-      handedOver = true;
-      break;
-    }
-    if (status === "ERROR") {
-      // Refused outright. After a lost answer the refusal can also mean "already taken", and
-      // then the look-up below finds it.
-      if (!handedOver) throw new DirectoryError("not_included", null, hash);
-      break;
-    }
-    if (attempt < SEND_ATTEMPTS) await pause(POLL_INTERVAL_MS * attempt);
-  }
-  // Too busy to take it, every time: it never left this side.
-  if (!handedOver) throw new DirectoryError("unavailable");
-
-  for (;;) {
-    await pause(POLL_INTERVAL_MS);
-    let seen: { status: string; ledgerTime: number } | null = null;
-    try {
-      seen = await gateway.status(hash);
-    } catch {
-      // Offline for a moment: ask again.
-    }
-    if (seen?.status === "SUCCESS") return { hash };
-    if (seen?.status === "FAILED") throw new DirectoryError("failed", null, hash);
-    if (seen?.status === "NOT_FOUND" && seen.ledgerTime > end) {
-      throw new DirectoryError("not_included", null, hash);
-    }
-    if (now() > end + GRACE_SECONDS) throw new DirectoryError("timeout", null, hash);
-  }
-}
-
-/** Simulates, signs and sends one contract call from `source`, then waits for the ledger. */
-async function send(
-  rpcUrl: string,
-  source: string,
-  operation: xdr.Operation,
-  signer: TransactionSigner,
-): Promise<{ hash: string }> {
-  const prepared = await prepare(rpcUrl, source, operation);
-  let signed: Transaction;
-  try {
-    signed = await signer(prepared);
-  } catch {
-    throw new DirectoryError("declined");
-  }
-  // The signer must return the transaction it was given, never another one.
-  if (bytesToHex(signed.hash()) !== bytesToHex(prepared.hash())) {
-    throw new DirectoryError("declined");
-  }
-  return submitSigned(rpcUrl, signed);
 }
 
 /**
@@ -682,7 +382,7 @@ export async function registerInDirectory(opts: {
     attester: opts.attester,
     owner: opts.voucher.owner,
   });
-  return send(opts.rpcUrl, opts.voucher.owner, operation, asSigner(opts.signer));
+  return send(opts.rpcUrl, opts.voucher.owner, operation, opts.signer);
 }
 
 /**
@@ -703,53 +403,5 @@ export async function revokeInDirectory(opts: {
     addressScVal(opts.attester),
     identifierScVal(opts.identifier),
   );
-  return send(opts.rpcUrl, opts.owner, operation, asSigner(opts.signer));
-}
-
-/** "1.5" XLM as stroops. Throws DirectoryError("rejected") for anything that is not an amount. */
-function toStroops(amountXlm: string): bigint {
-  const match = /^(\d+)(?:\.(\d{1,7}))?$/.exec(amountXlm.trim());
-  if (!match) throw new DirectoryError("rejected");
-  const stroops = BigInt(match[1]!) * 10_000_000n + BigInt((match[2] ?? "").padEnd(7, "0") || "0");
-  if (stroops <= 0n) throw new DirectoryError("rejected");
-  return stroops;
-}
-
-/**
- * Builds a payment that goes through the pay contract (contracts/pay): Stellar checks the
- * record again in the same transaction and moves the money only if the number still points
- * to `to`. A payment prepared before an unlink fails afterwards instead of paying.
- *
- * Returns the transaction ready to sign; send it with submitSigned. Throws DirectoryError
- * when the contract already refuses the payment (for example "not_found").
- */
-export async function prepareCheckedPayment(opts: {
-  rpcUrl: string;
-  /** The pay contract (C...) and the XLM asset contract of this network (C...). */
-  payContractId: string;
-  nativeAssetId: string;
-  attester: string;
-  identifier: string;
-  from: string;
-  /** The recipient the payer confirmed. */
-  to: string;
-  /** Decimal XLM, up to 7 places, for example "1.5". */
-  amountXlm: string;
-  /** The payer accepts a number that changed hands less than 7 days ago. */
-  acceptNewOwner: boolean;
-  /** How long the signed payment stays valid, in seconds. */
-  validForSeconds?: number;
-}): Promise<Transaction> {
-  const operation = new Contract(opts.payContractId).call(
-    "pay",
-    addressScVal(opts.from),
-    identifierScVal(opts.identifier),
-    xdr.ScVal.scvVec([addressScVal(opts.attester)]),
-    u64ScVal(0),
-    addressScVal(opts.nativeAssetId),
-    nativeToScVal(toStroops(opts.amountXlm), { type: "i128" }),
-    addressScVal(opts.to),
-    xdr.ScVal.scvBool(opts.acceptNewOwner),
-  );
-  return prepare(opts.rpcUrl, opts.from, operation, opts.validForSeconds);
+  return send(opts.rpcUrl, opts.owner, operation, opts.signer);
 }

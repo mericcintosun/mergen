@@ -3,7 +3,8 @@ import { identifierForNumber, TEST_KEY } from "@mergen/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { claimDemoNumber, revokeDemoNumber } from "./claim";
 import * as directoryModule from "./directory";
-import { DirectoryError, signRegisterVoucher, type DirectoryRead } from "./directory";
+import { DirectoryError } from "./contract-call";
+import { signRegisterVoucher, type DirectoryRead } from "./directory";
 
 // What linking and unlinking report once a transaction exists. The network step is replaced:
 // submitSigned has its own tests, and the whole path runs on testnet in scripts/chain-proof.mjs.

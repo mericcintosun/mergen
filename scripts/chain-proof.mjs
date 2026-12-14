@@ -7,9 +7,11 @@
 //      the check again inside the payment and the payment fails. The same kind of payment,
 //      sent while the number is still linked, pays.
 //
-// It links and unlinks the way the app does (through the number service and the SDK), uses
-// a fictional demo number, throwaway keys and test money, holds no secret of the project,
-// and prints a link for every transaction so anyone can check the result on a public explorer.
+// It links, pays and unlinks the way the app does (through the number service, the SDK and the
+// pay contract), uses a fictional demo number, throwaway keys and test money, holds no secret
+// of the project, and prints a link for every transaction so anyone can check the result on a
+// public explorer. The payments are in test dollars when testnet's market is selling some, and
+// in XLM otherwise.
 //
 // Run: pnpm chain:proof                  (with `pnpm dev` running, records on Stellar)
 //  or: MERGEN_ORIGIN=https://<site> pnpm chain:proof     (against a public deployment)
@@ -17,9 +19,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { EXPLORER, FRIENDBOT_URL, HORIZON_URL } from "./lib/settings.mjs";
 
-const FRIENDBOT_URL = "https://friendbot.stellar.org";
-const EXPLORER = "https://stellar.expert/explorer/testnet";
 // A public deployment serves everything from one origin; local dev uses one port per service.
 const ORIGIN = process.env.MERGEN_ORIGIN?.replace(/\/+$/, "");
 const ATTESTER_URL =
@@ -29,7 +30,8 @@ const PEPPER_URL =
 const BRIDGE_URL = process.env.BRIDGE_URL ?? ORIGIN ?? "http://localhost:8791";
 const FEDERATION_DOMAIN =
   process.env.FEDERATION_DOMAIN ?? (ORIGIN ? new URL(ORIGIN).host : "sandbox.localhost");
-const AMOUNT_XLM = "1";
+const AMOUNT = "1";
+const NOTE = "Lunch, thanks";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const at = (...parts) => join(root, ...parts);
@@ -46,7 +48,7 @@ try {
   fail("contracts/testnet.json is missing. Run `node scripts/chain-deploy.mjs` first.");
 }
 
-const { Horizon, Keypair, StrKey, rpc } = (await import("./lib/stellar.mjs")).stellar;
+const { Horizon, StrKey, rpc } = (await import("./lib/stellar.mjs")).stellar;
 // The packages are used as built. `pnpm dev` builds them; a checkout that only runs this
 // script against a deployment has to build them once.
 const built = (name) =>
@@ -79,19 +81,9 @@ const directory = {
   contractId: deployment.directory,
   attester: health.attester,
 };
-const horizon = new Horizon.Server("https://horizon-testnet.stellar.org");
-
-async function fund(address) {
-  const url = new URL(FRIENDBOT_URL);
-  url.searchParams.set("addr", address);
-  const res = await fetch(url, { signal: AbortSignal.timeout(45_000) });
-  if (!res.ok) fail(`Friendbot answered ${res.status} (test money did not arrive).`);
-}
-
-async function balanceOf(address) {
-  const account = await horizon.loadAccount(address);
-  return account.balances.find((b) => b.asset_type === "native")?.balance ?? "0";
-}
+const pay = { payContractId: deployment.pay, assets: deployment.assets };
+const [xlm, usdc] = ["XLM", "USDC"].map((code) => pay.assets.find((a) => a.code === code));
+const horizon = new Horizon.Server(HORIZON_URL);
 
 /** The three readers. Each answers "found", "none" or "skipped". */
 async function readers(number, identifier, owner) {
@@ -135,13 +127,25 @@ function show(title, answers) {
   }
 }
 
-const owner = Keypair.random();
-const payer = Keypair.random();
-console.log("Getting test money for a new owner and a new payer…");
-await Promise.all([fund(owner.publicKey()), fund(payer.publicKey())]);
+console.log("Making a new owner and a new payer, with test money…");
+const wallets = await sdk
+  .createGuestKeys({ horizonUrl: HORIZON_URL, friendbotUrl: FRIENDBOT_URL, dollars: usdc })
+  .catch((err) => fail(`${err.message}.`));
+const { owner, payer } = wallets;
+const asset = wallets.dollars ? usdc : xlm;
 
-console.log("Linking a demo number to the owner's wallet…");
-const link = await sdk.claimDemoNumber({ attesterUrl: ATTESTER_URL, owner, directory });
+async function balanceOf(address) {
+  const { balances } = await horizon.loadAccount(address);
+  const line = balances.find((b) =>
+    asset.issuer === null
+      ? b.asset_type === "native"
+      : b.asset_code === asset.code && b.asset_issuer === asset.issuer,
+  );
+  return line?.balance ?? "0";
+}
+
+console.log("Linking a demo number to the owner's wallet, in one approval…");
+const link = await sdk.claimDemoNumber({ attesterUrl: ATTESTER_URL, owner, directory, pay });
 if (!link.ok) fail(`the link did not go through (${link.error}).`);
 const number = link.number;
 const identifier = link.record.identifier;
@@ -152,12 +156,13 @@ async function checkedPayment() {
   const payment = await sdk.prepareCheckedPayment({
     rpcUrl: deployment.rpcUrl,
     payContractId: deployment.pay,
-    nativeAssetId: deployment.nativeAsset,
     attester: directory.attester,
     identifier,
     from: payer.publicKey(),
     to: owner.publicKey(),
-    amountXlm: AMOUNT_XLM,
+    assetId: asset.contractId,
+    amount: AMOUNT,
+    note: NOTE,
     // The number was linked a moment ago, so the payer has to accept a new owner.
     acceptNewOwner: true,
     validForSeconds: 600,
@@ -172,15 +177,21 @@ show(
   await readers(number, identifier, owner.publicKey()),
 );
 
-console.log(`\nWhile the number is linked, the payer sends ${AMOUNT_XLM} XLM to it…`);
+console.log(`\nWhile the number is linked, the payer sends ${AMOUNT} ${asset.code} to it…`);
 const start = await balanceOf(owner.publicKey());
 const first = await checkedPayment();
 await sdk.submitSigned(deployment.rpcUrl, first).catch((err) => {
   fail(`the payment to a linked number did not go through (${err?.reason ?? "error"}).`);
 });
-console.log(`  Paid. Owner's balance: ${start} -> ${await balanceOf(owner.publicKey())} XLM`);
+console.log(
+  `  Paid. Owner's balance: ${start} -> ${await balanceOf(owner.publicKey())} ${asset.code}`,
+);
+const [arrived] = (
+  await sdk.recentIncomingPayments({ horizon, account: owner.publicKey(), ...pay })
+).slice(-1);
+console.log(`  The note that came with it: ${arrived?.memo ?? "(none was found)"}`);
 
-console.log(`\nThe payer signs a second payment of ${AMOUNT_XLM} XLM and keeps it unsent…`);
+console.log(`\nThe payer signs a second payment of ${AMOUNT} ${asset.code} and keeps it unsent…`);
 const held = await checkedPayment();
 
 console.log("The owner unlinks. Nobody else signs…");
@@ -197,7 +208,7 @@ show(
 );
 
 console.log("\nSending the payment that was signed before the unlink…");
-// Measured after the unlink, whose fee the owner paid.
+// Measured after the unlink, whose fee the owner paid in XLM.
 const before = await balanceOf(owner.publicKey());
 const sent = await sdk.submitSigned(deployment.rpcUrl, held).then(
   () => "PAID",
@@ -223,7 +234,7 @@ const after = await balanceOf(owner.publicKey());
 console.log(`
 Result
   The payment signed before the unlink: ${outcome}
-  Owner's balance before: ${before} XLM, after: ${after} XLM
+  Owner's balance before: ${before} ${asset.code}, after: ${after} ${asset.code}
 
 Check it yourself
   Link                  ${EXPLORER}/tx/${link.hash}

@@ -69,10 +69,10 @@ type ResolveResult =
 
 ## Link and unlink
 
-| Function                                                           | What it does                                                                                                                                                                                                             |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `claimDemoNumber({ attesterUrl, owner, directory? })`              | With `directory`: asks the number service for a demo number and a voucher, checks the voucher, sends `register` signed by the owner, and reads the record back from the contract. Tries up to 3 numbers if one is taken. |
-| `revokeDemoNumber({ attesterUrl, owner, identifier, directory? })` | With `directory`: sends `revoke` signed by the owner. No service takes part.                                                                                                                                             |
+| Function                                                           | What it does                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `claimDemoNumber({ attesterUrl, owner, directory?, pay? })`        | With `directory`: asks the number service for a demo number and a voucher, checks the voucher, sends `register` signed by the owner, and reads the record back from the contract. Tries up to 3 numbers if one is taken. With `pay` as well: the same approval opens the owner's line for dollars, through the pay contract's `link`. |
+| `revokeDemoNumber({ attesterUrl, owner, identifier, directory? })` | With `directory`: sends `revoke` signed by the owner. No service takes part.                                                                                                                                                                                                                                                          |
 
 `owner` is a `Keypair`, or a `WalletOwner` (`{ address, signTransaction }`) for a wallet that signs elsewhere. Both functions return a result object (`{ ok: true, … }` or `{ ok: false, error }`) and do not throw for a service or network error.
 
@@ -80,48 +80,63 @@ A dropped connection is not reported as a failure:
 
 - Once a ledger has taken the link, the answer is `ok: true`, also when the record cannot be read back at that moment.
 - `error: "timeout"` means that the transaction was sent and nobody could say how it ended. The answer carries the `hash`, and for a link the `number` and the `identifier` too. Look the identifier up with `readDirectory` before you ask for another number or send another unlink.
-- With every other error, nothing was linked or unlinked. `bad_voucher` is a voucher that did not match what was asked for, and `declined` is a wallet that did not sign.
+- With every other error, nothing was linked or unlinked. `bad_voucher` is a voucher that did not match what was asked for, `declined` is a wallet that did not sign, and `low_reserve` is an owner without the 0.5 XLM that the network holds back for the dollar line.
+- A wallet that signs gets 4 minutes to approve a link, and a key in memory 90 seconds.
 
 Without `directory`, both talk to the number service's local stand-in store with a signed request (`signMessage`, `verifyOwnerSignature`). That mode exists for a machine that could not reach testnet.
 
 ## The directory contract
 
-| Function                                                                                                                     | What it does                                                                                                                       |
-| ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `readDirectory(identifier, { rpcUrl, contractId, attester })`                                                                | Simulates `resolve` and returns `found`, `none`, `conflict`, `expired` or `unavailable`. It sends no transaction and needs no key. |
-| `signRegisterVoucher({ attesterSecret, … })`                                                                                 | The attester's side: signs the authorization entry for one exact `register` call.                                                  |
-| `buildRegisterOperation(voucher, { contractId, attester, owner })`                                                           | The owner's side: requires the signed call to equal, byte for byte, the one the owner expects, and returns the operation.          |
-| `registerInDirectory({ rpcUrl, contractId, attester, voucher, signer })`                                                     | Builds, signs and submits `register`. Returns `{ hash }`.                                                                          |
-| `revokeInDirectory({ rpcUrl, contractId, attester, identifier, owner, signer })`                                             | Builds, signs and submits `revoke`. Returns `{ hash }`.                                                                            |
-| `prepareCheckedPayment({ rpcUrl, payContractId, nativeAssetId, attester, identifier, from, to, amountXlm, acceptNewOwner })` | Builds a `pay` call on the pay contract and returns the transaction to sign. Stellar checks the record again when it runs.         |
-| `submitSigned(rpcUrl, transaction)`                                                                                          | Submits a signed contract transaction and waits until a ledger has taken it or none can any more. Returns `{ hash }`.              |
+| Function                                                                         | What it does                                                                                                                       |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `readDirectory(identifier, { rpcUrl, contractId, attester })`                    | Simulates `resolve` and returns `found`, `none`, `conflict`, `expired` or `unavailable`. It sends no transaction and needs no key. |
+| `signRegisterVoucher({ attesterSecret, … })`                                     | The attester's side: signs the authorization entry for one exact `register` call.                                                  |
+| `buildRegisterOperation(voucher, { contractId, attester, owner })`               | The owner's side: requires the signed call to equal, byte for byte, the one the owner expects, and returns the operation.          |
+| `registerInDirectory({ rpcUrl, contractId, attester, voucher, signer })`         | Builds, signs and submits `register`. Returns `{ hash }`.                                                                          |
+| `revokeInDirectory({ rpcUrl, contractId, attester, identifier, owner, signer })` | Builds, signs and submits `revoke`. Returns `{ hash }`.                                                                            |
+| `submitSigned(rpcUrl, transaction)`                                              | Submits a signed contract transaction and waits until a ledger has taken it or none can any more. Returns `{ hash }`.              |
 
 `latestLedger`, `registerArgs`, `registerInvocation`, `toRecordView` and `contractErrorCode` are the building blocks of the functions above.
 
-These functions throw `DirectoryError`. Its `reason` is one of `bad_voucher`, `taken`, `not_found`, `expired`, `not_authorized`, `recipient_changed`, `new_owner`, `rejected`, `declined`, `failed`, `not_included`, `timeout` or `unavailable`. `code` is the contract's error code when there is one, and `hash` is the transaction once it has been sent. `failed` means that a ledger took the transaction and the call in it failed; `not_included` means that no ledger took it and none can any more; after `timeout` the outcome is not known.
+Every function here and in the next section throws `DirectoryError`. Its `reason` is one of `bad_voucher`, `taken`, `not_found`, `expired`, `not_authorized`, `recipient_changed`, `new_owner`, `no_line`, `not_enough`, `low_reserve`, `fee_too_high`, `rejected`, `declined`, `failed`, `not_included`, `timeout` or `unavailable`. `code` is the contract's error code when there is one, and `hash` is the transaction once it has been sent. `failed` means that a ledger took the transaction and the call in it failed; `not_included` means that no ledger took it and none can any more; after `timeout` the outcome is not known. `fee_too_high` means that the RPC server asked for a fee of more than 1 XLM, which none of these calls costs; nothing was signed.
 
-[scripts/chain-proof.mjs](../../scripts/chain-proof.mjs) is a complete program that uses `prepareCheckedPayment` and `submitSigned`.
+## Payments that Stellar checks
 
-## Payments
+A payment through the pay contract moves the money only if the number still points to the recipient the payer confirmed, at the moment the payment runs. A payment that was signed before an unlink fails after it.
 
-These are classic XLM payments, sent through Horizon.
+| Function                                                                                                                                     | What it does                                                                                                                                                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `prepareCheckedPayment({ rpcUrl, payContractId, attester, identifier, from, to, assetId, amount, note?, acceptNewOwner, validForSeconds? })` | Builds a `pay` call and returns the transaction to sign. `assetId` is the contract of the asset, XLM or USDC. A `note` of up to 64 bytes travels inside the payment and is public. Throws at once when the contract already refuses the payment. |
+| `submitSigned(rpcUrl, transaction)`                                                                                                          | The same function as above: submits it and follows it until the network has decided.                                                                                                                                                             |
+| `linkInDirectory({ rpcUrl, contractId, attester, payContractId, assets, voucher, signer })`                                                  | Links a number and opens the owner's line for each issued asset, in one approval. If any part fails, nothing is kept.                                                                                                                            |
+| `buildLinkOperation(voucher, expect, { payContractId, lines })`                                                                              | The operation behind it, with the one approval the owner gives.                                                                                                                                                                                  |
+| `noteFits(note)`, `MAX_NOTE_BYTES`                                                                                                           | Whether a note fits. It is counted in bytes: "ğ" takes two.                                                                                                                                                                                      |
 
-| Function                                                    | What it does                                                                                                                                                                    |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `buildPayment({ horizon, from, to, amountXlm, memoText? })` | Builds a native payment for testnet, valid for 180 seconds. `memoText` becomes the payment's public text memo.                                                                  |
-| `keySigner(keypair)`                                        | Returns a function that signs a transaction with a key held in memory.                                                                                                          |
-| `submitPayment(horizon, transaction)`                       | Submits and returns `{ hash, ledger }`. Throws `PaymentError` with Horizon's result codes.                                                                                      |
-| `acceptWalletSignature(transaction, signedXdr, signer)`     | Checks what a wallet sent back. `approved` only for the same transaction, on testnet, signed by `signer`; else `changed`, `other_network`, `other_account` or `unsigned`.       |
-| `checkPayerFunds({ horizon, account, amountXlm })`          | `ok`, `no_account` or `not_enough`.                                                                                                                                             |
-| `watchPayments({ horizon, account, onPayment, onError? })`  | Reports XLM payments to `account` as they arrive, each with its memo. It listens to Horizon's stream and, where that is blocked, asks every 4 seconds. Returns a stop function. |
-| `recentIncomingPayments({ horizon, account, limit? })`      | One read of the latest payments to `account`.                                                                                                                                   |
-| `readPaymentMemo(horizon, hash)`                            | The text memo of one payment, or `null`.                                                                                                                                        |
-| `explorerUrl(base, "tx" \| "account", id)`                  | A link to the explorer page.                                                                                                                                                    |
+An asset is described as `{ code, contractId, issuer }`, with `issuer: null` for XLM. The two assets of the deployment are in [contracts/testnet.json](../../contracts/testnet.json), next to the contract addresses.
+
+[scripts/chain-proof.mjs](../../scripts/chain-proof.mjs) is a complete program: it links a number, pays it in dollars with a note, unlinks it, and shows that a payment signed earlier fails.
+
+## Plain payments, and what arrives
+
+`buildPayment` and `submitPayment` make a plain XLM payment through Horizon. Nothing checks the number again inside one. The other functions serve both kinds.
+
+| Function                                                                            | What it does                                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `buildPayment({ horizon, from, to, amountXlm, memoText? })`                         | Builds a native payment for testnet, valid for 180 seconds. `memoText` becomes the payment's public text memo.                                                                                                                                                                                                                         |
+| `keySigner(keypair)`                                                                | Returns a function that signs a transaction with a key held in memory.                                                                                                                                                                                                                                                                 |
+| `submitPayment(horizon, transaction)`                                               | Submits and returns `{ hash, ledger }`. Throws `PaymentError` with Horizon's result codes.                                                                                                                                                                                                                                             |
+| `acceptWalletSignature(transaction, signedXdr, signer)`                             | Checks what a wallet sent back. `approved` only for the same transaction, on testnet, signed by `signer`; else `changed`, `other_network`, `other_account` or `unsigned`.                                                                                                                                                              |
+| `checkPayerFunds({ horizon, account, amount, asset?, feeStroops? })`                | `ok`, `no_account` or `not_enough`: for `amount` of the asset (XLM when left out), and for the fee in XLM.                                                                                                                                                                                                                             |
+| `watchPayments({ horizon, account, onPayment, onError?, assets?, payContractId? })` | Reports payments to `account` as they arrive, sent plainly or through a contract: XLM, and the issued assets in `assets`. Each comes with its note: the memo of a plain payment, or the note of one through `payContractId`. It listens to Horizon's stream and, where that is blocked, asks every 4 seconds. Returns a stop function. |
+| `recentIncomingPayments({ horizon, account, limit?, assets?, payContractId? })`     | One read of the latest payments to `account`. `memo` is left out for a plain payment: ask `readPaymentMemo`.                                                                                                                                                                                                                           |
+| `readPaymentMemo(horizon, hash)`                                                    | The text memo of one payment, or `null`.                                                                                                                                                                                                                                                                                               |
+| `explorerUrl(base, "tx" \| "account", id)`                                          | A link to the explorer page.                                                                                                                                                                                                                                                                                                           |
 
 ## Testnet helpers
 
 - `TESTNET`: the testnet passphrase and the public Horizon, Soroban RPC, Friendbot and explorer addresses.
-- `createGuestKeys({ horizonUrl, friendbotUrl, fundProxyUrl?, ownerStartXlm?, onStep? })`: makes two random keys, asks Friendbot to fund the payer, and has the payer create the owner account with 5 XLM (or `ownerStartXlm`). It returns `{ owner, payer, fundingHash }` and stores nothing. It throws `FundingError`.
+- `createGuestKeys({ horizonUrl, friendbotUrl, fundProxyUrl?, ownerStartXlm?, dollars?, onStep? })`: makes two random keys, asks Friendbot to fund the payer, and has the payer create the owner account with 5 XLM (or `ownerStartXlm`). With `dollars`, an issued test asset, the payer also buys some of it on testnet's own market in the same transaction; when nobody is selling, it goes without. It returns `{ owner, payer, fundingHash, dollars }` and stores nothing. It throws `FundingError`.
+- `fundAccount({ address, horizonUrl, friendbotUrl, fundProxyUrl? })`: asks Friendbot for test XLM for an address that has none, and says whether the account is there afterwards.
 - `isAccountId(address)`: true for a valid `G…` address.
 
 The package also re-exports `toE164`, `tryToE164`, `formatGrouped`, `isDemoNumber`, `DEMO_RANGE` and `SAMPLE_NUMBER` from `@mergen/core`. The full list of exports is in [src/index.ts](src/index.ts).
@@ -129,9 +144,9 @@ The package also re-exports `toE164`, `tryToE164`, `formatGrouped`, `isDemoNumbe
 ## Test
 
 ```sh
-pnpm --filter @mergen/sdk test       # 68 tests
+pnpm --filter @mergen/sdk test       # 84 tests
 pnpm --filter @mergen/sdk typecheck
 pnpm --filter @mergen/sdk build      # writes dist/, which the app, the services and the scripts import
 ```
 
-The tests use a fake network: they call nothing on Stellar. They cover both lookup paths, linking and unlinking in both modes, the directory client, payments and the checking of wallet signatures.
+The tests use a fake network: they call nothing on Stellar. They cover both lookup paths, linking and unlinking in both modes, the directory client, payments and links through the pay contract, notes, incoming payments of every kind, and the checking of wallet signatures.

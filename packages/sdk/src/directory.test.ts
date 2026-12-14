@@ -16,16 +16,18 @@ import { bytesToHex } from "@mergen/core";
 import { describe, expect, it } from "vitest";
 import {
   DirectoryError,
-  buildRegisterOperation,
   contractErrorCode,
+  submitSigned,
+  type TransactionGateway,
+} from "./contract-call";
+import {
+  buildRegisterOperation,
   latestLedger,
   readDirectory,
   registerArgs,
   registerInvocation,
   signRegisterVoucher,
-  submitSigned,
   type RegisterVoucher,
-  type TransactionGateway,
 } from "./directory";
 
 const RPC_URL = "https://rpc.example";

@@ -7,8 +7,11 @@ import {
   Memo,
   Networks,
   Operation,
+  StrKey,
   TransactionBuilder,
+  nativeToScVal,
   type Transaction,
+  type xdr,
 } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -19,7 +22,7 @@ import {
   recentIncomingPayments,
   watchPayments,
 } from "./index";
-import type { IncomingPayment } from "./index";
+import type { IncomingPayment, PayAsset } from "./index";
 
 const ME = Keypair.random().publicKey();
 const PAYER = Keypair.random().publicKey();
@@ -336,6 +339,170 @@ describe("recentIncomingPayments and readPaymentMemo", () => {
   });
 });
 
+describe("dollars, and payments made through a contract", () => {
+  const ISSUER = Keypair.random().publicKey();
+  const PAY = StrKey.encodeContract(new Uint8Array(32).fill(9));
+  const ELSEWHERE = StrKey.encodeContract(new Uint8Array(32).fill(8));
+  const DOLLARS: PayAsset = {
+    code: "USDC",
+    contractId: StrKey.encodeContract(new Uint8Array(32).fill(4)),
+    issuer: ISSUER,
+  };
+  const XLM: PayAsset = { code: "XLM", contractId: ELSEWHERE, issuer: null };
+  const usdc = { asset_type: "credit_alphanum4", asset_code: "USDC", asset_issuer: ISSUER };
+
+  const words = (value: xdr.ScVal) => ({ value: value.toXdr("base64"), type: "any" });
+  /** A contract call the way Horizon lists it: what was called, and what money it moved. */
+  function contractCall(id: string, over: Rec = {}, call: { to?: string; note?: string } = {}) {
+    const filler = Array.from({ length: 8 }, () => words(nativeToScVal(0, { type: "u32" })));
+    const note = call.note ? nativeToScVal(call.note, { type: "string" }) : nativeToScVal(null);
+    return payment(id, {
+      type: "invoke_host_function",
+      to: undefined,
+      from: undefined,
+      amount: undefined,
+      asset_type: undefined,
+      parameters: [
+        words(nativeToScVal(call.to ?? PAY, { type: "address" })),
+        words(nativeToScVal("pay", { type: "symbol" })),
+        ...filler,
+        words(note),
+      ],
+      asset_balance_changes: [
+        { type: "transfer", from: PAYER, to: ME, amount: "2.5000000", ...usdc },
+      ],
+      ...over,
+    });
+  }
+  const list = (records: Rec[], asked: { assets?: PayAsset[]; payContractId?: string } = {}) =>
+    recentIncomingPayments({ horizon: fakeHorizon({ records }).server, account: ME, ...asked });
+
+  it("shows dollars only when they were asked for, and only from the right issuer", async () => {
+    const records = [
+      payment("1", usdc),
+      payment("2", { ...usdc, asset_issuer: OTHER }),
+      payment("3", { ...usdc, asset_code: "USDCX" }),
+      payment("4"),
+    ];
+    expect((await list(records)).map((p) => p.id)).toEqual(["4"]);
+    const got = await list(records, { assets: [XLM, DOLLARS] });
+    expect(got.map((p) => [p.id, p.asset])).toEqual([
+      ["1", "USDC"],
+      ["4", "XLM"],
+    ]);
+  });
+
+  it("counts money that was changed on the way, at what arrived", async () => {
+    const records = ["path_payment_strict_send", "path_payment_strict_receive"].map((type, i) =>
+      payment(String(i + 1), { type, ...usdc, amount: "7.0000000", source_amount: "3.0000000" }),
+    );
+    const got = await list(records, { assets: [DOLLARS] });
+    expect(got.map((p) => p.amount)).toEqual(["7.0000000", "7.0000000"]);
+  });
+
+  it("finds a payment made through the pay contract, with its note", async () => {
+    const [got] = await list([contractCall("1", {}, { note: "Lunch, ğüş 🙂" })], {
+      assets: [DOLLARS],
+      payContractId: PAY,
+    });
+    expect(got).toEqual({
+      id: "1",
+      hash: "hash-1",
+      from: PAYER,
+      amount: "2.5000000",
+      asset: "USDC",
+      at: "2026-01-01T00:00:01Z",
+      memo: "Lunch, ğüş 🙂",
+    });
+  });
+
+  it("reads a note only from the pay contract, and shows the money either way", async () => {
+    const asked = { assets: [DOLLARS], payContractId: PAY };
+    const other = contractCall("1", {}, { to: ELSEWHERE, note: "not ours" });
+    const none = contractCall("2");
+    const broken = contractCall("3", { parameters: [{ value: "AAAA", type: "Sym" }] });
+    const got = await list([other, none, broken], asked);
+    expect(got.map((p) => [p.id, p.memo])).toEqual([
+      ["1", null],
+      ["2", null],
+      ["3", null],
+    ]);
+  });
+
+  it("leaves out what a contract moved for someone else, and what failed", async () => {
+    const moves = [
+      { type: "transfer", from: ME, to: OTHER, amount: "1.0000000", ...usdc },
+      { type: "mint", from: "", to: ME, amount: "9.0000000", ...usdc },
+      { type: "transfer", from: PAYER, to: ME, amount: "1.0000000", asset_type: "native" },
+      { type: "transfer", from: OTHER, to: ME, amount: "4.0000000", ...usdc },
+    ];
+    const got = await list(
+      [
+        contractCall("1", { asset_balance_changes: moves }),
+        contractCall("2", { transaction_successful: false }),
+        contractCall("3", { asset_balance_changes: undefined }),
+      ],
+      { assets: [DOLLARS] },
+    );
+    // Two movements of one call are two payments, each with an id of its own.
+    expect(got.map((p) => [p.id, p.asset, p.amount])).toEqual([
+      ["1-2", "XLM", "1.0000000"],
+      ["1-3", "USDC", "4.0000000"],
+    ]);
+  });
+
+  it("hands a contract payment over as it arrives, once, with its note", () => {
+    const horizon = fakeHorizon();
+    const got: IncomingPayment[] = [];
+    const stop = watchPayments({
+      horizon: horizon.server,
+      account: ME,
+      assets: [DOLLARS],
+      payContractId: PAY,
+      onPayment: (p) => got.push(p),
+    });
+    const rec = contractCall("1", {}, { note: "Taxi home" });
+    horizon.emit(rec);
+    horizon.emit(rec);
+    horizon.emit(payment("2", usdc, { memo_type: "text", memo: "Plain" }));
+    stop();
+    expect(got.map((p) => [p.id, p.asset, p.memo])).toEqual([
+      ["1", "USDC", "Taxi home"],
+      ["2", "USDC", "Plain"],
+    ]);
+  });
+
+  it("checks dollars against the dollars, and the fee against the XLM", async () => {
+    const account = (dollars: string | null, xlm: string) =>
+      ({
+        loadAccount: async () => ({
+          balances: [
+            ...(dollars === null
+              ? []
+              : [{ ...usdc, balance: dollars, selling_liabilities: "1.0000000" }]),
+            { asset_type: "native", balance: xlm, selling_liabilities: "0.0000000" },
+          ],
+          subentry_count: 1,
+          num_sponsoring: 0,
+          num_sponsored: 0,
+        }),
+      }) as unknown as Horizon.Server;
+    const check = (horizon: Horizon.Server, amount: string) =>
+      checkPayerFunds({
+        horizon,
+        account: PAYER,
+        amount,
+        asset: DOLLARS,
+        feeStroops: 1_000_000n, // 0.1 XLM
+      });
+    // 1 dollar is tied up in an offer, and 1.5 XLM is held back for the account and its line.
+    expect(await check(account("11.0000000", "1.6000000"), "10")).toBe("ok");
+    expect(await check(account("10.9999999", "1.6000000"), "10")).toBe("not_enough");
+    expect(await check(account("11.0000000", "1.5999999"), "10")).toBe("not_enough");
+    expect(await check(account(null, "500.0000000"), "1")).toBe("not_enough");
+  });
+});
+
 describe("a payment approved by a wallet", () => {
   const wallet = Keypair.random();
   const stranger = Keypair.random();
@@ -455,8 +622,8 @@ describe("a payment approved by a wallet", () => {
       },
     } as unknown as Horizon.Server;
   }
-  const funds = (horizon: Horizon.Server, amountXlm: string) =>
-    checkPayerFunds({ horizon, account: wallet.publicKey(), amountXlm });
+  const funds = (horizon: Horizon.Server, amount: string) =>
+    checkPayerFunds({ horizon, account: wallet.publicKey(), amount });
 
   it("says whether the wallet has the money, counting what the network holds back", async () => {
     // 1 XLM is held back for the account itself; the fee is 0.00001 XLM.

@@ -58,6 +58,7 @@ const core = await import(pathToFileURL(at("packages/core/dist/index.js")).href)
 const sdk = await import(pathToFileURL(at("packages/sdk/dist/index.js")).href);
 
 const contractId = deployment.directory;
+const pay = { payContractId: deployment.pay, assets: deployment.assets };
 const savedSecret = await readVar(attesterVars, "ATTESTER_SECRET");
 const savedContract = await readVar(attesterVars, "DIRECTORY_CONTRACT_ID");
 const ready =
@@ -93,7 +94,8 @@ try {
     ready ? null : fund(attester.publicKey()),
     fund(sampleOwner.publicKey()),
   ]);
-  const sample = await registerSample({ sdk, core, contractId, attester, owner: sampleOwner });
+  const owner = sampleOwner;
+  const sample = await registerSample({ sdk, core, contractId, pay, attester, owner });
 
   await writeVars(attesterVars, {
     ATTESTER_SECRET: attester.secret(),

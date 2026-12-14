@@ -11,15 +11,15 @@ import {
   type RecordView,
 } from "@mergen/core";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
+import { linkInDirectory, type PayAsset } from "./checked-payment";
+import { DirectoryError, type TransactionSigner } from "./contract-call";
 import {
-  DirectoryError,
   readDirectory,
   registerInDirectory,
   revokeInDirectory,
   toRecordView,
   type DirectoryTarget,
   type RegisterVoucher,
-  type TransactionSigner,
 } from "./directory";
 import { errorCodeOf, getFetch, isObject, joinUrl, requestJson, retryAfterOf } from "./http";
 
@@ -44,7 +44,8 @@ export type ClaimResult =
       ok: false;
       /**
        * Nothing was linked. "bad_voucher": the service's permission did not match what was
-       * asked for, so it was not used. "declined": the wallet did not sign.
+       * asked for, so it was not used. "declined": the wallet did not sign. "low_reserve": the
+       * owner does not have the 0.5 XLM that the network holds back for the dollar line.
        */
       error:
         | "bad_signature"
@@ -52,6 +53,7 @@ export type ClaimResult =
         | "rate_limited"
         | "bad_voucher"
         | "declined"
+        | "low_reserve"
         | "unavailable";
       retryAfter?: number;
     }
@@ -107,18 +109,24 @@ function signerOf(owner: Owner): Keypair | TransactionSigner {
   return isWalletOwner(owner) ? owner.signTransaction : owner;
 }
 
+/** The pay contract, and the assets an owner should be able to receive through it. */
+export type PayTarget = { payContractId: string; assets: readonly PayAsset[] };
+
 /**
  * Link a fictional demo number to the owner. The demo service picks the number.
  *
  * With `directory` set, the record is written to the directory contract on Stellar: the
  * service only signs a voucher, and the owner sends the transaction and pays its fee. The
- * owner's account must already exist on testnet with a little XLM. Without `directory`, the
- * local stand-in store keeps the record and nothing is written to Stellar.
+ * owner's account must already exist on testnet with a little XLM. With `pay` set as well, the
+ * same approval opens the owner's line for each issued asset, so the number can be paid in
+ * dollars from the start. Without `directory`, the local stand-in store keeps the record and
+ * nothing is written to Stellar.
  */
 export async function claimDemoNumber(opts: {
   attesterUrl: string;
   owner: Owner;
   directory?: DirectoryTarget;
+  pay?: PayTarget;
   fetch?: typeof fetch;
 }): Promise<ClaimResult> {
   if (opts.directory) return claimOnStellar({ ...opts, directory: opts.directory });
@@ -184,6 +192,7 @@ async function claimOnStellar(opts: {
   attesterUrl: string;
   owner: Owner;
   directory: DirectoryTarget;
+  pay?: PayTarget;
   fetch?: typeof fetch;
 }): Promise<ClaimResult> {
   const owner = addressOf(opts.owner);
@@ -216,16 +225,17 @@ async function claimOnStellar(opts: {
 
     let hash: string;
     try {
-      ({ hash } = await registerInDirectory({
-        ...opts.directory,
-        voucher,
-        signer: signerOf(opts.owner),
-      }));
+      const link = { ...opts.directory, voucher, signer: signerOf(opts.owner) };
+      ({ hash } = opts.pay
+        ? await linkInDirectory({ ...link, ...opts.pay })
+        : await registerInDirectory(link));
     } catch (err) {
       const reason = err instanceof DirectoryError ? err.reason : "unavailable";
       // Someone linked this number between the offer and our transaction: ask for another.
       if (reason === "taken") continue;
-      if (reason === "bad_voucher" || reason === "declined") return { ok: false, error: reason };
+      if (reason === "bad_voucher" || reason === "declined" || reason === "low_reserve") {
+        return { ok: false, error: reason };
+      }
       if (reason === "timeout" && err instanceof DirectoryError && err.hash) {
         const { identifier } = voucher;
         return { ok: false, error: "timeout", number, identifier, hash: err.hash };

@@ -9,8 +9,8 @@ import {
   revokeMessage,
   type RecordView,
 } from "@mergen/core";
-import { Keypair } from "@stellar/stellar-sdk";
-import { describe, expect, it } from "vitest";
+import { Account, Horizon, Keypair, StrKey, type Transaction } from "@stellar/stellar-sdk";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   FundingError,
   claimDemoNumber,
@@ -376,5 +376,81 @@ describe("helpers", () => {
     // and nobody was asked to fund the account a second time.
     expect(failure).toMatchObject({ name: "FundingError", stage: "create_account" });
     expect(svc.calls.some((c) => c.url.includes("/v1/dev/fund"))).toBe(false);
+  });
+
+  describe("the payer's test dollars", () => {
+    const DOLLARS = {
+      code: "USDC",
+      contractId: StrKey.encodeContract(new Uint8Array(32).fill(4)),
+      issuer: Keypair.random().publicKey(),
+    };
+    const svc = () => mockFetch(() => json(200, {}));
+    const run = (fetchImpl: typeof fetch) =>
+      createGuestKeys({
+        horizonUrl: "http://horizon.test",
+        friendbotUrl: "http://friendbot.test",
+        dollars: DOLLARS,
+        fetch: fetchImpl,
+      });
+    /** Testnet's market, and what the network says to each transaction it is given. */
+    function market(offers: Array<{ destination_amount: string; path: unknown[] }>, refusals = 0) {
+      const sent: Transaction[] = [];
+      vi.spyOn(Horizon.Server.prototype, "loadAccount").mockImplementation(
+        async (id) => new Account(id, "7") as never,
+      );
+      vi.spyOn(Horizon.Server.prototype, "strictSendPaths").mockReturnValue({
+        call: async () => ({ records: offers }),
+      } as never);
+      vi.spyOn(Horizon.Server.prototype, "submitTransaction").mockImplementation(async (tx) => {
+        sent.push(tx as Transaction);
+        if (sent.length <= refusals) {
+          const extras = { result_codes: { transaction: "tx_failed", operations: ["op_x"] } };
+          throw Object.assign(new Error("400"), { response: { status: 400, data: { extras } } });
+        }
+        return { successful: true, hash: `hash-${sent.length}`, ledger: 1 } as never;
+      });
+      return sent;
+    }
+    const kinds = (tx: Transaction | undefined) => tx?.operations.map((o) => o.type);
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("come from testnet's market, at the best offer, in the one funding transaction", async () => {
+      const through = {
+        asset_type: "credit_alphanum4",
+        asset_code: "AQUA",
+        asset_issuer: DOLLARS.issuer,
+      };
+      const sent = market([
+        { destination_amount: "400.0000000", path: [] },
+        { destination_amount: "590.0000000", path: [through] },
+      ]);
+      const keys = await run(svc().fetch);
+      expect(keys).toMatchObject({ dollars: true, fundingHash: "hash-1" });
+      expect(sent).toHaveLength(1);
+      expect(kinds(sent[0])).toEqual(["createAccount", "changeTrust", "pathPaymentStrictSend"]);
+      expect(sent[0]!.operations[2]).toMatchObject({
+        destination: keys.payer.publicKey(),
+        sendAmount: "250.0000000",
+        destMin: "560.5000000",
+      });
+    });
+
+    it("are left out when nobody is selling, or when the market moved away", async () => {
+      const quiet = market([]);
+      expect(await run(svc().fetch)).toMatchObject({ dollars: false, fundingHash: "hash-1" });
+      expect(kinds(quiet[0])).toEqual(["createAccount"]);
+      vi.restoreAllMocks();
+
+      // The trade is refused, so nothing in that transaction happened: the wallets are made
+      // without it.
+      const moved = market([{ destination_amount: "400.0000000", path: [] }], 1);
+      expect(await run(svc().fetch)).toMatchObject({ dollars: false, fundingHash: "hash-2" });
+      expect(moved.map(kinds)).toEqual([
+        ["createAccount", "changeTrust", "pathPaymentStrictSend"],
+        ["createAccount"],
+      ]);
+    });
   });
 });

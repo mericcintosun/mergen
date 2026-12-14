@@ -7,6 +7,14 @@ export const RPC_URL = "https://soroban-testnet.stellar.org";
 export const FRIENDBOT_URL = "https://friendbot.stellar.org";
 export const HORIZON_URL = "https://horizon-testnet.stellar.org";
 export const EXPLORER = "https://stellar.expert/explorer/testnet";
+/**
+ * The dollar asset payments can use on testnet: USDC from its own issuer, Circle. Anyone can
+ * get some at https://faucet.circle.com.
+ */
+export const USDC = {
+  code: "USDC",
+  issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+};
 /** How long the sample payee's record lasts. The contract allows at most 180 days. */
 export const SAMPLE_DAYS = 90;
 /** How long a voucher signed by a script can be used, in ledgers (about 5 minutes). */
@@ -80,10 +88,11 @@ export function sampleIdentifier(core) {
 
 /**
  * Registers the sample payee the way the app registers a number: the attester signs a
- * voucher and the owner sends the call. Reads the record back before it returns.
- * `attester` and `owner` are keys in memory; both accounts must hold test money.
+ * voucher and the owner sends the call, which also opens the owner's line for dollars. Reads
+ * the record back before it returns. `attester` and `owner` are keys in memory; both accounts
+ * must hold test money. `pay` is the pay contract and the assets it moves.
  */
-export async function registerSample({ sdk, core, contractId, attester, owner }) {
+export async function registerSample({ sdk, core, contractId, pay, attester, owner }) {
   const issuedAt = Math.floor(Date.now() / 1000);
   const identifier = sampleIdentifier(core);
   const target = { rpcUrl: RPC_URL, contractId, attester: attester.publicKey() };
@@ -96,7 +105,7 @@ export async function registerSample({ sdk, core, contractId, attester, owner })
     attesterSecret: attester.secret(),
     validUntilLedger: (await sdk.latestLedger({ rpcUrl: RPC_URL })) + VOUCHER_LEDGERS,
   });
-  const { hash } = await sdk.registerInDirectory({ ...target, voucher, signer: owner });
+  const { hash } = await sdk.linkInDirectory({ ...target, ...pay, voucher, signer: owner });
   const read = await sdk.readDirectory(identifier, target);
   if (read.status !== "found" || read.record.owner !== owner.publicKey()) {
     throw new Error("the sample record was sent but cannot be read back.");
