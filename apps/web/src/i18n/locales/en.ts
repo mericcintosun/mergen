@@ -316,7 +316,8 @@ export const en = {
       none: {
         title: "Not linked",
         body: "No one has linked this number. Nothing was sent.",
-        afterRevoke: "You unlinked it, so it can’t be paid.",
+        afterRevokeTitle: "Nothing was sent",
+        afterRevoke: "You unlinked this number, so it leads to no wallet now.",
         action: "Done",
       },
       expired: {

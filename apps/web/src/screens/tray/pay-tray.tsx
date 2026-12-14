@@ -289,17 +289,15 @@ export function PayTray() {
     case "outcome": {
       const o = shown.outcome;
       if (o === "none") {
-        title = t("tray.outcome.none.title");
+        // The person's own number, after they unlinked it: the one thing to take away is that
+        // the payment stopped.
+        const { afterRevoke } = shown;
+        title = t(afterRevoke ? "tray.outcome.none.afterRevokeTitle" : "tray.outcome.none.title");
         body = (
           <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <Sentence>{t("tray.outcome.none.body")}</Sentence>
-              {shown.afterRevoke && (
-                <p className="text-[15px] leading-[22px] text-pretty text-muted-foreground">
-                  {t("tray.outcome.none.afterRevoke")}
-                </p>
-              )}
-            </div>
+            <Sentence>
+              {t(afterRevoke ? "tray.outcome.none.afterRevoke" : "tray.outcome.none.body")}
+            </Sentence>
             <Button className={primaryClass} onClick={actions.done}>
               {t("tray.outcome.none.action")}
             </Button>

@@ -57,6 +57,7 @@ const FORBIDDEN: [string, RegExp][] = [
   ["Friendbot", /\bfriendbot\b/i],
   ["testnet", /\btest-?net\b/i],
   ["lookup service", /\blookup services?\b/i],
+  ["USDC", /\bUSDC\b/i],
   ["API", /\bAPIs?\b/],
   ["SDK", /\bSDKs?\b/i],
   ["CLI", /\bCLI\b/i],

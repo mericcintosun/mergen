@@ -30,9 +30,9 @@ Mergen is for an ordinary person who wants to be paid by phone number. Every scr
 - a "Simulated" chip on individual elements;
 - step names that describe internals.
 
-**Words the interface never uses:** blockchain, on-chain, ledger, hash, transaction ID, contract, Soroban, SEP, federation, protocol, identifier, blind or blinded, BLS, key, keypair, secret, signature, attester or attested, pepper, bridge, record store, stand-in, Horizon, Friendbot, testnet, lookup service, API, SDK, CLI, and "verified" on its own.
+**Words the interface never uses:** blockchain, on-chain, ledger, hash, transaction ID, contract, Soroban, SEP, federation, protocol, identifier, blind or blinded, BLS, key, keypair, secret, signature, attester or attested, pepper, bridge, record store, stand-in, Horizon, Friendbot, testnet, lookup service, USDC, API, SDK, CLI, and "verified" on its own.
 
-**Everyday words to use:** phone number, wallet, Stellar wallet, link, unlink (turn off), pay, send, receive, demo, test money, XLM, "View on Stellar".
+**Everyday words to use:** phone number, wallet, Stellar wallet, link, unlink (turn off), pay, send, receive, demo, test money, dollars ("$"), XLM, "View on Stellar".
 
 **Fewer things per screen:** one idea per section, one primary button per screen, sentences of at most about 14 words. When in doubt, leave it out.
 

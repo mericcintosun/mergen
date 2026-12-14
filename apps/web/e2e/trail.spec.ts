@@ -1,8 +1,8 @@
 /**
  * The whole trail on Stellar testnet, through the app routes /app and
  * /app/pay: get a demo number, pay it from the test wallet, see the payment
- * arrive, unlink the number, and pay it again to see "No one has linked this
- * number. Nothing was sent." The payment carries a note, which has to show on
+ * arrive, unlink the number, and pay it again to see "Nothing was sent". The
+ * payment carries a note, which has to show on
  * the confirm, on the receipt and next to the money that arrives. At the end
  * the Activity tab (/app/activity) lists what really happened, newest first.
  *
@@ -54,6 +54,7 @@ const FORBIDDEN: [string, RegExp][] = [
   ["Friendbot", /\bfriendbot\b/i],
   ["testnet", /\btest-?net\b/i],
   ["lookup service", /\blookup services?\b/i],
+  ["USDC", /\bUSDC\b/i],
   ["API", /\bAPIs?\b/],
   ["SDK", /\bSDKs?\b/i],
   ["CLI", /\bCLI\b/i],
@@ -454,7 +455,10 @@ test("the whole trail on testnet, with no number or key leaking", async ({
     timeout: 30_000,
   });
   await button("Review").click();
-  await expect(dialog.getByText("No one has linked this number. Nothing was sent.")).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Nothing was sent" })).toBeVisible();
+  await expect(
+    dialog.getByText("You unlinked this number, so it leads to no wallet now."),
+  ).toBeVisible();
   await checkScreen(page, "not linked tray");
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toHaveCount(0);
