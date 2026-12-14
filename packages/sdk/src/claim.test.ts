@@ -99,23 +99,30 @@ describe("claimDemoNumber with records on Stellar", () => {
       NUMBER,
       await voucher({ owner: Keypair.random().publicKey() }),
     );
-    expect(result).toEqual({ ok: false, error: "unavailable" });
+    expect(result).toEqual({ ok: false, error: "bad_voucher" });
   });
 
   it("refuses a voucher for a different number than the one the service named", async () => {
     const { result } = await refused("+447700900215", await voucher());
-    expect(result).toEqual({ ok: false, error: "unavailable" });
+    expect(result).toEqual({ ok: false, error: "bad_voucher" });
+  });
+
+  it("refuses a number outside the demo range, even with a matching voucher", async () => {
+    // A fictional US number (555-01xx), so nobody's: the demo service must not hand it out.
+    const outside = "+12025550123";
+    const { result } = await refused(outside, await voucher({ identifier: identifierOf(outside) }));
+    expect(result).toEqual({ ok: false, error: "bad_voucher" });
   });
 
   it("refuses a voucher for another contract or from another attester", async () => {
     const otherContract = await refused(NUMBER, await voucher({ contractId: OTHER_CONTRACT }));
-    expect(otherContract.result).toEqual({ ok: false, error: "unavailable" });
+    expect(otherContract.result).toEqual({ ok: false, error: "bad_voucher" });
 
     const otherAttester = await refused(
       NUMBER,
       await voucher({ attesterSecret: Keypair.random().secret() }),
     );
-    expect(otherAttester.result).toEqual({ ok: false, error: "unavailable" });
+    expect(otherAttester.result).toEqual({ ok: false, error: "bad_voucher" });
     // One request each: the voucher. Nothing was retried and nothing else was asked.
     expect(otherContract.calls).toHaveLength(1);
     expect(otherAttester.calls).toHaveLength(1);

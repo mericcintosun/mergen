@@ -4,6 +4,7 @@ import {
   bytesToBase64,
   claimMessage,
   identifierForNumber,
+  isDemoNumber,
   isIdentifier,
   revokeMessage,
   utf8ToBytes,
@@ -41,8 +42,29 @@ export type ClaimResult =
     }
   | {
       ok: false;
-      error: "bad_signature" | "pool_exhausted" | "rate_limited" | "unavailable";
+      /**
+       * Nothing was linked. "bad_voucher": the service's permission did not match what was
+       * asked for, so it was not used. "declined": the wallet did not sign.
+       */
+      error:
+        | "bad_signature"
+        | "pool_exhausted"
+        | "rate_limited"
+        | "bad_voucher"
+        | "declined"
+        | "unavailable";
       retryAfter?: number;
+    }
+  | {
+      ok: false;
+      /**
+       * The transaction was sent and the network could not be asked how it ended, so the
+       * number may be linked. Look the identifier up before asking for another number.
+       */
+      error: "timeout";
+      number: string;
+      identifier: string;
+      hash: string;
     };
 
 export type RevokeResult =
@@ -52,7 +74,9 @@ export type RevokeResult =
       /** The Stellar transaction that deleted the record. Set only when it was on Stellar. */
       hash?: string;
     }
-  | { ok: false; error: "not_found" | "not_owner" | "bad_signature" | "unavailable" };
+  | { ok: false; error: "not_found" | "not_owner" | "bad_signature" | "declined" | "unavailable" }
+  /** Sent, and not known yet how it ended: the record may be gone already. Look it up. */
+  | { ok: false; error: "timeout"; hash: string };
 
 /** ed25519 signature over the UTF-8 message, base64. Signs in memory; nothing is stored. */
 export function signMessage(kp: Keypair, message: string): string {
@@ -124,6 +148,11 @@ export async function claimDemoNumber(opts: {
 
 /** How many numbers to try when someone else links the offered one first. */
 const CLAIM_ATTEMPTS = 3;
+/** How often to read a fresh record back: a reader can be a ledger or two behind. */
+const READ_BACK_ATTEMPTS = 4;
+const READ_BACK_PAUSE_MS = 700;
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 function parseVoucher(value: unknown): RegisterVoucher | null {
   if (!isObject(value)) return null;
@@ -175,14 +204,14 @@ async function claimOnStellar(opts: {
 
     const number = res.body.number;
     const voucher = parseVoucher(res.body.voucher);
-    // The voucher must be for the number the service named, and for this owner.
+    if (typeof number !== "string" || !voucher) return { ok: false, error: "unavailable" };
+    // Only a made-up demo number, only the number the service named, and only for this owner.
     if (
-      typeof number !== "string" ||
-      !voucher ||
+      !isDemoNumber(number) ||
       voucher.owner !== owner ||
       voucher.identifier !== demoIdentifier(number)
     ) {
-      return { ok: false, error: "unavailable" };
+      return { ok: false, error: "bad_voucher" };
     }
 
     let hash: string;
@@ -193,19 +222,47 @@ async function claimOnStellar(opts: {
         signer: signerOf(opts.owner),
       }));
     } catch (err) {
+      const reason = err instanceof DirectoryError ? err.reason : "unavailable";
       // Someone linked this number between the offer and our transaction: ask for another.
-      if (err instanceof DirectoryError && err.reason === "taken") continue;
+      if (reason === "taken") continue;
+      if (reason === "bad_voucher" || reason === "declined") return { ok: false, error: reason };
+      if (reason === "timeout" && err instanceof DirectoryError && err.hash) {
+        const { identifier } = voucher;
+        return { ok: false, error: "timeout", number, identifier, hash: err.hash };
+      }
       return { ok: false, error: "unavailable" };
     }
 
-    // Report the record as Stellar holds it, not as the service described it.
-    const read = await readDirectory(voucher.identifier, directory);
-    if (read.status !== "found" || read.record.owner !== owner) {
-      return { ok: false, error: "unavailable" };
-    }
-    return { ok: true, number, record: toRecordView(voucher.identifier, read.record), hash };
+    // From here on the number is linked: a ledger has taken the transaction.
+    return { ok: true, number, record: await readBack(voucher, directory), hash };
   }
   return { ok: false, error: "pool_exhausted" };
+}
+
+/**
+ * The record as Stellar holds it. When it cannot be read back (a reader that is behind, a
+ * short drop in the connection) the record is described from the voucher, which is what the
+ * ledger has just accepted: the link is there either way.
+ */
+async function readBack(
+  voucher: RegisterVoucher,
+  directory: DirectoryTarget & { fetch?: typeof fetch },
+): Promise<RecordView> {
+  for (let attempt = 0; attempt < READ_BACK_ATTEMPTS; attempt++) {
+    if (attempt > 0) await pause(READ_BACK_PAUSE_MS);
+    const read = await readDirectory(voucher.identifier, directory);
+    if (read.status === "found" && read.record.owner === voucher.owner) {
+      return toRecordView(voucher.identifier, read.record);
+    }
+  }
+  return toRecordView(voucher.identifier, {
+    owner: voucher.owner,
+    ownerSince: voucher.issuedAt,
+    verifiedAt: voucher.issuedAt,
+    expiresAt: voucher.expiresAt,
+    keyVersion: TEST_KEY.keyVersion,
+    discoverable: true,
+  });
 }
 
 /**
@@ -234,8 +291,11 @@ export async function revokeDemoNumber(opts: {
       return { ok: true, revokedAt: new Date().toISOString(), hash };
     } catch (err) {
       const reason = err instanceof DirectoryError ? err.reason : "unavailable";
-      if (reason === "not_found") return { ok: false, error: "not_found" };
+      if (reason === "not_found" || reason === "declined") return { ok: false, error: reason };
       if (reason === "not_authorized") return { ok: false, error: "not_owner" };
+      if (reason === "timeout" && err instanceof DirectoryError && err.hash) {
+        return { ok: false, error: "timeout", hash: err.hash };
+      }
       return { ok: false, error: "unavailable" };
     }
   }
