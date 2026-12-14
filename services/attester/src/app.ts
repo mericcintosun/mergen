@@ -31,14 +31,22 @@ const DEMO_PREFIX = "+447700900";
 const SAMPLE_SLOT = 100;
 const SAMPLE_TTL_MS = 90 * 24 * 3600 * 1000;
 const MAX_CLOCK_SKEW_S = 120;
-/** How many demo numbers a voucher request checks before it reports the pool as full. */
-const VOUCHER_TRIES = 8;
+/**
+ * How many demo numbers a voucher request asks Stellar about before it reports the pool as
+ * full: one first, which is enough while the pool is mostly free, then more and more at once.
+ * With nine numbers in ten taken, 48 tries still find a free one more than 99 times in 100.
+ */
+const VOUCHER_BATCHES = [1, 7, 16, 24];
 const UNAVAILABLE = { error: "unavailable", status: "unavailable" } as const;
 const E164 = /^\+[1-9][0-9]{6,14}$/;
 const HEX64 = /^[0-9a-f]{64}$/;
 
 // Stand-in limits (in-memory, per isolate). See limits.ts.
 const claimLimit = new WindowLimiter(30, 3600_000);
+/** One owner needs one number at a time; a few more leave room for trying again. */
+const ownerLimit = new WindowLimiter(10, 3600_000);
+/** Everyone together: a pool of 999 numbers that last 24 hours must not go within the hour. */
+const poolLimit = new WindowLimiter(240, 3600_000);
 const lookupLimit = new WindowLimiter(120, 60_000);
 const fundLimit = new WindowLimiter(10, 3600_000);
 
@@ -207,28 +215,42 @@ app.post("/v1/demo/voucher", async (c) => {
   const parsed = voucherBody.safeParse(await readJson(c.req.raw));
   if (!parsed.success) return c.json({ error: "invalid_request" }, 400);
 
-  const wait = claimLimit.take(clientKey(c.req.raw.headers));
+  const { owner } = parsed.data;
+  const wait =
+    claimLimit.take(clientKey(c.req.raw.headers)) ||
+    ownerLimit.take(owner) ||
+    poolLimit.take("everyone");
   if (wait) return c.json({ error: "rate_limited", retryAfter: wait }, 429);
 
-  // A demo number is free when the contract holds no live record for it.
-  for (const slot of randomSlots(VOUCHER_TRIES)) {
-    const identifier = slotIdentifier(slot, "bls-test-key");
-    const read = await readChain(chain, identifier);
-    if (read.status === "unavailable") return c.json(UNAVAILABLE, 503);
-    if (read.status === "found" || read.status === "conflict") continue;
+  const free = await freeSlot(chain);
+  if (free === "unavailable") return c.json(UNAVAILABLE, 503);
+  if (free === null) return c.json({ error: "pool_exhausted" }, 409);
 
-    const issuedAt = Math.floor(Date.now() / 1000);
-    const voucher = await signVoucher(chain, {
-      identifier,
-      owner: parsed.data.owner,
-      issuedAt,
-      expiresAt: issuedAt + Math.floor(ttlMs(c.env) / 1000),
-    });
-    if (!voucher) return c.json(UNAVAILABLE, 503);
-    return c.json({ number: demoNumber(slot), voucher }, 201);
-  }
-  return c.json({ error: "pool_exhausted" }, 409);
+  const issuedAt = Math.floor(Date.now() / 1000);
+  const voucher = await signVoucher(chain, {
+    identifier: slotIdentifier(free, "bls-test-key"),
+    owner,
+    issuedAt,
+    expiresAt: issuedAt + Math.floor(ttlMs(c.env) / 1000),
+  });
+  if (!voucher) return c.json(UNAVAILABLE, 503);
+  return c.json({ number: demoNumber(free), voucher }, 201);
 });
+
+/** A random demo number with no live record in the contract, or null when none was found. */
+async function freeSlot(chain: Chain): Promise<number | null | "unavailable"> {
+  const slots = randomSlots(VOUCHER_BATCHES.reduce((a, b) => a + b, 0));
+  for (const size of VOUCHER_BATCHES) {
+    const batch = slots.splice(0, size);
+    const reads = await Promise.all(
+      batch.map((slot) => readChain(chain, slotIdentifier(slot, "bls-test-key"))),
+    );
+    const free = reads.findIndex((read) => read.status === "none" || read.status === "expired");
+    if (free >= 0) return batch[free]!;
+    if (reads.some((read) => read.status === "unavailable")) return "unavailable";
+  }
+  return null;
+}
 
 // Stand-in store only. With records on Stellar, linking goes through /v1/demo/voucher.
 app.post("/v1/demo/claim", async (c) => {

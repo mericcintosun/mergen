@@ -183,7 +183,16 @@ describe("attester with records on Stellar", () => {
     const rpc = fakeRpc([found(Keypair.random().publicKey()), NOT_FOUND]);
     const res = await call("/v1/demo/voucher", { owner: owner.publicKey() });
     expect(res.status).toBe(201);
-    expect(rpc.simulated()).toBe(2);
+    // One number first; when that one is taken, seven more at once.
+    expect(rpc.simulated()).toBe(1 + 7);
+  });
+
+  it("still finds the one free number among many taken ones", async () => {
+    const taken = found(Keypair.random().publicKey());
+    const rpc = fakeRpc([...Array(30).fill(taken), NOT_FOUND, taken]);
+    const res = await call("/v1/demo/voucher", { owner: owner.publicKey() });
+    expect(res.status).toBe(201);
+    expect(rpc.simulated()).toBe(1 + 7 + 16 + 24);
   });
 
   it("treats an expired record as a free number", async () => {
@@ -201,7 +210,7 @@ describe("attester with records on Stellar", () => {
     const res = await call("/v1/demo/voucher", { owner: owner.publicKey() });
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: "pool_exhausted" });
-    expect(rpc.simulated()).toBe(8);
+    expect(rpc.simulated()).toBe(48);
     expect(rpc.calls.some((c) => c.method === "getLatestLedger")).toBe(false);
   });
 
@@ -210,6 +219,21 @@ describe("attester with records on Stellar", () => {
     const res = await call("/v1/demo/voucher", { owner: owner.publicKey() });
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: "unavailable", status: "unavailable" });
+  });
+
+  it("gives one owner a few numbers an hour, from whatever address it asks", async () => {
+    fakeRpc([NOT_FOUND]);
+    const busy = Keypair.random().publicKey();
+    const statuses: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      const request = new Request(`${BASE}/v1/demo/voucher`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "cf-connecting-ip": `198.51.100.${i}` },
+        body: JSON.stringify({ owner: busy }),
+      });
+      statuses.push((await app.fetch(request, onStellar)).status);
+    }
+    expect(statuses).toEqual([...Array(10).fill(201), 429, 429]);
   });
 
   it("refuses a voucher request without a valid owner address", async () => {
