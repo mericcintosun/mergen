@@ -105,8 +105,8 @@ export const en = {
     payWithTest: "Pay it from our test wallet",
     receivedTitle: "Received",
     noPayments: "Nothing yet.",
-    amount: "+{{amount}} XLM",
-    arrivedToast: "{{amount}} XLM arrived",
+    amount: "+{{money}}",
+    arrivedToast: "{{money}} arrived",
     offline: "Can’t check for payments right now.",
     expires: "Expires in {{hours}} hours",
     expiresHour: "Expires in 1 hour",
@@ -184,8 +184,16 @@ export const en = {
     },
     amount: {
       label: "Amount",
-      inc: "Add 1 XLM",
-      dec: "Remove 1 XLM",
+      inc: "Add 1",
+      dec: "Take away 1",
+    },
+    currency: {
+      USDC: "Dollars",
+      XLM: "XLM",
+      change: {
+        USDC: "Paying in dollars. Change to XLM",
+        XLM: "Paying in XLM. Change to dollars",
+      },
     },
   },
 
@@ -242,9 +250,9 @@ export const en = {
 
   activity: {
     title: "Activity",
-    received: "Received {{amount}} XLM",
-    sent: "Sent {{amount}} XLM to {{number}}",
-    unconfirmed: "Couldn’t confirm {{amount}} XLM to {{number}}",
+    received: "Received {{money}}",
+    sent: "Sent {{money}} to {{number}}",
+    unconfirmed: "Couldn’t confirm {{money}} to {{number}}",
     linked: "Linked {{number}}",
     unlinked: "Unlinked {{number}}",
     viewLabel: "View on Stellar: {{what}}, {{when}}",
@@ -258,25 +266,25 @@ export const en = {
   tray: {
     close: "Close",
     confirm: {
-      title: "Send {{amount}} XLM to {{number}}",
+      title: "Send {{money}} to {{number}}",
       isNew: "This number was linked {{ago}}. Make sure it is the right person.",
       hold: "Hold to send",
       holding: "Keep holding…",
-      holdDescription: "Press and hold to send {{amount}} XLM",
+      holdDescription: "Press and hold to send {{money}}",
       cancel: "Cancel",
       fromTest: "From our test wallet.",
       fromOwn: "From your wallet, {{wallet}}.",
     },
     sending: {
       title: "Sending…",
-      body: "Sending {{amount}} XLM to {{number}}.",
+      body: "Sending {{money}} to {{number}}.",
       approveTitle: "Waiting for your wallet",
       approve: "Approve the payment in your wallet.",
       stop: "Cancel",
     },
     receipt: {
       title: "Sent",
-      sent: "{{amount}} XLM to {{number}}",
+      sent: "{{money}} to {{number}}",
       view: "View on Stellar",
       done: "Done",
     },
@@ -295,8 +303,11 @@ export const en = {
         no_answer: "Your wallet did not answer. Open it, then try again. Nothing was sent.",
         changed: "Your wallet sent back a different payment. Nothing was sent.",
         wallet_failed: "Your wallet could not approve the payment. Nothing was sent.",
+        no_line: "This person can’t receive dollars yet. Nothing was sent.",
+        no_dollars: "Our test wallet has no test dollars right now. Nothing was sent.",
       },
       useTest: "Pay from our test wallet",
+      useXlm: "Send XLM instead",
       unknownTitle: "Not sure it went through",
       unknown: "We couldn’t confirm this payment. Check before you try again.",
       retry: "Try again",
@@ -315,7 +326,7 @@ export const en = {
       },
       moved: {
         title: "Number changed",
-        body: "This number now leads to a different wallet. Nothing was sent.",
+        body: "This number was linked again since you checked it. Nothing was sent.",
         action: "Check it again",
       },
       conflict: {

@@ -21,6 +21,7 @@ import {
   DEFAULT_COUNTRY,
   type CountryCode,
 } from "./phone";
+import { PLAIN_TERMS, fromUnits, toUnits, type Currency, type PayTerms } from "./money";
 import { clampNote, noteToSend, receivedNote } from "./note";
 import { isNewNumber } from "./time";
 import type { ConnectedWallet, WalletFailure, WalletOption, WalletPurpose } from "./wallets";
@@ -51,6 +52,8 @@ export interface Guest {
   payer: string | null;
   fundingHash: string | null;
   fundingHref: string | null;
+  /** Whether our test wallet got test dollars. Null while it is not known. */
+  dollars: boolean | null;
 }
 
 export interface Claim {
@@ -161,13 +164,16 @@ type Miss = Exclude<LookupResult, { status: "found" }>;
 
 /**
  * What every tray of one payment carries from confirm to receipt.
- * note: the trimmed note that travels as the payment's public text memo, or null.
+ * note: the trimmed note that travels with the payment, in public, or null.
+ * isNew: the number was linked under 7 days ago, so the confirm step adds one caution line.
  * wallet: the person's own wallet when the payment is sent from it, null for our test wallet.
  */
 interface Payment {
   recipient: Recipient;
   amount: number;
+  currency: Currency;
   note: string | null;
+  isNew: boolean;
   wallet: ConnectedWallet | null;
 }
 
@@ -190,14 +196,17 @@ export type SendFailure =
   /** The wallet has no account on the test network. */
   | "no_funds"
   | "not_enough"
+  /** The person being paid cannot receive dollars yet. */
+  | "no_line"
+  /** Our test wallet got no test dollars: nobody was selling any. */
+  | "no_dollars"
   | WalletRefusal;
 
 export type Tray =
   | { kind: "closed" }
-  /** isNew: the number was linked under 7 days ago, so the confirm adds one caution line. */
-  | ({ kind: "confirm"; isNew: boolean } & Payment)
+  | ({ kind: "confirm" } & Payment)
   | ({ kind: "sending"; stage: SendStage } & Payment)
-  | ({ kind: "receipt"; hash: string; ledger: number; href: string } & Payment)
+  | ({ kind: "receipt"; hash: string; href: string } & Payment)
   /**
    * unknown: the submit result is not known, so the copy must not say "Nothing was sent".
    * href: the payment's page on the explorer when one was submitted, else null.
@@ -226,7 +235,8 @@ export interface Pay {
   national: string;
   prefill: Prefill;
   amount: number;
-  /** The note as typed, never over 28 bytes (see note.ts). Sent as a public text memo. */
+  currency: Currency;
+  /** The note as typed, never over the limit in State.terms (see note.ts). It is public. */
   note: string;
   lookup: Lookup;
   tray: Tray;
@@ -271,6 +281,7 @@ export interface IncomingItem {
   hash: string;
   from: string;
   amount: string;
+  currency: Currency;
   at: string;
   href: string;
   fromTestWallet: boolean;
@@ -280,7 +291,8 @@ export interface IncomingItem {
 
 export interface Incoming {
   items: IncomingItem[];
-  totalStroops: number;
+  /** What arrived in each currency, in its smallest unit. */
+  totals: Record<Currency, number>;
   watcher: WatcherStatus;
   lastArrivedId: string | null;
 }
@@ -291,12 +303,20 @@ export interface Incoming {
  * A payment that was refused leaves none, because nothing was sent.
  */
 export type ActivityItem = { id: number; at: number } & (
-  | { kind: "received"; amount: string; note: string | null; href: string }
-  | { kind: "sent"; amount: number; number: string; note: string | null; href: string }
+  | { kind: "received"; amount: string; currency: Currency; note: string | null; href: string }
+  | {
+      kind: "sent";
+      amount: number;
+      currency: Currency;
+      number: string;
+      note: string | null;
+      href: string;
+    }
   /** Submitted, but the answer never came back: it may or may not have gone through. */
   | {
       kind: "unconfirmed";
       amount: number;
+      currency: Currency;
       number: string;
       note: string | null;
       href: string | null;
@@ -313,6 +333,8 @@ type NewActivity = ActivityItem extends infer Item
   : never;
 
 export interface State {
+  /** What payments can do in this build. It never changes while the app runs. */
+  terms: PayTerms;
   tab: Tab;
   guest: Guest;
   mine: Mine;
@@ -330,8 +352,9 @@ export interface IncomingPaymentEvent {
   hash: string;
   from: string;
   amount: string;
+  currency: Currency;
   at: string;
-  /** The payment's text memo exactly as the network returned it, or null. */
+  /** The words that came with it, exactly as the network returned them, or null. */
   memo: string | null;
 }
 
@@ -352,6 +375,7 @@ export type Event =
   | { type: "COUNTRY_CHANGED"; country: CountryCode }
   | { type: "AMOUNT_CHANGED"; amount: number }
   | { type: "NOTE_CHANGED"; note: string }
+  | { type: "CURRENCY_CHOSEN"; currency: Currency }
   | { type: "SOURCE_CHOSEN"; source: Source }
   | { type: "WALLET_ASK_LEFT" }
   | { type: "REVIEW"; now: number }
@@ -359,6 +383,8 @@ export type Event =
   | { type: "SEND_RETRY" }
   | { type: "SEND_STOPPED"; at: number }
   | { type: "SEND_FROM_TEST"; now: number }
+  /** After a payment in dollars could not be made: the same payment in XLM, to be confirmed. */
+  | { type: "SEND_IN_XLM" }
   | { type: "TRAY_CLOSED" }
   | { type: "DIFFERENT_NUMBER" }
   | { type: "LOOKUP_RETRY" }
@@ -379,6 +405,7 @@ export type Event =
       payer: string;
       fundingHash: string;
       fundingHref: string;
+      dollars: boolean;
       at: number;
     }
   | { type: "GUEST_FAILED"; at: number }
@@ -394,7 +421,7 @@ export type Event =
    * Nothing was sent. `result` is what the check found.
    */
   | { type: "RECIPIENT_LOST"; result: LookupResult; at: number }
-  | { type: "SEND_SUCCEEDED"; hash: string; ledger: number; href: string; at: number }
+  | { type: "SEND_SUCCEEDED"; hash: string; href: string; at: number }
   | {
       type: "SEND_FAILED";
       code: string;
@@ -429,11 +456,10 @@ export const SAMPLE_E164 = "+447700900100";
 export const DEFAULT_AMOUNT = 1;
 export const MIN_AMOUNT = 1;
 export const MAX_AMOUNT = 100;
-const STROOPS_PER_XLM = 10_000_000;
 const ACTIVITY_LIMIT = 50;
 const INCOMING_LIMIT = 50;
 
-function freshPay(e164: string = SAMPLE_E164, prefill: Prefill = "sample", seq = 0): Pay {
+function freshPay(e164: string, prefill: Prefill, seq: number, currency: Currency): Pay {
   const { country, national } = splitE164(e164, DEFAULT_COUNTRY);
   return withEntry(
     {
@@ -441,6 +467,7 @@ function freshPay(e164: string = SAMPLE_E164, prefill: Prefill = "sample", seq =
       national,
       prefill,
       amount: DEFAULT_AMOUNT,
+      currency,
       note: "",
       lookup: { status: "incomplete" },
       tray: { kind: "closed" },
@@ -457,8 +484,18 @@ function noWallet(): Wallets {
   return { source: "test", connected: null, search: { status: "idle" }, ask: { status: "idle" } };
 }
 
-export function createInitialState(): State {
+function nothingReceived(): Incoming {
+  return { items: [], totals: { USDC: 0, XLM: 0 }, watcher: "idle", lastArrivedId: null };
+}
+
+/** The currency a new payment starts in. */
+function usualCurrency(terms: PayTerms): Currency {
+  return terms.currencies[0] ?? "XLM";
+}
+
+export function createInitialState(terms: PayTerms = PLAIN_TERMS): State {
   return {
+    terms,
     tab: "mine",
     guest: {
       phase: "idle",
@@ -467,18 +504,17 @@ export function createInitialState(): State {
       payer: null,
       fundingHash: null,
       fundingHref: null,
+      dollars: null,
     },
     mine: { kind: "take" },
-    pay: freshPay(),
+    pay: freshPay(SAMPLE_E164, "sample", 0, usualCurrency(terms)),
     wallets: noWallet(),
     trail: { done: [false, false, false, false], view: "collapsed" },
-    incoming: { items: [], totalStroops: 0, watcher: "idle", lastArrivedId: null },
+    incoming: nothingReceived(),
     activity: [],
     nextId: 1,
   };
 }
-
-export const initialState: State = createInitialState();
 
 /* ---------------------------------------------------------------- helpers */
 
@@ -552,7 +588,26 @@ function startClaim(wallet: ConnectedWallet | null): Mine {
 
 /** What one payment keeps from tray to tray. */
 function paymentOf(tray: Payment): Payment {
-  return { recipient: tray.recipient, amount: tray.amount, note: tray.note, wallet: tray.wallet };
+  const { recipient, amount, currency, note, isNew, wallet } = tray;
+  return { recipient, amount, currency, note, isNew, wallet };
+}
+
+/** Back to the confirm step with something changed, so nothing is sent without a new hold. */
+function confirmAgain(payment: Payment, change: Partial<Payment>): Tray {
+  return { kind: "confirm", ...paymentOf(payment), ...change };
+}
+
+/** A payment that did not go out, and why. */
+function notSent(payment: Payment, reason: SendFailure, code: string = reason): Tray {
+  return { kind: "failed", ...paymentOf(payment), code, reason, unknown: false, href: null };
+}
+
+/** What the next payment can be in: our test wallet may have no dollars to send. */
+export function currenciesNow(state: State): readonly Currency[] {
+  const { currencies } = state.terms;
+  return state.wallets.source === "test" && state.guest.dollars === false
+    ? currencies.filter((currency) => currency !== "USDC")
+    : currencies;
 }
 
 /** A payment from the person's wallet waits for that wallet; ours may still be being made. */
@@ -565,19 +620,6 @@ export function claimOf(mine: Mine): Claim | null {
   return mine.kind === "claimed" || mine.kind === "revoking" || mine.kind === "revoked"
     ? mine.claim
     : null;
-}
-
-/** Parses a Horizon 7-decimal amount string into stroops without float error. */
-export function toStroops(amount: string): number {
-  const [whole = "0", frac = ""] = amount.trim().split(".");
-  const w = Number.parseInt(whole || "0", 10);
-  const f = Number.parseInt((frac + "0000000").slice(0, 7), 10);
-  if (Number.isNaN(w) || Number.isNaN(f)) return 0;
-  return w * STROOPS_PER_XLM + f;
-}
-
-export function stroopsToXlm(stroops: number): number {
-  return stroops / STROOPS_PER_XLM;
 }
 
 function clampAmount(amount: number): number {
@@ -673,10 +715,19 @@ function step(state: State, event: Event): State {
           payer: event.payer,
           fundingHash: event.fundingHash,
           fundingHref: event.fundingHref,
+          dollars: event.dollars,
         },
       };
-      if (next.pay.tray.kind === "sending" && next.pay.tray.stage === "wallet") {
-        next = setTray(next, { ...next.pay.tray, stage: "signing" });
+      const { tray } = next.pay;
+      if (tray.kind === "sending" && tray.stage === "wallet") {
+        // A wallet with no dollars cannot send any: nothing was built yet.
+        const broke = tray.currency === "USDC" && !event.dollars;
+        next = setTray(next, broke ? notSent(tray, "no_dollars") : { ...tray, stage: "signing" });
+      }
+      // What was chosen and cannot be paid any more falls back to the usual one.
+      if (!currenciesNow(next).includes(next.pay.currency)) {
+        const currency = currenciesNow(next)[0] ?? "XLM";
+        next = { ...next, pay: { ...next.pay, currency } };
       }
       return next;
     }
@@ -690,14 +741,7 @@ function step(state: State, event: Event): State {
       // A payment from the person's own wallet does not need our test wallet: it goes on.
       if (tray.kind === "sending" && tray.wallet === null) {
         // Funding failed before any payment was built: nothing was sent.
-        next = setTray(next, {
-          kind: "failed",
-          ...paymentOf(tray),
-          code: "funding",
-          reason: "refused",
-          unknown: false,
-          href: null,
-        });
+        next = setTray(next, notSent(tray, "refused", "funding"));
       }
       return next;
     }
@@ -711,7 +755,7 @@ function step(state: State, event: Event): State {
       let next: State = {
         ...state,
         mine: { kind: "claimed", claim, revokeError: null },
-        incoming: { items: [], totalStroops: 0, watcher: "idle", lastArrivedId: null },
+        incoming: nothingReceived(),
       };
       next = markTrail(next, 0);
       return record(next, event.at, {
@@ -745,13 +789,17 @@ function step(state: State, event: Event): State {
       return {
         ...state,
         tab: "pay",
-        pay: freshPay(claim.number, "own", state.pay.seq),
+        pay: freshPay(claim.number, "own", state.pay.seq, state.pay.currency),
         wallets: { ...state.wallets, source: "test" },
       };
     }
     case "PAY_SAMPLE":
       if (TRAY_LOCKED.has(state.pay.tray.kind)) return state;
-      return { ...state, tab: "pay", pay: freshPay(SAMPLE_E164, "sample", state.pay.seq) };
+      return {
+        ...state,
+        tab: "pay",
+        pay: freshPay(SAMPLE_E164, "sample", state.pay.seq, state.pay.currency),
+      };
     case "KEYPAD_DIGIT": {
       if (state.pay.tray.kind !== "closed") return state;
       // The first key typed over a prefilled number (the sample, the person's own) replaces it.
@@ -798,8 +846,14 @@ function step(state: State, event: Event): State {
     case "NOTE_CHANGED": {
       // The note can change only while nothing is being reviewed or sent.
       if (state.pay.tray.kind !== "closed") return state;
-      const note = clampNote(event.note);
+      const note = clampNote(event.note, state.terms.noteBytes);
       return note === state.pay.note ? state : { ...state, pay: { ...state.pay, note } };
+    }
+    case "CURRENCY_CHOSEN": {
+      const { currency } = event;
+      if (state.pay.tray.kind !== "closed" || state.pay.currency === currency) return state;
+      if (!currenciesNow(state).includes(currency)) return state;
+      return { ...state, pay: { ...state.pay, currency } };
     }
     case "LOOKUP_RESULT": {
       const lookup = state.pay.lookup;
@@ -836,7 +890,7 @@ function step(state: State, event: Event): State {
       const lookup = state.pay.lookup;
       if (lookup.status !== "done" || state.pay.tray.kind !== "closed") return state;
       const result = lookup.result;
-      const amount = state.pay.amount;
+      const { amount, currency } = state.pay;
       switch (result.status) {
         case "found": {
           const recipient: Recipient = {
@@ -849,7 +903,8 @@ function step(state: State, event: Event): State {
             kind: "confirm",
             recipient,
             amount,
-            note: noteToSend(state.pay.note),
+            currency,
+            note: noteToSend(state.pay.note, state.terms.noteBytes),
             wallet: state.wallets.source === "own" ? state.wallets.connected : null,
             isNew: isNewNumber(result.record.ownerSince, event.now),
           });
@@ -916,19 +971,16 @@ function step(state: State, event: Event): State {
       // It goes back to the confirm step, so nothing is sent without a new hold.
       const tray = state.pay.tray;
       if (tray.kind !== "failed" || tray.wallet === null || tray.unknown) return state;
-      return {
-        ...state,
-        wallets: { ...state.wallets, source: "test" },
-        pay: {
-          ...state.pay,
-          tray: {
-            kind: "confirm",
-            ...paymentOf(tray),
-            wallet: null,
-            isNew: isNewNumber(tray.recipient.record.ownerSince, event.now),
-          },
-        },
-      };
+      const isNew = isNewNumber(tray.recipient.record.ownerSince, event.now);
+      const next: State = { ...state, wallets: { ...state.wallets, source: "test" } };
+      const currency = currenciesNow(next).includes(tray.currency) ? tray.currency : "XLM";
+      return setTray(next, confirmAgain(tray, { wallet: null, isNew, currency }));
+    }
+    case "SEND_IN_XLM": {
+      const tray = state.pay.tray;
+      if (tray.kind !== "failed" || tray.unknown || tray.currency === "XLM") return state;
+      const next: State = { ...state, pay: { ...state.pay, currency: "XLM" } };
+      return setTray(next, confirmAgain(tray, { currency: "XLM" }));
     }
     case "SEND_SUCCEEDED": {
       const tray = state.pay.tray;
@@ -943,7 +995,6 @@ function step(state: State, event: Event): State {
             kind: "receipt",
             ...paymentOf(tray),
             hash: event.hash,
-            ledger: event.ledger,
             href: event.href,
           },
         },
@@ -951,6 +1002,7 @@ function step(state: State, event: Event): State {
       return record(next, event.at, {
         kind: "sent",
         amount: tray.amount,
+        currency: tray.currency,
         number: tray.recipient.e164,
         note: tray.note,
         href: event.href,
@@ -973,6 +1025,7 @@ function step(state: State, event: Event): State {
       return record(next, event.at, {
         kind: "unconfirmed",
         amount: tray.amount,
+        currency: tray.currency,
         number: tray.recipient.e164,
         note: tray.note,
         href: event.href ?? null,
@@ -1058,7 +1111,10 @@ function step(state: State, event: Event): State {
         ...state,
         incoming: {
           items: [item, ...state.incoming.items].slice(0, INCOMING_LIMIT),
-          totalStroops: state.incoming.totalStroops + toStroops(item.amount),
+          totals: {
+            ...state.incoming.totals,
+            [item.currency]: state.incoming.totals[item.currency] + toUnits(item.amount),
+          },
           watcher:
             event.via === "stream"
               ? "live"
@@ -1072,6 +1128,7 @@ function step(state: State, event: Event): State {
       return record(next, event.at, {
         kind: "received",
         amount: item.amount,
+        currency: item.currency,
         note: item.note,
         href: item.href,
       });
@@ -1121,7 +1178,11 @@ function step(state: State, event: Event): State {
     }
     case "PAY_AGAIN": {
       if (state.mine.kind !== "revoked" || TRAY_LOCKED.has(state.pay.tray.kind)) return state;
-      return { ...state, tab: "pay", pay: freshPay(state.mine.claim.number, "own", state.pay.seq) };
+      return {
+        ...state,
+        tab: "pay",
+        pay: freshPay(state.mine.claim.number, "own", state.pay.seq, state.pay.currency),
+      };
     }
 
     /*
@@ -1138,7 +1199,7 @@ function step(state: State, event: Event): State {
         return state;
       }
       return {
-        ...createInitialState(),
+        ...createInitialState(state.terms),
         guest: state.guest,
         activity: state.activity,
         nextId: state.nextId,
@@ -1170,8 +1231,8 @@ function step(state: State, event: Event): State {
           ...state,
           tab: "mine",
           mine: { kind: "take" },
-          pay: freshPay(SAMPLE_E164, "sample", state.pay.seq),
-          incoming: { items: [], totalStroops: 0, watcher: "idle", lastArrivedId: null },
+          pay: freshPay(SAMPLE_E164, "sample", state.pay.seq, state.pay.currency),
+          incoming: nothingReceived(),
           trail: { done: [false, false, false, false], view: "expanded" },
         };
       }
@@ -1247,7 +1308,12 @@ export function canReview(state: State): boolean {
   return state.pay.tray.kind === "closed" && l.status === "done" && l.result.status !== "invalid";
 }
 
-/** Total received, in XLM. */
-export function incomingTotal(incoming: Incoming): number {
-  return stroopsToXlm(incoming.totalStroops);
+/** What arrived, for the currencies that did: the usual one first. Never empty. */
+export function incomingTotals(state: State): Array<{ currency: Currency; amount: number }> {
+  const all = state.terms.currencies.map((currency) => ({
+    currency,
+    amount: fromUnits(state.incoming.totals[currency]),
+  }));
+  const arrived = all.filter((total) => total.amount > 0);
+  return arrived.length > 0 ? arrived : all.slice(0, 1);
 }

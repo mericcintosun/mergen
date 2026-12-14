@@ -21,6 +21,7 @@ import { howItWorks } from "@/content/how-it-works";
 import { easeOut, listEntry, morph, textSwap } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { ReplayButton, Stage, useSequence, WalletPill, type WalletPillState } from "./figure-kit";
+import { MONEY_FORMAT, formatMoney } from "@/state/money";
 
 /** A made-up number from the demo range (+44 7700 900 000 to 999). */
 const DEMO_NUMBER = "+447700900215";
@@ -129,7 +130,7 @@ export function PaidFigure() {
           <AnimatedNumber
             value={arrived ? 1 : 0}
             locale="en"
-            suffix=" XLM"
+            format={MONEY_FORMAT.USDC}
             className="font-mono text-[40px] leading-[44px] font-medium tracking-[-0.02em]"
           />
           <ul className="mt-3 min-h-11 border-t border-dashed border-border pt-3">
@@ -140,7 +141,7 @@ export function PaidFigure() {
                   {...listEntry}
                   className="flex items-center justify-between font-mono text-sm leading-5 nums"
                 >
-                  <span className="text-wallet-ink">+1 XLM</span>
+                  <span className="text-wallet-ink">+{formatMoney(1, "USDC")}</span>
                   <span className="font-sans text-muted-foreground">{copy.justNow}</span>
                 </m.li>
               )}
@@ -212,7 +213,9 @@ export function PayFigure() {
           <span className="text-[13px] leading-[18px] font-medium text-muted-foreground">
             {copy.amount}
           </span>
-          <span className="font-mono text-[17px] leading-6 font-medium nums">1 XLM</span>
+          <span className="font-mono text-[17px] leading-6 font-medium nums">
+            {formatMoney(1, "USDC")}
+          </span>
         </div>
 
         <div

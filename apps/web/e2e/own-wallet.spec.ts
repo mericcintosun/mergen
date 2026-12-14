@@ -96,9 +96,11 @@ test("a person links the wallet they already have, gets paid in it and unlinks w
   const found = () => resolvePhone(number, { attesterUrl: `${baseURL}/svc/attester` });
   expect(await found()).toMatchObject({ status: "found", destination: wallet.address });
 
-  // Money sent to the number arrives in that wallet.
+  // Money sent to the number arrives in that wallet. This payment is in XLM.
   await page.getByRole("button", { name: "Pay it from our test wallet" }).click();
   await expect(page.getByText("Linked to a wallet").first()).toBeVisible();
+  await page.getByRole("button", { name: "Paying in dollars. Change to XLM" }).click();
+  await expect(page.getByRole("spinbutton")).toHaveAttribute("aria-valuetext", /^1\sXLM$/);
   await page.getByRole("button", { name: "Review" }).click();
   const send = page.getByRole("dialog").getByRole("button", { name: /Hold to send/ });
   await expect(send).toBeEnabled();
@@ -110,7 +112,7 @@ test("a person links the wallet they already have, gets paid in it and unlinks w
   await expect(receipt).toBeVisible({ timeout: 120_000 });
   await receipt.getByRole("button", { name: "Done" }).click();
   await page.getByRole("link", { name: "My number" }).click();
-  await expect(page.getByText("+1 XLM")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/^\+1\sXLM$/)).toBeVisible({ timeout: 60_000 });
 
   // The same wallet takes the number off the network.
   await page.getByRole("button", { name: "Slide to unlink" }).focus();

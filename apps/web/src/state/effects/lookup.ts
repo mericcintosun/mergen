@@ -41,7 +41,14 @@ export function createLookupEffects({ dispatch, config, sdk, now }: Shared) {
     return false;
   }
 
-  return { lookup, stillTheRecipient };
+  /** The number was linked again since it was checked: it has to be checked once more. */
+  async function linkedAgain(tray: Extract<Tray, { kind: "sending" }>): Promise<null> {
+    const result = toLookupResult(await resolve(tray.recipient.e164));
+    dispatch({ type: "RECIPIENT_LOST", result, at: now() });
+    return null;
+  }
+
+  return { lookup, stillTheRecipient, linkedAgain };
 }
 
 export type LookupEffects = ReturnType<typeof createLookupEffects>;

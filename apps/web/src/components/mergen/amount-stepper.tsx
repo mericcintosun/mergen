@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -10,7 +10,12 @@ export interface AmountStepperProps {
   min: number;
   max: number;
   step: number;
-  unit: "XLM";
+  /** How the number is written, e.g. with a dollar sign. */
+  format?: Intl.NumberFormatOptions;
+  /** What stands beside the number: the currency, or a control that changes it. */
+  unit?: ReactNode;
+  /** The amount in words, e.g. "5 XLM". */
+  valueText: string;
   labels: { increase: string; decrease: string };
   className?: string;
 }
@@ -35,7 +40,9 @@ export function AmountStepper({
   min,
   max,
   step,
+  format,
   unit,
+  valueText,
   labels,
   className,
 }: AmountStepperProps) {
@@ -74,23 +81,25 @@ export function AmountStepper({
       >
         <Minus className="size-4" />
       </Button>
-      <div
-        role="spinbutton"
-        tabIndex={0}
-        aria-valuenow={value}
-        aria-valuemin={min}
-        aria-valuemax={max}
-        aria-valuetext={`${value} ${unit}`}
-        onKeyDown={onKeyDown}
-        className="flex min-w-0 items-baseline justify-center gap-2 rounded-xl px-2"
-      >
-        <AnimatedNumber
-          value={value}
-          locale="en"
-          format={{ maximumFractionDigits: 7 }}
-          className="font-mono text-[40px] leading-[44px] font-medium tracking-[-0.02em]"
-        />
-        <span className="text-lg leading-[26px] font-medium text-muted-foreground">{unit}</span>
+      <div className="flex min-w-0 items-center justify-center">
+        <div
+          role="spinbutton"
+          tabIndex={0}
+          aria-valuenow={value}
+          aria-valuemin={min}
+          aria-valuemax={max}
+          aria-valuetext={valueText}
+          onKeyDown={onKeyDown}
+          className="rounded-xl px-2"
+        >
+          <AnimatedNumber
+            value={value}
+            locale="en"
+            format={format}
+            className="font-mono text-[40px] leading-[44px] font-medium tracking-[-0.02em]"
+          />
+        </div>
+        {unit}
       </div>
       <Button
         type="button"

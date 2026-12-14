@@ -110,8 +110,8 @@ export const extras = {
       { code: "US", name: "United States", dial: "+1" },
     ],
     activity: {
-      received: "Received 10 XLM",
-      sent: "Sent 5 XLM",
+      received: "Received $10",
+      sent: "Sent $5",
       linked: "Linked",
       to: "to",
     },

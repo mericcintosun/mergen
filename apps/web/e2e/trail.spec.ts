@@ -142,7 +142,7 @@ type ToastWindow = {
 };
 
 /**
- * Records where the "XLM arrived" toast settles (400 ms after it appears), where
+ * Records where the "$1 arrived" toast settles (400 ms after it appears), where
  * the header and the tabs end at that moment, and whether the toast is in the way
  * of a press on a tab.
  */
@@ -152,7 +152,7 @@ async function recordArrivalToast(page: Page) {
     const seen = new WeakSet<Element>();
     new MutationObserver(() => {
       for (const el of document.querySelectorAll("[data-sonner-toast]")) {
-        if (seen.has(el) || !/XLM arrived/.test(el.textContent ?? "")) continue;
+        if (seen.has(el) || !/\$1 arrived/.test(el.textContent ?? "")) continue;
         seen.add(el);
         setTimeout(() => {
           const header = document.querySelector('[data-slot="header-bar"]');
@@ -348,9 +348,13 @@ test("the whole trail on testnet, with no number or key leaking", async ({
   await expect(page.getByText("Linked to a wallet").first()).toBeVisible({ timeout: 30_000 });
   await checkScreen(page, "pay");
 
+  // Payments are in dollars unless the person changes that.
+  await expect(page.getByRole("spinbutton")).toHaveAttribute("aria-valuetext", "$1");
+  await expect(button("Paying in dollars. Change to XLM")).toBeVisible();
+
   // A note for the payment. It has a digit in it: typed into the note, it must
   // not also land in the phone number.
-  const NOTE = "Lunch for 2, thanks";
+  const NOTE = "Lunch for 2 on Friday, thanks a lot";
   await button("Add a note").click();
   const noteField = page.getByRole("textbox", { name: "Note" });
   await expect(noteField).toBeFocused();
@@ -363,7 +367,7 @@ test("the whole trail on testnet, with no number or key leaking", async ({
   // 3. Confirm: one sentence, the amber line for a new link, the note, and Hold to send.
   await expect(
     dialog.getByRole("heading", {
-      name: new RegExp(`^Send 1 XLM to \\+44\\s7700\\s900\\s${last3}$`),
+      name: new RegExp(`^Send \\$1 to \\+44\\s7700\\s900\\s${last3}$`),
     }),
   ).toBeVisible();
   await expect(dialog.getByText(NOTE, { exact: true })).toBeVisible();
@@ -376,7 +380,7 @@ test("the whole trail on testnet, with no number or key leaking", async ({
 
   // 4. Sent, with a real "View on Stellar" link.
   await expect(dialog.getByRole("heading", { name: "Sent" })).toBeVisible({ timeout: 90_000 });
-  await expect(dialog.getByText(/^1 XLM to \+44/)).toBeVisible();
+  await expect(dialog.getByText(/^\$1 to \+44/)).toBeVisible();
   await expect(dialog.getByText(NOTE, { exact: true })).toBeVisible();
   await checkScreen(page, "sent");
   const explorer = dialog.getByRole("link", { name: /View on Stellar/ });
@@ -414,7 +418,7 @@ test("the whole trail on testnet, with no number or key leaking", async ({
   }
   expect(toastRect.coveredTabs, "tabs under the toast").toEqual([]);
   expect(toastRect.pointerEvents, "a toast takes no press").toBe("none");
-  await expect(page.locator("main").getByText(/^\+1 XLM$/)).toBeVisible();
+  await expect(page.locator("main").getByText(/^\+\$1$/)).toBeVisible();
   // The note came with the money, read back from the network.
   await expect(page.locator("main").getByText(NOTE, { exact: true })).toBeVisible();
   await expect(page.getByText(/Try it · 3 of 4/)).toBeVisible();
@@ -467,13 +471,13 @@ test("the whole trail on testnet, with no number or key leaking", async ({
   const shownNumber = `\\+44\\s7700\\s900\\s${last3}`;
   await expect(rows.first()).toContainText(new RegExp(`Unlinked ${shownNumber}`));
   await expect(rows.last()).toContainText(new RegExp(`Linked ${shownNumber}`));
-  const sentRow = rows.filter({ hasText: new RegExp(`Sent 1 XLM to ${shownNumber}`) });
-  const receivedRow = rows.filter({ hasText: "Received 1 XLM" });
+  const sentRow = rows.filter({ hasText: new RegExp(`Sent \\$1 to ${shownNumber}`) });
+  const receivedRow = rows.filter({ hasText: "Received $1" });
   for (const row of [sentRow, receivedRow]) {
     await expect(row).toHaveCount(1);
     await expect(row.getByText(NOTE, { exact: true })).toBeVisible();
     // Both rows are the same payment, so both open the page the receipt linked to.
-    const link = row.getByRole("link", { name: /^View on Stellar: (Sent|Received) 1 XLM/ });
+    const link = row.getByRole("link", { name: /^View on Stellar: (Sent|Received) \$1/ });
     await expect(link).toHaveAttribute("href", href!);
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", "noreferrer noopener");

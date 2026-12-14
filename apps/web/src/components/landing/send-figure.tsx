@@ -10,6 +10,7 @@ import {
 import { enter, settle } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { DEMO_NUMBER, noAddress as copy } from "@/content/landing";
+import { MONEY_FORMAT, formatMoney } from "@/state/money";
 
 const AMOUNT = 10;
 
@@ -63,7 +64,7 @@ export function SendFigure({ className }: { className?: string }) {
           {copy.figure.amount}
         </p>
         <p className="mt-1 font-mono text-[28px] leading-9 font-medium tracking-[-0.02em] nums">
-          {AMOUNT} XLM
+          {formatMoney(AMOUNT, "USDC")}
         </p>
         <div className="mt-6 grid h-11 place-items-center rounded-xl bg-primary text-[15px] font-medium text-primary-foreground">
           {copy.figure.button}
@@ -90,7 +91,7 @@ export function SendFigure({ className }: { className?: string }) {
               >
                 <p className="text-[15px] leading-5 font-medium">{copy.figure.arrived}</p>
                 <p className="mt-1 font-mono text-[28px] leading-9 font-medium tracking-[-0.02em] text-wallet-ink">
-                  +<AnimatedNumber value={AMOUNT} locale="en" /> XLM
+                  +<AnimatedNumber value={AMOUNT} locale="en" format={MONEY_FORMAT.USDC} />
                 </p>
                 <p className="mt-1 text-[13px] leading-[18px] text-muted-foreground">
                   {copy.figure.from}

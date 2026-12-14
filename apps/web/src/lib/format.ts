@@ -145,15 +145,3 @@ export function formatDuration(ms: number, locale = "en"): string {
   if (m > 0) return `${unit(m, "minute")}`;
   return unit(s, "second");
 }
-
-/** XLM amount: Horizon's 7-decimal strings ("1.0000000") become "1". */
-export function formatXlm(value: string | number, locale = "en"): string {
-  const n = typeof value === "string" ? Number(value) : value;
-  if (!Number.isFinite(n)) return String(value);
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: 7 }).format(n);
-}
-
-/** "1 XLM". */
-export function formatXlmWithUnit(value: string | number, locale = "en"): string {
-  return `${formatXlm(value, locale)}${NBSP}XLM`;
-}

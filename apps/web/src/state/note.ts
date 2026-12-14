@@ -1,19 +1,17 @@
 /**
  * The note on a payment. Pure helpers, no logging.
  *
- * A note travels as the payment's Stellar text memo, so it is public and holds
- * at most 28 bytes of UTF-8. The field never lets a note grow past that, and a
- * note read back from the network is shown as one line of plain text.
+ * A note travels with the payment, so it is public, and how long it may be depends
+ * on how the payment is made (PayTerms in money.ts), in bytes of UTF-8. The field
+ * never lets a note grow past that, and a note read back from the network is shown
+ * as one line of plain text.
  */
-
-/** The size of a Stellar text memo, in bytes of UTF-8. */
-export const NOTE_MAX_BYTES = 28;
 
 /** The counter appears once this few bytes are left. */
 export const NOTE_NEAR_BYTES = 8;
 
-/** The longest note the app shows, in characters. A text memo never needs more. */
-export const NOTE_SHOWN_MAX = 28;
+/** The longest note the app shows, in characters. No payment can carry more. */
+export const NOTE_SHOWN_MAX = 64;
 
 const encoder = new TextEncoder();
 
@@ -41,17 +39,17 @@ function oneLine(text: string): string {
 }
 
 /**
- * What the note field may hold: one line, no leading space, at most 28 bytes.
+ * What the note field may hold: one line, no leading space, at most `limit` bytes.
  * Text that is too long is cut between characters, never inside one.
  */
-export function clampNote(text: string): string {
+export function clampNote(text: string, limit: number): string {
   const line = oneLine(text).replace(/^\s+/, "");
-  if (noteBytes(line) <= NOTE_MAX_BYTES) return line;
+  if (noteBytes(line) <= limit) return line;
   let kept = "";
   let used = 0;
   for (const character of characters(line)) {
     const size = noteBytes(character);
-    if (used + size > NOTE_MAX_BYTES) break;
+    if (used + size > limit) break;
     kept += character;
     used += size;
   }
@@ -59,13 +57,13 @@ export function clampNote(text: string): string {
 }
 
 /** Bytes still free in the field. */
-export function noteRoomLeft(text: string): number {
-  return Math.max(0, NOTE_MAX_BYTES - noteBytes(text));
+export function noteRoomLeft(text: string, limit: number): number {
+  return Math.max(0, limit - noteBytes(text));
 }
 
 /** The note as it is sent: trimmed, or null when there is nothing to send. */
-export function noteToSend(text: string): string | null {
-  const note = clampNote(text).trim();
+export function noteToSend(text: string, limit: number): string | null {
+  const note = clampNote(text, limit).trim();
   return note === "" ? null : note;
 }
 

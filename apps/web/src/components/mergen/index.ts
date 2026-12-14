@@ -25,3 +25,4 @@ export { SlideToConfirm, type SlideToConfirmProps } from "./slide-to-confirm";
 export { ThemeColorMeta, ThemeToggle, type ThemeToggleProps } from "./theme-toggle";
 export { Spinner, type SpinnerProps } from "./spinner";
 export { TrailPill, type TrailPillProps } from "./trail-pill";
+export { CurrencyToggle, type CurrencyToggleProps } from "./currency-toggle";

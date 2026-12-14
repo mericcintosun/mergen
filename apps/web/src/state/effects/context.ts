@@ -13,12 +13,14 @@ import {
   explorerUrl,
   fundAccount,
   keySigner,
+  prepareCheckedPayment,
   readDirectory,
   readPaymentMemo,
   recentIncomingPayments,
   resolvePhone,
   revokeDemoNumber,
   submitPayment,
+  submitSigned,
   watchPayments,
 } from "@mergen/sdk";
 import type { Config } from "@/lib/config";
@@ -34,12 +36,14 @@ export const defaultSdk = {
   createGuestKeys,
   fundAccount,
   keySigner,
+  prepareCheckedPayment,
   readDirectory,
   readPaymentMemo,
   recentIncomingPayments,
   resolvePhone,
   revokeDemoNumber,
   submitPayment,
+  submitSigned,
   watchPayments,
 };
 

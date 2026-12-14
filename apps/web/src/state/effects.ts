@@ -20,7 +20,7 @@ import { createPayEffects } from "./effects/pay";
 import { createWalletEffects } from "./effects/wallets";
 
 export { defaultSdk, type EffectContext, type Sdk } from "./effects/context";
-export { isDefiniteFailure } from "./effects/pay";
+export { isDefiniteFailure } from "./effects/rails";
 export { APPROVE_TIMEOUT_MS, CONNECT_TIMEOUT_MS } from "./effects/wallets";
 
 export const LOOKUP_DEBOUNCE_MS = 250;

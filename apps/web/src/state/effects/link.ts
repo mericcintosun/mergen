@@ -176,6 +176,8 @@ export function createLinkEffects(
           attesterUrl: config.attesterUrl,
           owner: owner.signer,
           directory: config.directory ?? undefined,
+          // The same approval lets the wallet receive dollars.
+          pay: config.pay ?? undefined,
         })
         .catch((): ClaimResult => ({ ok: false, error: "unavailable" }));
       if (!result.ok && result.error === "timeout") {

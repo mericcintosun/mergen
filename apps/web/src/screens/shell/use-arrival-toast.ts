@@ -5,7 +5,7 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { formatXlm } from "@/lib/format";
+import { formatMoney } from "@/state/money";
 import { useMergen } from "@/state/store";
 
 export function useArrivalToast() {
@@ -19,6 +19,6 @@ export function useArrivalToast() {
     shown.current = lastArrivedId;
     const item = items.find((p) => p.id === lastArrivedId);
     if (!item) return;
-    toast(t("getPaid.arrivedToast", { amount: formatXlm(item.amount) }));
+    toast(t("getPaid.arrivedToast", { money: formatMoney(item.amount, item.currency) }));
   }, [lastArrivedId, items, t]);
 }

@@ -4,139 +4,108 @@
  * Rules kept here:
  * - A payment is built in this tab, for the test network, and only that payment is ever
  *   submitted. A wallet is asked to approve it; nothing but its signature is used.
- * - The number is looked up again right before money moves.
+ * - How it is built and submitted is the rail's part, see rails.ts.
  * - A failed payment is never resent automatically.
  */
-import { PaymentError } from "@mergen/sdk";
-import { bytesToHex } from "@mergen/core";
+import type { Transaction } from "@stellar/stellar-sdk";
 import { getPayerKey } from "../key-vault";
-import type { SendFailure, Tray } from "../machine";
+import type { SendFailure } from "../machine";
 import type { ConnectedWallet } from "../wallets";
 import type { Shared } from "./context";
+import { createRails, type Sending } from "./rails";
 import type { LookupEffects } from "./lookup";
 import type { WalletEffects } from "./wallets";
 
-type Sending = Extract<Tray, { kind: "sending" }>;
-
-/** The network's way of saying the payer does not have the money. */
-const UNDERFUNDED = new Set(["op_underfunded", "tx_insufficient_balance"]);
-
-/** Horizon result codes mean the network refused the transaction: nothing was sent. */
-export function isDefiniteFailure(codes: string[]): boolean {
-  if (codes.length === 0) return false;
-  return codes.every((c) => c !== "network" && !/^http_5\d\d$/.test(c));
+/** Who pays: an account, and the way it approves. `approve` says why not, or null. */
+interface Payer {
+  address: string;
+  approve: (tx: Transaction) => Promise<SendFailure | null>;
 }
 
 export function createPayEffects(
-  { dispatch, getState, sdk, now, horizon, txHref }: Shared,
+  shared: Shared,
   deps: {
     ensureGuestKeys: () => Promise<boolean>;
     lookup: LookupEffects;
     wallets: WalletEffects;
   },
 ) {
+  const { dispatch, getState, config, sdk, now, horizon, txHref } = shared;
   const { ensureGuestKeys, wallets } = deps;
-  const { stillTheRecipient } = deps.lookup;
+  const rail = createRails(shared, deps.lookup);
   let inflight = false;
-  /** Counts payments from the person's wallet, so an answer to an old one is dropped. */
+  /** Counts attempts, so that a wallet's answer to one the person has left is dropped. */
   let run = 0;
 
-  const build = (tray: Sending, from: string) =>
-    sdk.buildPayment({
-      horizon: horizon(),
-      from,
-      to: tray.recipient.destination,
-      amountXlm: String(tray.amount),
-      // The note travels as the payment's public text memo. No note, no memo.
-      ...(tray.note ? { memoText: tray.note } : {}),
-    });
+  const stop = (reason: SendFailure) =>
+    dispatch({ type: "SEND_FAILED", code: reason, reason, unknown: false, at: now() });
 
-  /** Builds, signs in this tab and submits the payment in the open tray. */
+  /** Our test wallet. Null when it could not be made: the tray already says so. */
+  async function testPayer(): Promise<Payer | null> {
+    if (!(await ensureGuestKeys())) return null; // GUEST_FAILED closes the attempt.
+    const key = getPayerKey();
+    const { tray } = getState().pay;
+    // A wallet that got no dollars has ended an attempt in dollars as well.
+    if (!key || tray.kind !== "sending") return null;
+    dispatch({ type: "SEND_STAGE", stage: "signing" });
+    const approve = async (tx: Transaction) => {
+      sdk.keySigner(key)(tx);
+      return null;
+    };
+    return { address: key.publicKey(), approve };
+  }
+
+  /** The person's own wallet, once it is known that it can pay. */
+  async function ownPayer(wallet: ConnectedWallet, tray: Sending): Promise<Payer | null> {
+    if (await wallets.onAnotherNetwork(wallet)) {
+      stop("wrong_network");
+      return null;
+    }
+    const funds = await sdk.checkPayerFunds({
+      horizon: horizon(),
+      account: wallet.address,
+      amount: String(tray.amount),
+      asset: config.pay?.assets.find((asset) => asset.code === tray.currency),
+      feeStroops: rail.feeStroops,
+    });
+    if (funds !== "ok") {
+      stop(funds === "no_account" ? "no_funds" : "not_enough");
+      return null;
+    }
+    return { address: wallet.address, approve: (tx) => wallets.approve(wallet, tx) };
+  }
+
+  /** Builds the payment in the open tray, has it approved, and submits it. */
   async function send(): Promise<void> {
     const tray = getState().pay.tray;
     if (inflight || tray.kind !== "sending") return;
-    if (tray.wallet) return sendFromOwnWallet(tray, tray.wallet);
     inflight = true;
-    let submitted: string | null = null;
-    try {
-      if (!(await ensureGuestKeys())) return; // GUEST_FAILED closes the attempt: nothing was built.
-      const payer = getPayerKey();
-      if (!payer) throw new Error("no payer");
-      dispatch({ type: "SEND_STAGE", stage: "signing" });
-      if (!(await stillTheRecipient(tray))) return;
-      const tx = await build(tray, payer.publicKey());
-      sdk.keySigner(payer)(tx);
-      submitted = bytesToHex(tx.hash());
-      const { hash, ledger } = await sdk.submitPayment(horizon(), tx);
-      dispatch({ type: "SEND_SUCCEEDED", hash, ledger, href: txHref(hash), at: now() });
-    } catch (err) {
-      reportError(err, submitted);
-    } finally {
-      inflight = false;
-    }
-  }
-
-  /** A payment that threw: before it was submitted nothing left this tab; after, ask the codes. */
-  function reportError(err: unknown, submitted: string | null): void {
-    if (submitted === null) {
-      dispatch({ type: "SEND_FAILED", code: "not_built", unknown: false, at: now() });
-      return;
-    }
-    const codes = err instanceof PaymentError ? err.codes : ["network"];
-    const definite = isDefiniteFailure(codes);
-    dispatch({
-      type: "SEND_FAILED",
-      code: codes.join(", ") || "unknown",
-      unknown: !definite,
-      at: now(),
-      href: txHref(submitted),
-      ...(definite && codes.some((code) => UNDERFUNDED.has(code))
-        ? { reason: "not_enough" as const }
-        : {}),
-    });
-  }
-
-  /** The same payment, paid from the person's own wallet: built here, approved there. */
-  async function sendFromOwnWallet(tray: Sending, wallet: ConnectedWallet): Promise<void> {
     const mine = ++run;
     /** False once the person stopped waiting: from then on this attempt does nothing. */
     const current = () => mine === run;
-    const stop = (reason: SendFailure) =>
-      dispatch({ type: "SEND_FAILED", code: reason, reason, unknown: false, at: now() });
-    inflight = true;
-    let submitted: string | null = null;
+    /** True from the moment the payment may have reached the network. */
+    let submitted = false;
     try {
-      const elsewhere = await wallets.onAnotherNetwork(wallet);
-      if (!current()) return;
-      if (elsewhere) return stop("wrong_network");
-
-      const funds = await sdk.checkPayerFunds({
-        horizon: horizon(),
-        account: wallet.address,
-        amount: String(tray.amount),
-      });
-      if (!current()) return;
-      if (funds === "no_account") return stop("no_funds");
-      if (funds === "not_enough") return stop("not_enough");
-      // Before the wallet is asked for anything.
-      if (!(await stillTheRecipient(tray)) || !current()) return;
-
-      const tx = await build(tray, wallet.address);
-      if (!current()) return;
-      const refusal = await wallets.approve(wallet, tx);
+      const payer = tray.wallet ? await ownPayer(tray.wallet, tray) : await testPayer();
+      if (!payer || !current()) return;
+      const tx = await rail.build(tray, payer.address);
+      if (!tx || !current()) return;
+      const refusal = await payer.approve(tx);
       // The person stopped waiting: whatever the wallet sent back is dropped.
       if (!current()) return;
       if (refusal) return stop(refusal);
 
       // From here the person can no longer stop it: the payment built above is submitted.
       dispatch({ type: "SEND_STAGE", stage: "signing" });
-      // And once more: an approval in a wallet can take minutes.
-      if (!(await stillTheRecipient(tray))) return;
-      submitted = bytesToHex(tx.hash());
-      const { hash, ledger } = await sdk.submitPayment(horizon(), tx);
-      dispatch({ type: "SEND_SUCCEEDED", hash, ledger, href: txHref(hash), at: now() });
-    } catch (err) {
-      if (current()) reportError(err, submitted);
+      submitted = true;
+      const sent = await rail.submit(tray, tx);
+      if (sent) {
+        const { hash } = sent;
+        dispatch({ type: "SEND_SUCCEEDED", hash, href: txHref(hash), at: now() });
+      }
+    } catch {
+      if (current())
+        dispatch({ type: "SEND_FAILED", code: "not_built", unknown: submitted, at: now() });
     } finally {
       if (current()) inflight = false;
     }

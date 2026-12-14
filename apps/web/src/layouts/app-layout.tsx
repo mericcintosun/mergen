@@ -18,8 +18,10 @@ import { useTranslation } from "react-i18next";
 import { m } from "motion/react";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { AppShell, BrandLink, HeaderBar, SegmentedNav, ThemeToggle } from "@/components/mergen";
+import { config } from "@/lib/config";
 import { enter } from "@/lib/motion";
 import { createInitialState, type State, type Tab } from "@/state/machine";
+import { payTerms } from "@/state/money";
 import { MergenProvider, useMergen } from "@/state/store";
 import { RevokeConfirm } from "@/screens/mine/revoke-confirm";
 import { AppCommands } from "@/screens/shell/app-commands";
@@ -151,7 +153,7 @@ export default function AppLayout() {
   const { pathname } = useLocation();
   // On first mount the route decides the tab: /app/pay opens Pay, also after a reload.
   const [initialState] = useState<State>(() => ({
-    ...createInitialState(),
+    ...createInitialState(payTerms(config.pay)),
     tab: tabOf(pathname),
   }));
   return (

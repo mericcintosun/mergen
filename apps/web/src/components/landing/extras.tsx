@@ -8,6 +8,7 @@ import { enter, exit, settle, snap } from "@/lib/motion";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 import { DEMO_NUMBER, extras as copy } from "@/content/landing";
+import { formatMoney } from "@/state/money";
 
 const TITLE_ID = "extras-title";
 /** How long each picture stays up while the section shows itself once. */
@@ -92,7 +93,10 @@ function NoteFigure() {
       <div className="flex items-baseline justify-between">
         <p className={label}>{f.received}</p>
         <p className="font-mono text-[22px] leading-7 font-medium tracking-[-0.02em] nums">
-          15 <span className="text-[13px] text-muted-foreground">XLM</span>
+          {formatMoney(
+            rows.reduce((sum, row) => sum + row.amount, 0),
+            "USDC",
+          )}
         </p>
       </div>
       <ul className="mt-3 border-t border-border">
@@ -105,7 +109,7 @@ function NoteFigure() {
           >
             <div className="flex items-baseline justify-between gap-3">
               <span className="font-mono text-[15px] leading-5 font-medium text-wallet-ink nums">
-                +{row.amount} XLM
+                +{formatMoney(row.amount, "USDC")}
               </span>
               <span className="text-[13px] leading-[18px] text-muted-foreground">{row.when}</span>
             </div>

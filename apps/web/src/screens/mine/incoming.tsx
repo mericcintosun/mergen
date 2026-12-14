@@ -1,14 +1,15 @@
 /**
  * Money received by this number, newest first. New rows slide in at the top
- * and the total rolls. Plain rows: the amount, the payer's note when there is
- * one (plain text, see NoteText) and when it arrived.
+ * and the total rolls: dollars and XLM are added up apart, and shown once some
+ * arrived. Plain rows: the amount, the payer's note when there is one (plain
+ * text, see NoteText) and when it arrived.
  */
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, m } from "motion/react";
 import { AnimatedNumber } from "@/components/mergen";
-import { formatXlm } from "@/lib/format";
 import { listEntry } from "@/lib/motion";
-import { incomingTotal } from "@/state/machine";
+import { incomingTotals } from "@/state/machine";
+import { MONEY_FORMAT, formatMoney } from "@/state/money";
 import { useMergen } from "@/state/store";
 import { Label, NoteText } from "../parts";
 import { agoText, useNow } from "../shared";
@@ -18,7 +19,7 @@ export function Incoming() {
   const { state } = useMergen();
   const now = useNow(15_000);
   const { items, watcher } = state.incoming;
-  const total = incomingTotal(state.incoming);
+  const totals = incomingTotals(state);
 
   return (
     <section
@@ -29,14 +30,21 @@ export function Incoming() {
         <h2 id="received-title">
           <Label>{t("getPaid.receivedTitle")}</Label>
         </h2>
-        <span className="flex items-baseline gap-1.5">
-          <AnimatedNumber
-            value={total}
-            locale="en"
-            format={{ maximumFractionDigits: 7 }}
-            className="font-mono text-[22px] leading-7 font-medium tracking-[-0.01em]"
-          />
-          <span className="text-[13px] font-medium text-muted-foreground">XLM</span>
+        <span className="flex items-baseline gap-2.5">
+          {totals.map(({ currency, amount }, i) => (
+            <span key={currency} className="flex items-baseline gap-1.5">
+              {i > 0 && <span className="mr-1 text-[13px] text-muted-foreground">+</span>}
+              <AnimatedNumber
+                value={amount}
+                locale="en"
+                format={MONEY_FORMAT[currency]}
+                className="font-mono text-[22px] leading-7 font-medium tracking-[-0.01em]"
+              />
+              {currency === "XLM" && (
+                <span className="text-[13px] font-medium text-muted-foreground">XLM</span>
+              )}
+            </span>
+          ))}
         </span>
       </div>
 
@@ -56,7 +64,7 @@ export function Incoming() {
               >
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="font-mono font-medium text-wallet-ink nums">
-                    {t("getPaid.amount", { amount: formatXlm(item.amount) })}
+                    {t("getPaid.amount", { money: formatMoney(item.amount, item.currency) })}
                   </span>
                   {item.note && (
                     <span className="text-foreground">

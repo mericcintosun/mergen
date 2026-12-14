@@ -3,7 +3,12 @@
  * The browser calls same-origin /svc/* paths (Vite proxies them to the local
  * Workers, see vite.config.ts) and, for the directory, Stellar's public RPC.
  */
-import type { DirectoryTarget } from "@mergen/sdk";
+import type { DirectoryTarget, PayTarget } from "@mergen/sdk";
+import {
+  assets,
+  directory as deployedDirectory,
+  pay as payContractId,
+} from "../../../../contracts/testnet.json";
 
 const env = import.meta.env;
 
@@ -34,6 +39,17 @@ function directoryTarget(): DirectoryTarget | null {
 }
 
 /**
+ * The pay contract that belongs to the directory, with the assets it moves: payments go
+ * through it, so Stellar checks the link again inside each one. Null without a directory, or
+ * with a directory that contracts/testnet.json does not describe; then payments are plain.
+ */
+function payTarget(directory: DirectoryTarget | null): PayTarget | null {
+  return directory?.contractId === deployedDirectory ? { payContractId, assets } : null;
+}
+
+const directory = directoryTarget();
+
+/**
  * The domain after the "*" in a wallet address. A deployment serves the wallet address
  * service on its own domain, so there the page's host is the default. Local development
  * (localhost, or an IP address on the local network) uses the name the local service
@@ -62,7 +78,9 @@ export const config = {
   friendbotUrl: readRequired(env.VITE_FRIENDBOT_URL, "https://friendbot.stellar.org"),
   explorerUrl: readRequired(env.VITE_EXPLORER_URL, "https://stellar.expert/explorer/testnet"),
   /** The directory contract on Stellar testnet, or null for the local stand-in store. */
-  directory: directoryTarget(),
+  directory,
+  /** The contract payments go through, or null for plain payments. */
+  pay: payTarget(directory),
   /** Public source repository. Empty until the repository is published. */
   sourceUrl: read(env.VITE_SOURCE_URL, ""),
 } as const;

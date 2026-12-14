@@ -20,10 +20,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { TFunction } from "i18next";
-import { formatPhone, formatXlm } from "@/lib/format";
+import { formatPhone } from "@/lib/format";
 import { listEntry } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { ActivityItem } from "@/state/machine";
+import { formatMoney } from "@/state/money";
 import { useMergen } from "@/state/store";
 import { NoteText, ViewOnStellar } from "../parts";
 import { agoText, useNow } from "../shared";
@@ -37,19 +38,19 @@ const LOOK: Record<ActivityItem["kind"], { icon: LucideIcon; tone: string }> = {
   unlinked: { icon: Unlink2, tone: "text-muted-foreground" },
 };
 
-/** The row's one sentence, for example "Sent 5 XLM to +44 7700 900 100". */
+/** The row's one sentence, for example "Sent $5 to +44 7700 900 100". */
 function sentence(t: TFunction, item: ActivityItem): string {
   switch (item.kind) {
     case "received":
-      return t("activity.received", { amount: formatXlm(item.amount) });
+      return t("activity.received", { money: formatMoney(item.amount, item.currency) });
     case "sent":
       return t("activity.sent", {
-        amount: formatXlm(item.amount),
+        money: formatMoney(item.amount, item.currency),
         number: formatPhone(item.number),
       });
     case "unconfirmed":
       return t("activity.unconfirmed", {
-        amount: formatXlm(item.amount),
+        money: formatMoney(item.amount, item.currency),
         number: formatPhone(item.number),
       });
     case "linked":

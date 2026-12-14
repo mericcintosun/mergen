@@ -18,9 +18,10 @@ import { ArrowUpRight, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DrawnCheck, HoldToConfirm, MorphTray, Spinner, type TrayTone } from "@/components/mergen";
 import { config } from "@/lib/config";
-import { formatPhone, formatXlm } from "@/lib/format";
+import { formatPhone } from "@/lib/format";
 import { useIsDesktop } from "@/lib/use-media-query";
 import type { SendFailure, Tray } from "@/state/machine";
+import { formatMoney } from "@/state/money";
 import { useMergen } from "@/state/store";
 import { NoteText, ViewOnStellar, primaryClass, quietClass } from "../parts";
 import { agoText, clockText, useNow } from "../shared";
@@ -30,6 +31,8 @@ type OpenTray = Exclude<Tray, { kind: "closed" }>;
 
 /** After these the person's wallet cannot pay as it is: the next step is our test wallet. */
 const TEST_WALLET_NEXT: ReadonlySet<SendFailure> = new Set(["no_funds", "not_enough", "changed"]);
+/** After these the same payment can still be made in XLM. */
+const XLM_NEXT: ReadonlySet<SendFailure> = new Set(["no_line", "no_dollars"]);
 
 function trayTone(tray: OpenTray): TrayTone {
   switch (tray.kind) {
@@ -120,6 +123,7 @@ export function PayTray() {
 
   if (!shown) return null;
 
+  const money = "currency" in shown ? formatMoney(shown.amount, shown.currency) : "";
   let title = "";
   let description: string | undefined;
   let body: ReactNode = null;
@@ -132,10 +136,7 @@ export function PayTray() {
   switch (shown.kind) {
     case "confirm": {
       const r = shown.recipient;
-      title = t("tray.confirm.title", {
-        amount: formatXlm(shown.amount),
-        number: formatPhone(r.e164),
-      });
+      title = t("tray.confirm.title", { money, number: formatPhone(r.e164) });
       description = shown.wallet
         ? t("tray.confirm.fromOwn", { wallet: shown.wallet.name })
         : t("tray.confirm.fromTest");
@@ -152,7 +153,7 @@ export function PayTray() {
             <HoldToConfirm
               label={t("tray.confirm.hold")}
               holdingLabel={t("tray.confirm.holding")}
-              description={t("tray.confirm.holdDescription", { amount: formatXlm(shown.amount) })}
+              description={t("tray.confirm.holdDescription", { money })}
               onConfirm={actions.confirmSend}
             />
             <Button variant="ghost" className={quietClass} onClick={actions.cancel}>
@@ -186,10 +187,7 @@ export function PayTray() {
         <div className="flex min-h-[104px] items-start gap-3">
           <Spinner className="mt-0.5 size-5 shrink-0" />
           <Sentence>
-            {t("tray.sending.body", {
-              amount: formatXlm(shown.amount),
-              number: formatPhone(shown.recipient.e164),
-            })}
+            {t("tray.sending.body", { money, number: formatPhone(shown.recipient.e164) })}
           </Sentence>
         </div>
       );
@@ -206,10 +204,7 @@ export function PayTray() {
               <DrawnCheck size={20} delay={0.1} />
             </span>
             <Sentence strong>
-              {t("tray.receipt.sent", {
-                amount: formatXlm(shown.amount),
-                number: formatPhone(shown.recipient.e164),
-              })}
+              {t("tray.receipt.sent", { money, number: formatPhone(shown.recipient.e164) })}
             </Sentence>
           </div>
           {shown.note && <TrayNote note={shown.note} />}
@@ -273,6 +268,10 @@ export function PayTray() {
               {useTest ? (
                 <Button className={primaryClass} onClick={actions.payFromTestWallet}>
                   {t("tray.failed.useTest")}
+                </Button>
+              ) : XLM_NEXT.has(shown.reason) ? (
+                <Button className={primaryClass} onClick={actions.payInXlm}>
+                  {t("tray.failed.useXlm")}
                 </Button>
               ) : (
                 <Button className={primaryClass} onClick={actions.retrySend}>

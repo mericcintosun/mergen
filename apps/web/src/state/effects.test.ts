@@ -9,8 +9,14 @@ import {
   type Horizon,
   type Transaction,
 } from "@stellar/stellar-sdk";
-import { PaymentError, buildPayment, type ResolveResult } from "@mergen/sdk";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  DirectoryError,
+  PaymentError,
+  buildPayment,
+  type DirectoryErrorReason,
+  type ResolveResult,
+} from "@mergen/sdk";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Config } from "@/lib/config";
 import {
   APPROVE_TIMEOUT_MS,
@@ -19,7 +25,9 @@ import {
   isDefiniteFailure,
   type Sdk,
 } from "./effects";
-import { getPayerKey, hasGuestKeys } from "./key-vault";
+import { clearGuestKeys, getPayerKey, hasGuestKeys } from "./key-vault";
+import { createInitialState } from "./machine";
+import { payTerms } from "./money";
 import { createMergenStore } from "./store";
 import type { WalletKit } from "./wallets";
 
@@ -37,6 +45,7 @@ const config: Config = {
   explorerUrl: "https://stellar.expert/explorer/testnet",
   // These tests run against the local stand-in store, not the directory contract.
   directory: null,
+  pay: null,
   sourceUrl: "",
 };
 
@@ -62,12 +71,13 @@ function setup(
   wallets?: () => Promise<WalletKit>,
   settings: Partial<Config> = {},
 ) {
-  const store = createMergenStore();
+  const merged = { ...config, ...settings };
+  const store = createMergenStore(createInitialState(payTerms(merged.pay)));
   const sdk: Partial<Sdk> = {
     createGuestKeys: vi.fn(async (opts) => {
       opts.onStep?.("keys");
       opts.onStep?.("funding");
-      return { owner, payer, fundingHash: "f".repeat(64), dollars: false };
+      return { owner, payer, fundingHash: "f".repeat(64), dollars: opts.dollars !== undefined };
     }),
     claimDemoNumber: vi.fn(async () => ({
       ok: true as const,
@@ -80,7 +90,7 @@ function setup(
   const effects = createEffects({
     dispatch: store.dispatch,
     getState: store.getState,
-    config: { ...config, ...settings },
+    config: merged,
     sdk,
     fetch: fetchImpl,
     // The test-wallet flows must never load the code that talks to wallets.
@@ -193,7 +203,6 @@ describe("effects", () => {
     expect(vi.mocked(sdk.buildPayment!).mock.calls[0]![0]).not.toHaveProperty("memoText");
     expect(store.getState().pay.tray).toMatchObject({
       kind: "receipt",
-      ledger: 99,
       note: null,
       href: `https://stellar.expert/explorer/testnet/tx/${"ab".repeat(32)}`,
     });
@@ -826,7 +835,6 @@ describe("paying from your own wallet", () => {
 
     expect(store.getState().pay.tray).toMatchObject({
       kind: "receipt",
-      ledger: 7,
       note: "Lunch",
       wallet: { name: "Varial" },
       href: `https://stellar.expert/explorer/testnet/tx/${"cd".repeat(32)}`,
@@ -1005,7 +1013,7 @@ describe("paying from your own wallet", () => {
     expect(ctx.store.getState().pay.tray).toMatchObject({ kind: "sending", stage: "signing" });
     land({ hash: "ef".repeat(32), ledger: 9 });
     await sending;
-    expect(ctx.store.getState().pay.tray).toMatchObject({ kind: "receipt", ledger: 9 });
+    expect(ctx.store.getState().pay.tray).toMatchObject({ kind: "receipt", hash: "ef".repeat(32) });
   });
 
   it("a double tap asks the wallet once", async () => {
@@ -1174,7 +1182,15 @@ describe("linking a number to your own wallet", () => {
     // Money that arrives there is listed, although no demo wallet exists.
     store.dispatch({
       type: "PAYMENT_ARRIVED",
-      payment: { id: "1", hash: "h", from: "G", amount: "2.0000000", at: "x", memo: null },
+      payment: {
+        id: "1",
+        hash: "h",
+        from: "G",
+        amount: "2.0000000",
+        currency: "XLM",
+        at: "x",
+        memo: null,
+      },
       via: "stream",
       href: "https://x/tx/h",
       at: Date.now(),
@@ -1281,5 +1297,194 @@ describe("linking a number to your own wallet", () => {
     ctx.store.dispatch({ type: "REVOKE_RETRY" });
     await ctx.effects.revoke();
     expect(ctx.store.getState().mine).toMatchObject({ kind: "revoked" });
+  });
+});
+
+describe("paying through the pay contract", () => {
+  // Test wallets made in an earlier test have no dollars: make new ones.
+  beforeEach(() => clearGuestKeys());
+
+  const DIRECTORY = {
+    rpcUrl: "https://rpc.example",
+    contractId: "CDIRECTORY",
+    attester: stranger.publicKey(),
+  };
+  const ISSUER = stranger.publicKey();
+  const XLM = { code: "XLM", contractId: "CXLM", issuer: null };
+  const USDC = { code: "USDC", contractId: "CUSDC", issuer: ISSUER };
+  const PAY = { payContractId: "CPAY", assets: [XLM, USDC] };
+  const HASH = "cd".repeat(32);
+  const NEW = new Date().toISOString();
+
+  const linked = (to = owner.publicKey(), since?: string): ResolveResult => ({
+    status: "found",
+    path: "blind",
+    e164: OWN,
+    record: record(to, since),
+    destination: to,
+  });
+  const refuse = (reason: DirectoryErrorReason) => async () =>
+    Promise.reject(new DirectoryError(reason));
+
+  /** A payment to OWN is being sent, in dollars unless `currency` says otherwise. */
+  async function sending(
+    sdkOver: Partial<Sdk> = {},
+    over: { currency?: "XLM"; since?: string; wallet?: Partial<WalletKit> } = {},
+  ) {
+    const wallet = fakeWallet(over.wallet);
+    const prepared: Transaction[] = [];
+    const ctx = setup(
+      {
+        resolvePhone: vi.fn(async () => linked(owner.publicKey(), over.since)),
+        prepareCheckedPayment: vi.fn(async (opts: Parameters<Sdk["prepareCheckedPayment"]>[0]) => {
+          const tx = await buildPayment({ horizon, from: opts.from, to: opts.to, amountXlm: "1" });
+          prepared.push(tx);
+          return tx;
+        }),
+        submitSigned: vi.fn(async () => ({ hash: HASH })),
+        checkPayerFunds: vi.fn(async () => "ok" as const),
+        buildPayment: vi.fn(),
+        submitPayment: vi.fn(),
+        ...sdkOver,
+      },
+      undefined,
+      over.wallet ? async () => wallet.kit : undefined,
+      { directory: DIRECTORY, pay: PAY },
+    );
+    const { store, effects } = ctx;
+    if (over.wallet) await effects.connectWallet(VARIAL, "pay");
+    if (over.currency) store.dispatch({ type: "CURRENCY_CHOSEN", currency: over.currency });
+    store.dispatch({ type: "ENTRY_PASTED", country: "GB", national: "7700900214" });
+    const l = store.getState().pay.lookup;
+    if (l.status !== "looking") throw new Error("expected looking");
+    await effects.lookup(l.seq, l.e164);
+    store.dispatch({ type: "NOTE_CHANGED", note: "Lunch, thanks" });
+    store.dispatch({ type: "REVIEW", now: Date.now() });
+    store.dispatch({ type: "SEND_CONFIRMED" });
+    return { ...ctx, wallet, prepared };
+  }
+
+  it("sends dollars with the note inside, and lets Stellar check the link", async () => {
+    const { store, effects, sdk, prepared } = await sending();
+    await effects.send();
+    expect(sdk.prepareCheckedPayment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        rpcUrl: DIRECTORY.rpcUrl,
+        payContractId: "CPAY",
+        attester: DIRECTORY.attester,
+        identifier: "c".repeat(64),
+        from: getPayerKey()!.publicKey(),
+        to: owner.publicKey(),
+        assetId: "CUSDC",
+        amount: "1",
+        note: "Lunch, thanks",
+        // The number has been linked for a month, so no caution was shown.
+        acceptNewOwner: false,
+      }),
+    );
+    // Signed here, and submitted as it was built. No plain payment is involved.
+    expect(sdk.submitSigned).toHaveBeenCalledWith(DIRECTORY.rpcUrl, prepared[0]);
+    expect(prepared[0]!.signatures).toHaveLength(1);
+    expect(sdk.buildPayment).not.toHaveBeenCalled();
+    expect(sdk.resolvePhone).toHaveBeenCalledTimes(1); // the contract checks, not a second look-up
+    expect(store.getState().pay.tray).toMatchObject({
+      kind: "receipt",
+      currency: "USDC",
+      hash: HASH,
+      note: "Lunch, thanks",
+    });
+    expect(store.getState().activity).toMatchObject([{ kind: "sent", currency: "USDC" }]);
+  });
+
+  it("pays in XLM when that was chosen, and says when the caution was shown", async () => {
+    const { effects, sdk } = await sending({}, { currency: "XLM", since: NEW });
+    await effects.send();
+    expect(sdk.prepareCheckedPayment).toHaveBeenCalledWith(
+      expect.objectContaining({ assetId: "CXLM", acceptNewOwner: true }),
+    );
+  });
+
+  it("says in plain words why the contract refused, and sends nothing", async () => {
+    const elsewhere = Keypair.random().publicKey();
+    const none: ResolveResult = { status: "none", path: "blind" };
+    const cases: Array<[DirectoryErrorReason, ResolveResult, object]> = [
+      // The link changed: a new look-up says what it is now.
+      ["not_found", none, { kind: "outcome", outcome: "none" }],
+      ["recipient_changed", linked(elsewhere), { kind: "outcome", outcome: "moved" }],
+      ["new_owner", linked(), { kind: "outcome", outcome: "moved" }],
+      // The link is fine and the payment is not.
+      ["no_line", linked(), { kind: "failed", reason: "no_line", unknown: false }],
+      ["not_enough", linked(), { kind: "failed", reason: "not_enough", unknown: false }],
+      ["fee_too_high", linked(), { kind: "failed", reason: "refused", unknown: false }],
+      ["unavailable", linked(), { kind: "failed", reason: "refused", unknown: false }],
+    ];
+    for (const [reason, again, tray] of cases) {
+      const resolvePhone = vi.fn(async () => again).mockResolvedValueOnce(linked());
+      const { store, effects, sdk } = await sending({
+        resolvePhone,
+        prepareCheckedPayment: vi.fn(refuse(reason)),
+      });
+      await effects.send();
+      expect(store.getState().pay.tray, reason).toMatchObject(tray);
+      expect(sdk.submitSigned, reason).not.toHaveBeenCalled();
+      expect(store.getState().activity, reason).toEqual([]);
+    }
+  });
+
+  it("tells a payment that failed on Stellar from one that nobody can confirm", async () => {
+    const none: ResolveResult = { status: "none", path: "blind" };
+    const run = async (reason: DirectoryErrorReason, again: ResolveResult) => {
+      const resolvePhone = vi.fn(async () => again).mockResolvedValueOnce(linked());
+      const ctx = await sending({ resolvePhone, submitSigned: vi.fn(refuse(reason)) });
+      await ctx.effects.send();
+      return ctx.store.getState();
+    };
+    // The owner unlinked after the payment was signed: Stellar ran it, and moved nothing.
+    const unlinked = await run("failed", none);
+    expect(unlinked.pay.tray).toMatchObject({ kind: "outcome", outcome: "none" });
+    expect(unlinked.activity).toEqual([]);
+
+    const failed = await run("failed", linked());
+    expect(failed.pay.tray).toMatchObject({ kind: "failed", reason: "refused", unknown: false });
+    expect(failed.pay.tray).toHaveProperty("href", expect.stringContaining("/tx/"));
+
+    const never = await run("not_included", linked());
+    expect(never.pay.tray).toMatchObject({ kind: "failed", unknown: false });
+    expect(never.activity).toEqual([]);
+
+    const unsure = await run("timeout", linked());
+    expect(unsure.pay.tray).toMatchObject({ kind: "failed", unknown: true });
+    expect(unsure.activity).toMatchObject([{ kind: "unconfirmed", currency: "USDC" }]);
+  });
+
+  it("has the person's own wallet approve the same payment, when it can pay", async () => {
+    const { store, effects, sdk, wallet, prepared } = await sending({}, { wallet: {} });
+    await effects.send();
+    expect(sdk.checkPayerFunds).toHaveBeenCalledWith(
+      expect.objectContaining({ account: wallet.key.publicKey(), amount: "1", asset: USDC }),
+    );
+    expect(sdk.createGuestKeys).not.toHaveBeenCalled();
+    const [signature] = prepared[0]!.signatures;
+    expect(wallet.key.verify(prepared[0]!.hash(), signature!.signature)).toBe(true);
+    expect(store.getState().pay.tray).toMatchObject({ kind: "receipt", currency: "USDC" });
+
+    // A wallet that says no sends nothing.
+    const no = await sending({}, { wallet: { sign: async () => Promise.reject({ code: -4 }) } });
+    await no.effects.send();
+    expect(no.store.getState().pay.tray).toMatchObject({ kind: "failed", reason: "cancelled" });
+    expect(no.sdk.submitSigned).not.toHaveBeenCalled();
+  });
+
+  it("links a number so that it can be paid in dollars, and reads contract payments", async () => {
+    const { store, effects, sdk } = setup({}, undefined, undefined, {
+      directory: DIRECTORY,
+      pay: PAY,
+    });
+    store.dispatch({ type: "TAKE_NUMBER" });
+    await effects.claim();
+    expect(sdk.claimDemoNumber).toHaveBeenCalledWith(expect.objectContaining({ pay: PAY }));
+    const stop = effects.startWatcher(owner.publicKey());
+    expect(sdk.watchPayments).toHaveBeenCalledWith(expect.objectContaining(PAY));
+    stop();
   });
 });

@@ -1,6 +1,6 @@
 /**
- * The part of Pay under the number pad: how much, which wallet pays (see
- * tray/source-tray.tsx), and an optional note.
+ * The part of Pay under the number pad: how much and in what, which wallet pays
+ * (see tray/source-tray.tsx), and an optional note.
  *
  * The note travels with the payment and anyone can read it, so the field says
  * so. It can never hold more than fits (the reducer cuts it, see state/note.ts)
@@ -11,9 +11,10 @@ import { useTranslation } from "react-i18next";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AmountStepper, NoteField } from "@/components/mergen";
+import { AmountStepper, CurrencyToggle, NoteField } from "@/components/mergen";
 import { enter, exit } from "@/lib/motion";
-import { MAX_AMOUNT, MIN_AMOUNT } from "@/state/machine";
+import { MAX_AMOUNT, MIN_AMOUNT, currenciesNow } from "@/state/machine";
+import { MONEY_FORMAT, formatMoney } from "@/state/money";
 import { NOTE_NEAR_BYTES, noteRoomLeft } from "@/state/note";
 import { useMergen } from "@/state/store";
 import { SourceControl } from "../tray/source-tray";
@@ -55,7 +56,10 @@ export function PaymentDetails() {
     el.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
   };
 
-  const left = noteRoomLeft(pay.note);
+  const { currency } = pay;
+  const other = currenciesNow(state).find((c) => c !== currency);
+
+  const left = noteRoomLeft(pay.note, state.terms.noteBytes);
   const counter =
     left === 0 ? t("note.full") : left <= NOTE_NEAR_BYTES ? t("note.left", { left }) : null;
 
@@ -67,7 +71,22 @@ export function PaymentDetails() {
         min={MIN_AMOUNT}
         max={MAX_AMOUNT}
         step={1}
-        unit="XLM"
+        format={MONEY_FORMAT[currency]}
+        valueText={formatMoney(pay.amount, currency)}
+        unit={
+          other ? (
+            <CurrencyToggle
+              label={t(`pay.currency.${currency}`)}
+              description={t(`pay.currency.change.${currency}`)}
+              onToggle={() => actions.setCurrency(other)}
+              disabled={trayOpen}
+            />
+          ) : (
+            <span className="text-lg leading-[26px] font-medium text-muted-foreground">
+              {t(`pay.currency.${currency}`)}
+            </span>
+          )
+        }
         labels={{ increase: t("pay.amount.inc"), decrease: t("pay.amount.dec") }}
       />
 

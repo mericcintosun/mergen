@@ -12,6 +12,7 @@ import { AnimatedNumber, LinkArc, NumberCard, type LinkArcState } from "@/compon
 import { enter, exit, morph, pathEase } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { DEMO_AMOUNT, DEMO_NUMBER, steps as copy } from "@/content/landing";
+import { MONEY_FORMAT } from "@/state/money";
 
 /** -1 is "before the story starts": an empty card and an empty wallet slot. */
 export type StoryStep = -1 | 0 | 1 | 2;
@@ -212,7 +213,7 @@ export function StoryFigure({ step, className }: StoryFigureProps) {
                   <span className="max-sm:hidden"> · {copy.figure.justNow}</span>
                 </span>
                 <span className="font-mono text-xl leading-7 font-medium whitespace-nowrap text-wallet-ink">
-                  +<AnimatedNumber value={amount} locale="en" /> XLM
+                  +<AnimatedNumber value={amount} locale="en" format={MONEY_FORMAT.USDC} />
                 </span>
               </m.span>
             )}

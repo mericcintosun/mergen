@@ -10,23 +10,24 @@ import type { Shared } from "./context";
  * so a remounted provider never makes a second pair.
  */
 let inflight: Promise<boolean> | null = null;
-let madeBy: string | null = null;
+let made: { fundingHash: string; dollars: boolean } | null = null;
 
-export function createGuestEffects({ dispatch, getState, sdk, now, txHref, faucet }: Shared) {
+export function createGuestEffects(shared: Shared) {
+  const { dispatch, getState, config, sdk, now, txHref, faucet } = shared;
+
+  /** Puts the public side of the keys into state. */
+  function ready(keys: { owner: string; payer: string }): void {
+    if (!made) return;
+    const { fundingHash, dollars } = made;
+    const fundingHref = txHref(fundingHash);
+    dispatch({ type: "GUEST_READY", ...keys, fundingHash, fundingHref, dollars, at: now() });
+  }
+
   /** Makes and funds the two keys, once per tab. Resolves false on failure. */
   async function ensureGuestKeys(): Promise<boolean> {
     if (hasGuestKeys()) {
       const pub = guestPublicKeys();
-      if (pub && getState().guest.phase !== "ready" && madeBy) {
-        dispatch({
-          type: "GUEST_READY",
-          owner: pub.owner,
-          payer: pub.payer,
-          fundingHash: madeBy,
-          fundingHref: txHref(madeBy),
-          at: now(),
-        });
-      }
+      if (pub && getState().guest.phase !== "ready") ready(pub);
       return true;
     }
     if (inflight) return inflight;
@@ -34,18 +35,13 @@ export function createGuestEffects({ dispatch, getState, sdk, now, txHref, fauce
       try {
         const keys = await sdk.createGuestKeys({
           ...faucet,
+          // Our test wallet can pay in dollars too, when testnet's market has some.
+          dollars: config.pay?.assets.find((asset) => asset.code === "USDC"),
           onStep: (step) => dispatch({ type: "GUEST_STEP", step, at: now() }),
         });
         setGuestKeys({ owner: keys.owner, payer: keys.payer });
-        madeBy = keys.fundingHash;
-        dispatch({
-          type: "GUEST_READY",
-          owner: keys.owner.publicKey(),
-          payer: keys.payer.publicKey(),
-          fundingHash: keys.fundingHash,
-          fundingHref: txHref(keys.fundingHash),
-          at: now(),
-        });
+        made = { fundingHash: keys.fundingHash, dollars: keys.dollars };
+        ready({ owner: keys.owner.publicKey(), payer: keys.payer.publicKey() });
         return true;
       } catch {
         dispatch({ type: "GUEST_FAILED", at: now() });

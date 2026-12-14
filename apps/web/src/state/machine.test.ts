@@ -3,9 +3,9 @@ import {
   canReview,
   claimSteps,
   createInitialState,
-  incomingTotal,
+  currenciesNow,
+  incomingTotals,
   reducer,
-  toStroops,
   trailCurrent,
   type Event,
   type LookupResult,
@@ -55,9 +55,13 @@ const guestReady: Event[] = [
     payer: PAYER,
     fundingHash: "f".repeat(64),
     fundingHref: "https://x/tx/f",
+    dollars: true,
     at: NOW,
   },
 ];
+
+/** What arrived so far, in XLM: most of these tests run without the pay contract. */
+const total = (s: State) => incomingTotals(s).find((t) => t.currency === "XLM")?.amount ?? 0;
 
 function claimed(): State {
   return run(
@@ -316,13 +320,11 @@ describe("trays", () => {
     s = reducer(s, {
       type: "SEND_SUCCEEDED",
       hash: "h".repeat(64),
-      ledger: 42,
       href: "https://x/tx/h",
       at: NOW,
     });
     expect(s.pay.tray).toMatchObject({
       kind: "receipt",
-      ledger: 42,
       recipient: { path: "server" },
     });
     expect(s.activity).toMatchObject([
@@ -446,7 +448,6 @@ describe("the whole trail", () => {
     s = reducer(s, {
       type: "SEND_SUCCEEDED",
       hash: "b".repeat(64),
-      ledger: 7,
       href: "https://x/tx/b",
       at: NOW,
     });
@@ -461,6 +462,7 @@ describe("the whole trail", () => {
         hash: "b".repeat(64),
         from: PAYER,
         amount: "1.0000000",
+        currency: "XLM",
         at: new Date(NOW).toISOString(),
         memo: null,
       },
@@ -471,7 +473,7 @@ describe("the whole trail", () => {
     s = reducer(s, arrival);
     expect(s.trail.done).toEqual([true, true, false, false]);
     expect(s.incoming.items[0]).toMatchObject({ id: "op1", fromTestWallet: true });
-    expect(incomingTotal(s.incoming)).toBe(1);
+    expect(total(s)).toBe(1);
     expect(s.incoming.lastArrivedId).toBe("op1");
     expect(reducer(s, { ...arrival, via: "poll" })).toBe(s); // deduplicated
     s = reducer(s, { type: "TRAY_CLOSED" });
@@ -592,7 +594,6 @@ describe("the note", () => {
   const sent: Event = {
     type: "SEND_SUCCEEDED",
     hash: "h".repeat(64),
-    ledger: 42,
     href: "https://x/tx/h",
     at: NOW,
   };
@@ -700,7 +701,7 @@ describe("the note", () => {
   it("arrives with a payment as plain, short, one-line text", () => {
     const arrive = (id: string, memo: string | null): Event => ({
       type: "PAYMENT_ARRIVED",
-      payment: { id, hash: "h", from: PAYER, amount: "5.0000000", at: "", memo },
+      payment: { id, hash: "h", from: PAYER, amount: "5.0000000", currency: "XLM", at: "", memo },
       via: "poll",
       href: "https://x/tx/h",
       at: NOW,
@@ -727,7 +728,15 @@ describe("activity", () => {
   } as const;
   const arrive = (id: string, amount: string, memo: string | null, at: number): Event => ({
     type: "PAYMENT_ARRIVED",
-    payment: { id, hash: `h${id}`, from: PAYER, amount, at: new Date(at).toISOString(), memo },
+    payment: {
+      id,
+      hash: `h${id}`,
+      from: PAYER,
+      amount,
+      currency: "XLM",
+      at: new Date(at).toISOString(),
+      memo,
+    },
     via: "poll",
     href: `https://x/tx/h${id}`,
     at,
@@ -757,6 +766,7 @@ describe("activity", () => {
         at: NOW + 2000,
         kind: "received",
         amount: "2.5000000",
+        currency: "XLM",
         note: null,
         href: "https://x/tx/h2",
       },
@@ -765,6 +775,7 @@ describe("activity", () => {
         at: NOW + 1000,
         kind: "received",
         amount: "5.0000000",
+        currency: "XLM",
         note: "Lunch, thanks",
         href: "https://x/tx/h1",
       },
@@ -801,7 +812,7 @@ describe("activity", () => {
       { type: "NOTE_CHANGED", note: " Lunch, thanks " },
       { type: "REVIEW", now: NOW },
       { type: "SEND_CONFIRMED" },
-      { type: "SEND_SUCCEEDED", hash: "h".repeat(64), ledger: 42, href: "https://x/tx/h", at: NOW },
+      { type: "SEND_SUCCEEDED", hash: "h".repeat(64), href: "https://x/tx/h", at: NOW },
     );
     expect(s.activity).toEqual([
       {
@@ -809,6 +820,7 @@ describe("activity", () => {
         at: NOW,
         kind: "sent",
         amount: 5,
+        currency: "XLM",
         number: SAMPLE,
         note: "Lunch, thanks",
         href: "https://x/tx/h",
@@ -821,7 +833,16 @@ describe("activity", () => {
     s = run(s, { type: "REVIEW", now: NOW }, { type: "SEND_CONFIRMED" });
     s = reducer(s, { type: "SEND_FAILED", code: "network", unknown: true, at: NOW });
     expect(s.activity).toEqual([
-      { id: 1, at: NOW, kind: "unconfirmed", amount: 1, number: SAMPLE, note: null, href: null },
+      {
+        id: 1,
+        at: NOW,
+        kind: "unconfirmed",
+        amount: 1,
+        currency: "XLM",
+        number: SAMPLE,
+        note: null,
+        href: null,
+      },
     ]);
   });
 
@@ -1002,7 +1023,6 @@ describe("paying from your own wallet", () => {
     s = reducer(s, {
       type: "SEND_SUCCEEDED",
       hash: "h".repeat(64),
-      ledger: 42,
       href: "https://x/tx/h",
       at: NOW,
     });
@@ -1170,12 +1190,129 @@ describe("paying from your own wallet", () => {
   });
 });
 
+describe("dollars", () => {
+  const TERMS = { currencies: ["USDC", "XLM"], noteBytes: 64 } as const;
+  const found = {
+    status: "found",
+    path: "server",
+    e164: SAMPLE,
+    record: record(NOW - 30 * DAY),
+    destination: OWNER,
+  } as const;
+  const start = () => lookupDone(createInitialState(TERMS), found);
+  const noDollars: Event[] = guestReady.map((event) =>
+    event.type === "GUEST_READY" ? { ...event, dollars: false } : event,
+  );
+  const VARIAL = { id: "varial", name: "Varial" };
+  const connect: Event[] = [
+    { type: "WALLET_ASK_STARTED", wallet: VARIAL },
+    { type: "WALLET_CONNECTED", wallet: VARIAL, address: OWNER, purpose: "pay" },
+  ];
+
+  it("are what a payment starts in when the build can send them, and XLM otherwise", () => {
+    expect(createInitialState(TERMS).pay.currency).toBe("USDC");
+    const plain = createInitialState();
+    expect(plain.pay.currency).toBe("XLM");
+    expect(currenciesNow(plain)).toEqual(["XLM"]);
+    expect(reducer(plain, { type: "CURRENCY_CHOSEN", currency: "USDC" })).toBe(plain);
+  });
+
+  it("can be changed to XLM and back, and the choice stays for the next payment", () => {
+    let s = reducer(start(), { type: "CURRENCY_CHOSEN", currency: "XLM" });
+    expect(s.pay).toMatchObject({ currency: "XLM", amount: 1 });
+    expect(reducer(s, { type: "PAY_SAMPLE" }).pay.currency).toBe("XLM");
+    s = reducer(s, { type: "CURRENCY_CHOSEN", currency: "USDC" });
+    s = run(s, { type: "AMOUNT_CHANGED", amount: 5 }, { type: "REVIEW", now: NOW });
+    expect(s.pay.tray).toMatchObject({ kind: "confirm", amount: 5, currency: "USDC" });
+    // Not while a payment is being reviewed.
+    expect(reducer(s, { type: "CURRENCY_CHOSEN", currency: "XLM" })).toBe(s);
+    // Starting over keeps what the build can do.
+    const over = reducer(reducer(s, { type: "TRAY_CLOSED" }), { type: "START_OVER" });
+    expect(over.terms).toBe(TERMS);
+    expect(over.pay.currency).toBe("USDC");
+  });
+
+  it("a longer note fits a payment through the pay contract", () => {
+    const note = "x".repeat(80);
+    expect(reducer(start(), { type: "NOTE_CHANGED", note }).pay.note).toHaveLength(64);
+    expect(reducer(createInitialState(), { type: "NOTE_CHANGED", note }).pay.note).toHaveLength(28);
+  });
+
+  it("a test wallet that got no dollars stops the payment, and offers the same one in XLM", () => {
+    let s = run(
+      start(),
+      { type: "AMOUNT_CHANGED", amount: 7 },
+      { type: "NOTE_CHANGED", note: "Rent" },
+      { type: "REVIEW", now: NOW },
+      { type: "SEND_CONFIRMED" },
+    );
+    expect(s.pay.tray).toMatchObject({ kind: "sending", stage: "wallet", currency: "USDC" });
+    s = run(s, ...noDollars);
+    expect(s.pay.tray).toMatchObject({ kind: "failed", reason: "no_dollars", unknown: false });
+    expect(s.activity).toEqual([]);
+    expect(currenciesNow(s)).toEqual(["XLM"]);
+    expect(s.pay.currency).toBe("XLM");
+
+    s = reducer(s, { type: "SEND_IN_XLM" });
+    // Back to the confirm step: nothing is sent without a new hold.
+    expect(s.pay.tray).toMatchObject({
+      kind: "confirm",
+      currency: "XLM",
+      amount: 7,
+      note: "Rent",
+      wallet: null,
+    });
+    expect(reducer(s, { type: "SEND_CONFIRMED" }).pay.tray).toMatchObject({ stage: "signing" });
+    // The person's own wallet may have dollars all the same.
+    const own = run({ ...s, pay: { ...s.pay, tray: { kind: "closed" } } }, ...connect);
+    expect(currenciesNow(own)).toEqual(["USDC", "XLM"]);
+  });
+
+  it("are added up apart from XLM", () => {
+    const arrive = (id: string, amount: string, currency: "USDC" | "XLM"): Event => ({
+      type: "PAYMENT_ARRIVED",
+      payment: { id, hash: "h", from: PAYER, amount, currency, at: "", memo: null },
+      via: "poll",
+      href: "https://x/tx/h",
+      at: NOW,
+    });
+    let s = run(
+      createInitialState(TERMS),
+      { type: "TAKE_NUMBER" },
+      ...guestReady,
+      { type: "CLAIM_WRITING" },
+      { type: "CLAIM_SUCCEEDED", number: OWN, record: record(NOW), at: NOW },
+    );
+    expect(incomingTotals(s)).toEqual([{ currency: "USDC", amount: 0 }]);
+    s = reducer(s, arrive("1", "2.0000000", "XLM"));
+    expect(incomingTotals(s)).toEqual([{ currency: "XLM", amount: 2 }]);
+    s = run(s, arrive("2", "1.5000000", "USDC"), arrive("3", "3.0000000", "USDC"));
+    expect(incomingTotals(s)).toEqual([
+      { currency: "USDC", amount: 4.5 },
+      { currency: "XLM", amount: 2 },
+    ]);
+    expect(s.activity[0]).toMatchObject({
+      kind: "received",
+      amount: "3.0000000",
+      currency: "USDC",
+    });
+  });
+});
+
 describe("incoming payments", () => {
   it("ignores arrivals with no claim, and tracks the watcher status", () => {
     const s0 = createInitialState();
     const ev: Event = {
       type: "PAYMENT_ARRIVED",
-      payment: { id: "x", hash: "h", from: PAYER, amount: "2.5", at: "", memo: null },
+      payment: {
+        id: "x",
+        hash: "h",
+        from: PAYER,
+        amount: "2.5",
+        currency: "XLM",
+        at: "",
+        memo: null,
+      },
       via: "stream",
       href: "",
       at: NOW,
@@ -1185,13 +1322,7 @@ describe("incoming payments", () => {
     expect(s.incoming.watcher).toBe("offline");
     s = reducer(s, { ...ev, via: "poll" });
     expect(s.incoming.watcher).toBe("polling");
-    expect(incomingTotal(s.incoming)).toBe(2.5);
-  });
-
-  it("adds amounts without float error", () => {
-    expect(toStroops("1.0000000")).toBe(10_000_000);
-    expect(toStroops("0.1")).toBe(1_000_000);
-    expect(toStroops("0.2") + toStroops("0.1")).toBe(3_000_000);
+    expect(total(s)).toBe(2.5);
   });
 });
 

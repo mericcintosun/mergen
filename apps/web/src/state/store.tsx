@@ -28,6 +28,7 @@ import {
   type State,
   type Tab,
 } from "./machine";
+import { payTerms, type Currency } from "./money";
 import { parsePasted, type CountryCode } from "./phone";
 import type { WalletKit, WalletOption } from "./wallets";
 
@@ -88,7 +89,9 @@ export interface MergenActions {
   setAmount: (amount: number) => void;
   incrementAmount: () => void;
   decrementAmount: () => void;
-  /** The note that travels with the payment. The reducer keeps it within 28 bytes. */
+  /** Dollars or XLM. */
+  setCurrency: (currency: Currency) => void;
+  /** The note that travels with the payment. The reducer keeps it as short as it has to be. */
   setNote: (note: string) => void;
   review: () => void;
   // which wallet pays
@@ -107,6 +110,8 @@ export interface MergenActions {
   stopWaiting: () => void;
   /** After the person's wallet could not pay: review the same payment from our test wallet. */
   payFromTestWallet: () => void;
+  /** After dollars could not be sent: review the same payment in XLM. */
+  payInXlm: () => void;
   cancel: () => void;
   done: () => void;
   payDifferentNumber: () => void;
@@ -171,6 +176,7 @@ function createActions(
       dispatch({ type: "AMOUNT_CHANGED", amount: Math.min(MAX_AMOUNT, getState().pay.amount + 1) }),
     decrementAmount: () =>
       dispatch({ type: "AMOUNT_CHANGED", amount: Math.max(MIN_AMOUNT, getState().pay.amount - 1) }),
+    setCurrency: (currency) => dispatch({ type: "CURRENCY_CHOSEN", currency }),
     setNote: (note) => dispatch({ type: "NOTE_CHANGED", note }),
     review: () => dispatch({ type: "REVIEW", now: Date.now() }),
 
@@ -189,6 +195,7 @@ function createActions(
     },
     stopWaiting: () => effects.stopWaiting(),
     payFromTestWallet: () => dispatch({ type: "SEND_FROM_TEST", now: Date.now() }),
+    payInXlm: () => dispatch({ type: "SEND_IN_XLM" }),
     cancel: () => dispatch({ type: "TRAY_CLOSED" }),
     done: () => dispatch({ type: "TRAY_CLOSED" }),
     payDifferentNumber: () => dispatch({ type: "DIFFERENT_NUMBER" }),
@@ -230,7 +237,7 @@ export function MergenProvider({
   wallets,
 }: MergenProviderProps) {
   const [{ store, effects, actions }] = useState<Runtime>(() => {
-    const store = createMergenStore(initialState);
+    const store = createMergenStore(initialState ?? createInitialState(payTerms(config.pay)));
     const effects = createEffects({
       dispatch: store.dispatch,
       getState: store.getState,

@@ -2,16 +2,29 @@
  * Money that arrives for the linked number: a live stream, with a poll beside it. Both report
  * the same payments; the reducer drops one it has already seen.
  */
+import type { IncomingPaymentSummary } from "@mergen/sdk";
 import { claimOf } from "../machine";
+import type { Currency } from "../money";
 import type { Shared } from "./context";
 
 /** A note that could not be read is asked for again on this many later polls. */
 const NOTE_RETRIES = 2;
 
-export function createIncomingEffects({ dispatch, getState, sdk, now, horizon, txHref }: Shared) {
+export function createIncomingEffects(shared: Shared) {
+  const { dispatch, getState, config, sdk, now, horizon, txHref } = shared;
+  /** What to report besides XLM, and the contract whose payments carry a note. */
+  const wanted = config.pay ?? {};
   let inflight = false;
   /** Payments whose note could not be read yet, with the number of tries so far. */
   const noteMisses = new Map<string, number>();
+
+  function arrived(p: IncomingPaymentSummary, memo: string | null, via: "stream" | "poll"): void {
+    const { id, hash, from, amount, at } = p;
+    // The SDK reports only XLM and the assets it was asked for.
+    const currency = p.asset as Currency;
+    const payment = { id, hash, from, amount, currency, at, memo };
+    dispatch({ type: "PAYMENT_ARRIVED", payment, via, href: txHref(hash), at: now() });
+  }
 
   /**
    * Watches payments into the owner's account (Horizon stream through the SDK).
@@ -24,15 +37,9 @@ export function createIncomingEffects({ dispatch, getState, sdk, now, horizon, t
     const stop = sdk.watchPayments({
       horizon: horizon(),
       account,
-      onPayment: ({ id, hash, from, amount, at, memo }) => {
-        if (stopped) return;
-        dispatch({
-          type: "PAYMENT_ARRIVED",
-          payment: { id, hash, from, amount, at, memo },
-          via: "stream",
-          href: txHref(hash),
-          at: now(),
-        });
+      ...wanted,
+      onPayment: (p) => {
+        if (!stopped) arrived(p, p.memo, "stream");
       },
       onError: () => {
         if (stopped) return;
@@ -48,8 +55,8 @@ export function createIncomingEffects({ dispatch, getState, sdk, now, horizon, t
 
   /**
    * One poll of the owner's recent payments since the link was made. Sets polling or offline.
-   * The list itself carries no notes, which keeps it small; the note of a payment
-   * this tab has not seen yet is read with one more request.
+   * A payment through the pay contract comes with its note. The list does not carry the
+   * note of a plain one, so that is read with one more request.
    */
   async function pollOnce(account: string, sinceIso: string): Promise<void> {
     if (inflight) return;
@@ -57,7 +64,7 @@ export function createIncomingEffects({ dispatch, getState, sdk, now, horizon, t
     const since = Date.parse(sinceIso);
     try {
       const server = horizon();
-      const payments = await sdk.recentIncomingPayments({ horizon: server, account });
+      const payments = await sdk.recentIncomingPayments({ horizon: server, account, ...wanted });
       for (const p of payments) {
         if (!Number.isNaN(since) && Date.parse(p.at) < since) continue;
         if (getState().incoming.items.some((item) => item.id === p.id)) continue;
@@ -79,13 +86,7 @@ export function createIncomingEffects({ dispatch, getState, sdk, now, horizon, t
         }
         // The link may have ended while the note was being read.
         if (claimOf(getState().mine)?.record.claimedAt !== sinceIso) return;
-        dispatch({
-          type: "PAYMENT_ARRIVED",
-          payment: { id: p.id, hash: p.hash, from: p.from, amount: p.amount, at: p.at, memo },
-          via: "poll",
-          href: txHref(p.hash),
-          at: now(),
-        });
+        arrived(p, memo, "poll");
       }
       if (getState().incoming.watcher !== "live")
         dispatch({ type: "WATCHER_STATUS", status: "polling" });
