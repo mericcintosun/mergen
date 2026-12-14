@@ -61,6 +61,8 @@ export function createMergenStore(initial: State = createInitialState()): Mergen
 /* ---------------------------------------------------------------- actions */
 
 export interface MergenActions {
+  /** Makes the demo wallets ahead of time. Says nothing when it does not work. */
+  prepareWallets: () => void;
   // My number
   /** Links a demo number to a demo wallet made in this tab. */
   takeNumber: () => void;
@@ -130,6 +132,7 @@ function createActions(
 ): MergenActions {
   const { dispatch, getState } = store;
   return {
+    prepareWallets: () => void effects.ensureGuestKeys(),
     takeNumber: () => {
       dispatch({ type: "TAKE_NUMBER" });
       void effects.claim();

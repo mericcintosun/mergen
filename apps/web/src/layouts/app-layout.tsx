@@ -28,6 +28,7 @@ import { AppCommands } from "@/screens/shell/app-commands";
 import { AppMenu } from "@/screens/shell/app-menu";
 import { Trail } from "@/screens/shell/trail";
 import { useArrivalToast } from "@/screens/shell/use-arrival-toast";
+import { useWarmUp } from "@/screens/shell/use-warm-up";
 import { PayTray } from "@/screens/tray/pay-tray";
 
 const PATHS: Record<Tab, string> = { mine: "/app", pay: "/app/pay", activity: "/app/activity" };
@@ -82,6 +83,7 @@ function AppFrame() {
 
   useTabSync();
   useArrivalToast();
+  useWarmUp();
   // The command menu listens for its own shortcut (Cmd+K or Ctrl+K): a second listener here
   // would close it on the same key press.
 
