@@ -48,7 +48,7 @@ The files that describe the deployment are at the repository root.
 3. [api/svc.js](../../api/svc.js) is the function. It imports `dist/vercel.mjs` and passes every request to it.
 4. `vercel.json` rewrites `/svc/*`, `/address` and `/.well-known/stellar.toml` to that function, with the public path in a `__path` query field, and nothing else. The site build writes one HTML file per page, `cleanUrls` serves each without its extension, and any other path gets `404.html` with status 404. It also sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` on every response, and `Cache-Control: no-store` on the services.
 
-[.vercelignore](../../.vercelignore) keeps `.dev.vars*` and `.env*` out of the upload. The deployment sets no Content-Security-Policy header yet.
+[.vercelignore](../../.vercelignore) keeps `.dev.vars*` and `.env*` out of the upload. `vercel.json` sets the security headers, a Content-Security-Policy among them.
 
 ## Settings
 

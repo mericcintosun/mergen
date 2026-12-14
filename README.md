@@ -594,7 +594,6 @@ The limits, stated plainly:
 - **A voucher is free.** The number service gives a voucher for a free demo number to any address that asks. Nothing proves that a number is yours, which is why only made-up numbers exist here.
 - **A host keeps its own request log.** On a hosted deployment the host logs requests to the function that runs the services. A wallet's `GET /address` carries the number in the query string, because that is how SEP-0002 defines the lookup, so the host's log can hold it. The app's own check uses a POST with the number in the body.
 - **Rate limits are kept in each instance's memory.** They reset when an instance restarts, including a cold start on a host, and they are not shared between instances.
-- **There is no Content-Security-Policy header yet.**
 - **The directory cannot be upgraded.** It has no admin. A fix means a new deployment and a new address.
 - **Contract storage has a lifetime.** A record is stored for up to 180 days. The contracts themselves stay on testnet only while someone extends them: `pnpm chain:keepalive` does that for both, and anyone can run it. The date they are stored until is in [contracts/README.md](contracts/README.md#storage-lifetime).
 - **A lost tab is a lost key.** The demo wallet lives in the tab. If the tab closes before an unlink, the link stays until it ends by itself after 24 hours.
@@ -636,11 +635,11 @@ More detail on every part is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Th
 | `@mergen/pepper`   | `pnpm --filter @mergen/pepper test`   | 6     | Blind evaluation and bad points                                                                                                             |
 | `@mergen/bridge`   | `pnpm --filter @mergen/bridge test`   | 19    | The SEP-0002 serving rules, GET and POST                                                                                                    |
 | `@mergen/hosted`   | `pnpm --filter @mergen/hosted test`   | 18    | The three services behind one handler, and the routing of rewritten paths                                                                   |
-| `@mergen/web`      | `pnpm --filter @mergen/web test`      | 326   | The state machine, effects, the phone field, notes, wallets, presses during a page change, page heads, and the word list for interface copy |
+| `@mergen/web`      | `pnpm --filter @mergen/web test`      | 329   | The state machine, effects, the phone field, notes, wallets, presses during a page change, page heads, and the word list for interface copy |
 | Contracts          | `cd contracts && cargo test`          | 50    | 36 for the directory, 14 for the pay contract                                                                                               |
 | End to end         | `pnpm --filter @mergen/web e2e`       | 63    | The whole trail on real testnet, presses that must never be lost, and every page opening, in 3 browser projects                             |
 
-That is 493 unit tests in 8 workspaces and 50 contract tests. The counts are from runs on 2026-12-14. `pnpm test` runs every unit suite; it calls nothing on Stellar. The end-to-end suite makes throwaway keys, takes test money from Friendbot and sends real testnet transactions, so it is started by hand.
+That is 496 unit tests in 8 workspaces and 50 contract tests. The counts are from runs on 2026-12-14. `pnpm test` runs every unit suite; it calls nothing on Stellar. The end-to-end suite makes throwaway keys, takes test money from Friendbot and sends real testnet transactions, so it is started by hand.
 
 CI is [.github/workflows/ci.yml](.github/workflows/ci.yml), on every push to `main` and every pull request. It has two jobs:
 

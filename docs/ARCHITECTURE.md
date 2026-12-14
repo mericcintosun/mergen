@@ -586,7 +586,6 @@ English only, with no language switch. All of the app's words are in `src/i18n/l
 - **Paying from a person's own wallet** was checked with a stand-in for the wallet extension, not with an installed extension.
 - **Limits are kept in memory.** Each instance of a service counts on its own. The counts reset when the instance restarts, including a cold start on a host, and they are not shared between instances.
 - **A host keeps its own request log.** On a hosted deployment the platform logs requests to the function. An outside wallet's `GET /address` carries the number in the query string, so the host's log can hold it. The app's own check uses a POST with the number in the body.
-- **There is no Content-Security-Policy header yet.** The security headers of a hosted deployment are `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy`.
 - **Contract storage has a lifetime.** A record is stored for up to 180 days. The contracts themselves stay on testnet only while someone extends them, which `pnpm chain:keepalive` does.
 - **The directory cannot be upgraded.** It has no admin, so a fix means a new deployment and a new address.
 - **The contracts are not audited.**
@@ -647,7 +646,7 @@ flowchart LR
 
 There is no catch-all rewrite to `index.html`: the build writes a file for every page the router knows (see [Page heads and search](#page-heads-and-search)), and a path that is not one of them is a real 404.
 
-`vercel.json` sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` on every answer, `Cache-Control: no-store` on the services, a long cache lifetime on the hashed files under `/assets`, one day (and a week of serving a stale copy while it is refreshed) on the flags and icons, and `X-Robots-Tag: noindex` on the app's pages and on the services.
+`vercel.json` sets a `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` on every answer. The policy allows scripts from the site itself and the one inline script of `index.html` (by its hash), and requests to the site itself and the three testnet addresses the app uses; a build that is pointed at other network addresses needs them added there. `vite preview` sends the same headers, and a test keeps the hash and the addresses right. The file also sets `Cache-Control: no-store` on the services, a long cache lifetime on the hashed files under `/assets`, one day (and a week of serving a stale copy while it is refreshed) on the flags and icons, and `X-Robots-Tag: noindex` on the app's pages and on the services.
 
 ### Settings
 

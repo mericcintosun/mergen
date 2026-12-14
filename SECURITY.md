@@ -30,7 +30,6 @@ These are stated in the [README](README.md#privacy-and-security-notes) and are n
 - Rate limits are kept in each instance's memory. They reset when an instance restarts, including a cold start on a host, and they are not shared between instances.
 - A payment's note is public: it is the payment's text memo.
 - A wallet that uses the standard address lookup (SEP-0002) sends the number in the query string of a GET, because the standard defines the lookup that way. No service of this project writes it to a log. On a hosted deployment the host keeps its own request log for the function, and that log can hold the number. The app's own check after an unlink uses a POST with the number in the body.
-- There is no Content-Security-Policy header yet.
 - Contract storage on Stellar has a lifetime, and testnet itself is reset from time to time.
 
 ## Out of scope

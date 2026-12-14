@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -37,6 +38,20 @@ function service(prefix: string, port: number): ProxyOptions {
   };
 }
 
+/**
+ * The headers every page gets on the host, from vercel.json. `vite preview` sends the same
+ * ones, so a script or a request that the content security policy would stop is stopped in
+ * the local production build and in CI too, not only after a deployment.
+ */
+function hostHeaders(): Record<string, string> {
+  const file = path.resolve(import.meta.dirname, "../../vercel.json");
+  const { headers } = JSON.parse(readFileSync(file, "utf8")) as {
+    headers: { source: string; headers: { key: string; value: string }[] }[];
+  };
+  const everyPage = headers.find((rule) => rule.source === "/(.*)")?.headers ?? [];
+  return Object.fromEntries(everyPage.map(({ key, value }) => [key, value]));
+}
+
 export default defineConfig(({ mode }) => {
   // The one place the site's public address comes from: VITE_SITE_URL, or the default in
   // src/lib/seo.ts. Canonical links, the sitemap and link previews are built from it.
@@ -62,6 +77,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     preview: {
+      headers: hostHeaders(),
       proxy: {
         "/svc/wallets": service("/svc/wallets", 8791),
         "/svc/attester": service("/svc/attester", 8792),

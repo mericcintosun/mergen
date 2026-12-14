@@ -45,7 +45,7 @@ From this folder:
 
 ```sh
 pnpm dev         # Vite only. The app also needs the three services, which the root `pnpm dev` starts.
-pnpm test        # 326 unit tests (Vitest)
+pnpm test        # 329 unit tests (Vitest)
 pnpm typecheck
 pnpm build       # type-checks, then writes dist/
 pnpm e2e         # the end-to-end trail on Stellar testnet (Playwright)

@@ -27,6 +27,10 @@ for (const { path, title, shows } of PAGES) {
   test(`${path} opens and shows its content`, async ({ page }) => {
     const crashes: string[] = [];
     page.on("pageerror", (error) => crashes.push(String(error)));
+    // `vite preview` and the host send the site's content security policy: nothing may need more.
+    page.on("console", (message) => {
+      if (/content security policy/i.test(message.text())) crashes.push(message.text());
+    });
     await page.goto(path);
     await expect(page.locator("#root").getByText(shows).first()).toBeVisible();
     await expect(page).toHaveTitle(title);
