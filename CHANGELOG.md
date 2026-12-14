@@ -39,6 +39,10 @@ Every change that a user or a developer can notice, newest first. Dates are in U
 - `createGuestKeys` can buy the payer some test dollars, and `fundAccount` gives an address test money.
 - A fee above 1 XLM is refused before anything is signed.
 
+**Docs**
+
+- [docs/INTEGRATE.md](docs/INTEGRATE.md): four ways to let another app, a wallet or a contract pay a phone number.
+
 **Services and hosting**
 
 - The number service limits callers per owner and overall, and groups IPv6 addresses, so one caller can no longer take every demo number.

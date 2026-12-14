@@ -77,7 +77,7 @@ The site and the app come in two looks:
 Stellar payment apps keep rebuilding the same field: "send to a phone number". Each app keeps its own private list of numbers, so a number registered with one app is usually unknown to the next. Mergen builds that field once, as a shared public record.
 
 - **For a person who gets paid:** one thing to share, and it is the number people already have.
-- **For a wallet or a payment app:** one SDK call turns a number into a Stellar address. Wallets that do not use the SDK can use the standard `+<number>*<domain>` address (SEP-0002).
+- **For a wallet or a payment app:** one call turns a number into a Stellar address, and one more pays it with the link checked inside the payment. Wallets that already accept the standard `+<number>*<domain>` address (SEP-0002) need no code at all. [docs/INTEGRATE.md](docs/INTEGRATE.md) has every way, ready to copy.
 
 The design in four sentences:
 
@@ -247,7 +247,7 @@ pay  CC4ZT63HEH2WRK4R4W5OEB3DVGDKUQZTTABGFNSUXAOMLJKABHODLBZE
 Both contracts on Stellar testnet are byte for byte what this checkout builds.
 ```
 
-The exit code is 0 when both match, 1 when one differs or the check could not finish, and 2 when there is no local build to compare with. This result was reproduced on 2026-12-14 on macOS on Apple silicon, in two folders, each built from scratch.
+The exit code is 0 when both match, 1 when one differs or the check could not finish, and 2 when there is no local build to compare with. This result was reproduced on 2026-12-14 on two platforms: macOS on Apple silicon (two folders, each built from scratch) and Linux on GitHub Actions (`ubuntu-latest`). Both builds gave the same two SHA-256 values, the ones the code on testnet has.
 
 ### More checks
 
@@ -481,6 +481,8 @@ sequenceDiagram
 
 ## For developers
 
+**Want your own app to pay a phone number?** [docs/INTEGRATE.md](docs/INTEGRATE.md) shows four ways, from a wallet that needs no code to one HTTP request and one contract call. The sample number is always linked, so you can try it right away.
+
 Each workspace has its own short README: [apps/web](apps/web/README.md), [packages/core](packages/core/README.md), [packages/sdk](packages/sdk/README.md), [packages/cli](packages/cli/README.md), [services/attester](services/attester/README.md), [services/pepper](services/pepper/README.md), [services/bridge](services/bridge/README.md), [services/hosted](services/hosted/README.md) and [contracts](contracts/README.md).
 
 ### SDK quick start
@@ -659,7 +661,7 @@ services/hosted     the three services behind one handler, for a hosted deployme
 contracts/          the directory and pay contracts (Soroban, Rust) and testnet.json
 scripts/            chain-setup, chain-proof, chain-verify, chain-keepalive, chain-deploy and copy-flags
 api/, vercel.json   the function and the settings of the hosted deployment
-docs/               ARCHITECTURE.md, the screenshots and the recorded demo
+docs/               ARCHITECTURE.md, INTEGRATE.md, the screenshots and the recorded demo
 design/             BRAND.md, the image prompts and the images
 .github/workflows   ci.yml
 ```
