@@ -8,7 +8,7 @@
 
 ![Mergen: a phone number card joined by a thin arc to a Stellar wallet](apps/web/public/og.png)
 
-Mergen links a phone number to a Stellar wallet. Someone who knows your number can pay you without asking for a long address: their app looks the number up, finds your wallet and pays it. You can turn the link off at any time, and from then on nobody can pay that number through Mergen.
+Mergen links a phone number to a Stellar wallet. Someone who knows your number can pay you without asking for a long address: their app looks the number up, finds your wallet and pays it. You can turn the link off at any time, and from then on the number no longer leads to you.
 
 |                                          Link a number                                          |                                                   Get paid                                                   |                                              Turn it off                                               |
 | :---------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------: |
@@ -20,6 +20,7 @@ This repository is a working prototype on **Stellar testnet**. The link between 
 - **Live site:** https://mergen-pi.vercel.app (the site, the app and the three services on one origin; test money only)
 - **Contracts on testnet:** [directory](https://stellar.expert/explorer/testnet/contract/CAOHNW4D7H36G5TFE5MUPT6TCYIO3C5KBFSZKG677ZAAIRQVMHHL25GU) and [pay](https://stellar.expert/explorer/testnet/contract/CAJZL6KBSFZLSIJXBK2YFE4NX5CSWBKGDYRHXYZYG4DBEYDZAGMVVO3U)
 - **Check it yourself:** three commands, in [Verify it](#verify-it)
+- **What changed, and when:** [CHANGELOG.md](CHANGELOG.md)
 
 ## See it
 
@@ -57,7 +58,7 @@ The site and the app come in two looks:
 ## Contents
 
 - [See it](#see-it)
-- [What it is and who it is for](#what-it-is-and-who-it-is-for)
+- [What it is and who it is for](#what-it-is-and-who-it-is-for), with the [earlier work it builds on](#earlier-work-this-builds-on)
 - [Run it](#run-it)
 - [Verify it](#verify-it)
 - [On Stellar testnet](#on-stellar-testnet)
@@ -73,7 +74,7 @@ The site and the app come in two looks:
 
 ## What it is and who it is for
 
-Stellar payment apps keep rebuilding the same field: "send to a phone number". Each app keeps its own private list of numbers, so a number that works in one app is unknown in the next. Mergen builds that field once, as a shared public record.
+Stellar payment apps keep rebuilding the same field: "send to a phone number". Each app keeps its own private list of numbers, so a number registered with one app is usually unknown to the next. Mergen builds that field once, as a shared public record.
 
 - **For a person who gets paid:** one thing to share, and it is the number people already have.
 - **For a wallet or a payment app:** one SDK call turns a number into a Stellar address. Wallets that do not use the SDK can use the standard `+<number>*<domain>` address (SEP-0002).
@@ -86,6 +87,16 @@ The design in four sentences:
 4. A payment sent through the **pay contract** checks the record again inside the same transaction. A payment signed before an unlink fails after it.
 
 Mergen never holds money. A payment goes from the payer's account to the recipient's account.
+
+### Earlier work this builds on
+
+Paying a phone number is not a new idea. These came first:
+
+| Earlier work                                                                                                                                                                                | What it already did                                                                                                            | What Mergen does differently                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| [SEP-0002](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0002.md), Stellar's standard for `name*domain` addresses                                                   | Named phone numbers as user names, for example `+14155550100*stellar.org`                                                      | Serves that standard from a public record instead of one company's table              |
+| The LOBSTR wallet's `+<number>*lobstr.co` addresses, and [Vesseo's payments to a phone number](https://stellar.org/blog/developers/making-international-remittances-easy-with-pay-by-phone) | Payments to a phone number on Stellar, inside one wallet: the person paid has, or opens, an account there                      | Any app can read the record, and its owner removes it without asking any app          |
+| [ODIS](https://docs.celo.org/build/tools/libraries-sdks/contractkit/odis) and [Social Connect](https://github.com/celo-org/Social-Connect) on Celo                                          | A hidden number, a blind lookup and a public registry whose issuers the reader chooses. Our blind lookup follows the same idea | Runs on Stellar as a contract, and a payment can check the record again inside itself |
 
 ## Run it
 
@@ -144,12 +155,12 @@ pnpm dev
 
 Open http://localhost:5173/app. The guide in the corner of the app ("Try it · 1 of 4") names each step.
 
-| Step | What you do                                             | What you see                                                       |
-| ---- | ------------------------------------------------------- | ------------------------------------------------------------------ |
-| 1    | "Get a demo number"                                     | A made-up number, linked to a demo wallet made in the tab          |
-| 2    | "Pay it from our test wallet", "Review", "Hold to send" | "Sent", and the money under "Received" on the My number tab        |
-| 3    | "Slide to unlink"                                       | "Unlinked. No one can pay this number now." and "Checked just now" |
-| 4    | "Try paying it again", "Review"                         | "No one has linked this number. Nothing was sent."                 |
+| Step | What you do                                             | What you see                                                                   |
+| ---- | ------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 1    | "Get a demo number"                                     | A made-up number, linked to a demo wallet made in the tab                      |
+| 2    | "Pay it from our test wallet", "Review", "Hold to send" | "Sent", and the money under "Received" on the My number tab                    |
+| 3    | "Slide to unlink"                                       | "Unlinked. This number no longer leads to your wallet." and "Checked just now" |
+| 4    | "Try paying it again", "Review"                         | "No one has linked this number. Nothing was sent."                             |
 
 Steps 1 to 3 send transactions on Stellar testnet, and step 4 sends nothing. The Activity tab lists what happened, and each row opens its transaction on a public explorer ("View on Stellar").
 
@@ -306,7 +317,7 @@ The app is three tabs, and each tab is a route. No route, title or stored value 
 - **Get paid.** Payments to the number show up under "Received" as they arrive, each with the note the payer wrote.
 - **Pay a number.** The country picker has 245 flags and a search. The field formats the number as you type and says what is wrong in plain words ("Keep typing.", "Too many digits for …", "This is not a phone number in …", "No country uses this code."). The amount is 1 to 100 XLM.
 - **Add a note.** Up to 28 bytes. It travels as the payment's text memo, so it is public, and the field says so.
-- **Pay from our test wallet or from your own.** The app looks for wallet extensions in the browser (Varial, formerly Freighter, and Rabet, Hana, Klever, OneKey and Bitget). The app builds the test-network payment, the wallet only signs it, and the app accepts the answer only if it is the same payment signed by the same account.
+- **Pay from our test wallet or from your own.** The app looks for wallet extensions in the browser (Varial, formerly Freighter, and Rabet, Hana and OneKey). The app builds the test-network payment, the wallet only signs it, and the app accepts the answer only if it is the same payment signed by the same account.
 - **Unlink.** Slide to unlink. The app then asks two readers whether they still find the number, and says "Checked just now".
 - **Pay it again.** The answer is "No one has linked this number. Nothing was sent."
 - **Two looks.** Paper and ink, or graphite. The switch is in every header.
@@ -432,6 +443,9 @@ sequenceDiagram
   A-->>W: account_id
 ```
 
+> [!WARNING]
+> Use this with a wallet that is set to the Stellar **test network**. The standard has no way to say which network an address belongs to, so a wallet on the main network would get the same answer. The demo numbers lead to throwaway test accounts: real money sent to one would be lost.
+
 `services/bridge` is a SEP-0002 federation server. A wallet that accepts `+447700900100*<domain>` in its recipient field can pay a Mergen number without any Mergen code. Every miss gets the same 404, and there are no redirects. The standard puts the number in the query string of the GET. The app's own check after an unlink asks the same question with `POST /address` and a JSON body, so the app never puts a number in a URL.
 
 ## What is real, simulated and planned
@@ -443,10 +457,10 @@ sequenceDiagram
 | The link between a number and a wallet       | Real, on testnet          | A record in the directory contract. The owner's wallet sends `register` with the attester's voucher and pays the fee.                                                        |
 | Unlinking                                    | Real, on testnet          | The owner's own `revoke` transaction. No service takes part.                                                                                                                 |
 | Lookup in the app                            | Real, on testnet          | Blind evaluation, then the browser reads the contract through Soroban RPC.                                                                                                   |
-| Payments in the app                          | Real, on testnet          | Classic XLM payments, signed in the tab and submitted to Horizon, with an optional text memo.                                                                                |
+| Payments in the app                          | Real, on testnet          | Classic XLM payments with an optional text memo. The app looks the number up again right before it sends, and stops when the answer changed.                                 |
 | Incoming payments and Activity               | Real, on testnet          | A Horizon payment stream with a 4-second poll beside it. Activity is an in-memory list of real results and clears when the page closes.                                      |
 | Guest wallets and test money                 | Real, on testnet          | Two keys made in the browser and kept in memory only. Friendbot funds the payer, and the payer creates the owner account with 5 XLM.                                         |
-| Paying from your own wallet                  | Real, with a limit        | Works in the app through Stellar Wallets Kit, for six browser wallet extensions. It was checked with a stand-in for the extension, not with an installed extension.          |
+| Paying from your own wallet                  | Real, with a limit        | Works in the app through Stellar Wallets Kit, for four browser wallet extensions. It was checked with a stand-in for the extension, not with an installed extension.         |
 | The pay contract (re-check inside a payment) | Real, not used by the app | Deployed on testnet and exercised by `pnpm chain:proof`. The web app's payments do not go through it.                                                                        |
 | Wallet address service (SEP-0002)            | Real, with a limit        | Answers curl and the Stellar SDK. A wallet can only reach it on a public HTTPS domain, not on localhost.                                                                     |
 | Demo numbers                                 | Real                      | Made-up numbers from +44 7700 900 000 to 999, a range the UK regulator reserves for fiction. No real person can hold one.                                                    |
@@ -626,20 +640,20 @@ More detail on every part is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Th
 
 ## Tests and CI
 
-| Suite              | Command                               | Tests | What it covers                                                                                                                              |
-| ------------------ | ------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@mergen/core`     | `pnpm --filter @mergen/core test`     | 30    | Phone formats, blind BLS, identifier derivation, wire formats                                                                               |
-| `@mergen/sdk`      | `pnpm --filter @mergen/sdk test`      | 68    | Lookup paths, link and unlink, the directory client, payments and wallet signatures                                                         |
-| `@mergen/cli`      | `pnpm --filter @mergen/cli test`      | 4     | Output, exit codes, and that the number is never printed                                                                                    |
-| `@mergen/attester` | `pnpm --filter @mergen/attester test` | 30    | Vouchers, lookups, limits, both record stores                                                                                               |
-| `@mergen/pepper`   | `pnpm --filter @mergen/pepper test`   | 6     | Blind evaluation and bad points                                                                                                             |
-| `@mergen/bridge`   | `pnpm --filter @mergen/bridge test`   | 19    | The SEP-0002 serving rules, GET and POST                                                                                                    |
-| `@mergen/hosted`   | `pnpm --filter @mergen/hosted test`   | 18    | The three services behind one handler, and the routing of rewritten paths                                                                   |
-| `@mergen/web`      | `pnpm --filter @mergen/web test`      | 329   | The state machine, effects, the phone field, notes, wallets, presses during a page change, page heads, and the word list for interface copy |
-| Contracts          | `cd contracts && cargo test`          | 50    | 36 for the directory, 14 for the pay contract                                                                                               |
-| End to end         | `pnpm --filter @mergen/web e2e`       | 63    | The whole trail on real testnet, presses that must never be lost, and every page opening, in 3 browser projects                             |
+| Suite              | Command                               | Tests | What it covers                                                                                                                                                     |
+| ------------------ | ------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@mergen/core`     | `pnpm --filter @mergen/core test`     | 30    | Phone formats, blind BLS, identifier derivation, wire formats                                                                                                      |
+| `@mergen/sdk`      | `pnpm --filter @mergen/sdk test`      | 68    | Lookup paths, link and unlink, the directory client, payments and wallet signatures                                                                                |
+| `@mergen/cli`      | `pnpm --filter @mergen/cli test`      | 4     | Output, exit codes, and that the number is never printed                                                                                                           |
+| `@mergen/attester` | `pnpm --filter @mergen/attester test` | 30    | Vouchers, lookups, limits, both record stores                                                                                                                      |
+| `@mergen/pepper`   | `pnpm --filter @mergen/pepper test`   | 6     | Blind evaluation and bad points                                                                                                                                    |
+| `@mergen/bridge`   | `pnpm --filter @mergen/bridge test`   | 19    | The SEP-0002 serving rules, GET and POST                                                                                                                           |
+| `@mergen/hosted`   | `pnpm --filter @mergen/hosted test`   | 18    | The three services behind one handler, and the routing of rewritten paths                                                                                          |
+| `@mergen/web`      | `pnpm --filter @mergen/web test`      | 331   | The state machine, effects, the phone field, notes, wallets, presses during a page change, page heads, and the word list for interface copy                        |
+| Contracts          | `cd contracts && cargo test`          | 50    | 36 for the directory, 14 for the pay contract                                                                                                                      |
+| End to end         | `pnpm --filter @mergen/web e2e`       | 66    | The whole trail on real testnet, an unlink that stops a payment in another browser, presses that must never be lost, and every page opening, in 3 browser projects |
 
-That is 504 unit tests in 8 workspaces and 50 contract tests. The counts are from runs on 2026-12-14. `pnpm test` runs every unit suite; it calls nothing on Stellar. The end-to-end suite makes throwaway keys, takes test money from Friendbot and sends real testnet transactions, so it is started by hand.
+That is 506 unit tests in 8 workspaces and 50 contract tests. The counts are from runs on 2026-12-14. `pnpm test` runs every unit suite; it calls nothing on Stellar. The end-to-end suite makes throwaway keys, takes test money from Friendbot and sends real testnet transactions, so it is started by hand.
 
 CI is [.github/workflows/ci.yml](.github/workflows/ci.yml), on every push to `main` and every pull request. It has two jobs:
 
