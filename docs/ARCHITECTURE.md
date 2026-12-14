@@ -109,9 +109,10 @@ The [README](../README.md#how-it-works) shows these as diagrams. Here they are a
 1. `createGuestKeys` (`packages/sdk/src/testnet.ts`) makes two random keys in the tab. Friendbot funds the payer, and the payer creates the owner account with 5 XLM in one transaction through Horizon. If the browser cannot reach Friendbot, the request goes through `POST /v1/dev/fund` on the number service.
 2. `claimDemoNumber` sends `POST /v1/demo/voucher` with the owner's address.
 3. The number service picks a demo number at random, derives its identifier, reads the directory contract to see that the number has no live record, and signs a voucher for one exact `register` call. It answers 201 with the number and the voucher.
-4. The SDK checks the voucher before using it: it must name this owner, the identifier of the number the service named, and the contract and attester the caller expects.
+4. The SDK checks the voucher before using it. The number must be in the demo range. Then the SDK builds the one `register` call the owner expects (this contract, this attester, this owner, the identifier of that number, the voucher's two times, no muxed id, no nested call) and requires the signed call to equal it byte for byte, signed by the attester for its own address.
 5. `registerInDirectory` builds the `register` call with the voucher attached, the owner signs it, and Soroban RPC submits it. The owner pays the fee.
 6. The SDK reads the record back from the contract and returns it as Stellar holds it. If someone else took the number in between, it asks for another, up to 3 times.
+7. If the connection drops after the transaction was sent, the SDK keeps asking for as long as a ledger could still take it. If it still cannot tell, it says so (`timeout`) and returns the number and the identifier. The app then says that it could not check, and the next try looks that number up before it asks for another one.
 
 ### Look a number up
 
@@ -135,7 +136,7 @@ A payment is never retried without a new action from the person. When the answer
 ### Unlink
 
 1. `revokeDemoNumber` builds `revoke(owner, attester, identifier)`, the owner signs it, and Soroban RPC submits it. No service takes part.
-2. The contract deletes the record. Once that transaction is in a ledger, `resolve` answers `NotFound`.
+2. The contract deletes the record. Once that transaction is in a ledger, `resolve` answers `NotFound`. If the answer was lost on the way, the app reads the directory before it says anything about the unlink.
 3. The app then asks two readers whether they still find the number: the number service (`POST /v1/lookup`) and the wallet address service (`POST /address`). Both send the number in a POST body.
 
 ### A payment that Stellar checks

@@ -76,6 +76,12 @@ type ResolveResult =
 
 `owner` is a `Keypair`, or a `WalletOwner` (`{ address, signTransaction }`) for a wallet that signs elsewhere. Both functions return a result object (`{ ok: true, … }` or `{ ok: false, error }`) and do not throw for a service or network error.
 
+A dropped connection is not reported as a failure:
+
+- Once a ledger has taken the link, the answer is `ok: true`, also when the record cannot be read back at that moment.
+- `error: "timeout"` means that the transaction was sent and nobody could say how it ended. The answer carries the `hash`, and for a link the `number` and the `identifier` too. Look the identifier up with `readDirectory` before you ask for another number or send another unlink.
+- With every other error, nothing was linked or unlinked. `bad_voucher` is a voucher that did not match what was asked for, and `declined` is a wallet that did not sign.
+
 Without `directory`, both talk to the number service's local stand-in store with a signed request (`signMessage`, `verifyOwnerSignature`). That mode exists for a machine that could not reach testnet.
 
 ## The directory contract
@@ -84,15 +90,15 @@ Without `directory`, both talk to the number service's local stand-in store with
 | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `readDirectory(identifier, { rpcUrl, contractId, attester })`                                                                | Simulates `resolve` and returns `found`, `none`, `conflict`, `expired` or `unavailable`. It sends no transaction and needs no key. |
 | `signRegisterVoucher({ attesterSecret, … })`                                                                                 | The attester's side: signs the authorization entry for one exact `register` call.                                                  |
-| `buildRegisterOperation(voucher, { contractId, attester, owner })`                                                           | The owner's side: checks a voucher against what the owner expects, and returns the operation.                                      |
+| `buildRegisterOperation(voucher, { contractId, attester, owner })`                                                           | The owner's side: requires the signed call to equal, byte for byte, the one the owner expects, and returns the operation.          |
 | `registerInDirectory({ rpcUrl, contractId, attester, voucher, signer })`                                                     | Builds, signs and submits `register`. Returns `{ hash }`.                                                                          |
 | `revokeInDirectory({ rpcUrl, contractId, attester, identifier, owner, signer })`                                             | Builds, signs and submits `revoke`. Returns `{ hash }`.                                                                            |
 | `prepareCheckedPayment({ rpcUrl, payContractId, nativeAssetId, attester, identifier, from, to, amountXlm, acceptNewOwner })` | Builds a `pay` call on the pay contract and returns the transaction to sign. Stellar checks the record again when it runs.         |
-| `submitSigned(rpcUrl, transaction)`                                                                                          | Submits a signed contract transaction and waits for its result. Returns `{ hash }`.                                                |
+| `submitSigned(rpcUrl, transaction)`                                                                                          | Submits a signed contract transaction and waits until a ledger has taken it or none can any more. Returns `{ hash }`.              |
 
 `latestLedger`, `registerArgs`, `registerInvocation`, `toRecordView` and `contractErrorCode` are the building blocks of the functions above.
 
-These functions throw `DirectoryError`. Its `reason` is one of `bad_voucher`, `taken`, `not_found`, `expired`, `not_authorized`, `recipient_changed`, `new_owner`, `rejected`, `failed`, `timeout` or `unavailable`, and `code` is the contract's error code when there is one.
+These functions throw `DirectoryError`. Its `reason` is one of `bad_voucher`, `taken`, `not_found`, `expired`, `not_authorized`, `recipient_changed`, `new_owner`, `rejected`, `declined`, `failed`, `not_included`, `timeout` or `unavailable`. `code` is the contract's error code when there is one, and `hash` is the transaction once it has been sent. `failed` means that a ledger took the transaction and the call in it failed; `not_included` means that no ledger took it and none can any more; after `timeout` the outcome is not known.
 
 [scripts/chain-proof.mjs](../../scripts/chain-proof.mjs) is a complete program that uses `prepareCheckedPayment` and `submitSigned`.
 
@@ -100,17 +106,17 @@ These functions throw `DirectoryError`. Its `reason` is one of `bad_voucher`, `t
 
 These are classic XLM payments, sent through Horizon.
 
-| Function                                                    | What it does                                                                                                                                                                  |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `buildPayment({ horizon, from, to, amountXlm, memoText? })` | Builds a native payment for testnet, valid for 180 seconds. `memoText` becomes the payment's public text memo.                                                                |
-| `keySigner(keypair)`                                        | Returns a function that signs a transaction with a key held in memory.                                                                                                        |
-| `submitPayment(horizon, transaction)`                       | Submits and returns `{ hash, ledger }`. Throws `PaymentError` with Horizon's result codes.                                                                                    |
-| `acceptWalletSignature(transaction, signedXdr, signer)`     | Checks what a wallet sent back. `approved` only for the same transaction, on testnet, signed by `signer`; else `changed`, `other_network`, `other_account` or `unsigned`.     |
-| `checkPayerFunds({ horizon, account, amountXlm })`          | `ok`, `no_account` or `not_enough`.                                                                                                                                           |
-| `watchPayments({ horizon, account, onPayment, onError? })`  | Reports XLM payments to `account` as they arrive, each with its memo. It listens to Horizon's stream and polls every 4 seconds after a stream error. Returns a stop function. |
-| `recentIncomingPayments({ horizon, account, limit? })`      | One read of the latest payments to `account`.                                                                                                                                 |
-| `readPaymentMemo(horizon, hash)`                            | The text memo of one payment, or `null`.                                                                                                                                      |
-| `explorerUrl(base, "tx" \| "account", id)`                  | A link to the explorer page.                                                                                                                                                  |
+| Function                                                    | What it does                                                                                                                                                                    |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `buildPayment({ horizon, from, to, amountXlm, memoText? })` | Builds a native payment for testnet, valid for 180 seconds. `memoText` becomes the payment's public text memo.                                                                  |
+| `keySigner(keypair)`                                        | Returns a function that signs a transaction with a key held in memory.                                                                                                          |
+| `submitPayment(horizon, transaction)`                       | Submits and returns `{ hash, ledger }`. Throws `PaymentError` with Horizon's result codes.                                                                                      |
+| `acceptWalletSignature(transaction, signedXdr, signer)`     | Checks what a wallet sent back. `approved` only for the same transaction, on testnet, signed by `signer`; else `changed`, `other_network`, `other_account` or `unsigned`.       |
+| `checkPayerFunds({ horizon, account, amountXlm })`          | `ok`, `no_account` or `not_enough`.                                                                                                                                             |
+| `watchPayments({ horizon, account, onPayment, onError? })`  | Reports XLM payments to `account` as they arrive, each with its memo. It listens to Horizon's stream and, where that is blocked, asks every 4 seconds. Returns a stop function. |
+| `recentIncomingPayments({ horizon, account, limit? })`      | One read of the latest payments to `account`.                                                                                                                                   |
+| `readPaymentMemo(horizon, hash)`                            | The text memo of one payment, or `null`.                                                                                                                                        |
+| `explorerUrl(base, "tx" \| "account", id)`                  | A link to the explorer page.                                                                                                                                                    |
 
 ## Testnet helpers
 
@@ -123,7 +129,7 @@ The package also re-exports `toE164`, `tryToE164`, `formatGrouped`, `isDemoNumbe
 ## Test
 
 ```sh
-pnpm --filter @mergen/sdk test       # 46 tests
+pnpm --filter @mergen/sdk test       # 67 tests
 pnpm --filter @mergen/sdk typecheck
 pnpm --filter @mergen/sdk build      # writes dist/, which the app, the services and the scripts import
 ```
