@@ -1,0 +1,78 @@
+/**
+ * Looking a number up: what the Pay screen shows, and the check made right before money moves.
+ *
+ * With config.pepperUrl set the SDK takes the blind path, so only a blinded point leaves the
+ * tab. With it empty, the server path sends the number in a POST body.
+ */
+import type { ResolveResult } from "@mergen/sdk";
+import type { LookupResult, Tray } from "../machine";
+import type { Shared } from "./context";
+
+export function createLookupEffects({ dispatch, config, sdk, now }: Shared) {
+  /** One look-up, the way this app is set up to make them. Never throws. */
+  async function resolve(e164: string): Promise<ResolveResult> {
+    try {
+      return await sdk.resolvePhone(e164, {
+        attesterUrl: config.attesterUrl,
+        pepperUrl: config.pepperUrl || undefined,
+        directory: config.directory ?? undefined,
+      });
+    } catch {
+      return { status: "unavailable" };
+    }
+  }
+
+  /** Looks a number up for the Pay screen. The path comes back in the result. */
+  async function lookup(seq: number, e164: string): Promise<void> {
+    const result = toLookupResult(await resolve(e164));
+    dispatch({ type: "LOOKUP_RESULT", seq, result, at: now() });
+  }
+
+  /**
+   * Looks the number up once more, right before money moves. The person may have had the
+   * confirm step open for minutes, and the owner may have unlinked the number, or moved it to
+   * another wallet, in the meantime. True when it still leads to the wallet they confirmed;
+   * otherwise the tray says what changed, and nothing is sent.
+   */
+  async function stillTheRecipient(tray: Extract<Tray, { kind: "sending" }>): Promise<boolean> {
+    const result = await resolve(tray.recipient.e164);
+    if (result.status === "found" && result.destination === tray.recipient.destination) return true;
+    dispatch({ type: "RECIPIENT_LOST", result: toLookupResult(result), at: now() });
+    return false;
+  }
+
+  return { lookup, stillTheRecipient };
+}
+
+export type LookupEffects = ReturnType<typeof createLookupEffects>;
+
+/** The SDK's answer, reduced to the fields the state keeps. */
+function toLookupResult(r: ResolveResult): LookupResult {
+  switch (r.status) {
+    case "found":
+      return {
+        status: "found",
+        path: r.path,
+        e164: r.e164,
+        record: {
+          identifier: r.record.identifier,
+          owner: r.record.owner,
+          source: r.record.source,
+          claimedAt: r.record.claimedAt,
+          ownerSince: r.record.ownerSince,
+          expiresAt: r.record.expiresAt,
+        },
+        destination: r.destination,
+      };
+    case "none":
+    case "conflict":
+    case "invalid":
+      return { status: r.status, path: r.path };
+    case "expired":
+      return { status: "expired", path: r.path, expiredAt: r.expiredAt };
+    case "rate_limited":
+      return { status: "rate_limited", retryAfter: r.retryAfter };
+    case "unavailable":
+      return { status: "unavailable" };
+  }
+}

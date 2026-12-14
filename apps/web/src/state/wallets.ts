@@ -1,10 +1,10 @@
 /**
- * Paying from the person's own Stellar wallet: the shapes the state uses and the
- * few pure rules around them. The code that talks to wallets is in wallet-kit.ts,
+ * The person's own Stellar wallet, to pay from or to link a number to: the shapes
+ * the state uses and the few pure rules around them. The code that talks to wallets is in wallet-kit.ts,
  * which is loaded only when the person opens the wallet list.
  *
  * Privacy: a connected wallet lives in memory only, like everything else in the
- * state. Its address is used to build payments and is never shown or stored.
+ * state. Its address is used to build transactions and is never shown or stored.
  */
 
 /** A wallet found in this browser, by the name its maker gave it. */
@@ -17,6 +17,9 @@ export interface WalletOption {
 export interface ConnectedWallet extends WalletOption {
   address: string;
 }
+
+/** What a wallet is asked for access for: to pay from it, or to link a number to it. */
+export type WalletPurpose = "pay" | "link";
 
 /** What the app needs from wallets. wallet-kit.ts provides it; tests pass a fake. */
 export interface WalletKit {

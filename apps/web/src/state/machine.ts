@@ -9,9 +9,8 @@
  * in the URL, the page title, any storage or a cookie, and never logged. Guest
  * secret keys are never in this state: only their public keys (see key-vault.ts).
  *
- * Honesty: the record store behind claim and revoke is a stand-in (a local
- * service, not a contract on Stellar). The UI says so in plain words under
- * "About this demo" in the menu.
+ * Honesty: where a link is kept depends on the build (lib/link-store.ts), and
+ * "About this demo" in the menu says which, in plain words.
  */
 import {
   capDigits,
@@ -24,7 +23,7 @@ import {
 } from "./phone";
 import { clampNote, noteToSend, receivedNote } from "./note";
 import { isNewNumber } from "./time";
-import type { ConnectedWallet, WalletFailure, WalletOption } from "./wallets";
+import type { ConnectedWallet, WalletFailure, WalletOption, WalletPurpose } from "./wallets";
 
 /* ------------------------------------------------------------------ types */
 
@@ -57,7 +56,29 @@ export interface Guest {
 export interface Claim {
   number: string;
   record: RecordInfo;
+  /** The person's own wallet when the number is linked to it, null for our demo wallet. */
+  wallet: ConnectedWallet | null;
 }
+
+/** Why a person's own wallet did not approve something. */
+export type WalletRefusal =
+  /** The person said no in their wallet. */
+  | "cancelled"
+  | "no_answer"
+  | "wrong_network"
+  /** The wallet approved with another account than the one it gave access to. */
+  | "other_account"
+  /** The wallet sent back something else than what it was asked to approve. */
+  | "changed"
+  | "wallet_failed";
+
+/**
+ * Where the person's own wallet is while a number is linked to it or unlinked from it:
+ * - "money": it is new to the test network and is being given free test money;
+ * - "approve": it has been asked and has not answered yet;
+ * - "writing": everything else.
+ */
+export type OwnerStage = "money" | "approve" | "writing";
 
 export type ClaimFailure =
   | "pool_exhausted"
@@ -65,7 +86,21 @@ export type ClaimFailure =
   | "bad_signature"
   | "unavailable"
   /** The connection dropped after the link was sent: it may have worked. A retry checks first. */
-  | "unconfirmed";
+  | "unconfirmed"
+  /** The free test money for the person's own wallet did not arrive. */
+  | "no_money"
+  /** The person's own wallet cannot pay for a link. */
+  | "low_funds"
+  /** The person stopped waiting here before their wallet answered. */
+  | "stopped"
+  | WalletRefusal;
+
+export type RevokeFailure =
+  | "failed"
+  /** The unlink was sent and nobody could say how it ended: it may be unlinked. */
+  | "unknown"
+  | "stopped"
+  | WalletRefusal;
 
 export type ClaimError =
   { step: "funding" } | { step: "writing"; reason: ClaimFailure; retryUntil: number | null };
@@ -79,15 +114,17 @@ export interface Reader {
 
 export type Mine =
   | { kind: "take" }
-  | { kind: "claiming"; writing: StepState; error: ClaimError | null }
+  /** wallet: the person's own wallet that the number is being linked to, null for ours. */
   | {
-      kind: "claimed";
-      claim: Claim;
-      revokeFailed: boolean;
-      /** The last unlink was sent and nobody could say how it ended: it may be unlinked. */
-      revokeUnknown?: boolean;
+      kind: "claiming";
+      wallet: ConnectedWallet | null;
+      stage: OwnerStage;
+      writing: StepState;
+      error: ClaimError | null;
     }
-  | { kind: "revoking"; claim: Claim }
+  /** revokeError: why the last try to unlink did not work, if there was one. */
+  | { kind: "claimed"; claim: Claim; revokeError: RevokeFailure | null }
+  | { kind: "revoking"; claim: Claim; stage: OwnerStage }
   | { kind: "revoked"; claim: Claim; revokedAt: string; readers: Reader[] };
 
 /** What a lookup returned, mirrored from ResolveResult in @mergen/sdk. */
@@ -148,20 +185,12 @@ export type SendStage = "wallet" | "approve" | "signing";
  */
 export type SendFailure =
   | "refused"
-  /** The person said no in their wallet. */
-  | "cancelled"
   /** The person stopped waiting here before the wallet answered. */
   | "stopped"
-  | "wrong_network"
-  /** The wallet approved with another account than the one it gave access to. */
-  | "other_account"
   /** The wallet has no account on the test network. */
   | "no_funds"
   | "not_enough"
-  | "no_answer"
-  /** The wallet sent back a different payment from the one it was asked to approve. */
-  | "changed"
-  | "wallet_failed";
+  | WalletRefusal;
 
 export type Tray =
   | { kind: "closed" }
@@ -309,8 +338,11 @@ export interface IncomingPaymentEvent {
 export type Event =
   // user actions
   | { type: "TAB_CHANGED"; tab: Tab }
-  | { type: "TAKE_NUMBER" }
+  /** wallet: the person's own wallet to link the number to. Left out, it is our demo wallet. */
+  | { type: "TAKE_NUMBER"; wallet?: ConnectedWallet }
   | { type: "CLAIM_RETRY" }
+  /** Back to the first screen after linking did not work. */
+  | { type: "CLAIM_LEFT" }
   | { type: "PAY_OWN" }
   | { type: "PAY_SAMPLE" }
   | { type: "KEYPAD_DIGIT"; digit: string }
@@ -351,6 +383,8 @@ export type Event =
     }
   | { type: "GUEST_FAILED"; at: number }
   | { type: "CLAIM_WRITING" }
+  | { type: "OWNER_STAGE"; stage: OwnerStage }
+  | { type: "OWNER_STOPPED"; at: number }
   | { type: "CLAIM_SUCCEEDED"; number: string; record: RecordInfo; href?: string; at: number }
   | { type: "CLAIM_FAILED"; reason: ClaimFailure; retryAfter: number | null; at: number }
   | { type: "LOOKUP_RESULT"; seq: number; result: LookupResult; at: number }
@@ -373,7 +407,7 @@ export type Event =
   | { type: "WALLET_SEARCH_DONE"; wallets: WalletOption[] }
   | { type: "WALLET_SEARCH_FAILED" }
   | { type: "WALLET_ASK_STARTED"; wallet: WalletOption }
-  | { type: "WALLET_CONNECTED"; wallet: WalletOption; address: string }
+  | { type: "WALLET_CONNECTED"; wallet: WalletOption; address: string; purpose: WalletPurpose }
   | { type: "WALLET_ASK_FAILED"; wallet: WalletOption; reason: WalletFailure }
   | { type: "WATCHER_STATUS"; status: WatcherStatus }
   | {
@@ -384,7 +418,7 @@ export type Event =
       at: number;
     }
   | { type: "REVOKE_SUCCEEDED"; revokedAt: string; href?: string; at: number }
-  | { type: "REVOKE_FAILED"; at: number; unknown?: boolean }
+  | { type: "REVOKE_FAILED"; reason: RevokeFailure; at: number }
   | { type: "READER_STARTED"; id: ReaderId }
   | { type: "READER_RESULT"; id: ReaderId; status: Exclude<ReaderStatus, "checking">; at: number };
 
@@ -512,6 +546,10 @@ function missed(state: State, e164: string, result: Miss, retryUntil: number | n
   return setTray(state, outcomeTray(result.status, e164, { expiredAt, retryUntil }));
 }
 
+function startClaim(wallet: ConnectedWallet | null): Mine {
+  return { kind: "claiming", wallet, stage: "writing", writing: "pending", error: null };
+}
+
 /** What one payment keeps from tray to tray. */
 function paymentOf(tray: Payment): Payment {
   return { recipient: tray.recipient, amount: tray.amount, note: tray.note, wallet: tray.wallet };
@@ -586,7 +624,7 @@ function step(state: State, event: Event): State {
           state.guest.phase === "failed"
             ? { ...state.guest, phase: "idle", keysMade: false }
             : state.guest,
-        mine: { kind: "claiming", writing: "pending", error: null },
+        mine: startClaim(event.wallet ?? null),
       };
     }
     case "CLAIM_RETRY": {
@@ -597,8 +635,26 @@ function step(state: State, event: Event): State {
           state.mine.error.step === "funding"
             ? { ...state.guest, phase: "idle", keysMade: false }
             : state.guest,
-        mine: { kind: "claiming", writing: "pending", error: null },
+        mine: startClaim(state.mine.wallet),
       };
+    }
+    case "CLAIM_LEFT":
+      if (state.mine.kind !== "claiming" || !state.mine.error) return state;
+      return { ...state, mine: { kind: "take" } };
+    case "OWNER_STAGE": {
+      const { mine } = state;
+      if (mine.kind !== "claiming" && mine.kind !== "revoking") return state;
+      return mine.stage === event.stage
+        ? state
+        : { ...state, mine: { ...mine, stage: event.stage } };
+    }
+    case "OWNER_STOPPED": {
+      const { mine } = state;
+      if (mine.kind === "revoking")
+        return { ...state, mine: { kind: "claimed", claim: mine.claim, revokeError: "stopped" } };
+      if (mine.kind !== "claiming") return state;
+      const error: ClaimError = { step: "writing", reason: "stopped", retryUntil: null };
+      return { ...state, mine: { ...mine, stage: "writing", writing: "error", error } };
     }
     case "GUEST_STEP": {
       const guest: Guest =
@@ -626,7 +682,8 @@ function step(state: State, event: Event): State {
     }
     case "GUEST_FAILED": {
       let next: State = { ...state, guest: { ...state.guest, phase: "failed" } };
-      if (next.mine.kind === "claiming") {
+      // Linking the person's own wallet does not need our demo wallets: it goes on.
+      if (next.mine.kind === "claiming" && next.mine.wallet === null) {
         next = { ...next, mine: { ...next.mine, writing: "pending", error: { step: "funding" } } };
       }
       const tray = next.pay.tray;
@@ -649,10 +706,11 @@ function step(state: State, event: Event): State {
       return { ...state, mine: { ...state.mine, writing: "active", error: null } };
     case "CLAIM_SUCCEEDED": {
       if (state.mine.kind !== "claiming") return state;
-      const claim: Claim = { number: event.number, record: event.record };
+      const { wallet } = state.mine;
+      const claim: Claim = { number: event.number, record: event.record, wallet };
       let next: State = {
         ...state,
-        mine: { kind: "claimed", claim, revokeFailed: false },
+        mine: { kind: "claimed", claim, revokeError: null },
         incoming: { items: [], totalStroops: 0, watcher: "idle", lastArrivedId: null },
       };
       next = markTrail(next, 0);
@@ -667,7 +725,8 @@ function step(state: State, event: Event): State {
       return {
         ...state,
         mine: {
-          kind: "claiming",
+          ...state.mine,
+          stage: "writing",
           writing: "error",
           error: {
             step: "writing",
@@ -958,7 +1017,8 @@ function step(state: State, event: Event): State {
         ...state,
         wallets: {
           ...state.wallets,
-          source: "own",
+          // A wallet connected to link a number to does not become the one that pays.
+          source: event.purpose === "pay" ? "own" : state.wallets.source,
           connected: { id: event.wallet.id, name: event.wallet.name, address: event.address },
           ask: { status: "idle" },
         },
@@ -985,7 +1045,7 @@ function step(state: State, event: Event): State {
       return { ...state, incoming: { ...state.incoming, watcher: event.status } };
     case "PAYMENT_ARRIVED": {
       const claim = claimOf(state.mine);
-      if (!claim || state.guest.owner === null) return state;
+      if (!claim) return state;
       if (state.incoming.items.some((p) => p.id === event.payment.id)) return state;
       const { memo, ...payment } = event.payment;
       const item: IncomingItem = {
@@ -1021,7 +1081,7 @@ function step(state: State, event: Event): State {
     case "REVOKE_REQUESTED":
     case "REVOKE_RETRY":
       if (state.mine.kind !== "claimed") return state;
-      return { ...state, mine: { kind: "revoking", claim: state.mine.claim } };
+      return { ...state, mine: { kind: "revoking", claim: state.mine.claim, stage: "writing" } };
     case "REVOKE_SUCCEEDED": {
       if (state.mine.kind !== "revoking") return state;
       const claim = state.mine.claim;
@@ -1040,12 +1100,7 @@ function step(state: State, event: Event): State {
       if (state.mine.kind !== "revoking") return state;
       return {
         ...state,
-        mine: {
-          kind: "claimed",
-          claim: state.mine.claim,
-          revokeFailed: true,
-          ...(event.unknown ? { revokeUnknown: true } : {}),
-        },
+        mine: { kind: "claimed", claim: state.mine.claim, revokeError: event.reason },
       };
     }
     case "READER_STARTED": {
@@ -1162,6 +1217,17 @@ export function claimSteps(state: State): StepView[] {
     { id: "funding", state: funding },
     { id: "writing", state: writing },
   ];
+}
+
+/** The one line that says what is being done while a number is linked. */
+export function claimLine(state: State): "wallet" | "money" | "approve" | "linking" {
+  const { mine } = state;
+  if (mine.kind === "claiming" && mine.wallet !== null)
+    return mine.stage === "writing" ? "linking" : mine.stage;
+  const [keys, funding] = claimSteps(state);
+  if (keys?.state === "active" || keys?.state === "pending") return "wallet";
+  if (funding?.state === "active" || funding?.state === "pending") return "money";
+  return "linking";
 }
 
 /** Index of the current trail step (0 to 3), or "done" when all four are done. */

@@ -61,8 +61,15 @@ export function createMergenStore(initial: State = createInitialState()): Mergen
 
 export interface MergenActions {
   // My number
+  /** Links a demo number to a demo wallet made in this tab. */
   takeNumber: () => void;
+  /** Asks one of the person's wallets for access, then links a demo number to it. */
+  linkWallet: (wallet: WalletOption) => void;
   retryClaim: () => void;
+  /** Back to the first screen after linking did not work. */
+  leaveClaim: () => void;
+  /** Stops waiting for the person's wallet to approve a link or an unlink. */
+  stopOwner: () => void;
   payOwnNumber: () => void;
   revoke: () => void;
   retryRevoke: () => void;
@@ -122,10 +129,19 @@ function createActions(
       dispatch({ type: "TAKE_NUMBER" });
       void effects.claim();
     },
+    linkWallet: (option) => {
+      void effects.connectWallet(option, "link").then((wallet) => {
+        if (!wallet) return;
+        dispatch({ type: "TAKE_NUMBER", wallet });
+        void effects.claim();
+      });
+    },
     retryClaim: () => {
       dispatch({ type: "CLAIM_RETRY" });
       void effects.claim();
     },
+    leaveClaim: () => dispatch({ type: "CLAIM_LEFT" }),
+    stopOwner: () => effects.stopOwner(),
     payOwnNumber: () => dispatch({ type: "PAY_OWN" }),
     revoke: () => {
       dispatch({ type: "REVOKE_REQUESTED" });
@@ -160,7 +176,7 @@ function createActions(
 
     chooseSource: (source) => dispatch({ type: "SOURCE_CHOSEN", source }),
     findWallets: () => void effects.findWallets(),
-    connectWallet: (wallet) => void effects.connectWallet(wallet),
+    connectWallet: (wallet) => void effects.connectWallet(wallet, "pay"),
     leaveWalletAsk: () => effects.leaveWalletAsk(),
 
     confirmSend: () => {
@@ -238,7 +254,7 @@ export function MergenProvider({
 
   // Incoming payments: watch the owner account while a claim exists in this tab.
   const claim = claimOf(state.mine);
-  const owner = state.guest.owner;
+  const owner = claim?.record.owner ?? null;
   const claimKey = claim ? `${claim.record.identifier}:${claim.record.claimedAt}` : null;
   const claimedAt = claim?.record.claimedAt ?? null;
   useEffect(() => {

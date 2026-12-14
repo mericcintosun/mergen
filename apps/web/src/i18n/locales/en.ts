@@ -64,6 +64,7 @@ export const en = {
   mine: {
     title: "My number",
     take: "Get a demo number",
+    own: "Use my own wallet",
     helper: "Demo numbers are made up and last 24 hours.",
   },
 
@@ -71,6 +72,9 @@ export const en = {
     wallet: "Creating your demo wallet…",
     money: "Adding test money…",
     linking: "Linking your number…",
+    approve: "Approve it in {{wallet}}…",
+    stop: "Cancel",
+    back: "Back",
     errors: {
       money: "The test money did not arrive. Nothing was linked.",
       pool_exhausted: "Every demo number is taken right now. Try again later.",
@@ -78,6 +82,17 @@ export const en = {
       bad_signature: "Something went wrong. Nothing was linked.",
       unavailable: "The demo service did not answer. Nothing was linked.",
       unconfirmed: "The connection dropped. We could not check if it worked.",
+      no_money: "The test money did not arrive. Nothing was linked.",
+      low_funds: "Your wallet does not have enough test money. Nothing was linked.",
+      stopped: "You stopped before your wallet answered. Nothing was linked.",
+      cancelled: "You said no in your wallet. Nothing was linked.",
+      no_answer: "Your wallet did not answer. Open it, then try again. Nothing was linked.",
+      wrong_network:
+        "Your wallet is on a different network. Switch it to the test network, then try again. Nothing was linked.",
+      other_account:
+        "Your wallet answered with a different account. Switch back, then try again. Nothing was linked.",
+      changed: "Your wallet sent back something else. Nothing was linked.",
+      wallet_failed: "Your wallet could not approve the link. Nothing was linked.",
     },
     retry: "Try again",
   },
@@ -85,6 +100,7 @@ export const en = {
   getPaid: {
     wallet: "Your demo wallet",
     linkLabel: "This number is linked to your demo wallet",
+    ownLinkLabel: "This number is linked to your own wallet, {{wallet}}",
     anyone: "Anyone with Mergen can now pay this number.",
     payWithTest: "Pay it from our test wallet",
     receivedTitle: "Received",
@@ -100,8 +116,21 @@ export const en = {
   revoke: {
     slide: "Slide to unlink",
     revoking: "Unlinking…",
-    failed: "Unlinking did not work. Your number is still linked. Try again.",
-    unknown: "The connection dropped. Your number may still be linked. Try again.",
+    approve: "Approve it in {{wallet}}…",
+    stop: "Cancel",
+    errors: {
+      failed: "Unlinking did not work. Your number is still linked. Try again.",
+      unknown: "The connection dropped. Your number may still be linked. Try again.",
+      stopped: "You stopped before your wallet answered. Your number is still linked.",
+      cancelled: "You said no in your wallet. Your number is still linked.",
+      no_answer:
+        "Your wallet did not answer. Open it, then try again. Your number is still linked.",
+      wrong_network:
+        "Your wallet is on a different network. Switch it to the test network, then try again.",
+      other_account: "Your wallet answered with a different account. Switch back, then try again.",
+      changed: "Your wallet sent back something else. Your number is still linked.",
+      wallet_failed: "Your wallet could not approve it. Your number is still linked.",
+    },
     keyboardTitle: "Unlink this number?",
     keyboardBody: "It will stop leading to your wallet. Money already sent stays sent.",
     confirm: "Unlink",
@@ -181,18 +210,25 @@ export const en = {
     footnote: "Both use the test network. No real money moves.",
     walletsTitle: "Choose your wallet",
     looking: "Looking for wallets in this browser…",
-    approveNote: "You approve each payment in your wallet.",
+    approveNote: {
+      pay: "You approve each payment in your wallet.",
+      link: "Set it to the test network first. You approve the link in your wallet.",
+    },
     formerly: "Formerly Freighter",
     noneTitle: "No wallet found",
     none: "No wallet that works with Mergen was found in this browser.",
-    noneNext: "You can pay from our test wallet instead.",
+    noneNext: {
+      pay: "You can pay from our test wallet instead.",
+      link: "You can try it with a demo wallet instead.",
+    },
     searchFailed: "Couldn’t look for wallets right now.",
-    useTest: "Use our test wallet",
+    useOurs: { pay: "Use our test wallet", link: "Use a demo wallet" },
     lookAgain: "Look again",
     back: "Back",
     asking: {
       title: "Waiting for {{wallet}}",
-      body: "Allow Mergen in {{wallet}} to pay from it.",
+      pay: "Allow Mergen in {{wallet}} to pay from it.",
+      link: "Allow Mergen in {{wallet}} to link a number to it.",
       cancel: "Cancel",
     },
     askFailed: {

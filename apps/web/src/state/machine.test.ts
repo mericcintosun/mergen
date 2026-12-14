@@ -528,8 +528,12 @@ describe("the whole trail", () => {
   });
 
   it("a revoke failure keeps the record and says so", () => {
-    let s = run(claimed(), { type: "REVOKE_REQUESTED" }, { type: "REVOKE_FAILED", at: NOW });
-    expect(s.mine).toMatchObject({ kind: "claimed", revokeFailed: true });
+    let s = run(
+      claimed(),
+      { type: "REVOKE_REQUESTED" },
+      { type: "REVOKE_FAILED", reason: "failed", at: NOW },
+    );
+    expect(s.mine).toMatchObject({ kind: "claimed", revokeError: "failed" });
     expect(s.trail.done[2]).toBe(false);
     s = reducer(s, { type: "REVOKE_RETRY" });
     expect(s.mine.kind).toBe("revoking");
@@ -773,7 +777,7 @@ describe("activity", () => {
     s = run(
       s,
       { type: "REVOKE_REQUESTED" },
-      { type: "REVOKE_FAILED", at: NOW + 4000 },
+      { type: "REVOKE_FAILED", reason: "failed", at: NOW + 4000 },
       { type: "REVOKE_RETRY" },
       { type: "REVOKE_SUCCEEDED", revokedAt: new Date(NOW + 5000).toISOString(), at: NOW + 5000 },
       { type: "READER_STARTED", id: "thisApp" },
@@ -887,7 +891,7 @@ describe("paying from your own wallet", () => {
     { type: "WALLET_SEARCH_STARTED" },
     { type: "WALLET_SEARCH_DONE", wallets: [VARIAL, RABET] },
     { type: "WALLET_ASK_STARTED", wallet: VARIAL },
-    { type: "WALLET_CONNECTED", wallet: VARIAL, address: MINE },
+    { type: "WALLET_CONNECTED", wallet: VARIAL, address: MINE, purpose: "pay" },
   ];
   /** The sample number looked up, with the person's wallet connected. No test wallet yet. */
   const connected = () => run(lookupDone(createInitialState(), found), ...connect);
@@ -964,9 +968,13 @@ describe("paying from your own wallet", () => {
       left,
     );
     // So is an answer from a wallet other than the one being asked.
-    expect(reducer(asking, { type: "WALLET_CONNECTED", wallet: RABET, address: MINE })).toBe(
-      asking,
-    );
+    const other: Event = {
+      type: "WALLET_CONNECTED",
+      wallet: RABET,
+      address: MINE,
+      purpose: "pay",
+    };
+    expect(reducer(asking, other)).toBe(asking);
     expect(reducer(asking, { type: "WALLET_ASK_FAILED", wallet: RABET, reason: "no_answer" })).toBe(
       asking,
     );

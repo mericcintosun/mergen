@@ -36,7 +36,7 @@ export const howItWorks = {
       id: "take",
       title: "Take a number",
       body: "Mergen links a phone number to your wallet.",
-      note: "In the demo you get a made-up number and a test wallet.",
+      note: "In the demo the number is made up. Link your own wallet, or a test wallet.",
     },
     {
       id: "paid",
@@ -80,7 +80,7 @@ export const howItWorks = {
     },
     {
       q: "Do I need a new wallet?",
-      a: "No. Mergen is made to link your number to the Stellar wallet you already have. In this demo, Mergen makes a test wallet for you instead.",
+      a: "No. Mergen links a number to the Stellar wallet you already have. To try it without one, let Mergen make a test wallet for you.",
     },
     {
       q: "Who can see my number?",

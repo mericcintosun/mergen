@@ -405,11 +405,8 @@ describe("effects", () => {
     it("an unlink is checked before anything is said about it", async () => {
       for (const [answer, expected] of [
         [{ status: "none" as const }, { kind: "revoked" }],
-        [held(owner.publicKey()), { kind: "claimed", revokeFailed: true }],
-        [
-          { status: "unavailable" as const },
-          { kind: "claimed", revokeFailed: true, revokeUnknown: true },
-        ],
+        [held(owner.publicKey()), { kind: "claimed", revokeError: "failed" }],
+        [{ status: "unavailable" as const }, { kind: "claimed", revokeError: "unknown" }],
       ] as const) {
         const { store, effects } = setup(
           {
@@ -462,7 +459,7 @@ describe("effects", () => {
     await effects.claim();
     store.dispatch({ type: "REVOKE_REQUESTED" });
     await effects.revoke();
-    expect(store.getState().mine).toMatchObject({ kind: "claimed", revokeFailed: true });
+    expect(store.getState().mine).toMatchObject({ kind: "claimed", revokeError: "failed" });
   });
 
   describe("incoming payments", () => {
@@ -622,38 +619,38 @@ describe("effects", () => {
   });
 });
 
+const VARIAL = { id: "varial", name: "Varial" };
+/** Any network that is not the test network. */
+const ELSEWHERE = "Some other network ; 2026";
+const stranger = Keypair.random();
+
+/** A Horizon that knows every account, at sequence 100. Nothing here reaches the network. */
+const horizon = {
+  loadAccount: async (id: string) => new Account(id, "100"),
+} as unknown as Horizon.Server;
+
+/** What an honest wallet does: sign its own copy of what it was sent. */
+function signed(xdr: string, key: Keypair, passphrase: string = Networks.TESTNET): string {
+  const copy = TransactionBuilder.fromXdr(xdr, passphrase);
+  copy.sign(key);
+  return copy.toXdr();
+}
+
+/** A wallet that is found, gives access, is on the test network and approves. */
+function fakeWallet(over: Partial<WalletKit> = {}) {
+  const key = Keypair.random();
+  const kit: WalletKit = {
+    findWallets: vi.fn(async () => [VARIAL]),
+    connect: vi.fn(async () => ({ address: key.publicKey() })),
+    network: vi.fn(async () => Networks.TESTNET as string | null),
+    sign: vi.fn(async (_id: string, xdr: string) => signed(xdr, key)),
+    ...over,
+  };
+  return { key, kit };
+}
+
 describe("paying from your own wallet", () => {
   afterEach(() => vi.useRealTimers());
-
-  const VARIAL = { id: "varial", name: "Varial" };
-  /** Any network that is not the test network. */
-  const ELSEWHERE = "Some other network ; 2026";
-  const stranger = Keypair.random();
-
-  /** A Horizon that knows every account, at sequence 100. Nothing here reaches the network. */
-  const horizon = {
-    loadAccount: async (id: string) => new Account(id, "100"),
-  } as unknown as Horizon.Server;
-
-  /** What an honest wallet does: sign its own copy of what it was sent. */
-  function signed(xdr: string, key: Keypair, passphrase: string = Networks.TESTNET): string {
-    const copy = TransactionBuilder.fromXdr(xdr, passphrase);
-    copy.sign(key);
-    return copy.toXdr();
-  }
-
-  /** A wallet that is found, gives access, is on the test network and approves. */
-  function fakeWallet(over: Partial<WalletKit> = {}) {
-    const key = Keypair.random();
-    const kit: WalletKit = {
-      findWallets: vi.fn(async () => [VARIAL]),
-      connect: vi.fn(async () => ({ address: key.publicKey() })),
-      network: vi.fn(async () => Networks.TESTNET as string | null),
-      sign: vi.fn(async (_id: string, xdr: string) => signed(xdr, key)),
-      ...over,
-    };
-    return { key, kit };
-  }
 
   /**
    * The person's wallet is connected and the payment to OWN is being sent from it.
@@ -685,7 +682,7 @@ describe("paying from your own wallet", () => {
       async () => wallet.kit,
     );
     await ctx.effects.findWallets();
-    await ctx.effects.connectWallet(VARIAL);
+    await ctx.effects.connectWallet(VARIAL, "pay");
     ctx.store.dispatch({ type: "ENTRY_PASTED", country: "GB", national: "7700900214" });
     const l = ctx.store.getState().pay.lookup;
     if (l.status !== "looking") throw new Error("expected looking");
@@ -715,7 +712,7 @@ describe("paying from your own wallet", () => {
     await effects.findWallets();
     expect(store.getState().wallets.search).toEqual({ status: "done", wallets: [VARIAL] });
     expect(wallet.kit.connect).not.toHaveBeenCalled(); // looking asks no wallet for anything
-    await effects.connectWallet(VARIAL);
+    await effects.connectWallet(VARIAL, "pay");
     expect(wallet.kit.connect).toHaveBeenCalledWith("varial");
     expect(store.getState().wallets).toMatchObject({
       source: "own",
@@ -733,7 +730,7 @@ describe("paying from your own wallet", () => {
     const broken = setup({}, undefined, () => Promise.reject(new Error("offline")));
     await broken.effects.findWallets();
     expect(broken.store.getState().wallets.search).toEqual({ status: "failed" });
-    await broken.effects.connectWallet(VARIAL);
+    await broken.effects.connectWallet(VARIAL, "pay");
     expect(broken.store.getState().wallets).toMatchObject({
       source: "test",
       connected: null,
@@ -746,14 +743,14 @@ describe("paying from your own wallet", () => {
       setup({}, undefined, async () => fakeWallet({ connect }).kit);
 
     const no = said(async () => Promise.reject({ code: -4, message: "The user rejected this." }));
-    await no.effects.connectWallet(VARIAL);
+    await no.effects.connectWallet(VARIAL, "pay");
     expect(no.store.getState().wallets).toMatchObject({
       connected: null,
       ask: { status: "failed", wallet: VARIAL, reason: "cancelled" },
     });
 
     const junk = said(async () => ({ address: "not an address" }));
-    await junk.effects.connectWallet(VARIAL);
+    await junk.effects.connectWallet(VARIAL, "pay");
     expect(junk.store.getState().wallets).toMatchObject({
       connected: null,
       ask: { status: "failed", reason: "failed" },
@@ -761,7 +758,7 @@ describe("paying from your own wallet", () => {
 
     vi.useFakeTimers();
     const silent = said(() => new Promise(() => {}));
-    const asked = silent.effects.connectWallet(VARIAL);
+    const asked = silent.effects.connectWallet(VARIAL, "pay");
     await vi.advanceTimersByTimeAsync(CONNECT_TIMEOUT_MS - 1);
     expect(silent.store.getState().wallets.ask).toMatchObject({ status: "asking" });
     await vi.advanceTimersByTimeAsync(1);
@@ -778,7 +775,7 @@ describe("paying from your own wallet", () => {
       connect: () => new Promise<{ address: string }>((resolve) => (allow = resolve)),
     });
     const { store, effects } = setup({}, undefined, async () => wallet.kit);
-    const asked = effects.connectWallet(VARIAL);
+    const asked = effects.connectWallet(VARIAL, "pay");
     await vi.waitFor(() => expect(allow).toBeTypeOf("function"));
     effects.leaveWalletAsk();
     allow({ address: wallet.key.publicKey() });
@@ -1088,5 +1085,201 @@ describe("paying from your own wallet", () => {
     );
     expect(ctx.wallet.kit.sign).not.toHaveBeenCalled();
     expect(ctx.store.getState().pay.tray).toMatchObject({ kind: "receipt", wallet: null });
+  });
+});
+
+describe("linking a number to your own wallet", () => {
+  afterEach(() => vi.useRealTimers());
+
+  type ClaimOpts = Parameters<Sdk["claimDemoNumber"]>[0];
+  type RevokeOpts = Parameters<Sdk["revokeDemoNumber"]>[0];
+
+  /** Some transaction of the wallet's account: what is inside does not matter here. */
+  const someTransaction = (address: string) =>
+    buildPayment({
+      horizon,
+      from: address,
+      to: owner.publicKey(),
+      amountXlm: "1",
+    });
+
+  /**
+   * An SDK whose link and unlink ask the owner to sign one transaction, as the real ones do.
+   * `signedBy` collects whose signature each accepted transaction carries.
+   */
+  function askingSdk(signedBy: string[]): Partial<Sdk> {
+    const ask = async (who: ClaimOpts["owner"]): Promise<boolean> => {
+      if (who instanceof Keypair) throw new Error("a key of ours was used");
+      try {
+        const tx = await who.signTransaction(await someTransaction(who.address));
+        if (Keypair.fromPublicKey(who.address).verify(tx.hash(), tx.signatures[0]!.signature))
+          signedBy.push(who.address);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    return {
+      checkPayerFunds: vi.fn(async () => "ok" as const),
+      claimDemoNumber: vi.fn(async (opts: ClaimOpts) =>
+        (await ask(opts.owner))
+          ? {
+              ok: true as const,
+              number: OWN,
+              record: record((opts.owner as { address: string }).address),
+              hash: "ab".repeat(32),
+            }
+          : { ok: false as const, error: "declined" as const },
+      ),
+      revokeDemoNumber: vi.fn(async (opts: RevokeOpts) =>
+        (await ask(opts.owner))
+          ? { ok: true as const, revokedAt: "2026-12-14T20:00:00.000Z", hash: "cd".repeat(32) }
+          : { ok: false as const, error: "declined" as const },
+      ),
+      resolvePhone: vi.fn(async () => ({ status: "none" as const, path: "server" as const })),
+    };
+  }
+
+  async function connected(walletOver: Partial<WalletKit> = {}, sdkOver: Partial<Sdk> = {}) {
+    const wallet = fakeWallet(walletOver);
+    const signedBy: string[] = [];
+    const ctx = setup(
+      { ...askingSdk(signedBy), ...sdkOver },
+      async () => new Response("{}", { status: 404 }),
+      async () => wallet.kit,
+    );
+    await ctx.effects.findWallets();
+    const mine = await ctx.effects.connectWallet(VARIAL, "link");
+    if (!mine) throw new Error("expected a wallet");
+    ctx.store.dispatch({ type: "TAKE_NUMBER", wallet: mine });
+    return { ...ctx, wallet, signedBy, address: wallet.key.publicKey() };
+  }
+
+  it("links the number to that wallet, with its approval and no key of ours", async () => {
+    const { store, effects, sdk, wallet, signedBy, address } = await connected();
+    const payments = store.getState().wallets.source;
+    await effects.claim();
+    expect(store.getState().mine).toMatchObject({
+      kind: "claimed",
+      claim: { number: OWN, record: { owner: address }, wallet: { id: "varial", address } },
+    });
+    expect(signedBy).toEqual([address]);
+    expect(wallet.kit.sign).toHaveBeenCalledTimes(1);
+    expect(sdk.createGuestKeys).not.toHaveBeenCalled();
+    // Linking a wallet does not make it the one that pays.
+    expect(payments).toBe("test");
+    expect(store.getState().wallets).toMatchObject({ source: "test", connected: { address } });
+    expect(store.getState().activity).toMatchObject([{ kind: "linked", number: OWN }]);
+
+    // Money that arrives there is listed, although no demo wallet exists.
+    store.dispatch({
+      type: "PAYMENT_ARRIVED",
+      payment: { id: "1", hash: "h", from: "G", amount: "2.0000000", at: "x", memo: null },
+      via: "stream",
+      href: "https://x/tx/h",
+      at: Date.now(),
+    });
+    expect(store.getState().incoming.items).toHaveLength(1);
+
+    // The same wallet unlinks it.
+    store.dispatch({ type: "REVOKE_REQUESTED" });
+    await effects.revoke();
+    expect(store.getState().mine).toMatchObject({ kind: "revoked" });
+    expect(signedBy).toEqual([address, address]);
+  });
+
+  it("says why the wallet did not approve, and leaves everything as it was", async () => {
+    const cases: Array<[WalletKit["sign"], string]> = [
+      [async () => Promise.reject({ code: -4, message: "no" }), "cancelled"],
+      [async () => Promise.reject(new Error("wallet is not available")), "no_answer"],
+      [async () => "nonsense", "changed"],
+      [async (_id, xdr) => signed(xdr, stranger), "other_account"],
+    ];
+    for (const [sign, reason] of cases) {
+      const { store, effects } = await connected({ sign });
+      await effects.claim();
+      expect(store.getState().mine).toMatchObject({
+        kind: "claiming",
+        error: { step: "writing", reason },
+      });
+      expect(store.getState().activity).toEqual([]);
+      // Back to the first screen, where a demo number can be had instead.
+      store.dispatch({ type: "CLAIM_LEFT" });
+      expect(store.getState().mine).toEqual({ kind: "take" });
+    }
+  });
+
+  it("asks nothing of a wallet that is on another network or cannot pay", async () => {
+    const away = await connected({ network: async () => ELSEWHERE });
+    await away.effects.claim();
+    expect(away.store.getState().mine).toMatchObject({ error: { reason: "wrong_network" } });
+    const poor = await connected({}, { checkPayerFunds: async () => "not_enough" });
+    await poor.effects.claim();
+    expect(poor.store.getState().mine).toMatchObject({ error: { reason: "low_funds" } });
+    for (const { wallet, sdk } of [away, poor]) {
+      expect(wallet.kit.sign).not.toHaveBeenCalled();
+      expect(sdk.claimDemoNumber).not.toHaveBeenCalled();
+    }
+  });
+
+  it("gives free test money to a wallet that is new to the test network", async () => {
+    for (const funded of [true, false]) {
+      const stages: string[] = [];
+      const fundAccount = vi.fn(async () => {
+        const { mine } = ctx.store.getState();
+        if (mine.kind === "claiming") stages.push(mine.stage);
+        return funded;
+      });
+      const ctx = await connected({}, { checkPayerFunds: async () => "no_account", fundAccount });
+      await ctx.effects.claim();
+      expect(stages).toEqual(["money"]);
+      expect(fundAccount).toHaveBeenCalledWith(expect.objectContaining({ address: ctx.address }));
+      expect(ctx.store.getState().mine).toMatchObject(
+        funded ? { kind: "claimed" } : { kind: "claiming", error: { reason: "no_money" } },
+      );
+    }
+  });
+
+  it("drops a late approval once the person has stopped waiting", async () => {
+    let approve!: () => void;
+    const ctx = await connected({
+      sign: (_id, xdr) =>
+        new Promise((resolve) => (approve = () => resolve(signed(xdr, ctx.wallet.key)))),
+    });
+    const { store, effects, signedBy } = ctx;
+    const linking = effects.claim();
+    await vi.waitFor(() => expect(store.getState().mine).toMatchObject({ stage: "approve" }));
+    effects.stopOwner();
+    expect(store.getState().mine).toMatchObject({ error: { reason: "stopped" } });
+    approve();
+    await linking;
+    expect(signedBy).toEqual([]); // what the wallet sent back was never handed on
+    expect(store.getState().mine).toMatchObject({ kind: "claiming", error: { reason: "stopped" } });
+
+    // Another try starts clean.
+    store.dispatch({ type: "CLAIM_RETRY" });
+    const again = effects.claim();
+    await vi.waitFor(() => expect(store.getState().mine).toMatchObject({ stage: "approve" }));
+    approve();
+    await again;
+    expect(store.getState().mine).toMatchObject({ kind: "claimed" });
+  });
+
+  it("keeps the number linked when the wallet does not approve the unlink", async () => {
+    const ctx = await connected();
+    await ctx.effects.claim();
+    vi.mocked(ctx.wallet.kit.sign).mockRejectedValueOnce({ code: -4, message: "no" });
+    ctx.store.dispatch({ type: "REVOKE_REQUESTED" });
+    await ctx.effects.revoke();
+    expect(ctx.store.getState().mine).toMatchObject({ kind: "claimed", revokeError: "cancelled" });
+
+    vi.mocked(ctx.wallet.kit.network).mockResolvedValueOnce(ELSEWHERE);
+    ctx.store.dispatch({ type: "REVOKE_RETRY" });
+    await ctx.effects.revoke();
+    expect(ctx.store.getState().mine).toMatchObject({ revokeError: "wrong_network" });
+
+    ctx.store.dispatch({ type: "REVOKE_RETRY" });
+    await ctx.effects.revoke();
+    expect(ctx.store.getState().mine).toMatchObject({ kind: "revoked" });
   });
 });
