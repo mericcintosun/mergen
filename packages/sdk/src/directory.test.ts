@@ -2,11 +2,17 @@ import {
   Address,
   Keypair,
   Networks,
+  Account,
+  BASE_FEE,
+  Operation,
   StrKey,
+  TransactionBuilder,
   authorizeInvocation,
   inspectAuthEntry,
+  nativeToScVal,
   xdr,
 } from "@stellar/stellar-sdk";
+import { bytesToHex } from "@mergen/core";
 import { describe, expect, it } from "vitest";
 import {
   DirectoryError,
@@ -14,9 +20,12 @@ import {
   contractErrorCode,
   latestLedger,
   readDirectory,
+  registerArgs,
   registerInvocation,
   signRegisterVoucher,
+  submitSigned,
   type RegisterVoucher,
+  type TransactionGateway,
 } from "./directory";
 
 const RPC_URL = "https://rpc.example";
@@ -227,6 +236,83 @@ describe("buildRegisterOperation", () => {
     }
   });
 
+  /** A voucher whose signed call has one argument changed, while its own fields look right. */
+  async function signedWith(change: (args: xdr.ScVal[]) => void): Promise<RegisterVoucher> {
+    const honest = await voucherFor();
+    const args = registerArgs(honest);
+    change(args);
+    const entry = await authorizeInvocation({
+      signer: attester,
+      validUntilLedgerSeq: 1000,
+      invocation: new xdr.SorobanAuthorizedInvocation({
+        function: xdr.SorobanAuthorizedFunction.sorobanAuthorizedFunctionTypeContractFn(
+          new xdr.InvokeContractArgs({
+            contractAddress: new Address(CONTRACT).toScAddress(),
+            functionName: "register",
+            args,
+          }),
+        ),
+        subInvocations: [],
+      }),
+      networkPassphrase: Networks.TESTNET,
+    });
+    return { ...honest, authEntry: entry.toXdr("base64") };
+  }
+
+  it("accepts the signed call only when every argument is the one the voucher names", async () => {
+    // The same helper with nothing changed passes, so each refusal below is the argument's.
+    const same = await signedWith(() => undefined);
+    expect(() => buildRegisterOperation(same, expectation)).not.toThrow();
+
+    const u64Val = (n: number) => nativeToScVal(BigInt(n), { type: "u64" });
+    const changes: Array<[string, (args: xdr.ScVal[]) => void]> = [
+      ["a muxed id", (args) => (args[3] = u64Val(42))],
+      ["a hidden record", (args) => (args[4] = xdr.ScVal.scvBool(false))],
+      ["a longer life", (args) => (args[5] = u64Val(1_810_000_000))],
+      ["another issue time", (args) => (args[6] = u64Val(1_799_990_001))],
+      ["an extra argument", (args) => args.push(xdr.ScVal.scvVoid())],
+      ["a missing argument", (args) => args.pop()],
+    ];
+    for (const [what, change] of changes) {
+      const voucher = await signedWith(change);
+      expect(() => buildRegisterOperation(voucher, expectation), what).toThrow("bad_voucher");
+    }
+  });
+
+  it("refuses times that make no sense or a life longer than the contract allows", async () => {
+    const day = 86_400;
+    for (const [issuedAt, expiresAt] of [
+      [1_799_990_000, 1_799_990_000],
+      [1_799_990_000, 1_799_000_000],
+      [1_799_990_000, 1_799_990_000 + 180 * day + 1],
+    ] as const) {
+      const voucher = await voucherFor({ issuedAt, expiresAt });
+      expect(() => buildRegisterOperation(voucher, expectation)).toThrow("bad_voucher");
+    }
+    const longest = await voucherFor({ expiresAt: 1_799_990_000 + 180 * day });
+    expect(() => buildRegisterOperation(longest, expectation)).not.toThrow();
+    const broken = { ...(await voucherFor()), expiresAt: 1.5 };
+    expect(() => buildRegisterOperation(broken, expectation)).toThrow("bad_voucher");
+  });
+
+  it("refuses a permission the attester did not sign with its own address", async () => {
+    const honest = await voucherFor();
+    const invocation = registerInvocation(honest);
+    const withCredentials = (credentials: xdr.SorobanCredentials) => ({
+      ...honest,
+      authEntry: new xdr.SorobanAuthorizationEntry({
+        credentials,
+        rootInvocation: invocation,
+      }).toXdr("base64"),
+    });
+    // "Whoever sends this transaction agrees": that would be the owner, not the attester.
+    const bySource = withCredentials(xdr.SorobanCredentials.sorobanCredentialsSourceAccount());
+    expect(() => buildRegisterOperation(bySource, expectation)).toThrow("bad_voucher");
+    // The right call, signed by somebody else for their own address.
+    const stranger = await voucherFor({}, Keypair.random());
+    expect(() => buildRegisterOperation(stranger, expectation)).toThrow("bad_voucher");
+  });
+
   it("refuses a voucher that carries a nested call", async () => {
     const fields = {
       contractId: CONTRACT,
@@ -293,5 +379,103 @@ describe("latestLedger", () => {
     await expect(latestLedger({ rpcUrl: RPC_URL, fetch: empty })).rejects.toBeInstanceOf(
       DirectoryError,
     );
+  });
+});
+
+describe("submitSigned", () => {
+  const END = 1_800_000_090;
+
+  function signedPayment() {
+    const tx = new TransactionBuilder(new Account(owner.publicKey(), "1"), {
+      fee: BASE_FEE,
+      networkPassphrase: Networks.TESTNET,
+      timebounds: { minTime: 0, maxTime: END },
+    })
+      .addOperation(Operation.bumpSequence({ bumpTo: "0" }))
+      .build();
+    tx.sign(owner);
+    return tx;
+  }
+
+  /**
+   * A network that answers from two scripts, one answer per request; the last one repeats.
+   * "lost" is a request whose answer never came. The clock moves with the pauses.
+   */
+  function network(script: { send: string[]; status: Array<[string, number] | "lost"> }) {
+    let clock = END - 90;
+    const asked = { send: 0, status: 0 };
+    const next = <T>(list: T[], n: number) => list[Math.min(n, list.length - 1)]!;
+    const gateway: TransactionGateway = {
+      send: async () => {
+        const answer = next(script.send, asked.send++);
+        if (answer === "lost") throw new TypeError("the connection dropped");
+        return { status: answer };
+      },
+      status: async () => {
+        const answer = next(script.status, asked.status++);
+        if (answer === "lost") throw new TypeError("the connection dropped");
+        return { status: answer[0], ledgerTime: answer[1] };
+      },
+    };
+    const pause = async (ms: number) => {
+      clock += ms / 1000;
+    };
+    return { asked, submit: () => submitSigned(RPC_URL, tx, { gateway, pause, now: () => clock }) };
+  }
+  const tx = signedPayment();
+  const hash = bytesToHex(tx.hash());
+  const before = END - 60;
+
+  it("answers with the hash once a ledger has taken it", async () => {
+    const net = network({
+      send: ["PENDING"],
+      status: [
+        ["NOT_FOUND", before],
+        ["SUCCESS", before],
+      ],
+    });
+    await expect(net.submit()).resolves.toEqual({ hash });
+    expect(net.asked).toEqual({ send: 1, status: 2 });
+  });
+
+  it("says failed only for a call that a ledger took", async () => {
+    const net = network({ send: ["PENDING"], status: [["FAILED", before]] });
+    await expect(net.submit()).rejects.toMatchObject({ reason: "failed", hash });
+  });
+
+  it("says at once when the network refuses the transaction", async () => {
+    const net = network({ send: ["ERROR"], status: [["NOT_FOUND", before]] });
+    await expect(net.submit()).rejects.toMatchObject({ reason: "not_included", hash });
+    expect(net.asked.status).toBe(0);
+  });
+
+  it("finds a transaction that arrived although the answer was lost", async () => {
+    // The second attempt is refused because the first one is already in a ledger.
+    const net = network({ send: ["lost", "ERROR"], status: ["lost", ["SUCCESS", before]] });
+    await expect(net.submit()).resolves.toEqual({ hash });
+  });
+
+  it("keeps asking until no ledger can take it any more", async () => {
+    const net = network({
+      send: ["PENDING"],
+      status: [
+        ...Array(60).fill(["NOT_FOUND", before]),
+        ["NOT_FOUND", END],
+        ["NOT_FOUND", END + 1],
+      ],
+    });
+    await expect(net.submit()).rejects.toMatchObject({ reason: "not_included", hash });
+    expect(net.asked.status).toBe(62);
+  });
+
+  it("says it does not know when the network never answers", async () => {
+    const net = network({ send: ["lost"], status: ["lost"] });
+    await expect(net.submit()).rejects.toMatchObject({ reason: "timeout", hash });
+  });
+
+  it("says unavailable when the network was too busy to take it", async () => {
+    const net = network({ send: ["TRY_AGAIN_LATER"], status: [["NOT_FOUND", before]] });
+    await expect(net.submit()).rejects.toMatchObject({ reason: "unavailable", hash: null });
+    expect(net.asked).toEqual({ send: 4, status: 0 });
   });
 });
