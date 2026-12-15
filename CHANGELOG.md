@@ -4,6 +4,24 @@ Every change that a user or a developer can notice, newest first. Dates are in U
 
 ## Unreleased: since v0.1.0
 
+### 2026-12-15
+
+**The main network, prepared and not launched**
+
+- `pnpm mainnet` puts the two contracts, one made-up number and a host for wallets on Stellar's main network, one step at a time. A maintainer runs it by hand and types `yes` before every step that spends. [scripts/mainnet](scripts/mainnet/README.md) has the steps and what they cost.
+- `pnpm mainnet:rehearse` runs the same steps on the test network, with test money.
+- The demo stays on the test network. Nothing in it can send a main-network transaction.
+
+**SDK and core**
+
+- Reading the directory, linking, unlinking and paying through the pay contract take a `networkPassphrase`. Without it they work on the test network, as before. `MAINNET` holds the main network's public addresses.
+- A deployment can have a lookup key of its own: `newLookupSecret`, `lookupKeyFromHex` and `lookupPublicKeyFromHex` make it, and `resolvePhone` takes it as `lookupKey`. Without one, the published test key is used, as before.
+
+**Services and hosting**
+
+- The services can run as a host for the main network that only answers lookups. It holds no signing key, adds no memo and answers 503 until every setting is there.
+- A check that only reads asks the directory, the host and the contracts' storage every six hours, once something is on the main network.
+
 ### 2026-12-14
 
 **New**
