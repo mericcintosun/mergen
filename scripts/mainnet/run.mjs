@@ -31,6 +31,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { pathToFileURL } from "node:url";
 import { stellar } from "../lib/stellar.mjs";
+import { addressOf, askAsWallet, askOnline } from "./host.mjs";
 import { ledgerOf, sha256 } from "./ledger.mjs";
 import { NUMBER, PROOF_NUMBER, at, profileFor } from "./profile.mjs";
 import { makeVault, openVault, readState, vaultFile, writeState } from "./vault.mjs";
@@ -388,24 +389,15 @@ const hostSettings = () => ({
   RPC_URL_FALLBACK: profile.rpcUrls[1] ?? profile.rpcUrls[0],
 });
 
-/** What a wallet asks: the standard address lookup. Returns the status and the answer. */
-async function askHost(fetchAt, number, host) {
-  const url = new URL(`https://${host}/address`);
-  url.searchParams.set("q", `${number}*${host}`);
-  url.searchParams.set("type", "name");
-  const res = await fetchAt(url);
-  return { status: res.status, body: await res.json().catch(() => null) };
-}
-
-async function checkHost(fetchAt, host) {
-  const found = await askHost(fetchAt, NUMBER, host);
-  if (found.status !== 200 || found.body?.account_id !== vault.owner.publicKey()) return found;
-  if (found.body.memo !== undefined)
-    return { status: "a memo on the main network", body: found.body };
-  const stranger = await askHost(fetchAt, "+447700900100", host);
-  return stranger.status === 404
-    ? { status: "ok" }
-    : { status: "a number we did not link is found" };
+/** What is wrong with the host, asked the way a wallet asks it. Null when nothing is. */
+async function hostProblem(ask) {
+  const linked = await ask(NUMBER);
+  if (linked.problem) return linked.problem;
+  if (linked.account !== vault.owner.publicKey())
+    return `it answers ${linked.status} with ${linked.account ?? "no address"}`;
+  if (linked.memo !== null) return "it adds a memo";
+  const other = await ask("+447700900100");
+  return other.status === 404 ? null : "it finds a number we did not link";
 }
 
 async function stepHost() {
@@ -419,8 +411,8 @@ async function stepHost() {
       gateway.fetch(
         new Request(url, { headers: { "x-forwarded-host": host, "x-forwarded-proto": "https" } }),
       );
-    const answer = await checkHost(fetchAt, host);
-    if (answer.status !== "ok") fail(`the host answers ${JSON.stringify(answer)}.`);
+    const problem = await hostProblem((number) => askAsWallet(fetchAt, host, number));
+    if (problem) fail(`the host is not right: ${problem}.`);
     await save({ host: { domain: host, checkedAt: new Date().toISOString() } });
     say("  Done: it finds the linked number, adds no memo, and knows no other number.");
     return;
@@ -465,14 +457,13 @@ async function stepHost() {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-  const fetchAt = (url) => fetch(url, { signal: AbortSignal.timeout(10_000) });
-  let answer = { status: "no answer" };
+  let problem = null;
   for (let i = 0; i < 12; i++) {
-    answer = await checkHost(fetchAt, profile.host).catch((err) => ({ status: String(err) }));
-    if (answer.status === "ok") break;
+    problem = await hostProblem((number) => askOnline(profile.host, number));
+    if (!problem) break;
     await pause(5_000);
   }
-  if (answer.status !== "ok") fail(`https://${profile.host} answers ${JSON.stringify(answer)}.`);
+  if (problem) fail(`https://${profile.host} is not right: ${problem}.`);
   await save({ host: { domain: profile.host, checkedAt: new Date().toISOString() } });
   say(`  Done: https://${profile.host} finds the linked number and no other.`);
 }
@@ -481,7 +472,7 @@ async function stepHost() {
 async function stepWallet() {
   const owner = vault.owner.publicKey();
   const ours = new Set([vault.bank, vault.attester, vault.owner].map((k) => k.publicKey()));
-  const address = `${NUMBER}*${state.host.domain}`;
+  const address = addressOf(NUMBER, state.host.domain);
   if (profile.friendbotUrl) {
     say("\nStep 6 of 7: a wallet pays the number (the rehearsal plays the wallet)");
     const wallet = Keypair.random();
@@ -639,18 +630,9 @@ async function status() {
     );
   }
   if (state.host) {
-    const res = profile.host
-      ? await fetch(
-          `https://${state.host.domain}/address?q=${encodeURIComponent(`${NUMBER}*${state.host.domain}`)}&type=name`,
-          {
-            signal: AbortSignal.timeout(10_000),
-          },
-        ).then(
-          (r) => r.status,
-          () => "no answer",
-        )
-      : "rehearsal";
-    say(`  host       ${state.host.domain}: ${res}`);
+    const found = profile.host ? await askOnline(state.host.domain, NUMBER) : null;
+    const answer = found ? (found.problem ?? `finds ${found.account ?? "nobody"}`) : "in process";
+    say(`  host       ${state.host.domain}: ${answer}`);
   }
   for (const [who, address] of Object.entries(state.accounts ?? {})) {
     const b = await ledger.balance(address);

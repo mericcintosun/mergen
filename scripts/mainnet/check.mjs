@@ -7,9 +7,12 @@
 // (.github/workflows/mainnet.yml runs it every six hours).
 //
 // Run: pnpm mainnet:check
+// With --rehearse it looks at the last rehearsal instead. The test network stores a new contract
+// for about 7 days only, so there it always reports the contracts.
 
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
+import { askOnline } from "./host.mjs";
 import { ledgerOf } from "./ledger.mjs";
 import { at, profileFor } from "./profile.mjs";
 
@@ -17,7 +20,7 @@ import { at, profileFor } from "./profile.mjs";
 const MIN_DAYS = 14;
 const LEDGER_SECONDS = 5;
 
-const profile = profileFor(false);
+const profile = profileFor(process.argv.includes("--rehearse"));
 let state;
 try {
   state = JSON.parse(await readFile(profile.stateFile, "utf8"));
@@ -25,7 +28,7 @@ try {
   state = null;
 }
 if (!state?.number || !state?.host) {
-  console.log("Nothing is on the main network yet.");
+  console.log(`Nothing to look at on ${profile.title}`);
   process.exit(0);
 }
 
@@ -55,18 +58,12 @@ const left = days(Date.parse(state.number.expiresAt) - Date.now());
 check(left >= MIN_DAYS, `the link lasts ${left} more days`);
 
 // 2. The host, asked the way a wallet asks it.
-const url = new URL(`https://${state.host.domain}/address`);
-url.searchParams.set("q", `${state.number.e164}*${state.host.domain}`);
-url.searchParams.set("type", "name");
-const answer = await fetch(url, { signal: AbortSignal.timeout(15_000) }).then(
-  async (res) => ({ status: res.status, body: await res.json().catch(() => null) }),
-  (err) => ({ status: err.message, body: null }),
-);
+const answer = await askOnline(state.host.domain, state.number.e164);
 check(
-  answer.status === 200 && answer.body?.account_id === state.number.owner,
-  `${state.host.domain} answers ${answer.status} with ${answer.body?.account_id ?? "nothing"}`,
+  answer.account === state.number.owner,
+  `${state.host.domain}: ${answer.problem ?? `it answers ${answer.status} with ${answer.account ?? "nobody"}`}`,
 );
-check(answer.body?.memo === undefined, "the answer has no memo");
+check(!answer.memo, "the answer has no memo");
 
 // 3. How long Stellar still stores the contracts.
 const latest = (await ledger.server.getLatestLedger()).sequence;

@@ -51,7 +51,11 @@ const REHEARSAL = {
   friendbotUrl: FRIENDBOT_URL,
   stateFile: join(PRIVATE, "rehearsal", "state.json"),
   privateDir: join(PRIVATE, "rehearsal"),
-  host: null,
+  /**
+   * Normally the rehearsal runs the host's code in its own process. With REHEARSE_HOST set to
+   * a Vercel address (name.vercel.app) it sets up and deploys that project for real.
+   */
+  host: process.env.REHEARSE_HOST || null,
   linkDays: 90,
 };
 
