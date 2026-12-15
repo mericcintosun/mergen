@@ -1,6 +1,6 @@
 import {
   BadPointError,
-  TEST_KEY,
+  TEST_LOOKUP_KEY,
   VerificationError,
   blind,
   bytesToHex,
@@ -11,6 +11,7 @@ import {
   toE164,
   unblindAndVerify,
   type CountryCode,
+  type LookupPublicKey,
   type RecordView,
 } from "@mergen/core";
 import { StrKey } from "@stellar/stellar-sdk";
@@ -54,6 +55,11 @@ export type ResolveOptions = {
    * same contract when it is configured for it).
    */
   directory?: DirectoryTarget;
+  /**
+   * The lookup service's public key, which every blind answer is checked against. The
+   * published test key when left out; a deployment with a secret key publishes its public part.
+   */
+  lookupKey?: LookupPublicKey;
   defaultCountry?: CountryCode;
   fetch?: typeof fetch;
 };
@@ -62,9 +68,9 @@ export type ResolveOptions = {
  * Find the wallet linked to a phone number. Never throws for network or service errors:
  * those come back as { status: "unavailable" }.
  *
- * The blind path verifies the evaluation against the published test key (TEST_KEY) and
- * rejects a wrong answer. In this prototype that key is public, so the blind path keeps the
- * number off the wire but an identifier is still computable by anyone.
+ * The blind path verifies the evaluation against the lookup service's public key (the
+ * published test key unless `lookupKey` names another) and rejects a wrong answer. With the
+ * test key the blind path keeps the number off the wire, but anyone can compute an identifier.
  */
 export async function resolvePhone(input: string, opts: ResolveOptions): Promise<ResolveResult> {
   const path: LookupPath = opts.pepperUrl ? "blind" : "server";
@@ -98,9 +104,10 @@ async function resolveBlind(
   pepperUrl: string,
   attesterUrl: string,
   fetchImpl: FetchLike,
-  opts: Pick<ResolveOptions, "directory" | "fetch">,
+  opts: Pick<ResolveOptions, "directory" | "fetch" | "lookupKey">,
 ): Promise<ResolveResult> {
-  const keyVersion = TEST_KEY.keyVersion;
+  const key = opts.lookupKey ?? TEST_LOOKUP_KEY;
+  const { keyVersion } = key;
   const { blinded, r } = blind(e164);
   const evalRes = await requestJson(fetchImpl, joinUrl(pepperUrl, "/v1/evaluate"), {
     method: "POST",
@@ -118,7 +125,7 @@ async function resolveBlind(
 
   let identifier: string;
   try {
-    const S = unblindAndVerify(hexToBytes(evalRes.body.evaluated), r, blinded, TEST_KEY.publicKey);
+    const S = unblindAndVerify(hexToBytes(evalRes.body.evaluated), r, blinded, key.publicKey);
     identifier = deriveIdentifier(derivePepper(S, keyVersion), keyVersion);
   } catch (e) {
     // A malformed or wrong answer: never use it.
@@ -207,7 +214,12 @@ function parseRecord(value: unknown): RecordView | null {
   ) {
     return null;
   }
-  if (identifierMode !== "bls-test-key" && identifierMode !== "hmac-dev") return null;
+  if (
+    identifierMode !== "bls-test-key" &&
+    identifierMode !== "bls" &&
+    identifierMode !== "hmac-dev"
+  )
+    return null;
   return {
     identifier,
     owner,

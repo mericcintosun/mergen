@@ -3,7 +3,6 @@ import {
   Address,
   Contract,
   Keypair,
-  Networks,
   Operation,
   StrKey,
   authorizeInvocation,
@@ -18,6 +17,7 @@ import {
   addressScVal,
   approvedBySource,
   identifierScVal,
+  passphraseOf,
   send,
   simulate,
   u64ScVal,
@@ -36,13 +36,15 @@ import { getFetch, isObject, requestJson } from "./http";
  * signs a voucher (a Soroban authorization entry) for one exact `register` call. Unlinking
  * needs nobody but the owner.
  *
- * Testnet only: every transaction here is built with the testnet passphrase.
+ * Every transaction here is for the test network unless `networkPassphrase` names another.
  */
 
 /** Where the directory lives and whose records the reader trusts. */
 export type DirectoryConfig = {
-  /** Soroban RPC URL (testnet). */
+  /** Soroban RPC URL. */
   rpcUrl: string;
+  /** The network's passphrase. The test network's when left out. */
+  networkPassphrase?: string;
   /** The directory contract (C...). */
   contractId: string;
   /** The attester whose records are read (G...). */
@@ -51,7 +53,10 @@ export type DirectoryConfig = {
 };
 
 /** The directory an app writes to and reads from: `DirectoryConfig` without the test hook. */
-export type DirectoryTarget = Pick<DirectoryConfig, "rpcUrl" | "contractId" | "attester">;
+export type DirectoryTarget = Pick<
+  DirectoryConfig,
+  "rpcUrl" | "contractId" | "attester" | "networkPassphrase"
+>;
 
 /** A record as the contract stores it. Times are unix seconds. */
 export type DirectoryRecord = {
@@ -166,6 +171,8 @@ export async function signRegisterVoucher(opts: {
   validUntilLedger: number;
   /** Bind the signature to the attester's own address (CAP-71). On unless set to false. */
   addressBound?: boolean;
+  /** The network the voucher is for. The test network when left out. */
+  networkPassphrase?: string;
 }): Promise<RegisterVoucher> {
   const signer = Keypair.fromSecret(opts.attesterSecret);
   const fields = {
@@ -180,7 +187,7 @@ export async function signRegisterVoucher(opts: {
     signer,
     validUntilLedgerSeq: opts.validUntilLedger,
     invocation: registerInvocation(fields),
-    networkPassphrase: Networks.TESTNET,
+    networkPassphrase: passphraseOf(opts),
     authV2: opts.addressBound ?? true,
   });
   return { ...fields, authEntry: entry.toXdr("base64") };
@@ -198,7 +205,8 @@ export function toRecordView(identifier: string, record: DirectoryRecord): Recor
     ownerSince: iso(record.ownerSince),
     expiresAt: iso(record.expiresAt),
     store: "stellar",
-    identifierMode: "bls-test-key",
+    // Version 0 is the published test key; any other was made for one deployment and is secret.
+    identifierMode: record.keyVersion === 0 ? "bls-test-key" : "bls",
   };
 }
 
@@ -370,6 +378,7 @@ export function buildRegisterOperation(
  */
 export async function registerInDirectory(opts: {
   rpcUrl: string;
+  networkPassphrase?: string;
   /** The contract and attester this app trusts; the voucher must match both. */
   contractId: string;
   attester: string;
@@ -382,7 +391,7 @@ export async function registerInDirectory(opts: {
     attester: opts.attester,
     owner: opts.voucher.owner,
   });
-  return send(opts.rpcUrl, opts.voucher.owner, operation, opts.signer);
+  return send(opts, opts.voucher.owner, operation, opts.signer);
 }
 
 /**
@@ -391,6 +400,7 @@ export async function registerInDirectory(opts: {
  */
 export async function revokeInDirectory(opts: {
   rpcUrl: string;
+  networkPassphrase?: string;
   contractId: string;
   attester: string;
   identifier: string;
@@ -403,5 +413,5 @@ export async function revokeInDirectory(opts: {
     addressScVal(opts.attester),
     identifierScVal(opts.identifier),
   );
-  return send(opts.rpcUrl, opts.owner, operation, opts.signer);
+  return send(opts, opts.owner, operation, opts.signer);
 }

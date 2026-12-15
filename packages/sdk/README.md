@@ -100,6 +100,12 @@ Without `directory`, both talk to the number service's local stand-in store with
 
 Every function here and in the next section throws `DirectoryError`. Its `reason` is one of `bad_voucher`, `taken`, `not_found`, `expired`, `not_authorized`, `recipient_changed`, `new_owner`, `no_line`, `not_enough`, `low_reserve`, `fee_too_high`, `rejected`, `declined`, `failed`, `not_included`, `timeout` or `unavailable`. `code` is the contract's error code when there is one, and `hash` is the transaction once it has been sent. `failed` means that a ledger took the transaction and the call in it failed; `not_included` means that no ledger took it and none can any more; after `timeout` the outcome is not known. `fee_too_high` means that the RPC server asked for a fee of more than 1 XLM, which none of these calls costs; nothing was signed.
 
+## Networks and keys
+
+Everything is for the **test network** unless you say otherwise. `registerInDirectory`, `revokeInDirectory`, `linkInDirectory`, `prepareCheckedPayment` and `signRegisterVoucher` take a `networkPassphrase`, and so does a `directory` target: give `MAINNET.networkPassphrase` together with a main-network RPC server, and the transaction is signed for that network only.
+
+`resolvePhone` checks every blind answer against the lookup service's public key. That is the published test key unless you pass `lookupKey`, the public part of the key a deployment uses (`lookupPublicKeyFromHex(hex, version)` in `@mergen/core`).
+
 ## Payments that Stellar checks
 
 A payment through the pay contract moves the money only if the number still points to the recipient the payer confirmed, at the moment the payment runs. A payment that was signed before an unlink fails after it.
@@ -135,6 +141,7 @@ An asset is described as `{ code, contractId, issuer }`, with `issuer: null` for
 ## Testnet helpers
 
 - `TESTNET`: the testnet passphrase and the public Horizon, Soroban RPC, Friendbot and explorer addresses.
+- `MAINNET`: the same for the main network, without a faucet, and with two public Soroban RPC servers of other companies. Nothing uses it by default.
 - `createGuestKeys({ horizonUrl, friendbotUrl, fundProxyUrl?, ownerStartXlm?, dollars?, onStep? })`: makes two random keys, asks Friendbot to fund the payer, and has the payer create the owner account with 5 XLM (or `ownerStartXlm`). With `dollars`, an issued test asset, the payer also buys some of it on testnet's own market in the same transaction; when nobody is selling, it goes without. It returns `{ owner, payer, fundingHash, dollars }` and stores nothing. It throws `FundingError`.
 - `fundAccount({ address, horizonUrl, friendbotUrl, fundProxyUrl? })`: asks Friendbot for test XLM for an address that has none, and says whether the account is there afterwards.
 - `isAccountId(address)`: true for a valid `G…` address.
@@ -144,7 +151,7 @@ The package also re-exports `toE164`, `tryToE164`, `formatGrouped`, `isDemoNumbe
 ## Test
 
 ```sh
-pnpm --filter @mergen/sdk test       # 84 tests
+pnpm --filter @mergen/sdk test       # 88 tests
 pnpm --filter @mergen/sdk typecheck
 pnpm --filter @mergen/sdk build      # writes dist/, which the app, the services and the scripts import
 ```

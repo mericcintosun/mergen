@@ -54,6 +54,17 @@ export { deriveIdentifier, derivePepper, hmacDevPepper, identifierForNumber } fr
 export { HMAC_DEV_KEY_HEX, TEST_KEY, TEST_KEY_VERSION } from "./test-key";
 
 export {
+  TEST_LOOKUP_KEY,
+  lookupKeyFromHex,
+  lookupPublicKeyFromHex,
+  newLookupSecret,
+  publicKeyHex,
+  uncompressedPublicKey,
+  type LookupKey,
+  type LookupPublicKey,
+} from "./lookup-key";
+
+export {
   base64ToBytes,
   bytesToBase64,
   bytesToHex,

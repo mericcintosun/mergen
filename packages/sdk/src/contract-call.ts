@@ -16,20 +16,33 @@ import {
 import { getFetch, isObject, requestJson } from "./http";
 
 /**
- * Calls to a contract on Stellar testnet, both ways: a simulated read, which needs no key and
- * costs nothing, and a signed transaction, which is followed until the network has decided.
+ * Calls to a contract on Stellar, both ways: a simulated read, which needs no key and costs
+ * nothing, and a signed transaction, which is followed until the network has decided.
  *
  * The directory client (directory.ts) and the pay contract client (checked-payment.ts) are
- * built on this file. Testnet only: everything here uses the testnet passphrase.
+ * built on this file. Everything is for the test network unless `networkPassphrase` names
+ * another one: nothing here reaches the main network by default.
  */
 
-/** What a read needs: where to ask, which contract, and an address to ask as. */
-type ReadConfig = {
+/** Where to send a transaction, and the network it is signed for. */
+export type NetworkTarget = {
+  /** Soroban RPC URL. */
   rpcUrl: string;
+  /** The network's passphrase. The test network's when left out. */
+  networkPassphrase?: string;
+};
+
+/** What a read needs: where to ask, which contract, and an address to ask as. */
+type ReadConfig = NetworkTarget & {
   contractId: string;
   attester: string;
   fetch?: typeof fetch;
 };
+
+/** The passphrase a target names, or the test network's. */
+export function passphraseOf(target: { networkPassphrase?: string }): string {
+  return target.networkPassphrase ?? Networks.TESTNET;
+}
 
 /** Signs a transaction: a key held in memory, or a wallet that asks its owner. */
 export type TransactionSigner = (tx: Transaction) => Transaction | Promise<Transaction>;
@@ -169,7 +182,7 @@ export async function simulate(
     // A simulated call is never submitted, so the sequence number does not matter.
     envelope = new TransactionBuilder(new Account(cfg.attester, "0"), {
       fee: BASE_FEE,
-      networkPassphrase: Networks.TESTNET,
+      networkPassphrase: passphraseOf(cfg),
     })
       .addOperation(new Contract(cfg.contractId).call(method, ...args))
       .setTimeout(30)
@@ -250,18 +263,18 @@ function server(rpcUrl: string): rpc.Server {
  * A contract refusal shows up here, before anything is signed or sent.
  */
 export async function prepare(
-  rpcUrl: string,
+  target: NetworkTarget,
   source: string,
   operation: xdr.Operation,
   timeoutSeconds = TX_TIMEOUT_SECONDS,
 ): Promise<Transaction> {
   let prepared: Transaction;
   try {
-    const rpcServer = server(rpcUrl);
+    const rpcServer = server(target.rpcUrl);
     const account = await rpcServer.getAccount(source);
     const tx = new TransactionBuilder(account, {
       fee: BASE_FEE,
-      networkPassphrase: Networks.TESTNET,
+      networkPassphrase: passphraseOf(target),
     })
       .addOperation(operation)
       .setTimeout(timeoutSeconds)
@@ -370,13 +383,13 @@ export async function submitSigned(
 
 /** Simulates, signs and sends one contract call from `source`, then waits for the ledger. */
 export async function send(
-  rpcUrl: string,
+  target: NetworkTarget,
   source: string,
   operation: xdr.Operation,
   signer: Keypair | TransactionSigner,
 ): Promise<{ hash: string }> {
   const seconds = typeof signer === "function" ? WALLET_TX_TIMEOUT_SECONDS : TX_TIMEOUT_SECONDS;
-  const prepared = await prepare(rpcUrl, source, operation, seconds);
+  const prepared = await prepare(target, source, operation, seconds);
   let signed: Transaction;
   try {
     signed = await asSigner(signer)(prepared);
@@ -387,5 +400,5 @@ export async function send(
   if (bytesToHex(signed.hash()) !== bytesToHex(prepared.hash())) {
     throw new DirectoryError("declined");
   }
-  return submitSigned(rpcUrl, signed);
+  return submitSigned(target.rpcUrl, signed);
 }

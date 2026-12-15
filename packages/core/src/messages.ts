@@ -1,8 +1,12 @@
 // Wire formats shared by the SDK, the web app and the local demo services.
 // The exact strings below are what the owner key signs; keep them byte-for-byte stable.
 
-/** How the identifier was derived. "hmac-dev" is a labelled fallback, not the spec. */
-export type IdentifierMode = "bls-test-key" | "hmac-dev";
+/**
+ * How the identifier was derived: "bls" with a lookup key that is kept secret, "bls-test-key"
+ * with the published test key, which hides nothing. "hmac-dev" is a labelled fallback, not
+ * the spec.
+ */
+export type IdentifierMode = "bls" | "bls-test-key" | "hmac-dev";
 
 /** Signed requests are accepted only when ts is within this many seconds of the service clock. */
 export const SIGNATURE_WINDOW_SECONDS = 120;
@@ -19,7 +23,7 @@ export function revokeMessage(identifier: string, owner: string, ts: number): st
 
 /**
  * A record as a lookup returns it. It never includes the number.
- * store says where the record lives: "stellar" is the directory contract on Stellar testnet;
+ * store says where the record lives: "stellar" is the directory contract on Stellar;
  * "stand-in" is the local demo store that takes the contract's place when none is configured.
  */
 export type RecordView = {

@@ -50,6 +50,7 @@ export {
 
 export {
   FundingError,
+  MAINNET,
   TESTNET,
   createGuestKeys,
   fundAccount,
@@ -62,6 +63,7 @@ export {
   contractErrorCode,
   submitSigned,
   type DirectoryErrorReason,
+  type NetworkTarget,
   type TransactionSigner,
 } from "./contract-call";
 

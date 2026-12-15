@@ -108,11 +108,13 @@ export function buildPayOperation(payment: CheckedPayment): xdr.Operation {
 export async function prepareCheckedPayment(
   opts: CheckedPayment & {
     rpcUrl: string;
+    /** The network the payment is for. The test network when left out. */
+    networkPassphrase?: string;
     /** How long the signed payment stays valid, in seconds. */
     validForSeconds?: number;
   },
 ): Promise<Transaction> {
-  return prepare(opts.rpcUrl, opts.from, buildPayOperation(opts), opts.validForSeconds);
+  return prepare(opts, opts.from, buildPayOperation(opts), opts.validForSeconds);
 }
 
 function invocationOf(
@@ -170,6 +172,8 @@ export function buildLinkOperation(
  */
 export async function linkInDirectory(opts: {
   rpcUrl: string;
+  /** The network the link is for. The test network when left out. */
+  networkPassphrase?: string;
   /** The directory and the attester this app trusts; the voucher must match both. */
   contractId: string;
   attester: string;
@@ -187,5 +191,5 @@ export async function linkInDirectory(opts: {
     { contractId, attester, owner: voucher.owner },
     { payContractId, lines },
   );
-  return send(opts.rpcUrl, voucher.owner, operation, opts.signer);
+  return send(opts, voucher.owner, operation, opts.signer);
 }

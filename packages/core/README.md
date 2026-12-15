@@ -13,6 +13,7 @@ Everything is exported from [src/index.ts](src/index.ts).
 | Phone numbers       | `toE164`, `tryToE164`, `formatGrouped`, `isDemoNumber`, `DEMO_RANGE`, `SAMPLE_NUMBER`, `E164_PATTERN`, `InvalidPhoneNumberError`                                                                               |
 | Blind evaluation    | `hashToPoint`, `randomScalar`, `blind`, `evaluate`, `evaluateDirect`, `unblindAndVerify`, `publicKeyFor`, `decodeG1`, `decodeG2`, `BadPointError`, `VerificationError`, `SUITE`, `DST`, `G1_BYTES`, `G2_BYTES` |
 | Identifier          | `derivePepper`, `deriveIdentifier`, `identifierForNumber`, `hmacDevPepper`, `isIdentifier`                                                                                                                     |
+| A key of one's own  | `newLookupSecret`, `lookupKeyFromHex`, `lookupPublicKeyFromHex`, `publicKeyHex`, `uncompressedPublicKey`, `TEST_LOOKUP_KEY`                                                                                    |
 | The test key        | `TEST_KEY`, `TEST_KEY_VERSION`, `HMAC_DEV_KEY_HEX`                                                                                                                                                             |
 | Signed-request text | `claimMessage`, `revokeMessage`, `SIGNATURE_WINDOW_SECONDS`                                                                                                                                                    |
 | Wire types          | `RecordView`, `LookupRequest`, `LookupResponse`, `ClaimRequest`, `ClaimResponse`, `RevokeRequest`, `RevokeResponse`, `KeyResponse`, `EvaluateRequest`, `EvaluateResponse`, `ErrorBody`, `IdentifierMode`       |
@@ -30,7 +31,9 @@ The directory contract never stores a phone number. It stores an identifier, der
 
 A party that already knows the number and the key (the number service, for the demo numbers it hands out) computes the same value directly with `identifierForNumber`.
 
-`TEST_KEY` is a **published test key**: its secret is in [src/test-key.ts](src/test-key.ts). With it anyone can compute the identifier of any number, so identifiers hide nothing in this prototype. The blind steps still run exactly as they would with a secret key.
+`TEST_KEY` is a **published test key**: its secret is in [src/test-key.ts](src/test-key.ts). With it anyone can compute the identifier of any number, so identifiers hide nothing in the demo. The blind steps still run exactly as they would with a secret key.
+
+A deployment of its own has a key of its own: `newLookupSecret()` makes the secret once, offline, and `lookupKeyFromHex(secret, version)` turns it into a key, with a version from 1. The lookup service keeps the secret. Clients get only the public part (`lookupPublicKeyFromHex`), and the directory contract stores that part uncompressed (`uncompressedPublicKey`).
 
 ## Example
 
@@ -75,7 +78,7 @@ identifier === identifierForNumber(SAMPLE_NUMBER, TEST_KEY.secretKey, TEST_KEY.k
 ## Test
 
 ```sh
-pnpm --filter @mergen/core test       # 30 tests
+pnpm --filter @mergen/core test       # 33 tests
 pnpm --filter @mergen/core typecheck
 pnpm --filter @mergen/core build      # writes dist/, which the other workspaces import
 ```

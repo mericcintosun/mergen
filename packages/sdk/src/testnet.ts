@@ -12,13 +12,28 @@ import { classicAsset, type PayAsset } from "./checked-payment";
 import { getFetch, isObject, joinUrl, requestJson } from "./http";
 import { PaymentError, submitPayment } from "./payments";
 
-/** Stellar testnet endpoints. Testnet only: nothing in this package touches mainnet. */
+/**
+ * Stellar testnet endpoints. Every function in this package is for the test network unless
+ * it is given another network's passphrase.
+ */
 export const TESTNET = Object.freeze({
   networkPassphrase: Networks.TESTNET,
   horizonUrl: "https://horizon-testnet.stellar.org",
   rpcUrl: "https://soroban-testnet.stellar.org",
   friendbotUrl: "https://friendbot.stellar.org",
   explorerUrl: "https://stellar.expert/explorer/testnet",
+});
+
+/**
+ * Stellar's main network, where money is real. Nothing in this package uses it unless it is
+ * asked to. SDF runs no public Soroban RPC for it: these are two of the public ones that
+ * other companies run, and a caller may use any other.
+ */
+export const MAINNET = Object.freeze({
+  networkPassphrase: Networks.PUBLIC,
+  horizonUrl: "https://horizon.stellar.org",
+  rpcUrls: Object.freeze(["https://mainnet.sorobanrpc.com", "https://rpc.lightsail.network"]),
+  explorerUrl: "https://stellar.expert/explorer/public",
 });
 
 export type GuestKeysStep = "keys" | "funding";
