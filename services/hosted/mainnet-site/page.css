@@ -1,0 +1,169 @@
+/*
+ * The one page of the main network's host. The colours are the ones of the Mergen site
+ * (apps/web/src/index.css), copied by value: paper and ink, or graphite on a dark device.
+ * Clay means a phone number and pine means a wallet.
+ */
+:root {
+  color-scheme: light dark;
+  --background: #f5f3ee;
+  --foreground: #17181a;
+  --muted: #5e5b55;
+  --line: #c9c3b6;
+  --number: #a94a26;
+  --wallet: #1e5a47;
+  --ring: #1e5a47;
+  /* The logo tile is drawn in the opposite palette of the page. */
+  --tile: #17181a;
+  --tile-line: #f5f3ee;
+  --tile-number: #e59a74;
+  --tile-wallet: #7fc4a8;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #121314;
+    --foreground: #ece9e3;
+    --muted: #a19d95;
+    --line: #4a4945;
+    --number: #e59a74;
+    --wallet: #7fc4a8;
+    --ring: #7fc4a8;
+    --tile: #ece9e3;
+    --tile-line: #17181a;
+    --tile-number: #a94a26;
+    --tile-wallet: #1e5a47;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  min-height: 100vh;
+  min-height: 100dvh;
+  flex-direction: column;
+  padding: 0 20px;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+header,
+main {
+  width: 100%;
+  max-width: 560px;
+  margin-inline: auto;
+}
+
+header {
+  padding-top: 20px;
+}
+
+main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding-block: 48px 96px;
+}
+
+a {
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.brand {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.tile {
+  fill: var(--tile);
+}
+
+.line {
+  fill: none;
+  stroke: var(--tile-line);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+}
+
+.on-tile-number {
+  fill: var(--tile-number);
+}
+
+.on-tile-wallet {
+  fill: var(--tile-wallet);
+}
+
+.link {
+  width: min(100%, 320px);
+  height: auto;
+  margin-bottom: 28px;
+}
+
+.arc {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.number {
+  fill: var(--number);
+}
+
+.wallet {
+  fill: var(--wallet);
+}
+
+h1 {
+  font-size: clamp(32px, 8vw, 44px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.lead {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 27px;
+  text-wrap: pretty;
+}
+
+.button {
+  display: inline-grid;
+  min-height: 48px;
+  margin-top: 32px;
+  padding-inline: 24px;
+  place-items: center;
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.note {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}

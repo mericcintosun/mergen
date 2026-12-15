@@ -1,9 +1,10 @@
 import { env } from "cloudflare:test";
-import { Address, Keypair, StrKey, inspectAuthEntry, xdr } from "@stellar/stellar-sdk";
+import { Keypair, StrKey, inspectAuthEntry, xdr } from "@stellar/stellar-sdk";
 import { identifierForNumber, TEST_KEY } from "@mergen/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "./app";
 import { chainOf } from "./chain";
+import { EXPIRED, LEDGER, NOT_FOUND, fakeRpcs, found as foundBy, recordVal } from "./fake-rpc";
 
 // Records on Stellar: the service signs vouchers and reads the directory contract. The network
 // is faked here; scripts/chain-proof.mjs runs the same paths against Stellar testnet.
@@ -12,9 +13,6 @@ import { chainOf } from "./chain";
 const BASE = "http://attester.test";
 const RPC_URL = "https://rpc.test";
 const CONTRACT = StrKey.encodeContract(new Uint8Array(32).fill(7));
-const LEDGER = 5000;
-const NOT_FOUND = { error: "HostError: Error(Contract, #100)" };
-const EXPIRED = { error: "HostError: Error(Contract, #101)" };
 
 const attester = Keypair.random();
 const owner = Keypair.random();
@@ -27,61 +25,11 @@ const onStellar: Env = {
   AUTH_V2: "true",
 };
 
-type RpcCall = { method: string; body: string };
+/** One fake RPC. `simulate` answers the simulated calls in order; the last one repeats. */
+const fakeRpc = (simulate: unknown[], opts: { down?: boolean } = {}) =>
+  fakeRpcs({ [RPC_URL]: { simulate, fails: opts.down ? "down" : undefined } });
 
-/** A fake Stellar RPC. `simulate` answers the simulated calls in order; the last one repeats. */
-function fakeRpc(simulate: unknown[], opts: { down?: boolean } = {}) {
-  const calls: RpcCall[] = [];
-  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-    expect(String(input)).toBe(RPC_URL);
-    const body = String(init?.body);
-    const method = (JSON.parse(body) as { method: string }).method;
-    calls.push({ method, body });
-    if (opts.down) return new Response("down", { status: 502 });
-
-    const simulated = calls.filter((c) => c.method === "simulateTransaction").length;
-    const result =
-      method === "getLatestLedger"
-        ? { sequence: LEDGER }
-        : simulate[Math.min(simulated, simulate.length) - 1];
-    return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result }), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    });
-  });
-  return {
-    calls,
-    simulated: () => calls.filter((c) => c.method === "simulateTransaction").length,
-  };
-}
-
-function symbolEntry(key: string, val: xdr.ScVal): xdr.ScMapEntry {
-  return new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(key), val });
-}
-
-const u64 = (n: number) => xdr.ScVal.scvU64(BigInt(n));
-
-/** A `Record` as the contract stores it (struct fields are a map sorted by name). */
-function recordVal(recordOwner: string, expiresAt: number): xdr.ScVal {
-  return xdr.ScVal.scvMap([
-    symbolEntry("discoverable", xdr.ScVal.scvBool(true)),
-    symbolEntry("expires_at", u64(expiresAt)),
-    symbolEntry("key_version", xdr.ScVal.scvU32(0)),
-    symbolEntry("muxed_id", xdr.ScVal.scvVoid()),
-    symbolEntry("owner", new Address(recordOwner).toScVal()),
-    symbolEntry("owner_since", u64(1_799_000_000)),
-    symbolEntry("verified_at", u64(1_799_500_000)),
-  ]);
-}
-
-/** A found record, as `resolve` returns it. */
-function found(recordOwner: string, expiresAt = 1_800_000_000) {
-  const value = xdr.ScVal.scvMap([
-    symbolEntry("attester", new Address(attester.publicKey()).toScVal()),
-    symbolEntry("record", recordVal(recordOwner, expiresAt)),
-  ]);
-  return { results: [{ xdr: value.toXdr("base64") }] };
-}
+const found = (recordOwner: string) => foundBy(attester.publicKey(), recordOwner);
 
 function call(path: string, body?: unknown, bindings: Env = onStellar): Promise<Response> {
   const init =
@@ -132,6 +80,8 @@ describe("attester with records on Stellar", () => {
     expect(JSON.parse(text)).toEqual({
       ok: true,
       service: "attester",
+      network: "testnet",
+      keyVersion: 0,
       store: "stellar",
       contractId: CONTRACT,
       attester: attester.publicKey(),

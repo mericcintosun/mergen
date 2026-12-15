@@ -1,4 +1,4 @@
-import { StrKey } from "@stellar/stellar-sdk";
+import { Networks, StrKey } from "@stellar/stellar-sdk";
 
 /**
  * Wallet address lookup for the Mergen prototype: a SEP-0002 federation server.
@@ -12,6 +12,11 @@ import { StrKey } from "@stellar/stellar-sdk";
  * it (a Workers service binding, or the same app in-process), with ATTESTER_ORIGIN as an HTTP
  * fallback. Where the records are kept is the number service's business; this service only
  * asks it.
+ *
+ * It answers for the test network unless MERGEN_NETWORK is "mainnet". The standard cannot say
+ * which network an address belongs to, so an answer for the test network carries the memo
+ * "TESTNET": a warning for someone whose wallet is on the main network. An answer for the main
+ * network carries no memo, so a payment goes out as the wallet's owner wrote it.
  *
  * Serving rules (wallets and the Stellar SDK depend on them):
  * - Access-Control-Allow-Origin: * and Cache-Control: no-store on every response, 404s included.
@@ -34,6 +39,8 @@ import { StrKey } from "@stellar/stellar-sdk";
 
 /** What the service needs from its host. */
 export type BridgeEnv = {
+  /** "mainnet" for Stellar's main network. Anything else is the test network. */
+  MERGEN_NETWORK?: string;
   /** The domain after the "*" in the addresses this service answers for. */
   FEDERATION_DOMAIN: string;
   /** This service's public origin: stellar.toml sends wallets to `${PUBLIC_ORIGIN}/address`. */
@@ -51,10 +58,15 @@ const COMMON_HEADERS: Record<string, string> = {
 const NAME = /^\+[0-9]{8,15}$/;
 const NOT_FOUND_BODY = JSON.stringify({ detail: "not found" });
 const UNAVAILABLE_BODY = JSON.stringify({ detail: "unavailable" });
-const LOOKUP_TIMEOUT_MS = 2500;
+/**
+ * How long the number service has to answer. On the main network it may ask a second Stellar
+ * server when the first one stays silent, and that takes longer.
+ */
+const LOOKUP_TIMEOUT_MS = { testnet: 2_500, mainnet: 6_000 };
 /** Room for a name, the longest domain and the type; a larger body is not a lookup. */
 const MAX_BODY_LENGTH = 1024;
-const TESTNET_PASSPHRASE = "Test SDF Network ; September 2015";
+
+const onMainnet = (env: BridgeEnv) => env.MERGEN_NETWORK === "mainnet";
 
 function json(body: string, status: number): Response {
   return new Response(body, {
@@ -70,6 +82,7 @@ type Lookup = { kind: "found"; owner: string } | { kind: "miss" } | { kind: "una
 
 /** Asks the number service for a live record. The number goes in a POST body, never a URL. */
 async function lookup(env: BridgeEnv, number: string, clientIp: string | null): Promise<Lookup> {
+  const timeoutMs = LOOKUP_TIMEOUT_MS[onMainnet(env) ? "mainnet" : "testnet"];
   const init = (): RequestInit => ({
     method: "POST",
     headers: {
@@ -77,7 +90,7 @@ async function lookup(env: BridgeEnv, number: string, clientIp: string | null): 
       ...(clientIp ? { "CF-Connecting-IP": clientIp } : {}),
     },
     body: JSON.stringify({ number }),
-    signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   let res: Response | null = null;
@@ -160,8 +173,7 @@ async function federation(req: Request, env: BridgeEnv): Promise<Response> {
     JSON.stringify({
       stellar_address: `${name}*${env.FEDERATION_DOMAIN}`,
       account_id: result.owner,
-      memo_type: "text",
-      memo: "TESTNET",
+      ...(onMainnet(env) ? {} : { memo_type: "text", memo: "TESTNET" }),
     }),
     { status: 200, headers: { ...COMMON_HEADERS, "Content-Type": "application/json" } },
   );
@@ -170,7 +182,7 @@ async function federation(req: Request, env: BridgeEnv): Promise<Response> {
 function stellarToml(env: BridgeEnv): Response {
   const body =
     `FEDERATION_SERVER="${env.PUBLIC_ORIGIN.replace(/\/$/, "")}/address"\n` +
-    `NETWORK_PASSPHRASE="${TESTNET_PASSPHRASE}"\n`;
+    `NETWORK_PASSPHRASE="${onMainnet(env) ? Networks.PUBLIC : Networks.TESTNET}"\n`;
   return new Response(body, {
     status: 200,
     headers: { ...COMMON_HEADERS, "Content-Type": "text/plain; charset=utf-8" },

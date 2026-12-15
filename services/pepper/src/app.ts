@@ -1,6 +1,15 @@
 import { Hono } from "hono";
-import { BadPointError, bytesToHex, evaluate, G1_BYTES, hexToBytes, TEST_KEY } from "@mergen/core";
+import {
+  BadPointError,
+  bytesToHex,
+  evaluate,
+  G1_BYTES,
+  hexToBytes,
+  publicKeyHex,
+  type LookupKey,
+} from "@mergen/core";
 import { z } from "zod";
+import { lookupKeyOf, type KeyEnv } from "./key";
 
 /**
  * Blind lookup service for the Mergen prototype.
@@ -9,16 +18,20 @@ import { z } from "zod";
  * Z = k·B. The client checks Z against the public key, unblinds it and derives the record
  * identifier itself, so this service never sees a number, an identifier or a result.
  *
- * k is the PUBLISHED TEST KEY from @mergen/core (public, never deploy): anyone can recompute
- * every identifier with it. It exists so the blind path can run locally without a secret.
+ * k is the host's own lookup key when LOOKUP_SECRET is set. Otherwise it is the PUBLISHED TEST
+ * KEY from @mergen/core, with which anyone can recompute every identifier: it exists so the
+ * blind path can run locally without a secret. GET /v1/key says which of the two is in use.
  * This service never logs a request URL or a body.
  *
  * Nothing here depends on one host: index.ts is the Cloudflare Workers entry, and
  * services/hosted runs the same app as a function next to the site.
  */
 
-/** What the service reads from its host. "hmac-dev" switches the blind path off. */
-export type PepperEnv = { IDENTIFIER_MODE?: string };
+/**
+ * What the service reads from its host. IDENTIFIER_MODE "hmac-dev" switches the blind path
+ * off; the rest chooses the key (see key.ts).
+ */
+export type PepperEnv = KeyEnv & { IDENTIFIER_MODE?: string };
 
 type AppEnv = { Bindings: PepperEnv };
 
@@ -72,19 +85,28 @@ app.use(async (c, next) => {
 app.notFound((c) => c.json({ error: "not_found" }, 404));
 app.onError((_err, c) => c.json({ error: "unavailable" }, 503));
 
-app.get("/health", (c) => c.json({ ok: true, service: "pepper", testKey: true }));
+/** The public half of the key in use, and whether it is the published test key. */
+const publicPart = (key: LookupKey) => ({
+  keyVersion: key.keyVersion,
+  publicKey: publicKeyHex(key),
+  testKey: key.testKey,
+});
+
+app.get("/health", (c) => {
+  const key = lookupKeyOf(c.env);
+  if (!key) return c.json({ error: "unavailable" }, 503);
+  return c.json({ ok: true, service: "pepper", ...publicPart(key) });
+});
 
 app.get("/v1/key", (c) => {
-  if (blindOff(c.env)) return c.json({ error: "unavailable" }, 503);
-  return c.json({
-    keyVersion: TEST_KEY.keyVersion,
-    publicKey: TEST_KEY.publicKeyHex,
-    testKey: true,
-  });
+  const key = lookupKeyOf(c.env);
+  if (!key || blindOff(c.env)) return c.json({ error: "unavailable" }, 503);
+  return c.json(publicPart(key));
 });
 
 app.post("/v1/evaluate", async (c) => {
-  if (blindOff(c.env)) return c.json({ error: "unavailable" }, 503);
+  const key = lookupKeyOf(c.env);
+  if (!key || blindOff(c.env)) return c.json({ error: "unavailable" }, 503);
   let raw: unknown;
   try {
     raw = await c.req.json();
@@ -93,8 +115,7 @@ app.post("/v1/evaluate", async (c) => {
   }
   const parsed = evaluateBody.safeParse(raw);
   if (!parsed.success) return c.json({ error: "bad_point" }, 400);
-  if (parsed.data.keyVersion !== TEST_KEY.keyVersion)
-    return c.json({ error: "bad_key_version" }, 400);
+  if (parsed.data.keyVersion !== key.keyVersion) return c.json({ error: "bad_key_version" }, 400);
   if (!HEX_G1.test(parsed.data.blinded)) return c.json({ error: "bad_point" }, 400);
 
   // The connecting IP: Cloudflare's header first, then the one other hosts set.
@@ -102,7 +123,7 @@ app.post("/v1/evaluate", async (c) => {
   if (wait) return c.json({ error: "rate_limited", retryAfter: wait }, 429);
 
   try {
-    const z = evaluate(hexToBytes(parsed.data.blinded), TEST_KEY.secretKey);
+    const z = evaluate(hexToBytes(parsed.data.blinded), key.secretKey);
     return c.json({ evaluated: bytesToHex(z) });
   } catch (err) {
     if (err instanceof BadPointError) return c.json({ error: "bad_point" }, 400);

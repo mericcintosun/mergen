@@ -1,4 +1,5 @@
 import {
+  MAINNET,
   latestLedger,
   readDirectory,
   signRegisterVoucher,
@@ -6,27 +7,37 @@ import {
   type RegisterVoucher,
 } from "@mergen/sdk";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
+import { networkOf, passphraseOf, type Network, type Settings } from "./settings";
 
 /**
- * The directory contract on Stellar testnet, as this service uses it.
+ * The directory contract on Stellar, as this service uses it.
  *
- * When DIRECTORY_CONTRACT_ID and ATTESTER_SECRET are set, records live in the directory
- * contract and this service does two things for them: it signs a voucher that lets one owner
- * register one identifier, and it reads records for lookups that arrive with a number. It
- * never sends a transaction: the owner's wallet does, and pays the fee. Unlinking does not
- * pass through here at all. When they are not set, the local record store stands in for the
- * contract (see record-store.ts).
+ * Records live in the directory contract when DIRECTORY_CONTRACT_ID is set together with the
+ * attester. The attester is either a key (ATTESTER_SECRET) or only its public address
+ * (ATTESTER_ADDRESS):
  *
- * The attester key signs vouchers only. Testnet only.
+ * - With the key, the service signs a voucher that lets one owner register one identifier, and
+ *   reads records for lookups that arrive with a number.
+ * - With the address alone it only reads. The main network always works this way: a key that is
+ *   set there by mistake is not even looked at.
+ *
+ * It never sends a transaction: the owner's wallet does, and pays the fee. Unlinking does not
+ * pass through here at all. When the contract or the attester is missing, the local record
+ * store stands in for the contract (see record-store.ts), on the test network only.
  */
 export type Chain = {
+  network: Network;
+  networkPassphrase: string;
   contractId: string;
   rpcUrl: string;
+  /** Asked when `rpcUrl` cannot answer, or null. */
+  fallbackRpcUrl: string | null;
   /** The attester's G address: the name under which its records are stored. */
   attester: string;
   /** Address-bound signatures (CAP-71, the network default from protocol 30). */
   addressBound: boolean;
-  secret: string;
+  /** The key that signs vouchers, or null on a host that only reads. */
+  secret: string | null;
 };
 
 /**
@@ -34,20 +45,44 @@ export type Chain = {
  * refuses an issue time older than five minutes, so a longer-lived signature would be no use.
  */
 const VOUCHER_LEDGERS = 60;
-const DEFAULT_RPC_URL = "https://soroban-testnet.stellar.org";
+const DEFAULT_TESTNET_RPC_URL = "https://soroban-testnet.stellar.org";
+/**
+ * How long the first RPC has for one question when there is a second one to ask. Without a
+ * second one it has the SDK's usual time.
+ */
+const FIRST_TRY_MS = 2_500;
 
-export function chainOf(env: Env): Chain | null {
+export function chainOf(env: Settings): Chain | null {
+  const network = networkOf(env);
   const contractId = env.DIRECTORY_CONTRACT_ID;
-  const secret = env.ATTESTER_SECRET;
-  if (!contractId || !secret) return null;
-  if (!StrKey.isValidContract(contractId) || !StrKey.isValidEd25519SecretSeed(secret)) return null;
+  if (!contractId || !StrKey.isValidContract(contractId)) return null;
+
+  const attester = attesterOf(env, network);
+  if (!attester) return null;
+
+  const [first, second] = network === "mainnet" ? MAINNET.rpcUrls : [DEFAULT_TESTNET_RPC_URL];
   return {
+    network,
+    networkPassphrase: passphraseOf(env),
     contractId,
-    rpcUrl: env.RPC_URL || DEFAULT_RPC_URL,
-    attester: Keypair.fromSecret(secret).publicKey(),
+    rpcUrl: env.RPC_URL || first!,
+    fallbackRpcUrl: env.RPC_URL_FALLBACK || second || null,
     addressBound: env.AUTH_V2 !== "false",
-    secret,
+    ...attester,
   };
+}
+
+/** The attester, with its key or without. On the main network the key is never read. */
+function attesterOf(env: Settings, network: Network): Pick<Chain, "attester" | "secret"> | null {
+  const secret = network === "mainnet" ? "" : env.ATTESTER_SECRET;
+  if (secret) {
+    if (!StrKey.isValidEd25519SecretSeed(secret)) return null;
+    return { attester: Keypair.fromSecret(secret).publicKey(), secret };
+  }
+  const address = env.ATTESTER_ADDRESS;
+  return address && StrKey.isValidEd25519PublicKey(address)
+    ? { attester: address, secret: null }
+    : null;
 }
 
 /** The public half of the configuration, so a client can check what it is talking to. */
@@ -63,7 +98,7 @@ export function chainInfo(chain: Chain | null) {
  * client sent is signed as it arrived. Returns null when the network cannot be reached.
  */
 export async function signVoucher(
-  chain: Chain,
+  chain: Chain & { secret: string },
   v: { identifier: string; owner: string; issuedAt: number; expiresAt: number },
 ): Promise<RegisterVoucher | null> {
   try {
@@ -74,17 +109,39 @@ export async function signVoucher(
       contractId: chain.contractId,
       validUntilLedger: ledger + VOUCHER_LEDGERS,
       addressBound: chain.addressBound,
+      networkPassphrase: chain.networkPassphrase,
     });
   } catch {
     return null;
   }
 }
 
-/** Reads the live record for an identifier from the contract. */
-export function readChain(chain: Chain, identifier: string): Promise<DirectoryRead> {
-  return readDirectory(identifier, {
-    rpcUrl: chain.rpcUrl,
-    contractId: chain.contractId,
-    attester: chain.attester,
+/** Whether this host can sign vouchers. */
+export function canSign(chain: Chain | null): chain is Chain & { secret: string } {
+  return chain !== null && chain.secret !== null;
+}
+
+/** The global fetch with a shorter limit of its own. */
+function hurried(ms: number): typeof fetch {
+  return (input, init) => globalThis.fetch(input, { ...init, signal: AbortSignal.timeout(ms) });
+}
+
+/**
+ * Reads the live record for an identifier from the contract. When the first RPC cannot answer
+ * and there is a second one, that one is asked once. "Not linked" is an answer, so it is never
+ * asked twice.
+ */
+export async function readChain(chain: Chain, identifier: string): Promise<DirectoryRead> {
+  const { rpcUrl, fallbackRpcUrl, contractId, attester, networkPassphrase } = chain;
+  const target = { contractId, attester, networkPassphrase };
+  if (!fallbackRpcUrl) return readDirectory(identifier, { ...target, rpcUrl });
+
+  const first = await readDirectory(identifier, {
+    ...target,
+    rpcUrl,
+    fetch: hurried(FIRST_TRY_MS),
   });
+  return first.status === "unavailable"
+    ? readDirectory(identifier, { ...target, rpcUrl: fallbackRpcUrl })
+    : first;
 }

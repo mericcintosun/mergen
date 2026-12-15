@@ -1,5 +1,6 @@
 import attester from "@mergen/attester/app";
 import { chainOf } from "@mergen/attester/chain";
+import { lookupKeyOf, type Settings } from "@mergen/attester/settings";
 import { handle as wallets, type BridgeEnv } from "@mergen/bridge/app";
 import pepper, { type PepperEnv } from "@mergen/pepper/app";
 import testnet from "../../../contracts/testnet.json";
@@ -14,8 +15,18 @@ import testnet from "../../../contracts/testnet.json";
  *   /address                   the same service, at the path wallets ask (SEP-0002)
  *   /.well-known/stellar.toml  where wallets learn that path
  *
- * Records are on Stellar testnet here, always. This host has no stand-in record store, so
- * without the directory contract and the attester key the number service answers 503.
+ * Two deployments run this file, and MERGEN_NETWORK says which one a host is:
+ *
+ * - The test network (the setting is missing or "testnet"): next to the site and its demo.
+ *   The contract comes from contracts/testnet.json, ATTESTER_SECRET signs vouchers for demo
+ *   numbers, and the lookup key is the published test key.
+ * - The main network ("mainnet"): a host of its own that only answers lookups. It has no
+ *   defaults, holds no signing key and needs a lookup key of its own. While any setting is
+ *   missing or malformed, every service on it answers 503. It never falls back to the test
+ *   network or to the test key.
+ *
+ * Records are on Stellar here, always. This host has no stand-in record store, so without the
+ * directory contract and an attester the number service answers 503.
  *
  * The wallet address service asks the number service in-process, with no network hop, and
  * answers for the domain the request came to: every domain of the deployment works.
@@ -23,8 +34,18 @@ import testnet from "../../../contracts/testnet.json";
  * Nothing is logged: a wallet's address lookup carries a phone number in its query string.
  */
 
-/** Settings as the host gives them (process.env). ATTESTER_SECRET is the only secret. */
+/**
+ * Settings as the host gives them (process.env). Two are secrets: ATTESTER_SECRET, which is
+ * read on the test network only, and LOOKUP_SECRET.
+ */
 export type HostedVars = Readonly<Record<string, string | undefined>>;
+
+/** What the services are given on this host. */
+type Profile = {
+  attester: Settings;
+  pepper: PepperEnv;
+  wallets: Pick<BridgeEnv, "MERGEN_NETWORK">;
+};
 
 /**
  * The host may hand a request over under another path (a rewrite to the function). The
@@ -44,6 +65,9 @@ function json(body: unknown, status: number): Response {
 
 /** The number service's own "cannot answer" body. */
 const unavailable = () => json({ error: "unavailable", status: "unavailable" }, 503);
+/** The wallet address service's. */
+const walletsUnavailable = () => json({ detail: "unavailable" }, 503);
+const notFound = () => json({ error: "not_found" }, 404);
 
 function isWalletPath(path: string): boolean {
   return (
@@ -60,6 +84,13 @@ function publicPath(url: URL): string {
   if (isPublicPath(url.pathname)) return url.pathname;
   const hint = url.searchParams.get(PATH_HINT);
   return hint !== null && isPublicPath(hint) ? hint : url.pathname;
+}
+
+/** Which service a public path belongs to, and the path as that service knows it. */
+function serviceAt(path: string): { service: string | undefined; inner: string } {
+  if (isWalletPath(path)) return { service: "wallets", inner: path };
+  const [, service, rest] = /^\/svc\/([a-z]+)(\/.*)?$/.exec(path) ?? [];
+  return { service, inner: rest ?? "/" };
 }
 
 /**
@@ -93,22 +124,77 @@ async function forwarded(request: Request, url: URL, path: string): Promise<Requ
   });
 }
 
-/** The number service's settings. Everything but the key is public and has a default. */
-function attesterSettings(vars: HostedVars): Env {
-  const settings: Omit<Env, "RECORDS"> = {
-    DEMO_TTL_HOURS: vars.DEMO_TTL_HOURS || "24",
-    IDENTIFIER_MODE: "bls-test-key",
-    FRIENDBOT_URL: vars.FRIENDBOT_URL || "https://friendbot.stellar.org",
-    RPC_URL: vars.RPC_URL || testnet.rpcUrl,
-    AUTH_V2: vars.AUTH_V2 || "true",
-    ATTESTER_SECRET: vars.ATTESTER_SECRET ?? "",
-    DIRECTORY_CONTRACT_ID: vars.DIRECTORY_CONTRACT_ID || testnet.directory,
+/**
+ * The settings of a number service without RECORDS. That is the stand-in store, a Durable
+ * Object: it does not exist on this host, and with records on Stellar the service never
+ * reaches for it.
+ */
+const hostedSettings = (settings: Omit<Settings, "RECORDS">) => settings as Settings;
+
+/** The test network. Everything but the attester's key is public and has a default. */
+function testnetProfile(vars: HostedVars): Profile {
+  const key = { LOOKUP_SECRET: vars.LOOKUP_SECRET, LOOKUP_KEY_VERSION: vars.LOOKUP_KEY_VERSION };
+  return {
+    attester: hostedSettings({
+      ...key,
+      DEMO_TTL_HOURS: vars.DEMO_TTL_HOURS || "24",
+      IDENTIFIER_MODE: "bls-test-key",
+      FRIENDBOT_URL: vars.FRIENDBOT_URL || "https://friendbot.stellar.org",
+      RPC_URL: vars.RPC_URL || testnet.rpcUrl,
+      RPC_URL_FALLBACK: vars.RPC_URL_FALLBACK,
+      AUTH_V2: vars.AUTH_V2 || "true",
+      ATTESTER_SECRET: vars.ATTESTER_SECRET ?? "",
+      ATTESTER_ADDRESS: vars.ATTESTER_ADDRESS,
+      DIRECTORY_CONTRACT_ID: vars.DIRECTORY_CONTRACT_ID || testnet.directory,
+      SEED_OWNER: "",
+      SEED_AT: "",
+    }),
+    pepper: { ...key, IDENTIFIER_MODE: "bls-test-key" },
+    wallets: {},
+  };
+}
+
+/**
+ * The main network, or null while a setting is missing or malformed. ATTESTER_SECRET is not
+ * even read: a host that only answers lookups has no use for a key that signs.
+ */
+function mainnetProfile(vars: HostedVars): Profile | null {
+  const given = (name: string) => vars[name]?.trim() ?? "";
+  const key = {
+    MERGEN_NETWORK: "mainnet",
+    LOOKUP_SECRET: given("LOOKUP_SECRET"),
+    LOOKUP_KEY_VERSION: given("LOOKUP_KEY_VERSION"),
+  };
+  const attester = hostedSettings({
+    ...key,
+    DIRECTORY_CONTRACT_ID: given("DIRECTORY_CONTRACT_ID"),
+    ATTESTER_ADDRESS: given("ATTESTER_ADDRESS"),
+    // Empty means the main network's own defaults (MAINNET.rpcUrls in @mergen/sdk).
+    RPC_URL: given("RPC_URL"),
+    RPC_URL_FALLBACK: given("RPC_URL_FALLBACK"),
+    // Nothing on this host signs, hands out demo numbers or gives money away.
+    ATTESTER_SECRET: "",
+    AUTH_V2: "",
+    DEMO_TTL_HOURS: "",
+    FRIENDBOT_URL: "",
+    IDENTIFIER_MODE: "",
     SEED_OWNER: "",
     SEED_AT: "",
-  };
-  // RECORDS is the stand-in store, a Durable Object: it does not exist on this host, and with
-  // records on Stellar the service never reaches for it.
-  return settings as Env;
+  });
+  if (!chainOf(attester) || !lookupKeyOf(attester)) return null;
+  return { attester, pepper: key, wallets: { MERGEN_NETWORK: "mainnet" } };
+}
+
+/** The profile MERGEN_NETWORK names. A name that is neither network is a mistake: no profile. */
+function profileOf(vars: HostedVars): Profile | null {
+  switch (vars.MERGEN_NETWORK?.trim() || "testnet") {
+    case "testnet":
+      return testnetProfile(vars);
+    case "mainnet":
+      return mainnetProfile(vars);
+    default:
+      return null;
+  }
 }
 
 /** Rejects when `signal` aborts, so a caller's timeout holds for work that ignores it. */
@@ -120,9 +206,26 @@ function aborted(signal: AbortSignal): Promise<never> {
 }
 
 export function createGateway(vars: HostedVars): (request: Request) => Promise<Response> {
-  const attesterEnv = attesterSettings(vars);
+  const profile = profileOf(vars);
+  return profile ? gatewayFor(profile, vars) : notReady;
+}
+
+/** A host that is not set up: every service path answers 503, in its service's own words. */
+async function notReady(request: Request): Promise<Response> {
+  switch (serviceAt(publicPath(new URL(request.url))).service) {
+    case "wallets":
+      return walletsUnavailable();
+    case "attester":
+    case "pepper":
+      return unavailable();
+    default:
+      return notFound();
+  }
+}
+
+function gatewayFor(profile: Profile, vars: HostedVars): (request: Request) => Promise<Response> {
+  const attesterEnv = profile.attester;
   const onStellar = chainOf(attesterEnv) !== null;
-  const pepperEnv: PepperEnv = { IDENTIFIER_MODE: "bls-test-key" };
 
   const askAttester = async (request: Request): Promise<Response> =>
     onStellar ? attester.fetch(request, attesterEnv) : unavailable();
@@ -141,6 +244,7 @@ export function createGateway(vars: HostedVars): (request: Request) => Promise<R
     const host = (request.headers.get("x-forwarded-host") ?? url.host).toLowerCase();
     const scheme = request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
     return {
+      ...profile.wallets,
       FEDERATION_DOMAIN: vars.FEDERATION_DOMAIN || host,
       PUBLIC_ORIGIN: vars.PUBLIC_ORIGIN || `${scheme}://${host}`,
       ATTESTER: numbers,
@@ -150,23 +254,16 @@ export function createGateway(vars: HostedVars): (request: Request) => Promise<R
   return async function gateway(request) {
     try {
       const url = new URL(request.url);
-      const path = publicPath(url);
-
-      if (isWalletPath(path)) {
-        return await wallets(await forwarded(request, url, path), walletSettings(request, url));
-      }
-
-      const [, service, rest] = /^\/svc\/([a-z]+)(\/.*)?$/.exec(path) ?? [];
-      const inner = rest ?? "/";
+      const { service, inner } = serviceAt(publicPath(url));
       switch (service) {
         case "attester":
           return await askAttester(await forwarded(request, url, inner));
         case "pepper":
-          return await pepper.fetch(await forwarded(request, url, inner), pepperEnv);
+          return await pepper.fetch(await forwarded(request, url, inner), profile.pepper);
         case "wallets":
           return await wallets(await forwarded(request, url, inner), walletSettings(request, url));
         default:
-          return json({ error: "not_found" }, 404);
+          return notFound();
       }
     } catch {
       // Never logs: the URL may hold a phone number.

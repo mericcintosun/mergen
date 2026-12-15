@@ -60,7 +60,13 @@ describe("attester", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("access-control-allow-origin")).toBe("*");
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual({ ok: true, service: "attester", store: "stand-in" });
+    expect(await res.json()).toEqual({
+      ok: true,
+      service: "attester",
+      network: "testnet",
+      keyVersion: 0,
+      store: "stand-in",
+    });
   });
 
   it("answers OPTIONS with 204", async () => {

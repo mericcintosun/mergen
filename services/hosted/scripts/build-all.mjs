@@ -15,7 +15,9 @@
 // here: the site build reads VITE_SITE_URL when the host sets it, and otherwise uses the
 // default in apps/web/src/lib/seo.ts. This script passes the variable through untouched.
 //
-// Usage: node scripts/build-all.mjs [--skip-packages]
+// Usage: node scripts/build-all.mjs [--services-only] [--skip-packages]
+//   --services-only  build the function without the site. This is the host on the main network
+//                    (vercel.mainnet.json), which serves the one page in mainnet-site/ instead.
 //   --skip-packages  keep the built @mergen/core and @mergen/sdk (a local dev server may be
 //                    reading them)
 
@@ -25,9 +27,17 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
-const testnet = JSON.parse(
-  readFileSync(new URL("../../../contracts/testnet.json", import.meta.url), "utf8"),
-);
+const servicesOnly = process.argv.includes("--services-only");
+
+// The site is the test network's demo. The main network's host never serves it, so a build
+// that was started there with the wrong settings file stops here.
+if (process.env.MERGEN_NETWORK === "mainnet" && !servicesOnly) {
+  console.error(
+    "This host is on the main network, and the site is the test network's demo.\n" +
+      "Deploy a copy in which vercel.mainnet.json has taken the place of vercel.json.",
+  );
+  process.exit(1);
+}
 
 /** The public address of the attester the services sign with, when the build can see its key. */
 function hostAttester() {
@@ -42,16 +52,23 @@ function hostAttester() {
   }
 }
 
-// The builds below get the public settings only: the key itself stays out of their environment.
-const publicEnv = { ...process.env };
-delete publicEnv.ATTESTER_SECRET;
-const env = {
-  ...publicEnv,
-  VITE_DIRECTORY_CONTRACT_ID: process.env.VITE_DIRECTORY_CONTRACT_ID || testnet.directory,
-  VITE_DIRECTORY_ATTESTER:
-    process.env.VITE_DIRECTORY_ATTESTER || hostAttester() || testnet.attester,
-  VITE_RPC_URL: process.env.VITE_RPC_URL || testnet.rpcUrl,
-};
+/** The site's public settings, from the test network's deployment. */
+function siteSettings() {
+  const testnet = JSON.parse(
+    readFileSync(new URL("../../../contracts/testnet.json", import.meta.url), "utf8"),
+  );
+  return {
+    VITE_DIRECTORY_CONTRACT_ID: process.env.VITE_DIRECTORY_CONTRACT_ID || testnet.directory,
+    VITE_DIRECTORY_ATTESTER:
+      process.env.VITE_DIRECTORY_ATTESTER || hostAttester() || testnet.attester,
+    VITE_RPC_URL: process.env.VITE_RPC_URL || testnet.rpcUrl,
+  };
+}
+
+// The builds below get the public settings only: the secrets stay out of their environment.
+const env = { ...process.env, ...(servicesOnly ? {} : siteSettings()) };
+delete env.ATTESTER_SECRET;
+delete env.LOOKUP_SECRET;
 
 function pnpm(...args) {
   const done = spawnSync("pnpm", args, { cwd: root, env, stdio: "inherit" });
@@ -61,5 +78,5 @@ function pnpm(...args) {
 if (!process.argv.includes("--skip-packages")) {
   pnpm("--filter", "@mergen/core", "--filter", "@mergen/sdk", "build");
 }
-pnpm("--filter", "@mergen/web", "build");
+if (!servicesOnly) pnpm("--filter", "@mergen/web", "build");
 pnpm("--filter", "@mergen/hosted", "build");

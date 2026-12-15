@@ -7,6 +7,7 @@
   "scripts": {
     "build": "tsdown",
     "build:all": "node scripts/build-all.mjs",
+    "build:mainnet": "node scripts/build-all.mjs --services-only",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

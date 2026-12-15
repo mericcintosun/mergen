@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mergen for wallets</title>
+    <meta
+      name="description"
+      content="Stellar wallets ask here which wallet a phone number leads to."
+    />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f5f3ee" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121314" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/page.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="https://mergen-pi.vercel.app">
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <rect class="tile" width="32" height="32" rx="9" />
+          <path class="line" d="M9 23 C9 14.5 14.5 9 23 9" />
+          <circle class="on-tile-number" cx="9" cy="23" r="3.6" />
+          <rect class="on-tile-wallet" x="19.5" y="5.5" width="7" height="7" rx="2" />
+        </svg>
+        Mergen
+      </a>
+    </header>
+    <main>
+      <!-- A phone number, joined to a wallet. -->
+      <svg class="link" viewBox="0 0 320 96" aria-hidden="true">
+        <path class="arc" d="M18 78 C70 8 250 8 302 78" />
+        <circle class="number" cx="18" cy="78" r="10" />
+        <rect class="wallet" x="292" y="68" width="20" height="20" rx="6" />
+      </svg>
+      <h1>This address is for wallets.</h1>
+      <p class="lead">
+        On Stellar’s main network, wallets ask here which wallet a phone number leads to.
+      </p>
+      <p class="lead">There is nothing you need to do on this page.</p>
+      <a class="button" href="https://mergen-pi.vercel.app">See what Mergen is</a>
+      <p class="note">The demo on our site uses test money.</p>
+    </main>
+  </body>
+</html>

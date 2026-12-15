@@ -1,12 +1,13 @@
 import { Hono } from "hono";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
-import { claimMessage, revokeMessage } from "@mergen/core";
+import { claimMessage, revokeMessage, type LookupKey } from "@mergen/core";
 import { toRecordView } from "@mergen/sdk";
 import { z } from "zod";
-import { chainInfo, chainOf, readChain, signVoucher, type Chain } from "./chain";
+import { canSign, chainInfo, chainOf, readChain, signVoucher, type Chain } from "./chain";
 import { clientKey, WindowLimiter } from "./limits";
-import { deriveIdentifier, identifierMode, type IdentifierMode } from "./derive";
+import { deriveIdentifier, modeOfKey, standInMode, type IdentifierMode } from "./derive";
 import type { RecordStore, StoredRecord } from "./record-store";
+import { lookupKeyOf, networkOf, type Settings } from "./settings";
 
 /**
  * Demo-number service for the Mergen prototype.
@@ -16,16 +17,19 @@ import type { RecordStore, StoredRecord } from "./record-store";
  *
  * Records live in one of two places, chosen by configuration (see chain.ts):
  *
- * - On Stellar testnet, in the directory contract. This service signs a voucher that lets one
- *   owner register one demo number, and the owner's wallet sends the transaction. Unlinking
- *   is the owner's own transaction and does not pass through this service.
+ * - On Stellar, in the directory contract. On the test network this service signs a voucher
+ *   that lets one owner register one demo number, and the owner's wallet sends the
+ *   transaction. Unlinking is the owner's own transaction and does not pass through here.
  * - In a local record store that stands in for the contract (a Durable Object). Claim and
  *   revoke requests are signed by the owner's Stellar key and handled here.
+ *
+ * On the main network it only answers lookups: it holds no key, hands out no numbers and has
+ * no stand-in store (see settings.ts).
  *
  * This service never logs a request URL, a body, a number or an identifier.
  */
 
-type AppEnv = { Bindings: Env };
+type AppEnv = { Bindings: Settings };
 
 const DEMO_PREFIX = "+447700900";
 const SAMPLE_SLOT = 100;
@@ -76,21 +80,26 @@ function demoNumber(slot: number): string {
   return DEMO_PREFIX + String(slot).padStart(3, "0");
 }
 
-// Identifiers of the fictional demo slots are deterministic, so they are cached per isolate.
-const slotIds = new Map<string, string>();
-function slotIdentifier(slot: number, mode: IdentifierMode): string {
-  const key = `${mode}:${slot}`;
-  let id = slotIds.get(key);
-  if (!id) {
-    id = deriveIdentifier(demoNumber(slot), mode);
-    slotIds.set(key, id);
-  }
+// Identifiers of the fictional demo slots are deterministic, so they are cached per isolate,
+// apart for every lookup key.
+const slotIds = new WeakMap<LookupKey, Map<string, string>>();
+function slotIdentifier(slot: number, mode: IdentifierMode, key: LookupKey): string {
+  let ids = slotIds.get(key);
+  if (!ids) slotIds.set(key, (ids = new Map()));
+  const name = `${mode}:${slot}`;
+  let id = ids.get(name);
+  if (!id) ids.set(name, (id = deriveIdentifier(demoNumber(slot), mode, key)));
   return id;
 }
 
 /** Records on Stellar always use the BLS identifier, whatever IDENTIFIER_MODE says. */
-function modeFor(env: Env, chain: Chain | null): IdentifierMode {
-  return chain ? "bls-test-key" : identifierMode(env);
+function modeFor(env: Settings, chain: Chain | null, key: LookupKey): IdentifierMode {
+  return chain ? modeOfKey(key) : standInMode(env, key);
+}
+
+/** The stand-in store exists only for development on the test network, without a contract. */
+function hasStandIn(env: Settings): boolean {
+  return networkOf(env) === "testnet" && chainOf(env) === null;
 }
 
 function ttlMs(env: Env): number {
@@ -102,7 +111,7 @@ function iso(ms: number): string {
   return new Date(ms).toISOString();
 }
 
-function view(env: Env, r: StoredRecord) {
+function view(env: Settings, key: LookupKey, r: StoredRecord) {
   return {
     identifier: r.identifier,
     owner: r.owner,
@@ -111,7 +120,7 @@ function view(env: Env, r: StoredRecord) {
     ownerSince: iso(r.ownerSince),
     expiresAt: iso(r.expiresAt),
     store: "stand-in" as const,
-    identifierMode: identifierMode(env),
+    identifierMode: standInMode(env, key),
   };
 }
 
@@ -155,13 +164,13 @@ async function readJson(req: Request): Promise<unknown> {
 
 // The sample payee is written once per isolate when SEED_OWNER is set.
 let seededFor: string | null = null;
-async function ensureSample(env: Env): Promise<void> {
+async function ensureSample(env: Settings, key: LookupKey): Promise<void> {
   const owner = env.SEED_OWNER;
   if (!owner || !StrKey.isValidEd25519PublicKey(owner) || seededFor === owner) return;
   const at = Date.parse(env.SEED_AT ?? "");
   const seededAt = Number.isFinite(at) ? at : Date.now();
   await store(env).ensureSeed(
-    slotIdentifier(SAMPLE_SLOT, identifierMode(env)),
+    slotIdentifier(SAMPLE_SLOT, standInMode(env, key), key),
     owner,
     seededAt,
     SAMPLE_TTL_MS,
@@ -204,14 +213,23 @@ app.notFound((c) => c.json({ error: "not_found" }, 404));
 // Never logs the error: it may carry request data.
 app.onError((_err, c) => c.json(UNAVAILABLE, 503));
 
-app.get("/health", (c) => c.json({ ok: true, service: "attester", ...chainInfo(chainOf(c.env)) }));
+app.get("/health", (c) => {
+  const key = lookupKeyOf(c.env);
+  const chain = chainOf(c.env);
+  const network = networkOf(c.env);
+  if (!key || (network === "mainnet" && !chain)) return c.json(UNAVAILABLE, 503);
+  const { keyVersion } = key;
+  return c.json({ ok: true, service: "attester", network, keyVersion, ...chainInfo(chain) });
+});
 
 // Records on Stellar: signs the permission for `owner` to register one free demo number.
 // No proof of the owner's key is asked for here, because the contract asks for it: the
 // voucher is useless to anyone who cannot also sign as `owner`.
 app.post("/v1/demo/voucher", async (c) => {
   const chain = chainOf(c.env);
-  if (!chain) return c.json({ error: "not_found" }, 404);
+  if (!canSign(chain)) return c.json({ error: "not_found" }, 404);
+  const key = lookupKeyOf(c.env);
+  if (!key) return c.json(UNAVAILABLE, 503);
   const parsed = voucherBody.safeParse(await readJson(c.req.raw));
   if (!parsed.success) return c.json({ error: "invalid_request" }, 400);
 
@@ -222,13 +240,13 @@ app.post("/v1/demo/voucher", async (c) => {
     poolLimit.take("everyone");
   if (wait) return c.json({ error: "rate_limited", retryAfter: wait }, 429);
 
-  const free = await freeSlot(chain);
+  const free = await freeSlot(chain, key);
   if (free === "unavailable") return c.json(UNAVAILABLE, 503);
   if (free === null) return c.json({ error: "pool_exhausted" }, 409);
 
   const issuedAt = Math.floor(Date.now() / 1000);
   const voucher = await signVoucher(chain, {
-    identifier: slotIdentifier(free, "bls-test-key"),
+    identifier: slotIdentifier(free, modeOfKey(key), key),
     owner,
     issuedAt,
     expiresAt: issuedAt + Math.floor(ttlMs(c.env) / 1000),
@@ -238,12 +256,12 @@ app.post("/v1/demo/voucher", async (c) => {
 });
 
 /** A random demo number with no live record in the contract, or null when none was found. */
-async function freeSlot(chain: Chain): Promise<number | null | "unavailable"> {
+async function freeSlot(chain: Chain, key: LookupKey): Promise<number | null | "unavailable"> {
   const slots = randomSlots(VOUCHER_BATCHES.reduce((a, b) => a + b, 0));
   for (const size of VOUCHER_BATCHES) {
     const batch = slots.splice(0, size);
     const reads = await Promise.all(
-      batch.map((slot) => readChain(chain, slotIdentifier(slot, "bls-test-key"))),
+      batch.map((slot) => readChain(chain, slotIdentifier(slot, modeOfKey(key), key))),
     );
     const free = reads.findIndex((read) => read.status === "none" || read.status === "expired");
     if (free >= 0) return batch[free]!;
@@ -254,7 +272,9 @@ async function freeSlot(chain: Chain): Promise<number | null | "unavailable"> {
 
 // Stand-in store only. With records on Stellar, linking goes through /v1/demo/voucher.
 app.post("/v1/demo/claim", async (c) => {
-  if (chainOf(c.env)) return c.json({ error: "not_found" }, 404);
+  if (!hasStandIn(c.env)) return c.json({ error: "not_found" }, 404);
+  const key = lookupKeyOf(c.env);
+  if (!key) return c.json(UNAVAILABLE, 503);
   const parsed = claimBody.safeParse(await readJson(c.req.raw));
   if (!parsed.success) return c.json({ error: "invalid_request" }, 400);
   const { owner, ts, sig } = parsed.data;
@@ -266,15 +286,15 @@ app.post("/v1/demo/claim", async (c) => {
     return c.json({ error: "bad_signature" }, 401);
   }
 
-  await ensureSample(c.env);
+  await ensureSample(c.env, key);
   const now = Date.now();
   // Up to three batches of random free slots; a slot is free when it has no live record.
   for (let attempt = 0; attempt < 3; attempt++) {
     const slots = randomSlots(24);
-    const ids = slots.map((s) => slotIdentifier(s, identifierMode(c.env)));
+    const ids = slots.map((s) => slotIdentifier(s, standInMode(c.env, key), key));
     const { index, record } = await store(c.env).claim(ids, owner, now, ttlMs(c.env));
     if (index >= 0 && record) {
-      return c.json({ number: demoNumber(slots[index]!), record: view(c.env, record) }, 201);
+      return c.json({ number: demoNumber(slots[index]!), record: view(c.env, key, record) }, 201);
     }
   }
   return c.json({ error: "pool_exhausted" }, 409);
@@ -282,7 +302,7 @@ app.post("/v1/demo/claim", async (c) => {
 
 // Stand-in store only. With records on Stellar, the owner unlinks with their own transaction.
 app.post("/v1/demo/revoke", async (c) => {
-  if (chainOf(c.env)) return c.json({ error: "not_found" }, 404);
+  if (!hasStandIn(c.env)) return c.json({ error: "not_found" }, 404);
   const parsed = revokeBody.safeParse(await readJson(c.req.raw));
   if (!parsed.success) return c.json({ error: "invalid_request" }, 400);
   const { identifier, owner, ts, sig } = parsed.data;
@@ -297,7 +317,11 @@ app.post("/v1/demo/revoke", async (c) => {
 
 type Lookup = { code: 200 | 503; body: Record<string, unknown> };
 
-async function lookupByIdentifier(env: Env, identifier: string): Promise<Lookup> {
+async function lookupByIdentifier(
+  env: Settings,
+  identifier: string,
+  key: LookupKey,
+): Promise<Lookup> {
   const chain = chainOf(env);
   if (chain) {
     const read = await readChain(chain, identifier);
@@ -318,10 +342,12 @@ async function lookupByIdentifier(env: Env, identifier: string): Promise<Lookup>
     }
   }
 
-  await ensureSample(env);
+  // The main network has no stand-in: without the contract there is no answer.
+  if (!hasStandIn(env)) return { code: 503, body: UNAVAILABLE };
+  await ensureSample(env, key);
   const r = await store(env).get(identifier, Date.now());
   if (r.status === "found") {
-    return { code: 200, body: { status: "found", record: view(env, r.record) } };
+    return { code: 200, body: { status: "found", record: view(env, key, r.record) } };
   }
   if (r.status === "expired") {
     return { code: 200, body: { status: "expired", expiredAt: iso(r.expiredAt) } };
@@ -338,10 +364,13 @@ app.post("/v1/lookup", async (c) => {
   const wait = lookupLimit.take(clientKey(c.req.raw.headers));
   if (wait) return c.json({ status: "rate_limited", error: "rate_limited", retryAfter: wait }, 429);
 
-  const mode = modeFor(c.env, chainOf(c.env));
+  const key = lookupKeyOf(c.env);
+  if (!key) return c.json(UNAVAILABLE, 503);
+  const mode = modeFor(c.env, chainOf(c.env), key);
   const { code, body } = await lookupByIdentifier(
     c.env,
-    deriveIdentifier(parsed.data.number, mode),
+    deriveIdentifier(parsed.data.number, mode, key),
+    key,
   );
   return c.json(body, code);
 });
@@ -353,12 +382,18 @@ app.get("/v1/records/:identifier", async (c) => {
   const wait = lookupLimit.take(clientKey(c.req.raw.headers));
   if (wait) return c.json({ status: "rate_limited", error: "rate_limited", retryAfter: wait }, 429);
 
-  const { code, body } = await lookupByIdentifier(c.env, identifier);
+  const key = lookupKeyOf(c.env);
+  if (!key) return c.json(UNAVAILABLE, 503);
+  const { code, body } = await lookupByIdentifier(c.env, identifier, key);
   return c.json(body, code);
 });
 
-// Dev-only Friendbot proxy (testnet), for browsers that cannot reach Friendbot directly.
+// Friendbot proxy, for browsers that cannot reach Friendbot directly. Test network only: there
+// is no free money on the main one.
 app.post("/v1/dev/fund", async (c) => {
+  if (networkOf(c.env) === "mainnet" || !c.env.FRIENDBOT_URL) {
+    return c.json({ error: "not_found" }, 404);
+  }
   const parsed = fundBody.safeParse(await readJson(c.req.raw));
   if (!parsed.success) return c.json({ error: "invalid_request" }, 400);
   const wait = fundLimit.take(clientKey(c.req.raw.headers));

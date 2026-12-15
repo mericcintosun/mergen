@@ -4,20 +4,26 @@ The wallet address service is a SEP-0002 federation server. It lets a Stellar wa
 
 It keeps no records. For every question it asks the [number service](../attester/README.md), which reads the directory contract.
 
-It is one request handler ([src/app.ts](src/app.ts)) with a Cloudflare Workers entry ([src/index.ts](src/index.ts)). `pnpm dev` runs it with `wrangler dev` on port 8791. The hosted deployment runs the same handler inside [services/hosted](../hosted/README.md).
+It is one request handler ([src/app.ts](src/app.ts)) with a Cloudflare Workers entry ([src/index.ts](src/index.ts)). `pnpm dev` runs it with `wrangler dev` on port 8791. The hosted deployments run the same handler inside [services/hosted](../hosted/README.md).
 
 ## Endpoints
 
 | Method and path                                                      | Answer                                                                                              |
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `GET /.well-known/stellar.toml`                                      | 200, `text/plain`: `FEDERATION_SERVER="<PUBLIC_ORIGIN>/address"` and the testnet network passphrase |
-| `GET /address?q=+<number>*<domain>&type=name`                        | 200 `{ stellar_address, account_id, memo_type: "text", memo: "TESTNET" }`                           |
+| `GET /.well-known/stellar.toml`                                      | 200, `text/plain`: `FEDERATION_SERVER="<PUBLIC_ORIGIN>/address"` and the passphrase of the network  |
+| `GET /address?q=+<number>*<domain>&type=name`                        | 200 `{ stellar_address, account_id }`, and on the test network `memo_type: "text", memo: "TESTNET"` |
 | `POST /address` with `{ "q": "+<number>*<domain>", "type": "name" }` | The same answer as the GET                                                                          |
 | `GET /health`                                                        | 200 `{ "ok": true, "service": "bridge" }`                                                           |
 | Any miss                                                             | 404 `{"detail":"not found"}`                                                                        |
 | The number service cannot be reached                                 | 503 `{"detail":"unavailable"}`                                                                      |
 
 Wallets use the GET, as SEP-0002 defines it, and that puts the number in the query string. The POST is for a caller that must keep the number out of a URL: the Mergen app uses it for the check it runs after an unlink. A POST reads its body only (at most 1024 bytes) and ignores any query string.
+
+## Which network
+
+SEP-0002 has no field for the network, so an answer cannot say where its address belongs. An answer for the test network therefore carries the memo `TESTNET`: a warning for someone whose wallet is on the main network.
+
+With `MERGEN_NETWORK=mainnet` the service answers for Stellar's main network. `stellar.toml` then names that network's passphrase, and answers carry no memo, so a payment goes out as the sender wrote it. The only other difference is the time limit in the [serving rules](#serving-rules).
 
 ## Example
 
@@ -59,23 +65,24 @@ Wallets and the Stellar SDK depend on these, and the tests pin each one.
 - In a query string, a leading space in `q` is read as `+`, because a literal `+` arrives as a space. `%2B` works as sent.
 - Every miss gets the same 404, byte for byte: an unknown, unlinked or expired number, a short name, another domain, `type=id` or any other type, a missing `q`, a body that is not that JSON object, an unknown path, any other method. A caller cannot tell these apart.
 - Only a record owned by a `G…` address is served.
-- The number service must answer within 2.5 seconds, or the answer is the 503.
+- The number service must answer within 2.5 seconds, or the answer is the 503. On the main network it has 6 seconds, because there it may have to ask a second Stellar server.
 - Nothing is logged: not a URL, not a body, not a number. Observability is off in [wrangler.jsonc](wrangler.jsonc). A host that runs this service keeps its own request log, which this code does not control; see [services/hosted](../hosted/README.md#how-it-differs-from-local-development).
 
 ## Settings
 
-| Name                | Default in `wrangler.jsonc` | Purpose                                                            |
-| ------------------- | --------------------------- | ------------------------------------------------------------------ |
-| `FEDERATION_DOMAIN` | `sandbox.localhost`         | The domain after the `*` in the addresses this service answers for |
-| `PUBLIC_ORIGIN`     | `http://localhost:8791`     | This service's own origin, written into `stellar.toml`             |
-| `ATTESTER`          | a service binding           | The number service, reached without a network hop                  |
-| `ATTESTER_ORIGIN`   | `http://localhost:8792`     | The number service's origin, used when the binding is missing      |
+| Name                | Default in `wrangler.jsonc` | Purpose                                                                |
+| ------------------- | --------------------------- | ---------------------------------------------------------------------- |
+| `FEDERATION_DOMAIN` | `sandbox.localhost`         | The domain after the `*` in the addresses this service answers for     |
+| `PUBLIC_ORIGIN`     | `http://localhost:8791`     | This service's own origin, written into `stellar.toml`                 |
+| `ATTESTER`          | a service binding           | The number service, reached without a network hop                      |
+| `ATTESTER_ORIGIN`   | `http://localhost:8792`     | The number service's origin, used when the binding is missing          |
+| `MERGEN_NETWORK`    | not set                     | `mainnet` is Stellar's main network. Anything else is the test network |
 
 ## Test
 
 ```sh
-pnpm --filter @mergen/bridge test       # 19 tests
+pnpm --filter @mergen/bridge test       # 24 tests
 pnpm --filter @mergen/bridge typecheck
 ```
 
-The tests run in the Workers runtime with a fake number service. They cover `stellar.toml`, the GET and the POST lookups, every kind of miss, the answer after an unlink, the 503 and the preflight answer.
+The tests run in the Workers runtime with a fake number service. They cover `stellar.toml`, the GET and the POST lookups, every kind of miss, the answer after an unlink, the 503 and the preflight answer, and what is different on the main network: the passphrase, no memo and the longer time limit.

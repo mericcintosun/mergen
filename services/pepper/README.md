@@ -4,22 +4,29 @@ The blind lookup service lets an app derive a number's identifier without showin
 
 The app then checks the answer against the service's public key, removes its own blinding factor and derives the identifier itself. The steps are in [packages/core](../../packages/core/README.md#how-an-identifier-is-derived).
 
-It is a Hono app ([src/app.ts](src/app.ts)) with a Cloudflare Workers entry ([src/index.ts](src/index.ts)). `pnpm dev` runs it with `wrangler dev` on port 8793. The hosted deployment runs the same app inside [services/hosted](../hosted/README.md).
+It is a Hono app ([src/app.ts](src/app.ts)) with a Cloudflare Workers entry ([src/index.ts](src/index.ts)). `pnpm dev` runs it with `wrangler dev` on port 8793. The hosted deployments run the same app inside [services/hosted](../hosted/README.md).
 
-## The key is a published test key
+## Which key it uses
 
-The key is `TEST_KEY` from `@mergen/core`, and its secret is in the repository. Anyone can compute the identifier of any number with it, so in this prototype the blind step protects nothing. It exists so that the whole lookup path runs exactly as it would with a secret key. `GET /health` and `GET /v1/key` both say `"testKey": true`.
+**The published test key, unless it is given another one.** That is `TEST_KEY` from `@mergen/core`, and its secret is in the repository. Anyone can compute the identifier of any number with it, so in the demo the blind step protects nothing. It exists so that the whole lookup path runs exactly as it would with a secret key. `GET /health` and `GET /v1/key` both say `"testKey": true`.
+
+**A key of the host's own**, when `LOOKUP_SECRET` and `LOOKUP_KEY_VERSION` are set. Both endpoints then name its public half and its version, and say `"testKey": false`. The [number service](../attester/README.md) of the same host needs the same two settings, or the two services would give one number two identifiers.
+
+If that key is malformed, every endpoint answers 503. The same happens on the main network (`MERGEN_NETWORK=mainnet`) while there is no key. The test key never takes the place of a key that should be there.
+
+A secret key does not stop guessing: there are only so many phone numbers, and anyone may ask this service about each of them. The limit below slows that down and does not prevent it.
 
 ## Endpoints
 
-| Method and path     | Request                                                             | Answer                                                         | Errors                                                                        |
-| ------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `GET /health`       |                                                                     | 200 `{ "ok": true, "service": "pepper", "testKey": true }`     |                                                                               |
-| `GET /v1/key`       |                                                                     | 200 `{ keyVersion: 0, publicKey: "<192 hex>", testKey: true }` | 503 `unavailable`                                                             |
-| `POST /v1/evaluate` | `{ "keyVersion": 0, "blinded": "<96 hex: a compressed G1 point>" }` | 200 `{ "evaluated": "<96 hex>" }`                              | 400 `bad_point`, 400 `bad_key_version`, 429 `rate_limited`, 503 `unavailable` |
+| Method and path     | Request                                                             | Answer                                                                | Errors                                                                        |
+| ------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `GET /health`       |                                                                     | 200 `{ ok: true, service: "pepper", keyVersion, publicKey, testKey }` | 503 `unavailable`                                                             |
+| `GET /v1/key`       |                                                                     | 200 `{ keyVersion: 0, publicKey: "<192 hex>", testKey: true }`        | 503 `unavailable`                                                             |
+| `POST /v1/evaluate` | `{ "keyVersion": 0, "blinded": "<96 hex: a compressed G1 point>" }` | 200 `{ "evaluated": "<96 hex>" }`                                     | 400 `bad_point`, 400 `bad_key_version`, 429 `rate_limited`, 503 `unavailable` |
 
+- `keyVersion` is the version of the key in use. A request that names another version gets `bad_key_version`.
 - `bad_point` covers a body that is not that JSON object, a wrong length, and a point that is off the curve, outside the prime-order subgroup or the identity.
-- `503 unavailable` on the last two endpoints means the blind path is switched off (`IDENTIFIER_MODE=hmac-dev`).
+- `503 unavailable` means there is no usable key (see above). On the last two endpoints it can also mean that the blind path is switched off (`IDENTIFIER_MODE=hmac-dev`).
 - Every answer carries `Access-Control-Allow-Origin: *` and `Cache-Control: no-store`, and `OPTIONS` is answered with 204.
 
 ## Example
@@ -40,15 +47,21 @@ A client calls `POST /v1/evaluate` through `resolvePhone` in [`@mergen/sdk`](../
 
 ## Settings, limits and logging
 
-- `IDENTIFIER_MODE` (in [wrangler.jsonc](wrangler.jsonc), default `bls-test-key`): `hmac-dev` switches the blind path off.
+| Name                 | Default                                             | Purpose                                                                       |
+| -------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `IDENTIFIER_MODE`    | `bls-test-key`, in [wrangler.jsonc](wrangler.jsonc) | `hmac-dev` switches the blind path off                                        |
+| `LOOKUP_SECRET`      | empty: the published test key                       | The secret of a key of the host's own: 64 hex characters. Never in an answer. |
+| `LOOKUP_KEY_VERSION` | empty                                               | The version of that key, a whole number from 1                                |
+| `MERGEN_NETWORK`     | empty                                               | `mainnet`: the host must have a key of its own                                |
+
 - The limit is 120 evaluations a minute per client address, counted in memory. It resets when the process restarts and is not shared between instances.
 - Nothing is logged, and observability is off in `wrangler.jsonc`.
 
 ## Test
 
 ```sh
-pnpm --filter @mergen/pepper test       # 6 tests
+pnpm --filter @mergen/pepper test       # 11 tests
 pnpm --filter @mergen/pepper typecheck
 ```
 
-The tests run in the Workers runtime. They cover the health and key answers, one full round trip (the client ends with the same identifier the number service computes directly), bad points, a wrong key version and the preflight answer.
+The tests run in the Workers runtime. They cover the health and key answers, one full round trip (the client ends with the same identifier the number service computes directly), bad points, a wrong key version and the preflight answer. With a key of the host's own they cover the same round trip, that the test key no longer fits, and the 503 when that key is missing on the main network or malformed.

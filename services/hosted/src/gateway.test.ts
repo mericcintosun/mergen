@@ -100,6 +100,8 @@ describe("number service", () => {
     expect(JSON.parse(text)).toEqual({
       ok: true,
       service: "attester",
+      network: "testnet",
+      keyVersion: 0,
       store: "stellar",
       contractId: testnet.directory,
       attester: attester.publicKey(),

@@ -1,16 +1,23 @@
-import { identifierForNumber, TEST_KEY } from "@mergen/core";
+import { identifierForNumber, type IdentifierMode, type LookupKey } from "@mergen/core";
+import type { Settings } from "./settings";
 
-export type IdentifierMode = "bls-test-key" | "hmac-dev";
+export type { IdentifierMode };
 
-export function identifierMode(env: Env): IdentifierMode {
-  return env.IDENTIFIER_MODE === "hmac-dev" ? "hmac-dev" : "bls-test-key";
+/** How identifiers are made with this key: the test key is always named as such. */
+export function modeOfKey(key: LookupKey): IdentifierMode {
+  return key.testKey ? "bls-test-key" : "bls";
+}
+
+/** The mode of the stand-in store. "hmac-dev" is a labelled fallback for the test key only. */
+export function standInMode(env: Pick<Settings, "IDENTIFIER_MODE">, key: LookupKey) {
+  return key.testKey && env.IDENTIFIER_MODE === "hmac-dev" ? "hmac-dev" : modeOfKey(key);
 }
 
 /**
- * Derives the record identifier for an E.164 number, server side.
- * Uses the PUBLISHED TEST KEY from @mergen/core (public, never deploy). Anyone holding this
- * key can recompute identifiers from numbers; that is acceptable only for fictional demo numbers.
+ * Derives the record identifier for an E.164 number, server side, with the key in use.
+ * With the published test key anyone can do the same, which is acceptable only for fictional
+ * demo numbers.
  */
-export function deriveIdentifier(e164: string, mode: IdentifierMode): string {
-  return identifierForNumber(e164, TEST_KEY.secretKey, TEST_KEY.keyVersion, mode);
+export function deriveIdentifier(e164: string, mode: IdentifierMode, key: LookupKey): string {
+  return identifierForNumber(e164, key.secretKey, key.keyVersion, mode);
 }

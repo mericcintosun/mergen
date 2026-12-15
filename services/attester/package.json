@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./app": "./src/app.ts",
-    "./chain": "./src/chain.ts"
+    "./chain": "./src/chain.ts",
+    "./settings": "./src/settings.ts"
   },
   "scripts": {
     "dev": "WRANGLER_HIDE_BANNER=true X_LOCAL_OBSERVABILITY=false wrangler dev",

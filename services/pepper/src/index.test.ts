@@ -29,7 +29,13 @@ describe("pepper", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("access-control-allow-origin")).toBe("*");
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual({ ok: true, service: "pepper", testKey: true });
+    expect(await res.json()).toEqual({
+      ok: true,
+      service: "pepper",
+      keyVersion: 0,
+      publicKey: TEST_KEY.publicKeyHex,
+      testKey: true,
+    });
   });
 
   it("publishes the test key", async () => {
