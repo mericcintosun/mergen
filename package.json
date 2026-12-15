@@ -19,7 +19,10 @@
     "chain:deploy": "node scripts/chain-deploy.mjs",
     "chain:proof": "node scripts/chain-proof.mjs",
     "chain:verify": "node scripts/chain-verify.mjs",
-    "chain:keepalive": "node scripts/chain-keepalive.mjs"
+    "chain:keepalive": "node scripts/chain-keepalive.mjs",
+    "mainnet": "node scripts/mainnet/run.mjs",
+    "mainnet:rehearse": "node scripts/mainnet/run.mjs --rehearse",
+    "mainnet:check": "node scripts/mainnet/check.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

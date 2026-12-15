@@ -14,9 +14,9 @@
 //! When the directory or a token refuses, the whole call fails with that
 //! contract's own error number, and nothing is kept.
 //!
-//! Status: for Stellar testnet. contracts/testnet.json names the deployed
-//! contract, and `pnpm chain:verify` says whether its code is this source. Not
-//! audited, and it has never been on mainnet.
+//! Status: contracts/testnet.json names the contract on testnet, and
+//! contracts/mainnet.json, once it is there, the one on the main network.
+//! `pnpm chain:verify` says whether their code is this source. Not audited.
 #![no_std]
 // The public functions keep the argument lists of the product spec.
 #![allow(clippy::too_many_arguments)]

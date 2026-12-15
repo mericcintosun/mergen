@@ -1,6 +1,6 @@
 # Security
 
-Mergen is a prototype on **Stellar testnet**. It uses test money, throwaway keys and made-up demo numbers. The contracts are not audited and have never been on mainnet. Do not use any part of this repository with real funds or with a real person's phone number.
+Mergen is a prototype on **Stellar testnet**. It uses test money, throwaway keys and made-up demo numbers. The contracts are not audited. The maintainers can put them, with one made-up number, on the main network by hand ([scripts/mainnet](scripts/mainnet/README.md)); nobody else should use any part of this repository with real funds, and nobody should use it with a real person's phone number.
 
 Only the `main` branch is maintained.
 

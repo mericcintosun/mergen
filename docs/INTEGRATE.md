@@ -156,7 +156,7 @@ A contract can read the directory with a cross-contract call to `resolve(identif
 ## What is not there yet
 
 - **Linking a real number.** This deployment links only the made-up demo numbers it hands out. Proving that a real number is yours is planned.
-- **Mainnet.** Nothing here runs on it.
-- **A secret lookup key.** The key is published in this prototype, so the blinded lookup shows how it works and protects nothing yet.
+- **The main network.** Everything on this page is on the test network.
+- **A secret lookup key here.** The key of this deployment is published, so the blinded lookup shows how it works and protects nothing yet. A deployment with a key of its own gives the SDK its public part as `lookupKey`.
 
 Questions, or something that does not work in your wallet: open an [issue](https://github.com/mericcintosun/mergen/issues).

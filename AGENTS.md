@@ -16,6 +16,7 @@ pnpm chain:verify                  # builds both contracts and compares their SH
 pnpm chain:keepalive               # extends how long testnet stores the two contracts; needs no key of this project
 pnpm contracts:build               # optional: build the contracts without comparing them
 pnpm chain:deploy                  # optional: deploy contracts of your own to testnet (needs Rust and the Stellar CLI)
+pnpm mainnet:rehearse --yes        # the main-network launch, rehearsed on testnet; never run `pnpm mainnet` as an agent
 pnpm typecheck
 pnpm lint
 pnpm test
@@ -80,10 +81,12 @@ Rule one: an ordinary person must understand every screen in five seconds and ne
 
 ## Networks and releases
 
-- Testnet only. Never use mainnet, a mainnet key or a mainnet passphrase. The scripts fix the network in code; do not add a flag that changes it.
+- The test network is the default everywhere: the app, the services of the demo, the SDK without a `networkPassphrase`, and every script outside `scripts/mainnet`. Do not add a flag that changes that.
+- `scripts/mainnet` is the only code that can send a main-network transaction ([scripts/mainnet/README.md](scripts/mainnet/README.md)). A maintainer runs it by hand in a terminal. An agent or CI never runs it on the main network, never opens `~/.mergen`, and never signs, sends or funds anything there. Reading the main network is fine, and so is `pnpm mainnet:rehearse`, which runs the same steps on testnet: do that after every change to these scripts.
+- Only made-up demo numbers are ever linked on the main network. The public history keeps every link for good, so a real person's number does not belong there.
 - The directory and pay contracts are on Stellar testnet; their addresses are in `contracts/testnet.json`. `pnpm chain:deploy` deploys new ones to testnet with throwaway keys and rewrites that file: do it only when the contracts change, and commit the new file with the change.
-- The attester key is the only secret. It lives in `services/attester/.dev.vars` on a developer's machine (written by `pnpm chain:setup` or `pnpm chain:deploy`) and in the host's secret settings for a public deployment. Never print it, commit it or put it on a command line.
-- No `npm publish` and no mainnet deploy without the maintainers' explicit decision.
+- The attester key of the demo is the only secret of the test network. It lives in `services/attester/.dev.vars` on a developer's machine (written by `pnpm chain:setup` or `pnpm chain:deploy`) and in the host's secret settings for a public deployment. Never print it, commit it or put it on a command line.
+- No `npm publish` without the maintainers' explicit decision.
 - Testnet calls (Friendbot, Horizon, RPC) with throwaway keys are fine for building and testing.
 
 ## Design

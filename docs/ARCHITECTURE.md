@@ -2,7 +2,7 @@
 
 Mergen links a phone number to a Stellar wallet with a public record, so that someone who knows the number can find the wallet and pay it. This document describes how the prototype in this repository is built: its parts, what travels between them, where each piece of state lives, and what is not finished.
 
-Everything here runs on **Stellar testnet**, with test money, throwaway keys and made-up demo numbers. Nothing touches mainnet. For what the product does and how to check it, start with the [README](../README.md). It also lists [what is real, simulated and planned](../README.md#what-is-real-simulated-and-planned).
+The demo runs on **Stellar testnet**, with test money, throwaway keys and made-up demo numbers. [On the main network](#on-the-main-network) says what is different there. For what the product does and how to check it, start with the [README](../README.md). It also lists [what is real, simulated and planned](../README.md#what-is-real-simulated-and-planned).
 
 ## Contents
 
@@ -74,14 +74,15 @@ flowchart TB
 
 Each workspace has a README of its own with its interface and its tests.
 
-| Script                        | Command                                  | What it does                                                                                                                                                                   | Sends transactions                        |
-| ----------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
-| `scripts/chain-setup.mjs`     | `pnpm chain:setup`, and every `pnpm dev` | First run: makes an attester key for this machine, registers the sample number in the directory contract and writes the two local settings files                               | On the first run, and to renew the sample |
-| `scripts/chain-proof.mjs`     | `pnpm chain:proof`                       | Links a demo number, pays it through the pay contract, unlinks it, and shows that a payment signed before the unlink fails after it                                            | Yes, with throwaway keys                  |
-| `scripts/chain-verify.mjs`    | `pnpm chain:verify`                      | Builds both contracts from this checkout and compares their SHA-256 with the code on testnet. It needs Rust and the Stellar CLI; without them it compares the last local build | No. It only reads                         |
-| `scripts/chain-keepalive.mjs` | `pnpm chain:keepalive`                   | Calls `keepalive()` on both contracts, which extends how long testnet stores them. It needs no key of this project                                                             | Yes, from a throwaway account             |
-| `scripts/chain-deploy.mjs`    | `pnpm chain:deploy`                      | Deploys a directory and a pay contract of your own and rewrites `contracts/testnet.json`. Needed only when the contracts change                                                | Yes, with throwaway keys                  |
-| `scripts/copy-flags.mjs`      | `node scripts/copy-flags.mjs`            | Copies the country flags of the number field from the `country-flag-icons` package into `apps/web/public/flags`. `--check` only compares                                       | No                                        |
+| Script                        | Command                                  | What it does                                                                                                                                                                   | Sends transactions                                        |
+| ----------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| `scripts/chain-setup.mjs`     | `pnpm chain:setup`, and every `pnpm dev` | First run: makes an attester key for this machine, registers the sample number in the directory contract and writes the two local settings files                               | On the first run, and to renew the sample                 |
+| `scripts/chain-proof.mjs`     | `pnpm chain:proof`                       | Links a demo number, pays it through the pay contract, unlinks it, and shows that a payment signed before the unlink fails after it                                            | Yes, with throwaway keys                                  |
+| `scripts/chain-verify.mjs`    | `pnpm chain:verify`                      | Builds both contracts from this checkout and compares their SHA-256 with the code on testnet. It needs Rust and the Stellar CLI; without them it compares the last local build | No. It only reads                                         |
+| `scripts/chain-keepalive.mjs` | `pnpm chain:keepalive`                   | Calls `keepalive()` on both contracts, which extends how long testnet stores them. It needs no key of this project                                                             | Yes, from a throwaway account                             |
+| `scripts/chain-deploy.mjs`    | `pnpm chain:deploy`                      | Deploys a directory and a pay contract of your own and rewrites `contracts/testnet.json`. Needed only when the contracts change                                                | Yes, with throwaway keys                                  |
+| `scripts/mainnet/run.mjs`     | `pnpm mainnet`, `pnpm mainnet:rehearse`  | Puts both contracts and one made-up number on the main network, one step at a time, by hand. The rehearsal does the same on testnet                                            | Yes, on the main network only with a person at a terminal |
+| `scripts/copy-flags.mjs`      | `node scripts/copy-flags.mjs`            | Copies the country flags of the number field from the `country-flag-icons` package into `apps/web/public/flags`. `--check` only compares                                       | No                                                        |
 
 ## What each part sees
 
@@ -207,7 +208,7 @@ Nothing has to be set by hand to run the project. `pnpm dev` writes the two loca
 
 | Name                    | Where it is set                    | Default                               | Purpose                                                                      |
 | ----------------------- | ---------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------- |
-| `ATTESTER_SECRET`       | `.dev.vars`, written by `pnpm dev` | empty                                 | The attester's secret key. The only secret in the project. It signs vouchers |
+| `ATTESTER_SECRET`       | `.dev.vars`, written by `pnpm dev` | empty                                 | The attester's secret key, which signs vouchers. The only secret of the demo |
 | `DIRECTORY_CONTRACT_ID` | `.dev.vars`, written by `pnpm dev` | empty                                 | The directory contract                                                       |
 | `RPC_URL`               | `wrangler.jsonc`                   | `https://soroban-testnet.stellar.org` | Soroban RPC                                                                  |
 | `DEMO_TTL_HOURS`        | `wrangler.jsonc`                   | `24`                                  | How long a demo link lasts                                                   |
@@ -217,6 +218,8 @@ Nothing has to be set by hand to run the project. `pnpm dev` writes the two loca
 | `SEED_OWNER`, `SEED_AT` | `.dev.vars`, written by `pnpm dev` | empty                                 | The sample payee of the stand-in store, and when its 90 days began           |
 
 With both `ATTESTER_SECRET` and `DIRECTORY_CONTRACT_ID` set, records are on Stellar. With either one missing, the service uses its local stand-in store.
+
+A host of its own takes a few more: `MERGEN_NETWORK`, `ATTESTER_ADDRESS` (the public address, for a host that only answers lookups), `LOOKUP_SECRET` with `LOOKUP_KEY_VERSION` (a lookup key of its own) and `RPC_URL_FALLBACK`. They are in [services/hosted/README.md](../services/hosted/README.md); the local services need none of them.
 
 ### The other two services
 
@@ -229,11 +232,11 @@ With both `ATTESTER_SECRET` and `DIRECTORY_CONTRACT_ID` set, records are on Stel
 
 The settings of a hosted deployment are in [Hosting](#hosting).
 
-### The one secret
+### The one secret of the demo
 
-The attester key is the only secret. It is a throwaway testnet key that signs vouchers and nothing else. On a developer's machine it lives in `services/attester/.dev.vars`; on a hosted deployment it lives in the host's secret settings. It is never printed, committed or put on a command line.
+The attester key is the only secret of the demo. It is a throwaway testnet key that signs vouchers and nothing else. On a developer's machine it lives in `services/attester/.dev.vars`; on a hosted deployment it lives in the host's secret settings. It is never printed, committed or put on a command line.
 
-The lookup key is not a secret in this prototype: it is a published test key in `packages/core/src/test-key.ts`, and the code says so.
+The lookup key of the demo is not a secret: it is a published test key in `packages/core/src/test-key.ts`, and the code says so. A deployment on the main network has a secret one of its own: see [On the main network](#on-the-main-network).
 
 ## HTTP interfaces
 
@@ -254,10 +257,18 @@ Every service sends `Access-Control-Allow-Origin: *` and `Cache-Control: no-stor
 `GET /health` says where records are kept:
 
 ```json
-{ "ok": true, "service": "attester", "store": "stellar", "contractId": "C…", "attester": "G…" }
+{
+  "ok": true,
+  "service": "attester",
+  "network": "testnet",
+  "keyVersion": 0,
+  "store": "stellar",
+  "contractId": "C…",
+  "attester": "G…"
+}
 ```
 
-With the stand-in store the answer is `{ "ok": true, "service": "attester", "store": "stand-in" }`. The key is never part of an answer.
+With the stand-in store there is `"store": "stand-in"` and no contract or attester. No key is ever part of an answer.
 
 - **With records on Stellar** (the mode `pnpm dev` sets up), linking is `POST /v1/demo/voucher` followed by the owner's own `register` transaction, and unlinking is the owner's own `revoke` transaction. `POST /v1/demo/claim` and `POST /v1/demo/revoke` answer 404.
 - **With the stand-in store**, linking and unlinking are the two signed requests `POST /v1/demo/claim` and `POST /v1/demo/revoke`, and `POST /v1/demo/voucher` answers 404.
@@ -291,24 +302,24 @@ A record view never includes the number. The voucher's fields and lifetime are i
 
 ### Blind lookup service (`services/pepper`, port 8793)
 
-| Method and path     | Request                                                        | Answer                                                                          | Errors                                                                                                            |
-| ------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `GET /health`       |                                                                | `{ ok: true, service: "pepper", testKey: true }`                                |                                                                                                                   |
-| `GET /v1/key`       |                                                                | `{ keyVersion: 0, publicKey: "<hex, G2 compressed, 96 bytes>", testKey: true }` |                                                                                                                   |
-| `POST /v1/evaluate` | `{ keyVersion: 0, blinded: "<hex, G1 compressed, 48 bytes>" }` | `{ evaluated: "<hex, 48 bytes>" }`                                              | 400 `bad_point` (off the curve, outside the subgroup, or the identity), 400 `bad_key_version`, 429 `rate_limited` |
+| Method and path     | Request                                                        | Answer                                                                              | Errors                                                                                                            |
+| ------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `GET /health`       |                                                                | `{ ok: true, service: "pepper", keyVersion: 0, publicKey: "<hex>", testKey: true }` |                                                                                                                   |
+| `GET /v1/key`       |                                                                | `{ keyVersion: 0, publicKey: "<hex, G2 compressed, 96 bytes>", testKey: true }`     |                                                                                                                   |
+| `POST /v1/evaluate` | `{ keyVersion: 0, blinded: "<hex, G1 compressed, 48 bytes>" }` | `{ evaluated: "<hex, 48 bytes>" }`                                                  | 400 `bad_point` (off the curve, outside the subgroup, or the identity), 400 `bad_key_version`, 429 `rate_limited` |
 
 The limit is 120 evaluations a minute per client address, counted in memory.
 
 ### Wallet address service (`services/bridge`, port 8791)
 
-| Method and path                                                      | Answer                                                                                              |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `GET /.well-known/stellar.toml`                                      | 200, `text/plain`: `FEDERATION_SERVER="<PUBLIC_ORIGIN>/address"` and the testnet network passphrase |
-| `GET /address?q=+<number>*<domain>&type=name`                        | 200 `{ stellar_address, account_id, memo_type: "text", memo: "TESTNET" }`                           |
-| `POST /address` with `{ "q": "+<number>*<domain>", "type": "name" }` | The same answer as the GET                                                                          |
-| `GET /health`                                                        | 200 `{ "ok": true, "service": "bridge" }`                                                           |
-| Any miss                                                             | 404 `{"detail":"not found"}`                                                                        |
-| The number service cannot be reached                                 | 503 `{"detail":"unavailable"}`                                                                      |
+| Method and path                                                      | Answer                                                                                                        |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `GET /.well-known/stellar.toml`                                      | 200, `text/plain`: `FEDERATION_SERVER="<PUBLIC_ORIGIN>/address"` and the passphrase of the host's network     |
+| `GET /address?q=+<number>*<domain>&type=name`                        | 200 `{ stellar_address, account_id, memo_type: "text", memo: "TESTNET" }`. On the main network without a memo |
+| `POST /address` with `{ "q": "+<number>*<domain>", "type": "name" }` | The same answer as the GET                                                                                    |
+| `GET /health`                                                        | 200 `{ "ok": true, "service": "bridge" }`                                                                     |
+| Any miss                                                             | 404 `{"detail":"not found"}`                                                                                  |
+| The number service cannot be reached                                 | 503 `{"detail":"unavailable"}`                                                                                |
 
 Wallets use the GET, which puts the number in the query string. The POST is for a caller that must keep the number out of a URL; the app uses it after an unlink.
 
@@ -320,7 +331,7 @@ Serving rules, each pinned by a test:
 - Every miss gets the same 404, byte for byte: an unknown, unlinked or expired number, a short name, another domain, `type=id` or any other type, a missing `q`, an unknown path, any other method.
 - Only a record owned by a `G…` address is served.
 - A POST reads its body only, at most 1024 bytes, and ignores any query string.
-- The number service must answer within 2.5 seconds, or the answer is the 503.
+- The number service must answer within 2.5 seconds (6 on the main network, where it may have to ask a second server), or the answer is the 503.
 
 Example, with `pnpm dev` running:
 
@@ -393,7 +404,7 @@ The command line tool in `packages/cli` wraps `resolvePhone`: `mergen resolve <n
 
 ## Contracts
 
-Both contracts are deployed on Stellar testnet. They are not audited, and they have never been on mainnet. Their functions, rules, error codes and events are in [contracts/README.md](../contracts/README.md).
+Both contracts are deployed on Stellar testnet. They are not audited. Their functions, rules, error codes and events are in [contracts/README.md](../contracts/README.md).
 
 | Contract  | Address                                                    | What it does                                                                                                                                                              |
 | --------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -407,6 +418,21 @@ Both contracts are deployed on Stellar testnet. They are not audited, and they h
 - Neither contract sees a phone number or holds money. The directory has no function that lists records or finds a number from an address.
 - `pnpm chain:verify` builds both contracts from this checkout and compares their SHA-256 with the code on testnet.
 - Testnet stores a contract only for a limited time. `pnpm chain:keepalive` calls `keepalive()` on both contracts to extend it. See [Storage lifetime](../contracts/README.md#storage-lifetime).
+
+## On the main network
+
+`scripts/mainnet` puts the same two contracts on Stellar's main network, with one made-up number linked. The code is the same bytes as on testnet. What is different:
+
+|                       | Testnet (the demo)                                          | Main network                                                                                                            |
+| --------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Who can link a number | Anyone, a demo number from the number service               | Only the maintainers, by hand, with `scripts/mainnet`                                                                   |
+| The vouching key      | On the host, in its secret settings                         | On a maintainer's machine, never on a server                                                                            |
+| The lookup key        | The published test key, version 0                           | A secret one made for this deployment, version 1. The host keeps it, and its public part is in `contracts/mainnet.json` |
+| The host              | The site, the app and the services, at mergen-pi.vercel.app | The lookups only, at mergenpay.vercel.app: no app, no faucet, no vouchers                                               |
+| The standard address  | Answers with the memo "TESTNET"                             | Answers without a memo                                                                                                  |
+| RPC                   | SDF's public testnet server                                 | Two public servers of other companies, one after the other                                                              |
+
+The host runs the same code as the demo's (`services/hosted`) with `MERGEN_NETWORK=mainnet`. In that mode it needs every setting named for it, never falls back to the test key or to testnet, and answers 503 when one is missing.
 
 ## Web app
 

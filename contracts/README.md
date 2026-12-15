@@ -5,7 +5,7 @@ Two Soroban contracts in one Cargo workspace (Rust, `soroban-sdk` 30.0.0).
 - **Directory** ([directory/src/lib.rs](directory/src/lib.rs), crate `mergen-directory`): one public record per identifier and attester. A record says: according to this attester, the phone number behind this identifier belongs to this Stellar address.
 - **Pay** ([pay/src/lib.rs](pay/src/lib.rs), crate `mergen-pay`): pays the owner of a record, and checks the record again inside the same transaction. It can also register a number and open the owner's trustline for a dollar token in one approval.
 
-Both are deployed on Stellar testnet. They are not audited, and they have never been on mainnet.
+Both are deployed on Stellar testnet. They are not audited.
 
 Neither contract ever sees a phone number. Neither holds money. The directory has no function that lists records or finds a number from an address.
 
@@ -37,14 +37,14 @@ The build needs Rust 1.96.0 with the `wasm32v1-none` target, and the Stellar CLI
 ```text
 Building both contracts from this checkout…
 
-directory  CCGRXVOIROKMTYUKYB36DX4LJCLNAZWRT7PAONT3PS2DLUBM5QVK6UAT
+directory  CCGRXVOIROKMTYUKYB36DX4LJCLNAZWRT7PAONT3PS2DLUBM5QVK6UAT  (Stellar testnet)
   https://stellar.expert/explorer/testnet/contract/CCGRXVOIROKMTYUKYB36DX4LJCLNAZWRT7PAONT3PS2DLUBM5QVK6UAT
-  on Stellar testnet  850aa581c944e50291b72d33a1a7acf357389b2b02d1f2e15fde4a1d9cddfaa5
+  on Stellar          850aa581c944e50291b72d33a1a7acf357389b2b02d1f2e15fde4a1d9cddfaa5
   built here          850aa581c944e50291b72d33a1a7acf357389b2b02d1f2e15fde4a1d9cddfaa5  same
 
-pay  CC4ZT63HEH2WRK4R4W5OEB3DVGDKUQZTTABGFNSUXAOMLJKABHODLBZE
+pay  CC4ZT63HEH2WRK4R4W5OEB3DVGDKUQZTTABGFNSUXAOMLJKABHODLBZE  (Stellar testnet)
   https://stellar.expert/explorer/testnet/contract/CC4ZT63HEH2WRK4R4W5OEB3DVGDKUQZTTABGFNSUXAOMLJKABHODLBZE
-  on Stellar testnet  c73515204cb6766cca5a24abd8acc3b338d781d31ba1c20ff9d2fbd16e059b55
+  on Stellar          c73515204cb6766cca5a24abd8acc3b338d781d31ba1c20ff9d2fbd16e059b55
   built here          c73515204cb6766cca5a24abd8acc3b338d781d31ba1c20ff9d2fbd16e059b55  same
 
 Both contracts on Stellar testnet are byte for byte what this checkout builds.

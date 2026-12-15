@@ -38,7 +38,7 @@ pnpm --filter @mergen/web e2e         # in another
 - **The rules in [AGENTS.md](AGENTS.md).** The short version: the interface uses everyday words only, a phone number never reaches a URL, a title, storage or a log, secret keys stay in memory, and the docs claim only what the running code does.
 - **Tests that can fail.** A test for new behaviour must fail without the change.
 - **One thing per pull request**, with a title that says what changes for the user or the caller.
-- **Testnet only.** Nothing in this repository targets mainnet, and no script takes a flag that changes the network.
+- **Testnet by default.** The only code that can touch the main network is `scripts/mainnet`, which a maintainer runs by hand. Please do not run it, and do not add a flag that changes the network anywhere else.
 
 ## Commits
 
