@@ -3,36 +3,35 @@
 
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { deploymentFile } from "../lib/contracts.mjs";
+import { EXPLORER, FRIENDBOT_URL, PRICES, TESTNET, USDC } from "../lib/settings.mjs";
 import { stellar } from "../lib/stellar.mjs";
-import { EXPLORER, FRIENDBOT_URL, HORIZON_URL, RPC_URL, USDC } from "../lib/settings.mjs";
 
-const { Networks } = stellar;
-
-export const root = fileURLToPath(new URL("../..", import.meta.url));
-export const at = (...parts) => join(root, ...parts);
 /** Keys never live in the repository: this folder is on the maintainer's own machine. */
 const PRIVATE = join(homedir(), ".mergen");
 
 /**
- * The made-up number that stays linked, and the one the unlink proof uses. Both are in the
- * range reserved for fiction (+44 7700 900 000-999), so nobody's real number is ever involved.
+ * The made-up number that stays linked, and the one the proof uses. Both are in the range
+ * reserved for fiction (+44 7700 900 000-999), so nobody's real number is ever involved.
  */
 export const NUMBER = "+447700900900";
 export const PROOF_NUMBER = "+447700900901";
 
 const MAINNET = {
   name: "mainnet",
+  network: "mainnet",
   title: "Stellar's MAIN network. Money here is real.",
-  passphrase: Networks.PUBLIC,
+  passphrase: stellar.Networks.PUBLIC,
   // SDF runs no public RPC for the main network; these two are run by other companies.
   rpcUrls: ["https://mainnet.sorobanrpc.com", "https://rpc.lightsail.network"],
   horizonUrl: "https://horizon.stellar.org",
   explorer: "https://stellar.expert/explorer/public",
   usdc: { code: "USDC", issuer: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN" },
+  /** Where prices come from: Reflector's feed for crypto assets, the same kind as on testnet. */
+  prices: "CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN",
   friendbotUrl: null,
   /** Public facts only: addresses, transactions, dates. Committed once the launch is done. */
-  stateFile: at("contracts/mainnet.json"),
+  stateFile: deploymentFile("mainnet"),
   privateDir: join(PRIVATE, "mainnet"),
   /** Where wallets look the number up, a Vercel project of its own. */
   host: "mergenpay.vercel.app",
@@ -41,13 +40,13 @@ const MAINNET = {
 };
 
 const REHEARSAL = {
+  ...TESTNET,
   name: "rehearsal",
+  network: "testnet",
   title: "Stellar's TEST network (a rehearsal, with test money)",
-  passphrase: Networks.TESTNET,
-  rpcUrls: [RPC_URL],
-  horizonUrl: HORIZON_URL,
   explorer: EXPLORER,
   usdc: USDC,
+  prices: PRICES,
   friendbotUrl: FRIENDBOT_URL,
   stateFile: join(PRIVATE, "rehearsal", "state.json"),
   privateDir: join(PRIVATE, "rehearsal"),

@@ -2,7 +2,7 @@ name: Main network
 
 # Looks after the number that is linked on Stellar's main network: who owns it, what the host
 # answers, and how long the contracts are still stored. It reads only and holds no key, and it
-# has nothing to do until contracts/mainnet.json is there. See scripts/mainnet/README.md.
+# has nothing to do until contracts/deployments/mainnet.json is there. See scripts/mainnet/README.md.
 
 on:
   schedule:
@@ -25,5 +25,5 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @mergen/core --filter @mergen/sdk build
+      - run: pnpm build:packages
       - run: pnpm mainnet:check
