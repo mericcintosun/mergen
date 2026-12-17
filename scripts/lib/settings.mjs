@@ -42,11 +42,18 @@ export async function readVar(path, key) {
   return line?.slice(key.length + 1).trim() || undefined;
 }
 
-/** Sets the given keys in a KEY=value file and keeps every other line. Null removes a key. */
+/**
+ * Sets the given keys in a KEY=value file and keeps every other line. Null removes a key. A file
+ * that says all of it already is left alone: a running dev server restarts when one changes.
+ */
 export async function writeVars(path, values) {
   const keys = Object.keys(values);
-  const kept = (await readVars(path)).filter((line) => !keys.some((k) => line.startsWith(`${k}=`)));
+  const lines = await readVars(path);
   const set = keys.filter((k) => values[k] !== null).map((k) => `${k}=${values[k]}`);
+  const gone = keys.filter((k) => values[k] === null);
+  const asIs = set.every((line) => lines.includes(line));
+  if (asIs && !gone.some((k) => lines.some((line) => line.startsWith(`${k}=`)))) return;
+  const kept = lines.filter((line) => !keys.some((k) => line.startsWith(`${k}=`)));
   await writeFile(path, [...kept, ...set].join("\n") + "\n", "utf8");
 }
 

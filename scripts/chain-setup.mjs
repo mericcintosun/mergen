@@ -18,7 +18,7 @@
 // Run: pnpm chain:setup            (or just `pnpm dev`)
 // To deploy contracts of your own instead: pnpm chain:deploy
 
-import { chmod } from "node:fs/promises";
+import { chmod, stat } from "node:fs/promises";
 import { at, builtPackage, linkNumber, readDeployment, readRecord } from "./lib/contracts.mjs";
 import { ledgerOf } from "./lib/ledger.mjs";
 import {
@@ -59,8 +59,9 @@ const attester = saved ? Keypair.fromSecret(saved) : Keypair.random();
 if (!saved) {
   console.log("First run: preparing this machine to keep links on Stellar testnet…");
   await writeVars(attesterVars, { ATTESTER_SECRET: attester.secret() });
-  await chmod(attesterVars, 0o600);
 }
+// A file with a key in it is nobody else's to read, on a shared computer either.
+if (((await stat(attesterVars)).mode & 0o077) !== 0) await chmod(attesterVars, 0o600);
 
 /** Points the number service and the web app at the sandbox and at this machine's attester. */
 async function writeSettings() {
