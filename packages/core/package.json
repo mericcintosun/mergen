@@ -1,7 +1,24 @@
 {
   "name": "@mergen/core",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.2.0",
+  "description": "The rules every part of Mergen shares: phone numbers, the blind lookup on BLS12-381, identifiers, and the pictures that stand for a person. No network code.",
+  "keywords": [
+    "stellar",
+    "soroban",
+    "payments",
+    "phone-number",
+    "bls12-381",
+    "oprf",
+    "e164"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/mericcintosun/mergen/blob/main/docs/INTEGRATE.md",
+  "bugs": "https://github.com/mericcintosun/mergen/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mericcintosun/mergen.git",
+    "directory": "packages/core"
+  },
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.js",
@@ -9,12 +26,22 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    }
+      "default": "./dist/index.js"
+    },
+    "./pictures.json": "./pictures.json",
+    "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "pictures.json",
+    "CHANGELOG.md"
   ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc --noEmit",

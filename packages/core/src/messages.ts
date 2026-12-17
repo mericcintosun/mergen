@@ -36,6 +36,13 @@ export type RecordView = {
   claimedAt: string;
   /** ISO time since this owner has held the record. */
   ownerSince: string;
+  /**
+   * The mark that Stellar drew for the person who holds this number (see pictures.ts). The
+   * same mark means the same person, also after they moved the number to another wallet.
+   */
+  mark: number;
+  /** ISO time since this person has held the number, whatever wallet was behind it. */
+  markSince: string;
   /** ISO time the record stops resolving. */
   expiresAt: string;
   store: "stand-in" | "stellar";

@@ -2,7 +2,11 @@
 
 The rules every other part of Mergen shares, with no network code: phone number formats and the demo range, the blind evaluation on BLS12-381, how an identifier is derived from a number, and the request and response types that the services and the SDK agree on.
 
-It runs in a browser, in Node and in a Cloudflare Worker. It is a workspace package and is not published to npm.
+It runs in a browser, in Node 22.12 or newer and in a Cloudflare Worker. Most apps want [`@mergen/sdk`](../sdk/README.md), which uses this package and exports what an app needs of it.
+
+```sh
+npm install @mergen/core
+```
 
 ## What it exports
 
@@ -12,12 +16,26 @@ Everything is exported from [src/index.ts](src/index.ts).
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Phone numbers       | `toE164`, `tryToE164`, `formatGrouped`, `isDemoNumber`, `DEMO_RANGE`, `SAMPLE_NUMBER`, `E164_PATTERN`, `InvalidPhoneNumberError`                                                                               |
 | Blind evaluation    | `hashToPoint`, `randomScalar`, `blind`, `evaluate`, `evaluateDirect`, `unblindAndVerify`, `publicKeyFor`, `decodeG1`, `decodeG2`, `BadPointError`, `VerificationError`, `SUITE`, `DST`, `G1_BYTES`, `G2_BYTES` |
+| People              | `picturesOf`, `picturesInWords`, `PICTURES`, `isMark`, `samePictures`                                                                                                                                          |
 | Identifier          | `derivePepper`, `deriveIdentifier`, `identifierForNumber`, `hmacDevPepper`, `isIdentifier`                                                                                                                     |
 | A key of one's own  | `newLookupSecret`, `lookupKeyFromHex`, `lookupPublicKeyFromHex`, `publicKeyHex`, `uncompressedPublicKey`, `TEST_LOOKUP_KEY`                                                                                    |
 | The test key        | `TEST_KEY`, `TEST_KEY_VERSION`, `HMAC_DEV_KEY_HEX`                                                                                                                                                             |
 | Signed-request text | `claimMessage`, `revokeMessage`, `SIGNATURE_WINDOW_SECONDS`                                                                                                                                                    |
 | Wire types          | `RecordView`, `LookupRequest`, `LookupResponse`, `ClaimRequest`, `ClaimResponse`, `RevokeRequest`, `RevokeResponse`, `KeyResponse`, `EvaluateRequest`, `EvaluateResponse`, `ErrorBody`, `IdentifierMode`       |
 | Bytes               | `bytesToHex`, `hexToBytes`, `bytesToBase64`, `base64ToBytes`, `concatBytes`, `u32be`, `utf8ToBytes`                                                                                                            |
+
+## The pictures of a person
+
+The directory contract draws a 32-bit **mark** for a person when they first get a number. It stays when they move the number to another wallet and changes when anybody else gets the number. `picturesOf(mark)` turns it into three of 128 pictures, 7 bits for each, the lowest first.
+
+```ts
+picturesOf(1000064); // [{ id: "fox", emoji: "🦊", en: "fox", tr: "tilki" }, …]
+picturesInWords(1000064, "tr"); // "tilki, zebra, limon", for reading aloud and screen readers
+```
+
+The list is frozen: both people must see the same pictures, whatever version of whatever app they use. To tell people apart in code, compare the whole marks.
+
+For other languages the list is data as well: [pictures.json](pictures.json), in the same order. The three places in it are `mark & 127`, `(mark >> 7) & 127` and `(mark >> 14) & 127`.
 
 ## How an identifier is derived
 
@@ -31,9 +49,9 @@ The directory contract never stores a phone number. It stores an identifier, der
 
 A party that already knows the number and the key (the number service, for the demo numbers it hands out) computes the same value directly with `identifierForNumber`.
 
-`TEST_KEY` is a **published test key**: its secret is in [src/test-key.ts](src/test-key.ts). With it anyone can compute the identifier of any number, so identifiers hide nothing in the demo. The blind steps still run exactly as they would with a secret key.
+`TEST_KEY` is a **published test key**: its secret is in [src/test-key.ts](src/test-key.ts). With it anyone can compute the identifier of any number, so identifiers made with it hide nothing. It is for development and tests (`pnpm dev` uses it), with made-up numbers only. The blind steps run exactly as they do with a secret key.
 
-A deployment of its own has a key of its own: `newLookupSecret()` makes the secret once, offline, and `lookupKeyFromHex(secret, version)` turns it into a key, with a version from 1. The lookup service keeps the secret. Clients get only the public part (`lookupPublicKeyFromHex`), and the directory contract stores that part uncompressed (`uncompressedPublicKey`).
+Every other deployment has a key of its own; the public demo does. `newLookupSecret()` makes the secret once, offline, and `lookupKeyFromHex(secret, version)` turns it into a key, with a version from 1. The lookup service keeps the secret. Clients get only the public part (`lookupPublicKeyFromHex`), and the directory contract stores that part uncompressed (`uncompressedPublicKey`).
 
 ## Example
 
@@ -78,7 +96,7 @@ identifier === identifierForNumber(SAMPLE_NUMBER, TEST_KEY.secretKey, TEST_KEY.k
 ## Test
 
 ```sh
-pnpm --filter @mergen/core test       # 33 tests
+pnpm --filter @mergen/core test
 pnpm --filter @mergen/core typecheck
 pnpm --filter @mergen/core build      # writes dist/, which the other workspaces import
 ```

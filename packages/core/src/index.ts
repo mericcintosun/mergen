@@ -65,6 +65,16 @@ export {
 } from "./lookup-key";
 
 export {
+  PICTURES,
+  isMark,
+  picturesInWords,
+  picturesOf,
+  samePictures,
+  type Picture,
+  type PictureLanguage,
+} from "./pictures";
+
+export {
   base64ToBytes,
   bytesToBase64,
   bytesToHex,
