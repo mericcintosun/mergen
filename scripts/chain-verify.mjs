@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Checks that the contracts on Stellar are the code in this repository: those on TESTNET, in
-// contracts/testnet.json, and those on the main network, in contracts/mainnet.json once that
-// file is there.
+// Checks that the contracts on Stellar are the code in this repository: those of the sandbox
+// and the demo on TESTNET, and those on the main network once contracts/deployments/mainnet.json
+// is there.
 //
-// It builds both contracts from the source in this checkout, downloads the code each network
-// holds for them, and compares the SHA-256 of the two. They are the same bytes when the source
-// here is what was deployed.
+// It builds the contracts from the source in this checkout, downloads the code the network
+// holds for each one, and compares the SHA-256 of the two. They are the same bytes when the
+// source here is what was deployed.
 //
 // The build needs Rust and the `stellar` CLI. Without them this compares with the last local
 // build, if there is one, and says so; with no build at all it prints the hashes the network
@@ -14,128 +14,83 @@
 // Reads only: no key, no account, no fee.
 //
 // Run: pnpm chain:verify
-// Exit code: 0 both contracts match, 1 one differs, 2 nothing built here to compare with.
+// Exit code: 0 all contracts match, 1 one differs, 2 nothing built here to compare with.
 
-import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { readFile, stat } from "node:fs/promises";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { stat } from "node:fs/promises";
+import {
+  CONTRACTS,
+  buildContracts,
+  builtCode,
+  builtFile,
+  readDeployment,
+} from "./lib/contracts.mjs";
+import { sha256 } from "./lib/ledger.mjs";
 import { EXPLORER, RPC_URL } from "./lib/settings.mjs";
 import { stellar } from "./lib/stellar.mjs";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
-const at = (...parts) => join(root, ...parts);
-const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const PUBLIC_EXPLORER = "https://stellar.expert/explorer/public";
+const DEPLOYMENTS = [
+  { name: "sandbox", title: "the sandbox on Stellar testnet", explorer: EXPLORER },
+  { name: "demo", title: "the demo on Stellar testnet", explorer: EXPLORER },
+  { name: "mainnet", title: "Stellar's main network", explorer: PUBLIC_EXPLORER },
+];
 
 function fail(message) {
   console.error(`\nStopped: ${message}`);
   process.exit(1);
 }
 
-const read = async (file) => {
-  try {
-    return JSON.parse(await readFile(at(file), "utf8"));
-  } catch {
-    return null;
-  }
-};
-const testnet = await read("contracts/testnet.json");
-if (!testnet) fail("contracts/testnet.json is missing, so there is no deployment to check.");
-const mainnet = await read("contracts/mainnet.json");
+console.log("Building the contracts from this checkout…");
+const problem = buildContracts();
+if (problem && problem !== "missing") fail(`they did not build.\n${problem}`);
 
-const NETWORKS = [
-  { name: "Stellar testnet", explorer: EXPLORER, deployment: testnet },
-  ...(mainnet?.directory && mainnet?.pay
-    ? [
-        {
-          name: "Stellar's main network",
-          explorer: "https://stellar.expert/explorer/public",
-          deployment: mainnet,
-        },
-      ]
-    : []),
-];
-const FILES = { directory: "mergen_directory.wasm", pay: "mergen_pay.wasm" };
-const CONTRACTS = NETWORKS.flatMap(({ name: network, explorer, deployment }) =>
-  Object.entries(FILES).map(([name, file]) => ({
-    name,
-    file,
-    network,
-    explorer,
-    id: deployment[name],
-    server: new stellar.rpc.Server(deployment.rpcUrl ?? RPC_URL),
-  })),
-);
-
-const built = (file) => at("contracts/target/wasm32v1-none/release", file);
-
-/** Builds both contracts from this checkout. False when Rust or the Stellar CLI is missing. */
-function buildHere() {
-  const has = (cmd) => spawnSync(cmd, ["--version"], { stdio: "ignore" }).status === 0;
-  if (!has("stellar") || !has("cargo")) return false;
-  console.log("Building both contracts from this checkout…");
-  const done = spawnSync("stellar", ["contract", "build"], {
-    cwd: at("contracts"),
-    encoding: "utf8",
-  });
-  if (done.status !== 0) {
-    console.error(done.stderr || done.stdout);
-    fail("the contracts in this checkout did not build.");
-  }
-  return true;
+const local = {};
+for (const name of Object.keys(CONTRACTS)) {
+  const code = await builtCode(name);
+  local[name] = code && sha256(code);
 }
 
-/** The SHA-256 of the file a local build made, or null when there is no such file. */
-async function builtHere(file) {
-  try {
-    return sha256(await readFile(built(file)));
-  } catch {
-    return null;
-  }
-}
-
-const fresh = buildHere();
-
+const checked = [];
+let same = 0;
 let differs = 0;
-let compared = 0;
-
-for (const contract of CONTRACTS) {
-  let onStellar;
-  try {
-    onStellar = sha256(await contract.server.getContractWasmByContractId(contract.id));
-  } catch {
-    fail(`${contract.network} did not return the code of the ${contract.name} contract.`);
+for (const { name: deployment, title, explorer } of DEPLOYMENTS) {
+  const contracts = await readDeployment(deployment);
+  // The main network has two of them, and nothing at all before the launch.
+  const names = Object.keys(CONTRACTS).filter((name) => contracts?.[name]);
+  if (names.length === 0) {
+    if (deployment !== "mainnet") fail(`contracts/deployments/${deployment}.json is missing.`);
+    continue;
   }
-  const local = await builtHere(contract.file);
-  const verdict = local === null ? "not built here" : local === onStellar ? "same" : "DIFFERENT";
-  if (local !== null) compared += 1;
-  if (local !== null && local !== onStellar) differs += 1;
-
-  console.log(`\n${contract.name}  ${contract.id}  (${contract.network})`);
-  console.log(`  ${contract.explorer}/contract/${contract.id}`);
-  console.log(`  on Stellar          ${onStellar}`);
-  console.log(`  built here          ${local ?? "-"}  ${verdict}`);
+  console.log(`\n${title[0].toUpperCase()}${title.slice(1)}`);
+  checked.push(title);
+  const server = new stellar.rpc.Server(contracts.rpcUrl ?? RPC_URL);
+  for (const name of names) {
+    const id = contracts[name];
+    const there = await server.getContractWasmByContractId(id).then(sha256, () => null);
+    if (!there) fail(`the network did not return the code of ${name} (${id}).`);
+    const here = local[name];
+    const verdict = !here ? "not built here" : here === there ? "same" : "DIFFERENT";
+    if (here === there) same += 1;
+    else if (here) differs += 1;
+    console.log(`  ${name}  ${explorer}/contract/${id}`);
+    console.log(`    on Stellar  ${there}`);
+    console.log(`    built here  ${here ?? "-"}  ${verdict}`);
+  }
 }
 
 console.log("");
-if (differs > 0) {
-  console.log("The code on Stellar is NOT what this checkout builds.");
-  process.exit(1);
-}
-if (compared < CONTRACTS.length) {
-  console.log(
-    "Nothing to compare with: Rust and the Stellar CLI are needed to build the contracts here.",
-  );
+if (differs > 0) fail("the code on Stellar is NOT what this checkout builds.");
+if (same === 0) {
+  console.log("Nothing to compare with: building the contracts needs Rust and the Stellar CLI.");
   process.exit(2);
 }
-const where = NETWORKS.map(({ name }) => name).join(" and ");
-if (fresh) {
-  console.log(`Both contracts on ${where} are byte for byte what this checkout builds.`);
-} else {
-  const when = (await stat(built(CONTRACTS[0].file))).mtime.toISOString().slice(0, 16);
+const where = checked.join(" and ");
+if (problem === "missing") {
+  const when = (await stat(builtFile("directory"))).mtime.toISOString().slice(0, 16);
   console.log(
-    `Both contracts on ${where} match the last local build (made ${when.replace("T", " ")} UTC).\n` +
+    `All ${same} contracts match the last local build (made ${when.replace("T", " ")} UTC): ${where}.\n` +
       "Rust or the Stellar CLI is missing here, so the source was not built again for this check.",
   );
+} else {
+  console.log(`All ${same} contracts are byte for byte what this checkout builds: ${where}.`);
 }

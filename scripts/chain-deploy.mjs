@@ -1,229 +1,230 @@
 #!/usr/bin/env node
-// Puts the Mergen directory on Stellar TESTNET and points the local services and the web
-// app at it. Testnet only: the network is fixed below and cannot be changed by a flag.
+// Puts the Mergen contracts on Stellar TESTNET. Testnet only: the network is fixed and cannot
+// be changed by a flag (scripts/mainnet is the only code that works on the main network).
+//
+//   pnpm chain:deploy             the sandbox: for `pnpm dev`, CI and contributors
+//   pnpm chain:deploy demo        what the public site uses (maintainers)
+//   pnpm chain:deploy sandbox demo
+//   pnpm chain:deploy sandbox --only mandate      one new contract next to those there are
 //
 // What it does:
-// 1. Builds the two contracts (contracts/directory, contracts/pay).
-// 2. Makes a throwaway deployer key and, unless services/attester/.dev.vars already has
-//    one, an attester key. Friendbot funds both with test money.
-// 3. Deploys the directory (no admin, so its code can never be replaced) and the pay
-//    contract that reads it and moves XLM and USDC.
-// 4. Registers the sample payee (the sample demo number) in the directory, the same way
-//    the app registers a number: the attester signs a voucher, the owner sends the call.
-// 5. Writes the public addresses to contracts/testnet.json, and the local settings to
-//    services/attester/.dev.vars and apps/web/.env.local (both ignored by git).
+// 1. Builds the contracts and puts their code on testnet, unless it is there already.
+// 2. Creates a directory, a pay contract, a mandate contract and the example, with a throwaway
+//    key that is dropped when the script ends. None of them has an admin, so nobody can replace
+//    their code afterwards.
+// 3. Links the sample number in the new directory, the way the app links a number.
+// 4. Writes the public addresses to contracts/deployments/<name>.json.
 //
-// Keys: the deployer key and the sample payee's key are dropped when the script ends. The
-// attester key is written to services/attester/.dev.vars and nowhere else. No key is
-// printed. The Stellar CLI gets a temporary settings folder, so your own CLI settings and
-// identities are not read or changed.
+// With --only it replaces just the mandate contract or the example: nothing else depends on
+// them. A new directory or pay contract always means a whole new deployment.
 //
-// Run: node scripts/chain-deploy.mjs      (then restart `pnpm dev`)
+// The two deployments differ in one thing: the lookup key behind the identifiers. The sandbox
+// uses the PUBLISHED TEST KEY, so anybody can run the whole system, and it hides nothing. The
+// demo uses a secret of its own, made here on the first run and kept in
+// services/hosted/.demo.vars (ignored by git). Without that file nobody can tell which record
+// belongs to which number, and its links have to be made again.
+//
+// The attester is the one in services/attester/.dev.vars. No key is ever printed.
+//
 // Needs: the `stellar` CLI, Rust with the wasm32v1-none target, and `pnpm install` done.
+// Afterwards: `pnpm chain:setup` points this machine at the new sandbox (`pnpm dev` does it too).
 
+import { chmod, stat } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  CONTRACTS,
+  assetsOn,
+  at,
+  buildContracts,
+  builtCode,
+  builtPackage,
+  directoryArgs,
+  linkNumber,
+  mandateArgs,
+  onePerNumberArgs,
+  payArgs,
+  readDeployment,
+  readRecord,
+  writeDeployment,
+} from "./lib/contracts.mjs";
+import { args, call, ledgerOf, sha256 } from "./lib/ledger.mjs";
 import {
   EXPLORER,
+  PRICES,
   RPC_URL,
+  SAMPLE_DAYS,
+  TESTNET,
   USDC,
-  fund as friendbot,
+  fund,
   readVar,
-  registerSample,
   writeVars,
 } from "./lib/settings.mjs";
+import { stellar } from "./lib/stellar.mjs";
 
-const PASSPHRASE = "Test SDF Network ; September 2015";
+const { Keypair } = stellar;
 
-const root = fileURLToPath(new URL("..", import.meta.url));
-const at = (...parts) => join(root, ...parts);
-const WASM = {
-  directory: at("contracts/target/wasm32v1-none/release/mergen_directory.wasm"),
-  pay: at("contracts/target/wasm32v1-none/release/mergen_pay.wasm"),
-};
+/** What the example gives to each number, and what it starts with, in stroops of XLM. */
+const GIFT = 5n * 10_000_000n;
+const GIFTS = 5_000n * 10_000_000n;
+const ATTESTER_VARS = at("services/attester/.dev.vars");
+const DEMO_VARS = at("services/hosted/.demo.vars");
 
 function fail(message) {
   console.error(`\nStopped: ${message}`);
   process.exit(1);
 }
 
-function run(command, args, options = {}) {
-  const result = spawnSync(command, args, { encoding: "utf8", cwd: root, ...options });
-  if (result.error) fail(`could not run ${command}: ${result.error.message}`);
-  if (result.status !== 0) {
-    const detail = (result.stderr || result.stdout || "").trim().split("\n").slice(-12).join("\n");
-    fail(`${command} ${args[0] ?? ""} ${args[1] ?? ""} failed.\n${detail}`);
+const wanted = process.argv.slice(2);
+const flag = wanted.indexOf("--only");
+const only = flag < 0 ? null : (wanted.splice(flag, 2)[1] ?? "");
+if (only !== null && only !== "mandate" && only !== "onePerNumber") {
+  fail("--only takes mandate or onePerNumber.");
+}
+if (wanted.length === 0) wanted.push("sandbox");
+for (const name of wanted) {
+  if (name !== "sandbox" && name !== "demo") fail(`there is no deployment called "${name}".`);
+}
+
+console.log("Building the contracts…");
+const problem = buildContracts();
+if (problem === "missing") fail("Rust and the Stellar CLI are needed to build the contracts.");
+if (problem) fail(problem);
+
+const core = await builtPackage("core").catch((err) => fail(err.message));
+const ledger = ledgerOf(TESTNET);
+await ledger.checkNetwork().catch((err) => fail(err.message));
+
+/** The demo's own lookup key: the one in its file, or a new one that is written there. */
+async function demoLookupKey() {
+  const ignored = spawnSync("git", ["check-ignore", "-q", DEMO_VARS], { cwd: at(".") });
+  if (ignored.status !== 0) fail("services/hosted/.demo.vars is not ignored by git.");
+  const version = 1;
+  const saved = await readVar(DEMO_VARS, "LOOKUP_SECRET");
+  const secret = saved ?? core.newLookupSecret();
+  if (!saved) {
+    await writeVars(DEMO_VARS, { LOOKUP_SECRET: secret, LOOKUP_KEY_VERSION: String(version) });
+    await chmod(DEMO_VARS, 0o600);
   }
-  return result.stdout;
+  // What is on the disk is what counts: a key that was not kept is of no use.
+  const kept = await readVar(DEMO_VARS, "LOOKUP_SECRET");
+  const { mode } = await stat(DEMO_VARS);
+  if (kept !== secret || (mode & 0o077) !== 0) fail("the demo's lookup key could not be kept.");
+  return core.lookupKeyFromHex(secret, version);
 }
 
-/**
- * Runs the Stellar CLI on testnet with a throwaway settings folder and one signing key.
- * `command` is the subcommand words; `rest` is everything after the network flags.
- */
-function stellar(configDir, secret, command, rest) {
-  return run(
-    "stellar",
-    [
-      ...command,
-      "--rpc-url",
-      RPC_URL,
-      "--network-passphrase",
-      PASSPHRASE,
-      "--config-dir",
-      configDir,
-      ...rest,
-    ],
-    { env: { ...process.env, ...(secret ? { STELLAR_ACCOUNT: secret } : {}) } },
+const lookupKeys = {
+  sandbox: () => core.TEST_LOOKUP_KEY,
+  demo: demoLookupKey,
+};
+
+const saved = await readVar(ATTESTER_VARS, "ATTESTER_SECRET");
+const attester = saved ? Keypair.fromSecret(saved) : Keypair.random();
+if (!saved) {
+  await writeVars(ATTESTER_VARS, { ATTESTER_SECRET: attester.secret() });
+  await chmod(ATTESTER_VARS, 0o600);
+}
+const deployer = Keypair.random();
+
+console.log("Getting test money…");
+await Promise.all([deployer, attester].map((key) => fund(key.publicKey()))).catch((err) =>
+  fail(err.message),
+);
+
+const code = {};
+for (const name of only ? [only] : Object.keys(CONTRACTS)) {
+  const wasm = await builtCode(name);
+  if (!wasm) fail(`the ${name} contract was not built.`);
+  code[name] = sha256(wasm);
+  if (await ledger.hasCode(code[name])) continue;
+  console.log(`Uploading the code of ${name} (${wasm.length} bytes)…`);
+  await ledger.upload(deployer, wasm, 200);
+}
+
+const assets = assetsOn(TESTNET.passphrase, USDC);
+const xlm = assets[0].contractId;
+const create = async (name, values) => (await ledger.create(deployer, code[name], values, 20)).id;
+
+const createMandate = (directory) => create("mandate", mandateArgs({ directory, assets }));
+
+/** The example, with money for its first gifts. */
+async function createOnePerNumber(name, directory) {
+  const id = await create(
+    "onePerNumber",
+    onePerNumberArgs({ directory, attester: attester.publicKey(), token: xlm, amount: GIFT }),
   );
-}
-
-function lastContractId(output) {
-  const id = output
-    .split("\n")
-    .map((line) => line.trim())
-    .reverse()
-    .find((line) => /^C[A-Z2-7]{55}$/.test(line));
-  if (!id) fail("the Stellar CLI did not print a contract address.");
+  const gifts = call(xlm, "transfer", [
+    args.address(deployer.publicKey()),
+    args.address(id),
+    args.i128(name === "demo" ? GIFTS : GIFT * 100n),
+  ]);
+  await ledger.send(deployer, [gifts], 1);
   return id;
 }
 
-async function fund(address) {
-  await friendbot(address).catch((err) => fail(err.message));
+/** One new contract in a deployment that is there already. */
+async function replace(name) {
+  const deployment = await readDeployment(name);
+  if (!deployment)
+    fail(`contracts/deployments/${name}.json is missing, so nothing can be replaced.`);
+  console.log(`\nCreating a new ${only} contract for the ${name}…`);
+  const { directory } = deployment;
+  deployment[only] =
+    only === "mandate" ? await createMandate(directory) : await createOnePerNumber(name, directory);
+  await writeDeployment(name, deployment);
+  console.log(`  ${EXPLORER}/contract/${deployment[only]}
+  Wrote contracts/deployments/${name}.json.`);
 }
 
-console.log("Building the contracts and the SDK…");
-run("stellar", ["contract", "build"], { cwd: at("contracts") });
-run("pnpm", ["--filter", "@mergen/core", "--filter", "@mergen/sdk", "build"]);
-for (const path of Object.values(WASM)) if (!existsSync(path)) fail(`missing ${path}`);
-
-const { Keypair } = (await import("./lib/stellar.mjs")).stellar;
-const core = await import(pathToFileURL(at("packages/core/dist/index.js")).href);
-const sdk = await import(pathToFileURL(at("packages/sdk/dist/index.js")).href);
-const { bls12_381 } = await import(
-  pathToFileURL(
-    createRequire(at("packages/core/package.json")).resolve("@noble/curves/bls12-381.js"),
-  ).href
-);
-
-// The lookup service's public key, in the uncompressed form the contract stores.
-const lookupKey = Buffer.from(
-  bls12_381.G2.Point.fromBytes(core.TEST_KEY.publicKey).toBytes(false),
-).toString("hex");
-
-const attesterVars = at("services/attester/.dev.vars");
-const existing = await readVar(attesterVars, "ATTESTER_SECRET");
-const attester = existing ? Keypair.fromSecret(existing) : Keypair.random();
-const deployer = Keypair.random();
-const sampleOwner = Keypair.random();
-
-const configDir = await mkdtemp(join(tmpdir(), "mergen-deploy-"));
-try {
-  console.log("Getting test money for the deployer, the attester and the sample payee…");
-  await Promise.all([deployer, attester, sampleOwner].map((key) => fund(key.publicKey())));
-
-  console.log("Deploying the directory…");
-  const directory = lastContractId(
-    stellar(
-      configDir,
-      deployer.secret(),
-      ["contract", "deploy"],
-      [
-        "--wasm",
-        WASM.directory,
-        "--",
-        "--lookup_key",
-        lookupKey,
-        "--key_version",
-        String(core.TEST_KEY.keyVersion),
-      ],
-    ),
+async function deploy(name) {
+  const key = await lookupKeys[name]();
+  console.log(`\nCreating the ${name} contracts…`);
+  const directory = await create(
+    "directory",
+    directoryArgs({
+      lookupKey: core.uncompressedPublicKey(key.publicKey),
+      keyVersion: key.keyVersion,
+    }),
   );
+  const pay = await create("pay", payArgs({ directory, assets, oracle: PRICES }));
+  const mandate = await createMandate(directory);
+  const onePerNumber = await createOnePerNumber(name, directory);
 
-  const assetContract = (asset) =>
-    lastContractId(stellar(configDir, null, ["contract", "id", "asset"], ["--asset", asset]));
-  const assets = [
-    { code: "XLM", contractId: assetContract("native"), issuer: null },
-    {
-      code: USDC.code,
-      contractId: assetContract(`${USDC.code}:${USDC.issuer}`),
-      issuer: USDC.issuer,
-    },
-  ];
+  console.log("Linking the sample number…");
+  const number = core.SAMPLE_NUMBER;
+  const mode = key.keyVersion === 0 ? "bls-test-key" : "bls";
+  const identifier = core.identifierForNumber(number, key.secretKey, key.keyVersion, mode);
+  const owner = Keypair.random();
+  await fund(owner.publicKey());
+  const deployment = { directory, pay, assets };
+  const days = SAMPLE_DAYS;
+  const { hash } = await linkNumber(ledger, deployment, { attester, owner, identifier, days });
+  const record = await readRecord(ledger, deployment, identifier, attester.publicKey());
+  if (record?.owner !== owner.publicKey()) fail("the sample number cannot be read back.");
 
-  console.log("Deploying the pay contract…");
-  const pay = lastContractId(
-    stellar(
-      configDir,
-      deployer.secret(),
-      ["contract", "deploy"],
-      [
-        "--wasm",
-        WASM.pay,
-        "--",
-        "--directory",
-        directory,
-        "--tokens",
-        JSON.stringify(assets.map((asset) => asset.contractId)),
-      ],
-    ),
-  );
-
-  console.log("Registering the sample payee…");
-  const registered = await registerSample({
-    sdk,
-    core,
-    contractId: directory,
-    pay: { payContractId: pay, assets },
-    attester,
-    owner: sampleOwner,
-  }).catch((err) => fail(err.message));
-
-  const deployedAt = new Date().toISOString();
-  await writeFile(
-    at("contracts/testnet.json"),
-    JSON.stringify(
-      {
-        network: "testnet",
-        rpcUrl: RPC_URL,
-        directory,
-        pay,
-        assets,
-        attester: attester.publicKey(),
-        lookupKeyVersion: core.TEST_KEY.keyVersion,
-        deployedAt,
-        sample: { number: core.SAMPLE_NUMBER, owner: sampleOwner.publicKey(), tx: registered.hash },
-      },
-      null,
-      2,
-    ) + "\n",
-    "utf8",
-  );
-  await writeVars(attesterVars, {
-    ATTESTER_SECRET: attester.secret(),
-    DIRECTORY_CONTRACT_ID: directory,
-    SEED_OWNER: sampleOwner.publicKey(),
-    SEED_AT: deployedAt,
+  await writeDeployment(name, {
+    network: "testnet",
+    rpcUrl: RPC_URL,
+    directory,
+    pay,
+    mandate,
+    onePerNumber,
+    oracle: { prices: PRICES },
+    assets,
+    attester: attester.publicKey(),
+    lookupKeyVersion: key.keyVersion,
+    lookupPublicKey: core.publicKeyHex(key),
+    deployedAt: new Date().toISOString(),
+    sample: { number, owner: owner.publicKey(), tx: hash },
   });
-  await writeVars(at("apps/web/.env.local"), {
-    VITE_DIRECTORY_CONTRACT_ID: directory,
-    VITE_DIRECTORY_ATTESTER: attester.publicKey(),
-  });
-
-  console.log(`
-Done. On Stellar testnet:
-  Directory     ${EXPLORER}/contract/${directory}
-  Pay           ${EXPLORER}/contract/${pay}
-  Attester      ${EXPLORER}/account/${attester.publicKey()}
-  Sample payee  ${EXPLORER}/tx/${registered.hash}
-
-Wrote contracts/testnet.json, services/attester/.dev.vars and apps/web/.env.local.
-Restart \`pnpm dev\` to use them.`);
-} finally {
-  await rm(configDir, { recursive: true, force: true });
+  console.log(`  Directory      ${EXPLORER}/contract/${directory}
+  Pay            ${EXPLORER}/contract/${pay}
+  Mandate        ${EXPLORER}/contract/${mandate}
+  One per number ${EXPLORER}/contract/${onePerNumber}
+  Sample number  ${EXPLORER}/tx/${hash}
+  Wrote contracts/deployments/${name}.json.`);
 }
+
+for (const name of wanted) {
+  await (only ? replace(name) : deploy(name)).catch((err) => fail(err.message));
+}
+console.log("\nDone. Run `pnpm chain:setup` to point this machine at the sandbox.");

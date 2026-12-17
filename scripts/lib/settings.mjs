@@ -1,5 +1,5 @@
-// Shared by the scripts that prepare a machine for Stellar TESTNET: local settings files,
-// test money, and the sample payee's record. Nothing here can reach another network.
+// Shared by the scripts that work on Stellar TESTNET: where it is, local settings files and test
+// money. Nothing here can reach another network.
 
 import { readFile, writeFile } from "node:fs/promises";
 
@@ -15,10 +15,17 @@ export const USDC = {
   code: "USDC",
   issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
 };
+/** Where test prices come from: Reflector's feed for crypto assets on testnet. */
+export const PRICES = "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63";
+/** The test network, as scripts/lib/ledger.mjs wants it. */
+export const TESTNET = {
+  name: "testnet",
+  passphrase: "Test SDF Network ; September 2015",
+  rpcUrls: [RPC_URL],
+  horizonUrl: HORIZON_URL,
+};
 /** How long the sample payee's record lasts. The contract allows at most 180 days. */
 export const SAMPLE_DAYS = 90;
-/** How long a voucher signed by a script can be used, in ledgers (about 5 minutes). */
-const VOUCHER_LEDGERS = 60;
 
 /** The non-empty lines of a KEY=value file, or none when the file does not exist. */
 export async function readVars(path) {
@@ -35,15 +42,12 @@ export async function readVar(path, key) {
   return line?.slice(key.length + 1).trim() || undefined;
 }
 
-/** Sets the given keys in a KEY=value file and keeps every other line. */
+/** Sets the given keys in a KEY=value file and keeps every other line. Null removes a key. */
 export async function writeVars(path, values) {
   const keys = Object.keys(values);
   const kept = (await readVars(path)).filter((line) => !keys.some((k) => line.startsWith(`${k}=`)));
-  await writeFile(
-    path,
-    [...kept, ...keys.map((k) => `${k}=${values[k]}`)].join("\n") + "\n",
-    "utf8",
-  );
+  const set = keys.filter((k) => values[k] !== null).map((k) => `${k}=${values[k]}`);
+  await writeFile(path, [...kept, ...set].join("\n") + "\n", "utf8");
 }
 
 /** The account's XLM balance on testnet, or null when the account does not exist. */
@@ -74,41 +78,4 @@ export async function fund(address) {
   throw new Error(
     `Friendbot answered ${res ? res.status : "nothing"} (test money did not arrive).`,
   );
-}
-
-/** The sample demo number's identifier, as the directory stores it. */
-export function sampleIdentifier(core) {
-  return core.identifierForNumber(
-    core.SAMPLE_NUMBER,
-    core.TEST_KEY.secretKey,
-    core.TEST_KEY.keyVersion,
-    "bls-test-key",
-  );
-}
-
-/**
- * Registers the sample payee the way the app registers a number: the attester signs a
- * voucher and the owner sends the call, which also opens the owner's line for dollars. Reads
- * the record back before it returns. `attester` and `owner` are keys in memory; both accounts
- * must hold test money. `pay` is the pay contract and the assets it moves.
- */
-export async function registerSample({ sdk, core, contractId, pay, attester, owner }) {
-  const issuedAt = Math.floor(Date.now() / 1000);
-  const identifier = sampleIdentifier(core);
-  const target = { rpcUrl: RPC_URL, contractId, attester: attester.publicKey() };
-  const voucher = await sdk.signRegisterVoucher({
-    contractId,
-    identifier,
-    owner: owner.publicKey(),
-    expiresAt: issuedAt + SAMPLE_DAYS * 86_400,
-    issuedAt,
-    attesterSecret: attester.secret(),
-    validUntilLedger: (await sdk.latestLedger({ rpcUrl: RPC_URL })) + VOUCHER_LEDGERS,
-  });
-  const { hash } = await sdk.linkInDirectory({ ...target, ...pay, voucher, signer: owner });
-  const read = await sdk.readDirectory(identifier, target);
-  if (read.status !== "found" || read.record.owner !== owner.publicKey()) {
-    throw new Error("the sample record was sent but cannot be read back.");
-  }
-  return { hash, at: new Date(issuedAt * 1000).toISOString() };
 }
