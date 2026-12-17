@@ -1,28 +1,57 @@
-# contracts: the directory and the pay contract
+# contracts: the directory, payments and permissions
 
-Two Soroban contracts in one Cargo workspace (Rust, `soroban-sdk` 30.0.0).
+Mergen's contracts on Stellar (Rust, `soroban-sdk` 30.0.0), in one Cargo workspace.
 
-- **Directory** ([directory/src/lib.rs](directory/src/lib.rs), crate `mergen-directory`): one public record per identifier and attester. A record says: according to this attester, the phone number behind this identifier belongs to this Stellar address.
-- **Pay** ([pay/src/lib.rs](pay/src/lib.rs), crate `mergen-pay`): pays the owner of a record, and checks the record again inside the same transaction. It can also register a number and open the owner's trustline for a dollar token in one approval.
+| Folder                                             | What it is                                                                                                                                                     |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [directory](directory/src/lib.rs)                  | Who has a number. One public record per identifier and attester: according to this attester, the number behind this identifier belongs to this Stellar address |
+| [pay](pay/src/lib.rs)                              | Pays the owner of a record and reads the record again inside the payment. It can also check the exchange rate, link a number and move one                      |
+| [mandate](mandate/src/lib.rs)                      | Payments for later: standing orders, and budgets for an assistant. They are for a person, and follow that person to another wallet                             |
+| [examples/one-per-number](examples/one-per-number) | A small contract of an outside developer: one gift for each phone number                                                                                       |
+| [interface](interface/src/lib.rs)                  | The crate `mergen-interface`: types, error codes and clients, for [a contract of your own](#build-your-own-contract-on-it)                                     |
+| [testkit](testkit)                                 | Tests only: classic accounts with real ed25519 signatures                                                                                                      |
 
-Both are deployed on Stellar testnet. They are not audited.
+No contract ever sees a phone number: an identifier is 32 bytes that do not show it. None of them has an admin, so nobody can replace their code, not even us. The directory has no function that lists records or finds a number from an address. None holds a payer's money: it goes straight from the payer's account to the recipient's. (The example holds the gifts it gives.) They are not audited.
 
-Neither contract ever sees a phone number. Neither holds money. The directory has no function that lists records or finds a number from an address.
+## A person and their mark
+
+A number belongs to a person, and the wallet behind it can change. When somebody first gets a number, the directory draws a **mark** for them, a random 32-bit number. It tells two events apart that look the same from outside:
+
+|                                            | The wallet                              | The mark |
+| ------------------------------------------ | --------------------------------------- | -------- |
+| She renews her link                        | Stays                                   | Stays    |
+| She moves the number to her new wallet     | Changes                                 | Stays    |
+| Anybody else gets the number, by any route | Changes, except inside a shared account | Changes  |
+
+Apps show the mark as three small pictures ([`picturesOf`](../packages/core/README.md#the-pictures-of-a-person)), the same three to the payer and to the owner. Contracts compare the whole number: a standing order for the old mark pays nobody else.
+
+- Neither the owner nor the attester can choose a mark. The ledger draws it with its own random numbers. If it came from the wallet's address, a thief could try addresses until one fits.
+- The draw is slow on purpose. A dishonest attester could call `register` from a contract of its own, undo it when the mark is wrong, and try again many times in one transaction. Each draw therefore hashes 256 KB of random bytes, about 15 million instructions. That is next to nothing for one link, and a whole ledger has room for fewer than 40 of them. To copy three pictures takes about two million draws, which is days of everything Stellar can do; to copy the whole mark takes years of it.
+- Because it is random, a simulation shows another mark than the real transaction. Read the record after linking.
+- A mark is no secret and proves no identity. It says only "still the same holder as before".
 
 ## On Stellar testnet
 
-The addresses are in [testnet.json](testnet.json), written by `pnpm chain:deploy` on 2026-12-14. The first version of the contracts, deployed on 2026-12-11, stays on testnet and is no longer used.
+Two deployments run the same code. Their addresses are in [deployments/](deployments), written by `pnpm chain:deploy` on 2026-12-17.
 
-| Contract  | Address                                                                                                                                                                 | SHA-256 of the deployed code                                       |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Directory | [`CCGRXVOIROKMTYUKYB36DX4LJCLNAZWRT7PAONT3PS2DLUBM5QVK6UAT`](https://stellar.expert/explorer/testnet/contract/CCGRXVOIROKMTYUKYB36DX4LJCLNAZWRT7PAONT3PS2DLUBM5QVK6UAT) | `850aa581c944e50291b72d33a1a7acf357389b2b02d1f2e15fde4a1d9cddfaa5` |
-| Pay       | [`CC4ZT63HEH2WRK4R4W5OEB3DVGDKUQZTTABGFNSUXAOMLJKABHODLBZE`](https://stellar.expert/explorer/testnet/contract/CC4ZT63HEH2WRK4R4W5OEB3DVGDKUQZTTABGFNSUXAOMLJKABHODLBZE) | `c73515204cb6766cca5a24abd8acc3b338d781d31ba1c20ff9d2fbd16e059b55` |
+| Contract       | Sandbox: `pnpm dev`, CI, contributors                                                                                                                                   | Demo: the public site                                                                                                                                                   |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Directory      | [`CBHWSUTDRD7X4SP63TZJZ73B6WAREANJY26VARMLXGTWYCJXO6WAATMS`](https://stellar.expert/explorer/testnet/contract/CBHWSUTDRD7X4SP63TZJZ73B6WAREANJY26VARMLXGTWYCJXO6WAATMS) | [`CDATJRRAWPGPZITUPBYIT7IQOZUSONIYK4I35SDTA227ZMKCG4ZN6GZO`](https://stellar.expert/explorer/testnet/contract/CDATJRRAWPGPZITUPBYIT7IQOZUSONIYK4I35SDTA227ZMKCG4ZN6GZO) |
+| Pay            | [`CAWORADACAUP4A4PL52Y7UNI325EZXLWSO3UO6UOBYLKST2SNB4QY3HU`](https://stellar.expert/explorer/testnet/contract/CAWORADACAUP4A4PL52Y7UNI325EZXLWSO3UO6UOBYLKST2SNB4QY3HU) | [`CB32Z5UDH36F73DPLYLOVJXJUDLYIHQOKEY7MY54L3MFHHNJHKSGISAK`](https://stellar.expert/explorer/testnet/contract/CB32Z5UDH36F73DPLYLOVJXJUDLYIHQOKEY7MY54L3MFHHNJHKSGISAK) |
+| Mandate        | [`CBVGRE2C52SVHXUKERREWYDKQJEDYC6KYXKVE5JSHBFAIY2IBUGSF4QV`](https://stellar.expert/explorer/testnet/contract/CBVGRE2C52SVHXUKERREWYDKQJEDYC6KYXKVE5JSHBFAIY2IBUGSF4QV) | [`CCIQYP6RZJLO265PIXAK34B6UOUTRASKML3LKV6PCA2DXB5TGHTNLKV2`](https://stellar.expert/explorer/testnet/contract/CCIQYP6RZJLO265PIXAK34B6UOUTRASKML3LKV6PCA2DXB5TGHTNLKV2) |
+| One per number | [`CATBE6FYEMMN6XDXKX7526HQDEWSROUU3YGDR5JJ7C6ONVA4YPS2CU46`](https://stellar.expert/explorer/testnet/contract/CATBE6FYEMMN6XDXKX7526HQDEWSROUU3YGDR5JJ7C6ONVA4YPS2CU46) | [`CC6ATE7MSK7SQBY6FG3X5U2E7XO3JBJFDJ7TT2S2L5I55XA4I6FJQMFE`](https://stellar.expert/explorer/testnet/contract/CC6ATE7MSK7SQBY6FG3X5U2E7XO3JBJFDJ7TT2S2L5I55XA4I6FJQMFE) |
 
-- The directory was created with **no admin**. `upgrade` fails with `NoAdmin`, so nobody can replace the code at that address.
-- The directory's lookup key is the published test key of `@mergen/core`, with key version 0.
-- The pay contract was created for that directory and for two assets. It has no admin, and none of these values can change:
-  - XLM, through the network's own contract `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`;
-  - USDC, Circle's test dollar on testnet, through the contract of that asset, `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`. Its issuer is `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`, and anyone can get some at https://faucet.circle.com.
+They differ in one thing, the **lookup key** that turns a number into its identifier:
+
+- The sandbox uses the published test key of `@mergen/core` (version 0), so anybody can run the whole system. It hides nothing, and only made-up numbers belong in it.
+- The demo uses a secret key of its own (version 1). Only its host and its maintainers have it, so nobody else can tell which record belongs to which number.
+
+The rest is the same in both. Nobody can change any of it:
+
+- They pay in XLM, through the network's own contract `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`, and in USDC, Circle's test dollar, through `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`. Anyone can get some at https://faucet.circle.com.
+- The price of XLM comes from [Reflector](https://reflector.network)'s feed for crypto assets, `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63`. One USDC counts as one dollar.
+
+Earlier versions from 2026-12-11 and 2026-12-14 are still on testnet and are not used any more. On the main network only the directory and the pay contract are planned: see [scripts/mainnet](../scripts/mainnet/README.md).
 
 ### Check that the deployed code is this source
 
@@ -30,33 +59,22 @@ The addresses are in [testnet.json](testnet.json), written by `pnpm chain:deploy
 pnpm chain:verify
 ```
 
-`pnpm chain:verify` runs [scripts/chain-verify.mjs](../scripts/chain-verify.mjs). It builds both contracts from this checkout, downloads the code that Stellar testnet holds for each one, and compares the SHA-256 of the two. It only reads: it uses no key and no account, and pays no fee.
+[scripts/chain-verify.mjs](../scripts/chain-verify.mjs) builds the contracts from this checkout, asks Stellar for the code at each address, and compares the SHA-256 of the two. It only reads: it uses no key and no account, and pays no fee.
 
-The build needs Rust 1.96.0 with the `wasm32v1-none` target, and the Stellar CLI. Without them the script compares with the last local build, if there is one, and says so.
+| Contract       | Size         | SHA-256 of the code                                                |
+| -------------- | ------------ | ------------------------------------------------------------------ |
+| Directory      | 13,367 bytes | `f673677682b07f5595ef5181b59eecafa3aaf1d452b5dfd18509a362fd53ff38` |
+| Pay            | 10,934 bytes | `ea72003953f23b597bfa2c83be42632bedbe84014fbbe462721b8e1a1f87f07f` |
+| Mandate        | 19,255 bytes | `b143f87b982f0950b08491aafeb9294bed2ddbc0f3cdd906e7dcfdc6632055ee` |
+| One per number | 3,641 bytes  | `ccfd1afe093f5938c1d04b675e5562ecedfeb2605fa4b40e3c55548039ac8a27` |
 
-```text
-Building both contracts from this checkout…
-
-directory  CCGRXVOIROKMTYUKYB36DX4LJCLNAZWRT7PAONT3PS2DLUBM5QVK6UAT  (Stellar testnet)
-  https://stellar.expert/explorer/testnet/contract/CCGRXVOIROKMTYUKYB36DX4LJCLNAZWRT7PAONT3PS2DLUBM5QVK6UAT
-  on Stellar          850aa581c944e50291b72d33a1a7acf357389b2b02d1f2e15fde4a1d9cddfaa5
-  built here          850aa581c944e50291b72d33a1a7acf357389b2b02d1f2e15fde4a1d9cddfaa5  same
-
-pay  CC4ZT63HEH2WRK4R4W5OEB3DVGDKUQZTTABGFNSUXAOMLJKABHODLBZE  (Stellar testnet)
-  https://stellar.expert/explorer/testnet/contract/CC4ZT63HEH2WRK4R4W5OEB3DVGDKUQZTTABGFNSUXAOMLJKABHODLBZE
-  on Stellar          c73515204cb6766cca5a24abd8acc3b338d781d31ba1c20ff9d2fbd16e059b55
-  built here          c73515204cb6766cca5a24abd8acc3b338d781d31ba1c20ff9d2fbd16e059b55  same
-
-Both contracts on Stellar testnet are byte for byte what this checkout builds.
-```
+The build needs Rust 1.96.0 with the `wasm32v1-none` target, and the Stellar CLI. Without them the script compares with the last local build, if there is one, and says so. A build from scratch in another folder gave the same hashes, with Stellar CLI 30.0.1 on macOS. CI builds the contracts on Linux and prints the same comparison. Other versions of the toolchain have not been tried and may produce other bytes.
 
 | Exit code | Meaning                                                                                       |
 | --------- | --------------------------------------------------------------------------------------------- |
-| 0         | Both contracts match                                                                          |
-| 1         | One differs, the contracts did not build, or testnet did not return the code                  |
-| 2         | Nothing was built here to compare with. The script still prints the hashes that testnet holds |
-
-This result was reproduced on 2026-12-14 on two platforms with Stellar CLI 30.0.1: macOS on Apple silicon (two folders, each built from scratch) and Linux on GitHub Actions (`ubuntu-latest`). Both gave the SHA-256 values in the table above. Other versions of the toolchain have not been tried and may produce different bytes.
+| 0         | Every contract matches                                                                        |
+| 1         | One differs, the contracts did not build, or the network did not return the code              |
+| 2         | Nothing was built here to compare with. The script still prints the hashes that Stellar holds |
 
 ## The directory contract
 
@@ -65,185 +83,290 @@ This result was reproduced on 2026-12-14 on two platforms with Stellar CLI 30.0.
 ```rust
 pub struct Record {
     pub owner: Address,         // the address that receives payments (G or C)
-    pub muxed_id: Option<u64>,  // optional; a payer sends to (owner, muxed_id)
+    pub muxed_id: Option<u64>,  // a customer inside a shared account: pay (owner, muxed_id)
     pub discoverable: bool,     // the owner agreed to be found through name lookups
-    pub verified_at: u64,       // ledger time of the latest register, set by the contract
-    pub owner_since: u64,       // ledger time this recipient first registered this identifier here
-    pub expires_at: u64,        // the record is valid while the ledger time is before this
-    pub key_version: u32,       // version of the lookup key, set by the contract
+    pub verified_at: u64,       // when the attester last vouched for it
+    pub owner_since: u64,       // since when this wallet has the number
+    pub expires_at: u64,        // the record counts until this time
+    pub key_version: u32,       // version of the lookup key behind the identifier
+    pub mark: u32,              // stands for the person: kept by a move, new for anybody else
+    pub mark_since: u64,        // since when this person has the number
 }
 ```
 
-Records are stored under the pair (identifier, attester). An identifier is 32 bytes, derived from a number as [packages/core](../packages/core/README.md#how-an-identifier-is-derived) describes. An attester is any address: the contract keeps no list of them. A reader decides which attesters it trusts by naming them in `resolve`.
+Records are stored under the pair (identifier, attester). An identifier is derived from a number as [packages/core](../packages/core/README.md#how-an-identifier-is-derived) describes. An attester is any address: the contract keeps no list of them. A reader decides which attesters it trusts by naming them in `resolve`. All times are ledger times, in seconds.
 
 ### Functions
 
-| Function                                                                                         | Who may call                   | What it does                                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------ | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `__constructor(admin: Option<Address>, lookup_key: BytesN<192>, key_version: u32)`               | The deployer, once             | Stores the admin (or none), the lookup key and its version. Rejects a key that is not a valid G2 point.                                                                             |
-| `register(attester, identifier, owner, muxed_id, discoverable, expires_at, issued_at) -> Record` | The attester **and** the owner | Creates or renews the record. Both addresses must authorize the call.                                                                                                               |
-| `revoke(caller, attester, identifier)`                                                           | The owner or the attester      | Deletes the record. The owner's own revoke leaves nothing behind. After the attester's, the number stays [reserved for its owner](#when-the-attester-deletes-a-record) for a while. |
-| `resolve(identifier, attesters: Vec<Address>, max_age: u64) -> Resolved`                         | Anyone                         | Returns the record of the first listed attester that has a usable one, with that attester's address. `max_age` is in seconds since `verified_at`; 0 means no limit.                 |
-| `get(identifier, attester) -> Option<Record>`                                                    | Anyone                         | The stored record as it is, expired or not.                                                                                                                                         |
-| `hold(identifier, attester) -> Option<Hold>`                                                     | Anyone                         | Who the number is reserved for and until when, or nothing when it is not reserved.                                                                                                  |
-| `lookup_key() -> BytesN<192>`, `key_version() -> u32`                                            | Anyone                         | The lookup service's public key (BLS12-381 G2, uncompressed) and its version.                                                                                                       |
-| `extend(attester, identifier)`                                                                   | Anyone                         | Extends the storage lifetime of a record that has not expired. It does not change `expires_at`.                                                                                     |
-| `keepalive()`                                                                                    | Anyone                         | Extends the storage lifetime of the contract itself. The caller pays the rent.                                                                                                      |
-| `upgrade(new_wasm_hash)`                                                                         | The admin                      | Replaces the code. Fails with `NoAdmin` when the contract was created without one.                                                                                                  |
+| Function                                                                                         | Who may call                   | What it does                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------ | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `__constructor(admin: Option<Address>, lookup_key: BytesN<192>, key_version: u32)`               | The deployer, once             | Stores the admin (ours have none), the lookup key and its version. Rejects a key that is not a valid G2 point                                                                    |
+| `register(attester, identifier, owner, muxed_id, discoverable, expires_at, issued_at) -> Record` | The attester **and** the owner | Links a number to a wallet, or renews the link                                                                                                                                   |
+| `move_to(attester, identifier, new_owner, new_muxed_id) -> Record`                               | The old **and** the new wallet | Moves a live number to another wallet of the same person. The attester takes no part                                                                                             |
+| `revoke(caller, attester, identifier)`                                                           | The owner or the attester      | Unlinks a number. The owner's own revoke leaves nothing behind. After the attester's, the number stays [reserved for its owner](#when-the-attester-deletes-a-record) for a while |
+| `resolve(identifier, attesters: Vec<Address>, max_age: u64) -> Resolved`                         | Anyone                         | The record of the first listed attester that has a usable one, with that attester's address. `max_age` is in seconds since `verified_at`; 0 means no limit                       |
+| `get(identifier, attester) -> Option<Record>`                                                    | Anyone                         | The stored record as it is, ended or not                                                                                                                                         |
+| `hold(identifier, attester) -> Option<Hold>`                                                     | Anyone                         | Who the number is reserved for and until when                                                                                                                                    |
+| `lookup_key() -> BytesN<192>`, `key_version() -> u32`                                            | Anyone                         | The lookup service's public key (BLS12-381 G2, uncompressed) and its version                                                                                                     |
+| `extend(attester, identifier)`, `keepalive()`                                                    | Anyone                         | [Pay for storage](#storage-lifetime): of one record, or of the contract itself                                                                                                   |
+| `upgrade(new_wasm_hash)`                                                                         | The admin                      | Replaces the code. Fails with `NoAdmin` in our deployments                                                                                                                       |
 
-The rules `register` enforces:
+The rules of `register`:
 
 - The owner and the attester must be different addresses (`SelfAttestation`).
-- `issued_at` may be at most 60 seconds ahead of the ledger clock (`IssuedInFuture`) and at most 5 minutes old (`StaleIssuedAt`).
-- `expires_at` must be in the future and at most 180 days away (`InvalidExpiry`).
-- While a record is live, only its own owner can register it again. Another owner gets `RecordTaken`.
-- A renewal for the same recipient (the same owner and the same `muxed_id`) keeps `owner_since`. Another customer inside the same account is a new recipient, so the date starts again.
-- While a number is reserved, only the owner it is reserved for can register it. Another owner gets `OnHold`.
-- When a record has expired, or its owner has revoked it, another owner can register the number, and `owner_since` starts again.
+- `issued_at` may be at most 60 seconds ahead of the ledger clock (`IssuedInFuture`) and at most 5 minutes old (`StaleIssuedAt`). `expires_at` must be in the future and at most 180 days away (`InvalidExpiry`).
+- While a record is live, only its own owner can register it again. Anybody else gets `RecordTaken`. While a number is reserved, only the owner it is reserved for can register it. Anybody else gets `OnHold`.
+- The same recipient (owner and `muxed_id`) keeps `owner_since`, the mark and `mark_since`. Anybody else starts with the date of today and a new mark, another customer inside the same account included.
 
-The rules `resolve` enforces:
+The rules of `move_to`:
+
+- Both wallets approve. Inside one shared account, where only the `muxed_id` changes, one approval says it all.
+- Only a live link can be moved (`NotFound`, `Expired`), never to its attester (`SelfAttestation`) and never to the recipient it has (`SameRecipient`).
+- `owner_since` starts again, so a payer who does not know the mark still gets the warning about a new wallet. The rest of the record stays, its end included.
+- Whoever controls the old wallet can move the number, a thief included. So an app may say "moved by the wallet it had before", and never "safe".
+
+The rules of `resolve`:
 
 - The list must hold 1 to 8 attesters (`BadAttesterList`). Attesters that are not listed are ignored.
-- A record is usable when it has not expired and is not older than `max_age`.
-- If two listed attesters hold usable records that point to different recipients (another owner or another `muxed_id`), the answer is `Conflict`.
-- `Expired` means records exist but none is usable. `NotFound` means no listed attester has a record.
+- A record is usable when it has not ended and is not older than `max_age`.
+- If two listed attesters hold usable records for different recipients, the answer is `Conflict`.
+- `Expired` means that there are records and none is usable. `NotFound` means that no listed attester has one.
 
 ### When the attester deletes a record
 
 An attester can delete a record it vouched for, for example when the owner lost the wallet. It is also the first thing somebody with a stolen attester key would try: delete the record, then register the number for themselves. So when the attester deletes a live record, the directory reserves the number for the owner it had.
 
-```rust
-pub struct Hold {
-    pub owner: Address,         // the owner of the deleted record
-    pub muxed_id: Option<u64>,  // its muxed id
-    pub owner_since: u64,       // its date
-    pub until: u64,             // ledger time at which the reservation ends
-}
-```
-
-- The reservation lasts as long as that owner had the number, and at most 7 days. A link that existed for an hour reserves the number for an hour, so a wrong link that is removed quickly does not block the real owner for long.
-- If the owner comes back with the same `muxed_id`, the new record carries the old `owner_since`. Payers do not see a new owner, and a second delete reserves the number for at least as long as the first.
+- The reservation lasts as long as that wallet had the number, and at most 7 days. A link that existed for an hour reserves the number for an hour, so a wrong link that is removed quickly does not block the real owner for long.
+- If the owner comes back, the new record carries the old dates and the old mark. Payers do not see a new person.
 - The owner can end the reservation early by calling `revoke` too. Nobody else can, the attester included.
-- The owner's own `revoke` reserves nothing. Neither does deleting a record that has expired.
+- The owner's own `revoke` reserves nothing. Neither does deleting a record that has ended.
 
 What this does not do:
 
 - It does not keep the number online. The record is gone at once, and the owner needs a new voucher from the attester to come back.
-- It does not last. The days are there to notice the deletion and to replace a stolen key. When the reservation ends, another owner can register the number.
-- It does not protect a number that nobody has linked, or one whose record has expired. Whoever holds the attester's key can register those for themselves. A payer can see only that `owner_since` is recent.
+- It does not last. The days are there to notice the deletion and to replace a stolen key. Afterwards somebody else can register the number, with another mark: standing orders and budgets refuse them, and apps can say that this is somebody new.
+- It does not protect a number that nobody has linked. Whoever holds the attester's key can register that for themselves. A payer can see only that the link is recent.
 
 ### Error codes
 
-| Code | Name               | Meaning                                                                           |
-| ---- | ------------------ | --------------------------------------------------------------------------------- |
-| 100  | `NotFound`         | No listed attester holds a record for this identifier                             |
-| 101  | `Expired`          | Records exist, but every one is past `expires_at` or older than `max_age`         |
-| 102  | `Conflict`         | Listed attesters hold live records that point to different recipients             |
-| 103  | `BadAttesterList`  | The attester list is empty or longer than 8                                       |
-| 104  | `InvalidExpiry`    | `expires_at` is not in the future, or is more than 180 days away                  |
-| 105  | `StaleIssuedAt`    | `issued_at` is more than 5 minutes old                                            |
-| 106  | `IssuedInFuture`   | `issued_at` is more than 60 seconds ahead of the ledger clock                     |
-| 107  | `NotAuthorized`    | The caller is neither the record's owner nor its attester                         |
-| 108  | `RecordTaken`      | A live record of this attester already points to another owner                    |
-| 109  | `InvalidLookupKey` | The constructor's lookup key is not a valid G2 point                              |
-| 110  | `NoAdmin`          | The contract was created without an admin, so it cannot be upgraded               |
-| 111  | `SelfAttestation`  | An attester cannot register itself as the owner                                   |
-| 112  | `OnHold`           | The attester took this number offline, and it is still reserved for another owner |
+| Code | Name               | Meaning                                                               |
+| ---- | ------------------ | --------------------------------------------------------------------- |
+| 100  | `NotFound`         | No listed attester has a record of this number                        |
+| 101  | `Expired`          | There are records, and every one has ended or is older than `max_age` |
+| 102  | `Conflict`         | Listed attesters name different recipients                            |
+| 103  | `BadAttesterList`  | The attester list is empty or longer than 8                           |
+| 104  | `InvalidExpiry`    | `expires_at` is not in the future, or is more than 180 days away      |
+| 105  | `StaleIssuedAt`    | `issued_at` is more than 5 minutes old                                |
+| 106  | `IssuedInFuture`   | `issued_at` is more than 60 seconds ahead of the ledger clock         |
+| 107  | `NotAuthorized`    | The caller is neither the record's owner nor its attester             |
+| 108  | `RecordTaken`      | The number is linked to somebody else                                 |
+| 109  | `InvalidLookupKey` | The constructor's lookup key is not a valid G2 point                  |
+| 110  | `NoAdmin`          | The contract has no admin, so its code cannot change                  |
+| 111  | `SelfAttestation`  | An attester cannot own a number it vouches for                        |
+| 112  | `OnHold`           | The number is reserved for the owner it had                           |
+| 113  | `SameRecipient`    | The number already leads to this recipient                            |
 
 ### Events
 
-`Registered { identifier, attester, owner }` and `Revoked { identifier, attester, by }`. The identifier and the attester are topics. Events carry the identifier and addresses only.
-
-`by` is the address that called `revoke`. When it is the attester, `hold` says whether the number is reserved. When an owner ends a reservation, that is a `Revoked` by the owner too.
+`Registered { identifier, attester, owner, mark }`, `Moved { identifier, attester, from, to }` and `Revoked { identifier, attester, by }`. The identifier and the attester are topics. `by` is whoever called `revoke`: the owner or the attester.
 
 ## The pay contract
 
-| Function                                                                                                                   | Who may call                   | What it does                                                                                                                                         |
-| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `__constructor(directory: Address, tokens: Vec<Address>)`                                                                  | The deployer, once             | Stores the directory to use and the 1 to 4 different Stellar Asset Contracts it pays in (`BadTokenList`). There is no admin, and neither can change. |
-| `pay(from, identifier, attesters, max_age, token, amount: i128, to: MuxedAddress, accept_new: bool, note: Option<String>)` | The payer (`from`)             | Pays `amount` of `token`, in its smallest unit, to the owner of the record, after the checks.                                                        |
-| `link(attester, identifier, owner, muxed_id, discoverable, expires_at, issued_at, lines: Vec<Address>)`                    | The attester **and** the owner | Registers the number in the directory and opens the owner's trustline for each token in `lines`.                                                     |
-| `directory() -> Address`, `tokens() -> Vec<Address>`                                                                       | Anyone                         | The stored addresses                                                                                                                                 |
-| `keepalive()`                                                                                                              | Anyone                         | Extends the storage lifetime of the contract itself                                                                                                  |
+| Function                                                                                                                                   | Who may call                   | What it does                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `__constructor(directory: Address, tokens: Vec<Token>, oracle: Option<Address>)`                                                           | The deployer, once             | Stores the directory, the 1 to 4 tokens it pays in and the price feed. `Token { address, symbol }`: the `symbol` is the token's name in the feed, or none for a dollar token |
+| `pay(from, identifier, attesters, max_age, token, amount: i128, to: MuxedAddress, accept_new, note: Option<String>, worth: Option<Worth>)` | The payer (`from`)             | Pays `amount` of `token`, in its smallest unit, to the owner of the record, after the checks                                                                                 |
+| `link(attester, identifier, owner, muxed_id, discoverable, expires_at, issued_at, lines: Vec<Address>)`                                    | The attester **and** the owner | Links the number in the directory and opens the owner's trustline for each token in `lines`                                                                                  |
+| `move_link(attester, identifier, new_owner, new_muxed_id, lines: Vec<Address>)`                                                            | The old **and** the new wallet | Moves the number in the directory and opens the new wallet's trustlines                                                                                                      |
+| `directory()`, `tokens()`, `oracle()`                                                                                                      | Anyone                         | What the constructor stored. There is no admin, and none of it can change                                                                                                    |
+| `keepalive()`                                                                                                                              | Anyone                         | [Pays for the storage](#storage-lifetime) of the contract                                                                                                                    |
 
 ### `pay`
 
 `pay` runs these checks in order, and moves nothing if one fails:
 
-1. `token` must be one of the tokens the pay contract was created for (`WrongToken`).
+1. `token` must be one of the tokens the contract was made for (`WrongToken`).
 2. `amount` must be greater than zero (`InvalidAmount`).
 3. `note`, if there is one, may be up to 64 bytes long (`NoteTooLong`).
-4. `from` must authorize the call.
+4. `from` must approve the call.
 5. It calls `resolve` on the directory. `NotFound`, `Expired`, `Conflict` and `BadAttesterList` come back with the directory's own codes.
 6. `to`, the recipient the payer confirmed, must still be the record's owner with the same `muxed_id` (`RecipientMismatch`).
-7. If `owner_since` is less than 7 days ago, `accept_new` must be true (`NewOwnerNotAccepted`).
+7. If the wallet has had the number for less than 7 days, `accept_new` must be true (`NewOwnerNotAccepted`).
+8. With `worth`, the amount must be worth what the payer was told ([below](#worth-a-fair-rate)).
 
-Then it transfers the token straight from `from` to `to` and emits `Paid { identifier, from, to, attester, token, amount }`. The first three are topics. The contract never holds a balance.
+Then it transfers the token straight from `from` to `to` and emits `Paid { identifier, from, to, attester, token, amount, mark }`. The first three are topics. The mark is there so that a payer's app can find out from the payer's own history whom they paid before.
 
-The payer signs once. That signature covers every argument above and the one transfer under it. The note is one of the arguments, so it is as public as the rest of the transaction. The contract checks only its length and does not repeat it in the event.
+The payer signs once, and that signature covers every argument above and the one transfer under it. The note is one of the arguments, so it is as public as the rest of the transaction.
 
-This is why a payment signed before an unlink fails after it: step 5 runs when the transaction runs, not when it was signed. `pnpm chain:proof` shows it on testnet, and the root README lists [a recorded run](../README.md#a-recorded-run-of-the-proof).
+This is why a payment signed before an unlink fails after it, and one signed before a move does not pay the old wallet: step 5 runs when the transaction runs, not when it was signed. `pnpm chain:proof` shows both on testnet.
 
-### `link`
+### `worth`: a fair rate
 
-`link` calls `register` with its first seven arguments and then `trust` on each token in `lines`. Without a trustline a classic account can receive XLM, but not a dollar token.
+```rust
+pub struct Worth {
+    pub dollars: i128,    // what the payer was told, with 7 decimals
+    pub max_off_bps: u32, // how far off it may be, in hundredths of a percent (at most 500)
+}
+```
 
-- The owner signs once, for `link` and the calls under it. The attester signs for the `register` call alone, so the same voucher works for `link` and for a direct `register`.
-- Each token in `lines` must be one the pay contract was created for (`WrongToken`).
+An app that shows "$5" and sends XLM asks the payer to trust its rate. With `worth`, Stellar checks it: the contract asks the price feed inside the payment and refuses when the amount is worth more or less than `dollars`, by more than `max_off_bps`.
+
+- The price may be at most 15 minutes old (`StalePrice`); the feed writes a new one every 5 minutes. No price, or one that makes no sense, stops the payment (`NoPrice`).
+- A token without a `symbol` counts as one dollar, so no feed is asked.
+- The payer signs a fixed amount, and the contract says only yes or no. A price that jumps can stop a payment and never makes it cost more.
+- `worth: None` asks nothing of the feed, so payments go on when the feed is down.
+
+### `link` and `move_link`
+
+`link` calls `register` with its first seven arguments and then `trust` on each token in `lines`. Without a trustline a classic account can receive XLM, but not a dollar token. `move_link` does the same around `move_to`, for the new wallet.
+
+- The owner signs once, for `link` and the calls under it. The attester signs for the `register` call alone, so the same voucher works for `link` and for a direct `register`. In a move, the old wallet signs for `move_to` alone.
+- Each token in `lines` must be one the pay contract was made for (`WrongToken`).
 - A trustline locks 0.5 XLM of the owner's own balance. Opening one that exists does nothing, and so does opening one for an owner that is a contract.
 - XLM needs no trustline. Naming the XLM contract in `lines` fails, so leave it out.
-- If any part fails, nothing is kept: no record and no trustline.
+- If any part fails, nothing is kept: no record, no move and no trustline.
 
 ### Error codes of the pay contract
 
-| Code       | Name                  | Meaning                                                                     |
-| ---------- | --------------------- | --------------------------------------------------------------------------- |
-| 100 to 112 | (the directory's)     | The errors of `resolve` and `register`, with the same numbers               |
-| 120        | `WrongToken`          | The token is not one this pay contract was created for                      |
-| 121        | `InvalidAmount`       | `amount` is zero or negative                                                |
-| 122        | `RecipientMismatch`   | The record no longer points to `to`                                         |
-| 123        | `NewOwnerNotAccepted` | The owner changed less than 7 days ago and `accept_new` is false            |
-| 125        | `NoteTooLong`         | The note is longer than 64 bytes                                            |
-| 126        | `BadTokenList`        | The constructor's token list is empty, longer than 4 or names a token twice |
+| Code       | Name                  | Meaning                                                                               |
+| ---------- | --------------------- | ------------------------------------------------------------------------------------- |
+| 100 to 113 | (the directory's)     | The errors of `resolve`, `register` and `move_to`, with the same numbers              |
+| 120        | `WrongToken`          | The token is not one this contract was made for                                       |
+| 121        | `InvalidAmount`       | `amount` is zero or negative                                                          |
+| 122        | `RecipientMismatch`   | The number no longer leads to `to`                                                    |
+| 123        | `NewOwnerNotAccepted` | The wallet has had the number for less than 7 days, and `accept_new` is false         |
+| 125        | `NoteTooLong`         | The note is longer than 64 bytes                                                      |
+| 126        | `BadTokenList`        | The constructor's token list is empty, longer than 4 or names a token twice           |
+| 127        | `NoPrice`             | The price feed has no usable price for this token                                     |
+| 128        | `StalePrice`          | The last price is more than 15 minutes old                                            |
+| 129        | `UnfairRate`          | The payment is not worth what the payer was told                                      |
+| 130        | `InvalidWorth`        | `worth` is not a positive number of dollars with a margin of at most 500 (that is 5%) |
 
-When the token itself refuses, its own number comes back. The ones to expect are 2 (a trustline for XLM), 10 (the payer's balance is too small), 13 (the recipient has no trustline for this token) and 14 (the owner cannot afford the 0.5 XLM for a new one).
+When the token itself refuses, its own number comes back, in every contract here. The ones to expect are 2 (a trustline for XLM), 9 (the [allowance](#where-the-money-is) ended or is too small), 10 (the payer's balance is too small), 13 (the recipient has no trustline for this token) and 14 (the owner cannot afford the 0.5 XLM for a new one).
 
-The web app uses both: it links a number with `link`, so the number can be paid in dollars from the start, and every payment it makes is a call to `pay`.
+## The mandate contract
+
+Permission to pay a person later, in two forms:
+
+- **A standing order**: "send Mum 50 dollars every month, six times". Anyone may trigger a payment that is due, and nothing else.
+- **A budget for an assistant**: "this assistant may pay these three people, at most 20 dollars in any seven days". The assistant signs with a key of its own, and that key can do nothing else with the payer's money.
+
+Both name people and not wallets: the identifier of a number and the mark of its holder. Every payment reads the directory again. If the person has moved the number to another wallet, the money follows them. If the number was unlinked, or somebody else has it now, nothing moves.
+
+| Function                                                                                                  | Who may call  | What it does                                                                                                                                                             |
+| --------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `__constructor(directory: Address, tokens: Vec<Address>)`                                                 | The deployer  | Stores the directory and the 1 to 4 tokens it pays in. There is no admin                                                                                                 |
+| `order(from, attester, identifier, mark, token, amount, every_secs, times, first_at, note) -> u64`        | The payer     | Makes a standing order and returns its id. `first_at: 0` means right away                                                                                                |
+| `run(id)`                                                                                                 | Anyone        | Makes the payment of an order that is due. It pays once, whatever the delay: payments that were missed are skipped and not made up for                                   |
+| `allow(from, spender, attester, people: Vec<Person>, token, limit, window_secs, until) -> u64`            | The payer     | Lets `spender` pay up to 10 people, at most `limit` in any `window_secs`, before `until`. In all it is at most `limit` for each window that fits, rounded to the nearest |
+| `spend(id, identifier, amount, note)`                                                                     | The assistant | Pays one of those people                                                                                                                                                 |
+| `stop(id)`                                                                                                | The payer     | Ends an order or a budget at any moment, and takes its part of the allowance back                                                                                        |
+| `get_order(id)`, `get_allowance(id)`, `orders_of(from)`, `allowances_of(from)`, `directory()`, `tokens()` | Anyone        | What there is. Orders and budgets are public, like everything on a ledger                                                                                                |
+| `keepalive()`                                                                                             | Anyone        | [Pays for the storage](#storage-lifetime) of the contract                                                                                                                |
+
+The limits: a rule lives for at most 160 days, because the network keeps an allowance for 180. An order pays at most once a minute. A payer has at most 10 rules, and rules that ended make room. One window holds at most 32 payments.
+
+The limit of a budget holds in **every** window of that length, wherever it starts. The contract keeps the payments of the last window and adds them up. One number that shrinks with time would be simpler and would let almost twice the limit through.
+
+### Where the money is
+
+In the payer's own wallet, until the moment it is paid. The contract never holds any. It has an allowance on the payer's token (`approve`), and the only code that uses it is the two payments above.
+
+A token knows one allowance per payer and contract, so all rules of a payer in one token share it. Each time the payer approves something, it is set to the sum of what their rules can still use. A payer who takes the allowance back at the token stops every rule at once. A wallet with too little money makes one payment fail (error 10) and breaks nothing: the order waits, and a later `run` can pay.
+
+A record that leads into a shared account is refused (`SharedAccount`): an allowance cannot name the customer, and the money would reach the wrong one.
+
+### Error codes of the mandate contract
+
+| Code       | Name              | Meaning                                                                      |
+| ---------- | ----------------- | ---------------------------------------------------------------------------- |
+| 100 to 103 | (the directory's) | The errors of `resolve`: 100 when the number was unlinked, 101 when it ended |
+| 140        | `PersonChanged`   | Somebody else has the number now                                             |
+| 141        | `SharedAccount`   | The number leads into a shared account, which cannot be paid from here       |
+| 142        | `WrongToken`      | The token is not one this contract was made for                              |
+| 143        | `InvalidAmount`   | The amount is not positive, or too large to count                            |
+| 144        | `NoteTooLong`     | The note is longer than 64 bytes                                             |
+| 145        | `InvalidSchedule` | The times do not fit: too often, never, or more than 160 days ahead          |
+| 146        | `NoRule`          | There is no such rule, or it is not of this kind                             |
+| 147        | `NotDue`          | The next payment is not due yet                                              |
+| 148        | `Ended`           | The rule has ended                                                           |
+| 149        | `NotInRule`       | This person is not in the budget                                             |
+| 150        | `OverLimit`       | More than the limit allows, in this window or in all                         |
+| 151        | `TooManyPayments` | More than 32 payments in one window                                          |
+| 152        | `BadPeopleList`   | The list of people is empty or longer than 10                                |
+| 153        | `TooManyRules`    | The payer has 10 rules already                                               |
+| 154        | `BadTokenList`    | The constructor's token list is empty or longer than 4                       |
+
+Its events are `Ordered`, `Ran`, `Allowed`, `Spent` and `Stopped`. Each has the id and the payer as topics; `Ran` and `Spent` add the wallet that was paid.
+
+## Build your own contract on it
+
+[examples/one-per-number](examples/one-per-number/src/lib.rs) gives a gift to each phone number, once, whatever wallet it comes from. It is about a hundred lines and uses nothing of Mergen but the crate [mergen-interface](interface/src/lib.rs):
+
+```rust
+let directory = DirectoryClient::new(&env, &terms.directory);
+let found = directory.resolve(&identifier, &vec![&env, terms.attester], &0);
+if found.record.owner != who || found.record.muxed_id.is_some() {
+    return Err(Error::NotYours);
+}
+```
+
+Three things to get right:
+
+- **Fix the attester, or let your user choose it knowingly.** Anybody can vouch for themselves, so an attester that the caller names proves nothing.
+- **Decide about `muxed_id`.** A record that has one leads into a shared account, for example an exchange's. The owner alone does not say whose money it is.
+- **Compare the mark when you mean a person**, and the owner when you mean a wallet.
+
+The directory's errors arrive as 100 to 113, so start your own codes elsewhere. The crate is not on crates.io: use it from this repository, as a git or path dependency.
 
 ## Storage lifetime
 
 Contract storage on Stellar is rented. An entry whose lifetime runs out is archived by the network, and someone has to restore it before it can be used again.
 
-- **A record** gets about 180 days of storage from each `register`. Anyone can add more with `extend` while the record has not expired.
-- **A reservation** gets about 30 days and then disappears by itself. It counts for 7 days at most. The room in between is there because storage is measured in ledgers, not in days: it still lasts if the network closes ledgers four times as fast.
-- **The contracts themselves** (the instance and the code) are extended only by `keepalive()`. No other function extends them.
+- **A record** is paid for until it ends, and a fifth longer, by whoever registers it. Anyone can do it again with `extend` while the record is live.
+- **A reservation** is stored for about 30 days and then disappears by itself. It counts for 7 days at most.
+- **A standing order and a budget** are paid for until they end, by the payer who makes them.
+- **The contracts themselves** (the instance and the code) are extended only on purpose, for at most 180 days at a time.
 
 ```sh
 pnpm chain:keepalive
 ```
 
-`pnpm chain:keepalive` runs [scripts/chain-keepalive.mjs](../scripts/chain-keepalive.mjs). It calls `keepalive()` on both contracts from a throwaway account that Friendbot funds, so it needs no key of this project and anyone can run it. For each contract it prints the date and ledger the contract was stored until before and after the call, and a link to the transaction. `keepalive()` extends the lifetime to the longest the network allows.
+[scripts/chain-keepalive.mjs](../scripts/chain-keepalive.mjs) extends all contracts of both deployments to the longest the network allows, from a throwaway account that Friendbot funds. It needs no key of this project, so anyone can run it. For each contract it prints the date it was stored until before and after, and a link to the transaction.
 
-It was last run on 2026-12-14. Both contracts are now stored until about 2027-06-12: the directory until ledger 9360259 ([transaction](https://stellar.expert/explorer/testnet/tx/e8f89d4caacf36a6d45c65dd0b432b2b15a81dcf5623e51499a7ef02541b983a)) and the pay contract until ledger 9360260 ([transaction](https://stellar.expert/explorer/testnet/tx/bb801c04ac745242e1a47f668e137dc5c7999f91a28284b18d291a1f49b344ef)). Before that run they were stored until 2026-12-21. The date is an estimate from the pace of the network, about one ledger in five seconds.
+It was last run on 2026-12-17. All eight contracts are now stored until about 2027-06-15 (ledger 9,399,183). The date is an estimate from the pace of the network, one ledger in five seconds.
+
+## What it costs
+
+Stellar charges for storage by size and time, and for almost nothing else here. Measured on testnet on 2026-12-17:
+
+| Call                         | On testnet | On the main network, at its prices that day |
+| ---------------------------- | ---------- | ------------------------------------------- |
+| Link a number for 90 days    | 0.34 XLM   | 0.09 XLM                                    |
+| Move it to another wallet    | 0.002 XLM  | 0.014 XLM                                   |
+| Pay, with or without `worth` | 0.001 XLM  | 0.001 XLM                                   |
+| Unlink                       | 0.0004 XLM | 0.0004 XLM                                  |
+
+The right column is worked out from the same transactions and the main network's own fee settings. Putting the code of the directory and the pay contract there costs 34.5 XLM, by a simulation on the main network that signs and sends nothing, and creating the two contracts 0.16 XLM.
+
+That is why the code is kept small. One thing is easy to miss: a `///` comment on a public item becomes part of the deployed code, and the network charges for each of its bytes. So those comments are one line long here, and the reasons are in ordinary `//` comments and on this page.
 
 ## Build and test
 
 ```sh
 cd contracts
-cargo test                                               # 49 tests for the directory, 34 for the pay contract
+cargo test                                               # 149 tests: directory 63, pay 48, mandate 34, one per number 4
 cargo fmt --all -- --check
 cargo clippy --all-targets --locked -- -D warnings
 stellar contract build                                   # the wasm files, in target/wasm32v1-none/release
 ```
 
-The toolchain is pinned in [rust-toolchain.toml](rust-toolchain.toml): Rust 1.96.0 with the `wasm32v1-none` target. CI runs the same four commands.
+The toolchain is pinned in [rust-toolchain.toml](rust-toolchain.toml): Rust 1.96.0 with the `wasm32v1-none` target. CI runs the same four commands. The wasm build goes through the Stellar CLI (30.0.0 or later): `soroban-sdk` 30 refuses a plain `cargo build` for the wasm target. `pnpm contracts:build` runs it from the repository root.
 
-The wasm build goes through the Stellar CLI (30.0.0 or later): `soroban-sdk` 30 refuses a plain `cargo build` for the wasm target. `pnpm contracts:build` runs the same `stellar contract build` from the repository root. That is the build `pnpm chain:deploy` deploys and `pnpm chain:verify` compares with.
+The tests run in the Soroban test environment, with no network. Three kinds are worth knowing:
 
-The tests run in the Soroban test environment, with no network.
+- **Attacks.** A dishonest attester takes a number offline, waits and links it to itself: the mark differs, and a standing order refuses ([mandate/src/test.rs](mandate/src/test.rs)). It links and unlinks again and again to get a mark back ([directory/src/test_person.rs](directory/src/test_person.rs)). A price moves, is old or is missing ([pay/src/test_rate.rs](pay/src/test_rate.rs)). An assistant tries to get more than its limit out of any window, with random payments.
+- **Real signatures.** Classic accounts with ed25519 keys call the contracts as wallets do, with the network's XLM contract and a dollar token that needs a trustline ([pay/src/test_signed.rs](pay/src/test_signed.rs), [mandate/src/test_signed.rs](mandate/src/test_signed.rs)). A signature on other arguments, somebody else's signature and one that was used before are all refused, and nothing is kept.
+- **A random walk.** A thousand random steps on one number, each checked against the rules, written down a second time ([directory/src/test_walk.rs](directory/src/test_walk.rs)).
 
-- **Directory** ([directory/src/test.rs](directory/src/test.rs)): the constructor's key checks, the two authorizations of `register`, the time rules, renewal and takeover, `revoke` by the owner, the attester and a stranger, every rule of a reservation, every `resolve` outcome, `extend` and `upgrade`. One test takes a thousand random steps on one number and checks each against the rules, written down a second time.
-- **Pay** ([pay/src/test.rs](pay/src/test.rs)): the direct transfer in each token, the payer's authorization, the token, amount and note checks, a revoke or a move between signing and paying, the pinned recipient, muxed recipients, the 7-day rule and the constructor's token list.
-- **Real signatures** ([pay/src/test_signed.rs](pay/src/test_signed.rs)): `register`, `link`, `revoke` and `pay` as wallets call them, with classic accounts, ed25519 keys, the network's XLM contract and a dollar token that needs a trustline. The test environment checks every signature. A signature on other arguments, somebody else's signature and one that was used before are all refused, and nothing is kept.
-
-`pnpm chain:deploy` deploys both contracts to testnet with throwaway keys and rewrites `testnet.json`. Run it only when the contracts change.
+`pnpm chain:deploy` puts a new sandbox on testnet with throwaway keys and rewrites `deployments/sandbox.json`; `pnpm chain:deploy demo` does the same for the demo. Run it only when the contracts change.
