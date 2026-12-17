@@ -1,0 +1,13 @@
+[package]
+name = "mergen-interface"
+description = "Types, errors and clients of the Mergen contracts, for contracts that call them"
+version = "0.2.0"
+edition.workspace = true
+publish.workspace = true
+license = "MIT"
+
+[lib]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }

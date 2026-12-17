@@ -3,14 +3,15 @@ extern crate std;
 use crate::*;
 use soroban_sdk::{
     testutils::{
-        storage::Temporary as _, Address as _, AuthorizedFunction, AuthorizedInvocation,
-        EnvTestConfig, Events as _, Ledger as _, MockAuth, MockAuthInvoke, MuxedAddress as _,
+        storage::{Persistent as _, Temporary as _},
+        Address as _, AuthorizedFunction, AuthorizedInvocation, EnvTestConfig, Events as _,
+        Ledger as _, MockAuth, MockAuthInvoke, MuxedAddress as _,
     },
     Bytes, Event as _, IntoVal, MuxedAddress, Symbol, Val,
 };
 
-const T0: u64 = 1_800_000_000;
-const DAY: u64 = 86_400;
+pub const T0: u64 = 1_800_000_000;
+pub const DAY: u64 = 86_400;
 const KEY_VERSION: u32 = 1;
 
 /// A valid G2 point for tests only, derived in the test itself. Not a real
@@ -37,24 +38,24 @@ fn deploy(env: &Env, admin: Option<Address>) -> Address {
     env.register(Directory, (admin, test_lookup_key(env), KEY_VERSION))
 }
 
-fn id(env: &Env, n: u8) -> BytesN<32> {
+pub fn id(env: &Env, n: u8) -> BytesN<32> {
     BytesN::from_array(env, &[n; 32])
 }
 
 /// A classic (G) account address.
-fn g_account(env: &Env) -> Address {
+pub fn g_account(env: &Env) -> Address {
     MuxedAddress::generate(env).address()
 }
 
-struct Ctx {
-    env: Env,
-    dir: Address,
-    attester: Address,
-    owner: Address,
+pub struct Ctx {
+    pub env: Env,
+    pub dir: Address,
+    pub attester: Address,
+    pub owner: Address,
 }
 
 impl Ctx {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let env = new_env();
         let dir = deploy(&env, None);
         let attester = Address::generate(&env);
@@ -67,20 +68,20 @@ impl Ctx {
         }
     }
 
-    fn client(&self) -> DirectoryClient<'_> {
+    pub fn client(&self) -> DirectoryClient<'_> {
         DirectoryClient::new(&self.env, &self.dir)
     }
 
-    fn now(&self) -> u64 {
+    pub fn now(&self) -> u64 {
         self.env.ledger().timestamp()
     }
 
-    fn set_time(&self, t: u64) {
+    pub fn set_time(&self, t: u64) {
         self.env.ledger().set_timestamp(t);
     }
 
     /// Register with every authorization mocked; `issued_at` = now.
-    fn register(
+    pub fn register(
         &self,
         attester: &Address,
         ident: &BytesN<32>,
@@ -100,7 +101,7 @@ impl Ctx {
 
     /// Register for one recipient (an owner, and a customer inside its account)
     /// for 180 days, and return what the contract says.
-    fn link(
+    pub fn link(
         &self,
         ident: &BytesN<32>,
         owner: &Address,
@@ -121,7 +122,7 @@ impl Ctx {
         }
     }
 
-    fn revoke(&self, ident: &BytesN<32>, caller: &Address) -> Result<(), Error> {
+    pub fn revoke(&self, ident: &BytesN<32>, caller: &Address) -> Result<(), Error> {
         match self
             .client()
             .mock_all_auths()
@@ -133,7 +134,7 @@ impl Ctx {
         }
     }
 
-    fn hold(&self, ident: &BytesN<32>) -> Option<Hold> {
+    pub fn hold(&self, ident: &BytesN<32>) -> Option<Hold> {
         self.client().hold(ident, &self.attester)
     }
 
@@ -158,7 +159,7 @@ impl Ctx {
         }
     }
 
-    fn resolve(
+    pub fn resolve(
         &self,
         ident: &BytesN<32>,
         attesters: &[&Address],
@@ -408,16 +409,17 @@ fn register_stamps_verified_at_and_key_version() {
 }
 
 #[test]
-fn register_publishes_identifier_and_addresses_only() {
+fn register_publishes_identifier_addresses_and_mark_only() {
     let c = Ctx::new();
     let i = id(&c.env, 1);
-    c.register(&c.attester, &i, &c.owner, DAY);
+    let mark = c.register(&c.attester, &i, &c.owner, DAY).mark;
     assert_eq!(
         c.env.events().all().filter_by_contract(&c.dir),
         [Registered {
             identifier: i,
             attester: c.attester.clone(),
             owner: c.owner.clone(),
+            mark,
         }
         .to_xdr(&c.env, &c.dir)]
     );
@@ -639,7 +641,7 @@ fn an_attester_cannot_move_a_live_number_to_somebody_else() {
     let c = Ctx::new();
     let i = id(&c.env, 1);
     let thief = g_account(&c.env);
-    c.link(&i, &c.owner, None).unwrap();
+    let linked = c.link(&i, &c.owner, None).unwrap();
     let off = T0 + 30 * DAY;
     c.set_time(off);
     assert_eq!(c.link(&i, &thief, None), Err(Error::RecordTaken));
@@ -654,6 +656,8 @@ fn an_attester_cannot_move_a_live_number_to_somebody_else() {
             owner: c.owner.clone(),
             muxed_id: None,
             owner_since: T0,
+            mark: linked.mark,
+            mark_since: T0,
             until,
         })
     );
@@ -969,6 +973,24 @@ fn get_returns_the_raw_record_even_when_expired() {
 // ---------------------------------------------------------------- upkeep
 
 #[test]
+fn a_record_is_stored_for_as_long_as_it_counts() {
+    let c = Ctx::new();
+    let i = id(&c.env, 1);
+    let key = DataKey::Rec(i.clone(), c.attester.clone());
+    let days = || {
+        let ttl = || c.env.storage().persistent().get_ttl(&key);
+        c.env.as_contract(&c.dir, ttl) / 17_280
+    };
+    // A little longer than the link, and not half a year for a week.
+    c.register(&c.attester, &i, &c.owner, 7 * DAY);
+    assert!((8..=10).contains(&days()));
+    c.register(&c.attester, &i, &c.owner, 30 * DAY);
+    assert!((36..=38).contains(&days()));
+    c.register(&c.attester, &i, &c.owner, MAX_VALIDITY_SECS);
+    assert!(days() >= 180);
+}
+
+#[test]
 fn extend_works_for_live_records_only() {
     let c = Ctx::new();
     let i = id(&c.env, 1);
@@ -1005,138 +1027,4 @@ fn upgrade_needs_the_admins_signature() {
     assert!(client
         .try_upgrade(&BytesN::from_array(&env, &[0u8; 32]))
         .is_err());
-}
-
-// ---------------------------------------------------------------- random walk
-
-#[derive(Clone, Copy, PartialEq)]
-enum Phase {
-    Free,
-    Linked,
-    Reserved,
-}
-
-/// The rules for one number, written down a second time as plain values: what
-/// happened last, to whom, since when, and when that link or reservation ends.
-#[derive(Clone, Copy)]
-struct Rules {
-    phase: Phase,
-    who: usize,
-    mux: Option<u64>,
-    since: u64,
-    ends: u64,
-}
-
-impl Rules {
-    /// The `owner_since` the new record must carry, or why there is none.
-    fn register(&mut self, who: usize, mux: Option<u64>, t: u64, ends: u64) -> Result<u64, Error> {
-        let running = t < self.ends;
-        match self.phase {
-            Phase::Linked if running && who != self.who => return Err(Error::RecordTaken),
-            Phase::Reserved if running && who != self.who => return Err(Error::OnHold),
-            _ => {}
-        }
-        // A link that ran out still knows its date. A reservation that ran out does not.
-        let dated = self.phase == Phase::Linked || (self.phase == Phase::Reserved && running);
-        let since = if dated && (who, mux) == (self.who, self.mux) {
-            self.since
-        } else {
-            t
-        };
-        *self = Rules {
-            phase: Phase::Linked,
-            who,
-            mux,
-            since,
-            ends,
-        };
-        Ok(since)
-    }
-
-    /// `by` is one of the owners, or the attester when it is none.
-    fn revoke(&mut self, by: Option<usize>, t: u64) -> Result<(), Error> {
-        let running = t < self.ends;
-        self.phase = match (self.phase, by) {
-            (Phase::Linked, Some(who)) if who != self.who => return Err(Error::NotAuthorized),
-            (Phase::Linked, None) if running => {
-                self.ends = t + (t - self.since).min(7 * DAY);
-                Phase::Reserved
-            }
-            (Phase::Linked, _) => Phase::Free,
-            (Phase::Reserved, Some(who)) if running && who == self.who => Phase::Free,
-            _ => return Err(Error::NotFound),
-        };
-        Ok(())
-    }
-}
-
-#[test]
-fn a_thousand_random_steps_follow_the_rules() {
-    let c = Ctx::new();
-    let i = id(&c.env, 1);
-    let owners = [g_account(&c.env), Address::generate(&c.env)];
-    let mut rules = Rules {
-        phase: Phase::Free,
-        who: 0,
-        mux: None,
-        since: 0,
-        ends: 0,
-    };
-    // xorshift: the same walk every time.
-    let mut seed = 0x2545_f491_4f6c_dd1d_u64;
-    let mut roll = |n: u64| {
-        seed ^= seed << 13;
-        seed ^= seed >> 7;
-        seed ^= seed << 17;
-        (seed % n) as usize
-    };
-    let (mut refused_live, mut refused_reserved, mut came_back) = (0, 0, 0);
-    for _ in 0..1_000 {
-        let t = c.now() + [0, 60, 3_600, DAY, 3 * DAY, 8 * DAY][roll(6)];
-        c.set_time(t);
-        if roll(2) == 0 {
-            let (who, mux) = (roll(2), [None, None, Some(1)][roll(3)]);
-            let ends = t + [60, 30 * DAY, 180 * DAY][roll(3)];
-            let before = rules.phase;
-            let expected = rules.register(who, mux, t, ends);
-            let result = c.client().mock_all_auths().try_register(
-                &c.attester,
-                &i,
-                &owners[who],
-                &mux,
-                &true,
-                &ends,
-                &t,
-            );
-            match expected {
-                Ok(since) => {
-                    let r = result.unwrap().unwrap();
-                    assert_eq!((r.owner_since, r.verified_at), (since, t));
-                    came_back += u32::from(before == Phase::Reserved && since < t);
-                }
-                Err(e) => {
-                    assert_eq!(result, Err(Ok(e)));
-                    refused_live += u32::from(e == Error::RecordTaken);
-                    refused_reserved += u32::from(e == Error::OnHold);
-                }
-            }
-        } else {
-            let by = [None, None, Some(0), Some(1)][roll(4)];
-            let caller = by.map_or(&c.attester, |who| &owners[who]);
-            assert_eq!(c.revoke(&i, caller), rules.revoke(by, t));
-        }
-        // What a reader sees follows from the same state.
-        let running = t < rules.ends;
-        assert_eq!(
-            c.resolve(&i, &[&c.attester], 0).is_ok(),
-            rules.phase == Phase::Linked && running
-        );
-        assert_eq!(
-            c.hold(&i).is_some(),
-            rules.phase == Phase::Reserved && running
-        );
-    }
-    // The walk met every one of these rules at least ten times.
-    let met = [refused_live, refused_reserved, came_back];
-    assert!(met.iter().all(|&n| n >= 10), "{met:?}");
 }

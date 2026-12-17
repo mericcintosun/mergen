@@ -1172,17 +1172,44 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "mergen-directory"
-version = "0.0.0"
+version = "0.2.0"
+dependencies = [
+ "mergen-interface",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "mergen-interface"
+version = "0.2.0"
 dependencies = [
  "soroban-sdk",
 ]
 
 [[package]]
+name = "mergen-mandate"
+version = "0.2.0"
+dependencies = [
+ "mergen-directory",
+ "mergen-interface",
+ "mergen-testkit",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "mergen-pay"
+version = "0.2.0"
+dependencies = [
+ "mergen-directory",
+ "mergen-interface",
+ "mergen-testkit",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "mergen-testkit"
 version = "0.0.0"
 dependencies = [
  "ed25519-dalek",
- "mergen-directory",
  "soroban-sdk",
 ]
 
@@ -1262,6 +1289,15 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+
+[[package]]
+name = "one-per-number"
+version = "0.2.0"
+dependencies = [
+ "mergen-directory",
+ "mergen-interface",
+ "soroban-sdk",
+]
 
 [[package]]
 name = "p256"
