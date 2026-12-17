@@ -1,6 +1,6 @@
 [package]
 name = "mergen-pay"
-version = "0.0.0"
+version = "0.2.0"
 edition.workspace = true
 publish.workspace = true
 
@@ -10,8 +10,9 @@ doctest = false
 
 [dependencies]
 soroban-sdk = { workspace = true }
+mergen-interface = { workspace = true }
 
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
-mergen-directory = { path = "../directory" }
-ed25519-dalek = { workspace = true }
+mergen-directory = { workspace = true }
+mergen-testkit = { workspace = true }

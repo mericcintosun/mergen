@@ -1,27 +1,28 @@
 extern crate std;
 
+use crate::test_rate::FakeFeed;
 use crate::*;
 use mergen_directory::{Directory, DirectoryClient as DirClient};
+use mergen_testkit::{lookup_key, DAY, T0};
 use soroban_sdk::{
     testutils::{
         Address as _, AuthorizedFunction, AuthorizedInvocation, EnvTestConfig, Events as _,
         Ledger as _, MuxedAddress as _,
     },
     token::{StellarAssetClient, TokenClient},
-    vec, Bytes, Event as _, IntoVal, InvokeError, Symbol, Val,
+    vec, Event as _, IntoVal, InvokeError, Symbol, Val,
 };
 
-const T0: u64 = 1_800_000_000;
-const DAY: u64 = 86_400;
-const START: i128 = 10_000_000_000; // 1,000 units of a token with 7 decimals
+pub const START: i128 = 10_000_000_000; // 1,000 units of a token with 7 decimals
 const AMOUNT: i128 = 100_000_000; // 10 units
 
-struct Ctx {
-    env: Env,
+pub struct Ctx {
+    pub env: Env,
     dir: Address,
     pay: Address,
-    xlm: Address,
-    dollar: Address,
+    pub xlm: Address,
+    pub dollar: Address,
+    pub feed: Address,
     attester: Address,
     owner: Address,
     payer: Address,
@@ -29,29 +30,23 @@ struct Ctx {
 }
 
 impl Ctx {
-    /// Directory, two tokens, the pay contract, a payer with some of each token
-    /// and one record registered at T0 for 30 days. Every authorization is
-    /// mocked here; test_signed.rs has the same calls with real signatures.
-    fn new() -> Self {
+    /// Directory, two tokens, a price feed, the pay contract, a payer with some
+    /// of each token and one record registered at T0 for 30 days. Every
+    /// authorization is mocked here; test_signed.rs has the same calls with real
+    /// signatures.
+    pub fn new() -> Self {
         let env = Env::new_with_config(EnvTestConfig {
             capture_snapshot_at_drop: false,
         });
         env.ledger().set_timestamp(T0);
 
-        let lookup_key = env
-            .crypto()
-            .bls12_381()
-            .hash_to_g2(
-                &Bytes::from_slice(&env, b"mergen contract tests"),
-                &Bytes::from_slice(&env, b"MERGEN-TEST-ONLY-G2"),
-            )
-            .to_bytes();
-        let dir = env.register(Directory, (None::<Address>, lookup_key, 1u32));
+        let dir = env.register(Directory, (None::<Address>, lookup_key(&env), 1u32));
 
         let payer = Address::generate(&env);
         let (xlm, dollar) = (new_token(&env, &payer), new_token(&env, &payer));
-        let tokens = vec![&env, xlm.clone(), dollar.clone()];
-        let pay = env.register(Pay, (dir.clone(), tokens));
+        let feed = env.register(FakeFeed, ());
+        let tokens = vec![&env, priced(&xlm, "XLM"), dollar_token(&dollar)];
+        let pay = env.register(Pay, (dir.clone(), tokens, Some(feed.clone())));
 
         let attester = Address::generate(&env);
         let owner = Address::generate(&env);
@@ -63,6 +58,7 @@ impl Ctx {
             pay,
             xlm,
             dollar,
+            feed,
             attester,
             owner,
             payer,
@@ -72,11 +68,11 @@ impl Ctx {
         c
     }
 
-    fn now(&self) -> u64 {
+    pub fn now(&self) -> u64 {
         self.env.ledger().timestamp()
     }
 
-    fn set_time(&self, t: u64) {
+    pub fn set_time(&self, t: u64) {
         self.env.ledger().set_timestamp(t);
     }
 
@@ -84,7 +80,7 @@ impl Ctx {
         DirClient::new(&self.env, &self.dir)
     }
 
-    fn client(&self) -> PayClient<'_> {
+    pub fn client(&self) -> PayClient<'_> {
         PayClient::new(&self.env, &self.pay)
     }
 
@@ -133,6 +129,7 @@ impl Ctx {
             to,
             &accept_new,
             &None,
+            &None,
         ) {
             Ok(Ok(())) => Ok(()),
             Err(Ok(e)) => Err(e),
@@ -156,6 +153,27 @@ impl Ctx {
             self.to_owner(),
             &true,
             &Some(String::from_str(&self.env, note)),
+            &None,
+        ) {
+            Ok(Ok(())) => Ok(()),
+            Err(Ok(e)) => Err(e),
+            other => panic!("unexpected result: {other:?}"),
+        }
+    }
+
+    /// Pays the record's owner and says what it should be worth.
+    pub fn try_pay_worth(&self, token: &Address, amount: i128, worth: Worth) -> Result<(), Error> {
+        match self.client().mock_all_auths().try_pay(
+            &self.payer,
+            &self.ident,
+            &self.attesters(),
+            &0,
+            token,
+            &amount,
+            self.to_owner(),
+            &true,
+            &None,
+            &Some(worth),
         ) {
             Ok(Ok(())) => Ok(()),
             Err(Ok(e)) => Err(e),
@@ -167,12 +185,28 @@ impl Ctx {
         self.owner.clone().into()
     }
 
-    fn assert_nothing_moved(&self) {
+    pub fn assert_nothing_moved(&self) {
         for token in [&self.xlm, &self.dollar] {
             assert_eq!(self.balance(token, &self.payer), START);
             assert_eq!(self.balance(token, &self.owner), 0);
             assert_eq!(self.balance(token, &self.pay), 0);
         }
+    }
+}
+
+/// A token the feed has a price for.
+pub fn priced(address: &Address, symbol: &str) -> Token {
+    Token {
+        address: address.clone(),
+        symbol: Some(Symbol::new(address.env(), symbol)),
+    }
+}
+
+/// A token that counts as a dollar.
+pub fn dollar_token(address: &Address) -> Token {
+    Token {
+        address: address.clone(),
+        symbol: None,
     }
 }
 
@@ -207,6 +241,7 @@ fn pays_the_record_owner_directly_in_each_token() {
                 attester: c.attester.clone(),
                 token: token.clone(),
                 amount: AMOUNT,
+                mark: c.dir().get(&c.ident, &c.attester).unwrap().mark,
             }
             .to_xdr(&c.env, &c.pay)]
         );
@@ -227,7 +262,7 @@ fn the_payer_signs_one_entry_that_covers_the_nested_transfer() {
     let attesters = c.attesters();
     let note = Some(String::from_str(&c.env, "Lunch"));
     c.client().mock_all_auths().pay(
-        &c.payer, &c.ident, &attesters, &0, &c.xlm, &AMOUNT, &to, &false, &note,
+        &c.payer, &c.ident, &attesters, &0, &c.xlm, &AMOUNT, &to, &false, &note, &None,
     );
     let pay_args: Vec<Val> = (
         c.payer.clone(),
@@ -239,6 +274,7 @@ fn the_payer_signs_one_entry_that_covers_the_nested_transfer() {
         to.clone(),
         false,
         note,
+        None::<Worth>,
     )
         .into_val(&c.env);
     let transfer_args: Vec<Val> = (c.payer.clone(), to, AMOUNT).into_val(&c.env);
@@ -279,6 +315,7 @@ fn pay_needs_the_payers_signature() {
         &AMOUNT,
         c.to_owner(),
         &false,
+        &None,
         &None,
     );
     assert!(r.is_err());
@@ -323,6 +360,7 @@ fn more_than_the_payer_has_comes_back_with_the_tokens_own_error() {
         &(START + 1),
         c.to_owner(),
         &false,
+        &None,
         &None,
     );
     assert_eq!(r, Err(Err(InvokeError::Contract(10))));
@@ -441,6 +479,25 @@ fn directory_outcomes_pass_through() {
     c.assert_nothing_moved();
 }
 
+#[test]
+fn after_a_move_only_the_new_wallet_can_be_paid() {
+    let c = Ctx::new();
+    c.set_time(T0 + 8 * DAY);
+    let old = c.to_owner();
+    let new = Address::generate(&c.env);
+    c.dir()
+        .mock_all_auths()
+        .move_to(&c.attester, &c.ident, &new, &None);
+    // Approved for the old wallet, sent after the move.
+    assert_eq!(c.try_pay(&old, true), Err(Error::RecipientMismatch));
+    // The wallet is new behind this number, and the payer is told so.
+    let to = new.clone().into();
+    assert_eq!(c.try_pay(&to, false), Err(Error::NewOwnerNotAccepted));
+    c.assert_nothing_moved();
+    c.try_pay(&to, true).unwrap();
+    assert_eq!(c.balance(&c.xlm, &new), AMOUNT);
+}
+
 // ---------------------------------------------------------------- 7-day rule
 
 #[test]
@@ -520,26 +577,31 @@ fn constructor_values_are_readable() {
     assert_eq!(c.client().directory(), c.dir);
     assert_eq!(
         c.client().tokens(),
-        vec![&c.env, c.xlm.clone(), c.dollar.clone()]
+        vec![&c.env, priced(&c.xlm, "XLM"), dollar_token(&c.dollar)]
     );
+    assert_eq!(c.client().oracle(), Some(c.feed.clone()));
     c.client().keepalive();
 }
 
-/// A pay contract for `distinct` different tokens, with the first one named
-/// again at the end when `repeat` is set.
-fn construct(distinct: u32, repeat: bool) -> Vec<Address> {
+/// A pay contract without a price feed, for `distinct` different tokens, with
+/// the first one named again at the end (under another symbol) when `repeat` is
+/// set.
+fn construct(distinct: u32, repeat: bool) -> Vec<Token> {
     let env = Env::new_with_config(EnvTestConfig {
         capture_snapshot_at_drop: false,
     });
     let mut tokens = Vec::new(&env);
     for _ in 0..distinct {
-        tokens.push_back(Address::generate(&env));
+        tokens.push_back(dollar_token(&Address::generate(&env)));
     }
     if repeat {
-        tokens.push_back(tokens.get_unchecked(0));
+        let Token { address, .. } = tokens.get_unchecked(0);
+        tokens.push_back(priced(&address, "XLM"));
     }
-    let pay = env.register(Pay, (Address::generate(&env), tokens));
-    PayClient::new(&env, &pay).tokens()
+    let pay = env.register(Pay, (Address::generate(&env), tokens, None::<Address>));
+    let client = PayClient::new(&env, &pay);
+    assert_eq!(client.oracle(), None);
+    client.tokens()
 }
 
 #[test]

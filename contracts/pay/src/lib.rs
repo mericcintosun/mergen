@@ -3,107 +3,95 @@
 //!
 //! `pay` reads the directory with a cross-contract `resolve` and moves the
 //! money only if the record still points to the recipient the payer confirmed.
-//! A payment signed before a revoke, or before the record moved to someone
-//! else, fails instead of paying. The contract never holds a balance: the
+//! A payment signed before a revoke, or before the number moved to another
+//! wallet, fails instead of paying. The contract never holds a balance: the
 //! transfer goes straight from the payer to the recipient.
+//!
+//! A payment can also say what the payer was told it is worth (`Worth`). The
+//! contract then asks a price feed and refuses when the rate has moved too far,
+//! or when the app showed a rate that was never true.
 //!
 //! `link` registers a number and, in the same approval, opens the owner's
 //! trustline for a token this contract pays in (CAP-73), so a person who has
-//! just linked a number can also be paid in dollars.
+//! just linked a number can also be paid in dollars. `move_link` does the same
+//! for the new wallet when a person moves their number.
 //!
 //! When the directory or a token refuses, the whole call fails with that
 //! contract's own error number, and nothing is kept.
 //!
-//! Status: contracts/testnet.json names the contract on testnet, and
-//! contracts/mainnet.json, once it is there, the one on the main network.
-//! `pnpm chain:verify` says whether their code is this source. Not audited.
+//! Doc comments (three slashes) on public items become part of the deployed code
+//! and the network charges for every byte, so they are one line long here. The
+//! reasons are in ordinary comments. contracts/README.md has the long version.
+//!
+//! Status: contracts/deployments/ names the deployed contracts. `pnpm
+//! chain:verify` says whether their code is this source. Not audited.
 #![no_std]
 // The public functions keep the argument lists of the product spec.
 #![allow(clippy::too_many_arguments)]
 
+use mergen_interface::{keep_contract, DirectoryClient, Token, Worth};
 use soroban_sdk::{
-    contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
-    panic_with_error, token, Address, BytesN, Env, MuxedAddress, String, Vec,
+    contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, token,
+    Address, BytesN, Env, MuxedAddress, String, Vec,
 };
+
+mod rate;
 
 #[cfg(test)]
 mod test;
 #[cfg(test)]
+mod test_rate;
+#[cfg(test)]
 mod test_signed;
 
-/// A record whose owner changed less than 7 days ago needs `accept_new`.
+// A record whose owner changed less than 7 days ago needs `accept_new`.
 pub const NEW_OWNER_SECS: u64 = 7 * 86_400;
-/// Longest note a payment may carry, in bytes. A note is public, like the rest
-/// of the transaction.
+// Longest note a payment may carry, in bytes. A note is public, like the rest
+// of the transaction.
 pub const MAX_NOTE_BYTES: u32 = 64;
-/// Most tokens one pay contract accepts.
+// Most tokens one pay contract accepts.
 pub const MAX_TOKENS: u32 = 4;
-const DAY_LEDGERS: u32 = 17_280;
 
-/// Mirror of the directory's `Record`. Contract types are encoded as maps
-/// keyed by field name, so these names must match the directory exactly.
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Record {
-    pub owner: Address,
-    pub muxed_id: Option<u64>,
-    pub discoverable: bool,
-    pub verified_at: u64,
-    pub owner_since: u64,
-    pub expires_at: u64,
-    pub key_version: u32,
-}
-
-/// Mirror of the directory's `Resolved`.
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Resolved {
-    pub attester: Address,
-    pub record: Record,
-}
-
-/// Codes 100 to 112 are the directory's and arrive unchanged. Codes from 120 are
-/// this contract's own. Codes below 100 come from the token: 2 asks for a
-/// trustline in XLM, which needs none, 10 is a balance that is too small, 13 a
-/// recipient without a trustline, 14 an account that cannot afford the reserve
-/// of a new one.
+/// Codes 100 to 113 are the directory's. Codes below 100 come from the token.
+// The directory's codes arrive unchanged, so they are repeated here for readers
+// of this contract's interface. From the token: 2 asks for a trustline in XLM,
+// which needs none, 10 is a balance that is too small, 13 a recipient without a
+// trustline, 14 an account that cannot afford the reserve of a new one.
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Error {
-    /// No listed attester holds a record for this identifier.
     NotFound = 100,
-    /// Every record is past its expiry or older than `max_age`.
     Expired = 101,
-    /// Listed attesters point to different recipients.
     Conflict = 102,
-    /// The attester list is empty or longer than 8.
     BadAttesterList = 103,
-    /// `expires_at` is not in the future or is more than 180 days away.
     InvalidExpiry = 104,
-    /// `issued_at` is more than 5 minutes old.
     StaleIssuedAt = 105,
-    /// `issued_at` is ahead of the ledger clock by more than the allowed skew.
     IssuedInFuture = 106,
-    /// A live record of this attester already points to another owner.
     RecordTaken = 108,
-    /// An attester cannot register itself as the owner.
     SelfAttestation = 111,
-    /// The attester took this number offline, and it is still reserved for
-    /// another owner.
     OnHold = 112,
-    /// `token` is not one of the tokens this pay contract was built for.
+    SameRecipient = 113,
+    /// Not one of the tokens this contract pays in.
     WrongToken = 120,
-    /// `amount` is zero or negative.
+    /// The amount is zero or negative.
     InvalidAmount = 121,
-    /// The record no longer points to `to` (owner or muxed id differ).
+    /// The number no longer leads to `to`.
     RecipientMismatch = 122,
-    /// The record's owner changed less than 7 days ago and `accept_new` is false.
+    /// The wallet behind the number is less than 7 days old there.
     NewOwnerNotAccepted = 123,
-    /// The note is longer than `MAX_NOTE_BYTES`.
+    /// The note is longer than 64 bytes.
     NoteTooLong = 125,
-    /// The constructor's token list is empty, too long or names a token twice.
+    /// The token list is empty, too long or names a token twice.
     BadTokenList = 126,
+    /// The price feed has no usable price for this token.
+    NoPrice = 127,
+    /// The last price is more than 15 minutes old.
+    StalePrice = 128,
+    /// The payment is not worth what the payer was told.
+    UnfairRate = 129,
+    /// `worth` is not a positive amount with a margin of at most 5%.
+    InvalidWorth = 130,
 }
 
 #[contracttype]
@@ -111,9 +99,13 @@ pub enum Error {
 pub enum DataKey {
     Directory,
     Tokens,
+    // The price feed, when there is one.
+    Oracle,
 }
 
-/// What was paid, to whom, and through which record. A note is not repeated here.
+/// What was paid, to whom, and through which record.
+// A note is not repeated here. The mark lets the payer's apps remember whom they
+// paid, from the payer's own history.
 #[contractevent]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Paid {
@@ -126,28 +118,7 @@ pub struct Paid {
     pub attester: Address,
     pub token: Address,
     pub amount: i128,
-}
-
-/// The directory functions this contract calls.
-#[contractclient(name = "DirectoryClient")]
-pub trait DirectoryInterface {
-    fn register(
-        env: Env,
-        attester: Address,
-        identifier: BytesN<32>,
-        owner: Address,
-        muxed_id: Option<u64>,
-        discoverable: bool,
-        expires_at: u64,
-        issued_at: u64,
-    ) -> Result<Record, Error>;
-
-    fn resolve(
-        env: Env,
-        identifier: BytesN<32>,
-        attesters: Vec<Address>,
-        max_age: u64,
-    ) -> Result<Resolved, Error>;
+    pub mark: u32,
 }
 
 #[contract]
@@ -155,32 +126,40 @@ pub struct Pay;
 
 #[contractimpl]
 impl Pay {
-    /// `directory`: the directory contract to use. `tokens`: the Stellar Asset
-    /// Contracts this contract pays in (XLM and a dollar token). Neither can
-    /// change later; there is no admin.
-    pub fn __constructor(env: Env, directory: Address, tokens: Vec<Address>) {
-        let distinct = (0..tokens.len()).all(|i| {
-            let token = tokens.get_unchecked(i);
-            tokens.first_index_of(&token) == Some(i)
-        });
-        if tokens.is_empty() || tokens.len() > MAX_TOKENS || !distinct {
+    /// Nothing given here can change later: there is no admin.
+    // `directory`: the directory contract to use. `tokens`: the Stellar Asset
+    // Contracts this contract pays in (XLM and a dollar token). `oracle`: the
+    // price feed (Reflector) for the tokens that have a `symbol`.
+    pub fn __constructor(
+        env: Env,
+        directory: Address,
+        tokens: Vec<Token>,
+        oracle: Option<Address>,
+    ) {
+        let repeated = |i| {
+            let address = tokens.get_unchecked(i).address;
+            (0..i).any(|j| tokens.get_unchecked(j).address == address)
+        };
+        let count = tokens.len();
+        if count == 0 || count > MAX_TOKENS || (1..count).any(repeated) {
             panic_with_error!(&env, Error::BadTokenList);
         }
         let s = env.storage().instance();
         s.set(&DataKey::Directory, &directory);
         s.set(&DataKey::Tokens, &tokens);
+        if let Some(oracle) = oracle {
+            s.set(&DataKey::Oracle, &rate::Feed::at(&env, oracle));
+        }
     }
 
-    /// Register a number in the directory and open the owner's trustline for
-    /// each token in `lines`, in one approval by the owner.
-    ///
-    /// The first seven arguments are the directory's `register` arguments, and
-    /// the attester's authorization is for exactly that call, so a voucher
-    /// works here and in a direct call alike.
-    ///
-    /// A trustline takes 0.5 XLM of the owner's own reserve. Opening one that
-    /// exists, or one for an owner that is a contract, does nothing. XLM needs
-    /// no trustline, and asking for one fails.
+    /// Link a number and open the owner's trustlines, in one approval by the owner.
+    // The first seven arguments are the directory's `register` arguments, and the
+    // attester's authorization is for exactly that call, so a voucher works here
+    // and in a direct call alike.
+    //
+    // A trustline takes 0.5 XLM of the owner's own reserve. Opening one that
+    // exists, or one for an owner that is a contract, does nothing. XLM needs no
+    // trustline, and asking for one fails.
     pub fn link(
         env: Env,
         attester: Address,
@@ -193,11 +172,7 @@ impl Pay {
         lines: Vec<Address>,
     ) -> Result<(), Error> {
         owner.require_auth();
-        let tokens = Self::tokens(env.clone());
-        if lines.iter().any(|line| !tokens.contains(&line)) {
-            return Err(Error::WrongToken);
-        }
-        DirectoryClient::new(&env, &Self::directory(env.clone())).register(
+        Self::directory_client(&env).register(
             &attester,
             &identifier,
             &owner,
@@ -206,18 +181,30 @@ impl Pay {
             &expires_at,
             &issued_at,
         );
-        for line in lines.iter() {
-            token::StellarAssetClient::new(&env, &line).trust(&owner);
-        }
-        Ok(())
+        open_lines(&env, &owner, &lines)
     }
 
-    /// Pay `amount` of `token` (in its smallest unit) from `from` to the owner
-    /// of `identifier`.
-    ///
-    /// `to` is the recipient the payer confirmed. It must equal the record's
-    /// owner and muxed id at the moment of payment, or nothing moves. If the
-    /// record's owner changed less than 7 days ago, `accept_new` must be true.
+    /// Move a number to another wallet and open that wallet's trustlines.
+    // The old owner's authorization is for the directory's `move_to` alone, so it
+    // works here and in a direct call alike.
+    pub fn move_link(
+        env: Env,
+        attester: Address,
+        identifier: BytesN<32>,
+        new_owner: Address,
+        new_muxed_id: Option<u64>,
+        lines: Vec<Address>,
+    ) -> Result<(), Error> {
+        new_owner.require_auth();
+        Self::directory_client(&env).move_to(&attester, &identifier, &new_owner, &new_muxed_id);
+        open_lines(&env, &new_owner, &lines)
+    }
+
+    /// Pay `amount` of `token` (in its smallest unit) to the owner of a number.
+    // `to` is the recipient the payer confirmed. It must equal the record's owner
+    // and muxed id at the moment of payment, or nothing moves. If the record's
+    // owner changed less than 7 days ago, `accept_new` must be true. With
+    // `worth`, the amount must also be worth what the payer was told.
     pub fn pay(
         env: Env,
         from: Address,
@@ -229,10 +216,9 @@ impl Pay {
         to: MuxedAddress,
         accept_new: bool,
         note: Option<String>,
+        worth: Option<Worth>,
     ) -> Result<(), Error> {
-        if !Self::tokens(env.clone()).contains(&token) {
-            return Err(Error::WrongToken);
-        }
+        let priced = find_token(&env, &token)?;
         if amount <= 0 {
             return Err(Error::InvalidAmount);
         }
@@ -241,15 +227,17 @@ impl Pay {
         }
         from.require_auth();
 
-        let directory = DirectoryClient::new(&env, &Self::directory(env.clone()));
-        let resolved = directory.resolve(&identifier, &attesters, &max_age);
+        let resolved = Self::directory_client(&env).resolve(&identifier, &attesters, &max_age);
         let rec = resolved.record;
         if to.address() != rec.owner || to.id() != rec.muxed_id {
             return Err(Error::RecipientMismatch);
         }
-        let now = env.ledger().timestamp();
-        if now.saturating_sub(rec.owner_since) < NEW_OWNER_SECS && !accept_new {
+        let age = env.ledger().timestamp().saturating_sub(rec.owner_since);
+        if age < NEW_OWNER_SECS && !accept_new {
             return Err(Error::NewOwnerNotAccepted);
+        }
+        if let Some(worth) = worth {
+            rate::check(&env, &priced, amount, &worth)?;
         }
 
         token::TokenClient::new(&env, &token).transfer(&from, &to, &amount);
@@ -261,6 +249,7 @@ impl Pay {
             attester: resolved.attester,
             token,
             amount,
+            mark: rec.mark,
         }
         .publish(&env);
         Ok(())
@@ -272,15 +261,38 @@ impl Pay {
     }
 
     /// The tokens this contract pays in.
-    pub fn tokens(env: Env) -> Vec<Address> {
+    pub fn tokens(env: Env) -> Vec<Token> {
         env.storage().instance().get(&DataKey::Tokens).unwrap()
     }
 
-    /// Anyone: extend the contract instance and code lifetime.
-    pub fn keepalive(env: Env) {
-        let max = env.storage().max_ttl();
-        env.storage()
-            .instance()
-            .extend_ttl(max.saturating_sub(DAY_LEDGERS), max);
+    /// The price feed, if there is one.
+    pub fn oracle(env: Env) -> Option<Address> {
+        rate::feed(&env).map(|feed| feed.address)
     }
+
+    /// Anyone: keep the contract stored for longer.
+    pub fn keepalive(env: Env) {
+        keep_contract(&env);
+    }
+}
+
+impl Pay {
+    fn directory_client(env: &Env) -> DirectoryClient<'_> {
+        DirectoryClient::new(env, &Self::directory(env.clone()))
+    }
+}
+
+fn find_token(env: &Env, address: &Address) -> Result<Token, Error> {
+    let mut tokens = Pay::tokens(env.clone()).iter();
+    tokens
+        .find(|token| token.address == *address)
+        .ok_or(Error::WrongToken)
+}
+
+fn open_lines(env: &Env, owner: &Address, lines: &Vec<Address>) -> Result<(), Error> {
+    for line in lines.iter() {
+        find_token(env, &line)?;
+        token::StellarAssetClient::new(env, &line).trust(owner);
+    }
+    Ok(())
 }

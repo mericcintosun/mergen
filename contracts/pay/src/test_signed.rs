@@ -6,24 +6,10 @@ mod world;
 
 use crate::*;
 use mergen_directory::{Error as DirError, HOLD_SECS};
-use soroban_sdk::{
-    testutils::Address as _,
-    xdr::{SorobanAuthorizationEntry as Signed, SorobanAuthorizedInvocation as Invocation},
-    InvokeError,
-};
+use mergen_testkit::{assert_not_approved, person, put_on, Outcome, Person, DAY, ONE, T0};
+use soroban_sdk::{testutils::Address as _, InvokeError};
 use std::slice::from_ref;
-use world::{person, Link, Outcome, Payment, World, DAY, ONE, T0};
-
-/// The host refused a signature, so no rule of a contract had its say.
-fn assert_not_approved<T: core::fmt::Debug, E: core::fmt::Debug>(r: Outcome<T, E>) {
-    assert!(matches!(r, Err(Err(InvokeError::Abort))), "{r:?}");
-}
-
-/// The same signature, on another call.
-fn moved_to(call: &Invocation, mut signed: Signed) -> Signed {
-    signed.root_invocation = call.clone();
-    signed
-}
+use world::{Link, Payment, World};
 
 // ---------------------------------------------------------------- register
 
@@ -82,7 +68,7 @@ fn a_signature_on_a_link_covers_every_argument() {
             let good = w.sign(agrees, call.clone());
             let other = w.sign(differs, w.register_call(&signed));
             assert_not_approved(w.register(sent, &[good.clone(), other.clone()]));
-            assert_not_approved(w.register(sent, &[good, moved_to(&call, other)]));
+            assert_not_approved(w.register(sent, &[good, put_on(&call, other)]));
         }
         // With both signatures on it, the same call goes through.
         let both = [&w.attester, &w.owner].map(|who| w.sign(who, call.clone()));
@@ -98,7 +84,7 @@ fn a_voucher_for_one_owner_is_no_use_to_another() {
     let call = w.register_call(&stolen);
     let approval = w.sign(&w.thief, call.clone());
     assert_not_approved(w.register(&stolen, &[voucher.clone(), approval.clone()]));
-    assert_not_approved(w.register(&stolen, &[moved_to(&call, voucher), approval]));
+    assert_not_approved(w.register(&stolen, &[put_on(&call, voucher), approval]));
     assert_eq!(w.record(), None);
 }
 
@@ -124,8 +110,8 @@ fn one_approval_links_the_number_and_opens_a_dollar_line() {
     let p = w.payment(&w.dollar, 25 * ONE);
     let signed = w.sign(&w.payer, w.pay_call(&p));
     assert_eq!(w.pay(&p, &[signed]), Ok(Ok(())));
-    assert_eq!(w.balance(&w.dollar, &w.owner), 25 * ONE);
-    assert_eq!(w.balance(&w.dollar, &w.payer), 75 * ONE);
+    assert_eq!(w.balance(&w.dollar, &w.owner.address), 25 * ONE);
+    assert_eq!(w.balance(&w.dollar, &w.payer.address), 75 * ONE);
 }
 
 #[test]
@@ -144,7 +130,7 @@ fn a_line_opens_only_with_the_owners_approval_of_that_line() {
     ] {
         let voucher = w.sign(&w.attester, w.register_call(&link));
         let approval = w.sign(&w.owner, approved);
-        let forged = moved_to(&call, approval.clone());
+        let forged = put_on(&call, approval.clone());
         assert_not_approved(w.link(&link, &lines, &[voucher.clone(), approval]));
         assert_not_approved(w.link(&link, &lines, &[voucher, forged]));
         // Nothing is kept of a link that failed halfway.
@@ -153,7 +139,7 @@ fn a_line_opens_only_with_the_owners_approval_of_that_line() {
 }
 
 /// Both sign `link` for `who` with these lines, and it is sent.
-fn link_with_lines(w: &World, who: &world::Person, lines: &[Address]) -> Outcome<(), Error> {
+fn link_with_lines(w: &World, who: &Person, lines: &[Address]) -> Outcome<(), Error> {
     let link = w.link_of(who);
     let voucher = w.sign(&w.attester, w.register_call(&link));
     let approval = w.sign(who, w.link_call(&link, lines));
@@ -199,7 +185,7 @@ fn a_renewal_can_add_the_line_and_changes_nothing_else() {
     let signed = w.sign(&w.payer, w.pay_call(&p));
     let r = w.pay(&p, from_ref(&signed));
     assert_eq!(r, Err(Err(InvokeError::Contract(13))));
-    assert_eq!(w.balance(&w.dollar, &w.payer), 100 * ONE);
+    assert_eq!(w.balance(&w.dollar, &w.payer.address), 100 * ONE);
 
     w.wait(DAY);
     let dollar = [w.dollar.clone()];
@@ -207,12 +193,12 @@ fn a_renewal_can_add_the_line_and_changes_nothing_else() {
     assert_eq!(w.record().unwrap().owner_since, T0);
     // The payment that failed changed nothing, so the payer's signature is still good.
     assert_eq!(w.pay(&p, &[signed]), Ok(Ok(())));
-    assert_eq!(w.balance(&w.dollar, &w.owner), 25 * ONE);
+    assert_eq!(w.balance(&w.dollar, &w.owner.address), 25 * ONE);
 
     // A line that exists stays as it is.
     assert_eq!(link_with_lines(&w, &w.owner, &dollar), Ok(Ok(())));
     assert_eq!(w.lines(&w.owner), 1);
-    assert_eq!(w.balance(&w.dollar, &w.owner), 25 * ONE);
+    assert_eq!(w.balance(&w.dollar, &w.owner.address), 25 * ONE);
 }
 
 #[test]
@@ -251,8 +237,8 @@ fn one_approval_pays_the_owner_and_works_once() {
     let signed = w.sign(&w.payer, w.pay_call(&p));
     assert_eq!(w.pay(&p, from_ref(&signed)), Ok(Ok(())));
     assert_not_approved(w.pay(&p, &[signed]));
-    assert_eq!(w.balance(&w.xlm, &w.payer), 990 * ONE);
-    assert_eq!(w.balance(&w.xlm, &w.owner), 20 * ONE);
+    assert_eq!(w.balance(&w.xlm, &w.payer.address), 990 * ONE);
+    assert_eq!(w.balance(&w.xlm, &w.owner.address), 20 * ONE);
 }
 
 #[test]
@@ -263,7 +249,7 @@ fn a_payer_cannot_spend_the_reserve() {
     let p = w.payment(&w.xlm, 999 * ONE + 1);
     let signed = w.sign(&w.payer, w.pay_call(&p));
     assert_eq!(w.pay(&p, &[signed]), Err(Err(InvokeError::Contract(10))));
-    assert_eq!(w.balance(&w.xlm, &w.payer), 1_000 * ONE);
+    assert_eq!(w.balance(&w.xlm, &w.payer.address), 1_000 * ONE);
     let p = w.payment(&w.xlm, 999 * ONE);
     let signed = w.sign(&w.payer, w.pay_call(&p));
     assert_eq!(w.pay(&p, &[signed]), Ok(Ok(())));
@@ -292,10 +278,17 @@ fn a_signature_on_a_payment_covers_everything_the_payer_confirmed() {
             note: None,
             ..signed.clone()
         },
+        Payment {
+            worth: Some(Worth {
+                dollars: 1,
+                max_off_bps: 500,
+            }),
+            ..signed.clone()
+        },
     ];
     for sent in &changed {
         let approval = w.sign(&w.payer, w.pay_call(&signed));
-        let forged = moved_to(&w.pay_call(sent), approval.clone());
+        let forged = put_on(&w.pay_call(sent), approval.clone());
         assert_not_approved(w.pay(sent, &[approval]));
         assert_not_approved(w.pay(sent, &[forged]));
     }
@@ -305,8 +298,8 @@ fn a_signature_on_a_payment_covers_everything_the_payer_confirmed() {
     let approval = w.sign(&w.payer, without_transfer);
     assert_not_approved(w.pay(&signed, &[approval]));
 
-    assert_eq!(w.balance(&w.xlm, &w.payer), 1_000 * ONE);
-    assert_eq!(w.balance(&w.dollar, &w.payer), 100 * ONE);
+    assert_eq!(w.balance(&w.xlm, &w.payer.address), 1_000 * ONE);
+    assert_eq!(w.balance(&w.dollar, &w.payer.address), 100 * ONE);
 }
 
 #[test]
@@ -324,6 +317,101 @@ fn a_payment_signed_before_the_unlink_fails_after_it() {
     assert!(w.revoke(&w.owner, &[unlink]).is_ok());
 
     assert_eq!(w.pay(&p, &[signed]), Err(Ok(Error::NotFound)));
-    assert_eq!(w.balance(&w.xlm, &w.payer), 1_000 * ONE);
-    assert_eq!(w.balance(&w.xlm, &w.owner), 10 * ONE);
+    assert_eq!(w.balance(&w.xlm, &w.payer.address), 1_000 * ONE);
+    assert_eq!(w.balance(&w.xlm, &w.owner.address), 10 * ONE);
+}
+
+// ---------------------------------------------------------------- move
+
+#[test]
+fn a_person_moves_the_number_and_the_new_wallet_takes_dollars() {
+    let w = World::new();
+    w.link_the_owner();
+    w.give_dollars(&w.payer, 100 * ONE);
+    let before = w.record().unwrap();
+    let new = person(&w.env, 6, 10 * ONE);
+    let lines = [w.dollar.clone()];
+    // Signed by the payer while the number still leads to the old wallet.
+    let stale = w.payment(&w.dollar, 25 * ONE);
+    let stale_approval = w.sign(&w.payer, w.pay_call(&stale));
+
+    w.wait(DAY);
+    let leaves = w.sign(&w.owner, w.move_call(&new));
+    let arrives = w.sign(&new, w.move_link_call(&new, &lines));
+    assert_not_approved(w.move_link(&new, &lines, from_ref(&leaves)));
+    assert_not_approved(w.move_link(&new, &lines, from_ref(&arrives)));
+    assert_eq!(w.record(), Some(before.clone()));
+    assert_eq!(w.move_link(&new, &lines, &[leaves, arrives]), Ok(Ok(())));
+
+    let after = w.record().unwrap();
+    assert_eq!(after.owner, new.address);
+    assert_eq!((after.mark, after.mark_since), (before.mark, T0));
+    assert_eq!(after.owner_since, T0 + DAY);
+    assert_eq!(w.lines(&new), 1);
+
+    let r = w.pay(&stale, &[stale_approval]);
+    assert_eq!(r, Err(Ok(Error::RecipientMismatch)));
+    let p = Payment {
+        to: new.address.clone(),
+        ..stale
+    };
+    let approval = w.sign(&w.payer, w.pay_call(&p));
+    assert_eq!(w.pay(&p, &[approval]), Ok(Ok(())));
+    assert_eq!(w.balance(&w.dollar, &new.address), 25 * ONE);
+    assert_eq!(w.balance(&w.dollar, &w.payer.address), 75 * ONE);
+}
+
+#[test]
+fn nobody_moves_a_number_for_its_owner() {
+    let w = World::new();
+    w.link_the_owner();
+    // The thief wants the number, and has the attester's key as well.
+    let call = w.move_link_call(&w.thief, &[]);
+    let arrives = || w.sign(&w.thief, call.clone());
+    for signer in [&w.thief, &w.attester] {
+        let leaves = w.sign(signer, w.move_call(&w.thief));
+        assert_not_approved(w.move_link(&w.thief, &[], &[leaves, arrives()]));
+    }
+    // The owner approved another move, or something else altogether.
+    let friend = person(&w.env, 6, 10 * ONE);
+    let wanted = w.move_call(&w.thief);
+    for approved in [w.move_call(&friend), w.revoke_call(&w.owner)] {
+        let signed = w.sign(&w.owner, approved);
+        let forged = put_on(&wanted, signed.clone());
+        assert_not_approved(w.move_link(&w.thief, &[], &[signed, arrives()]));
+        assert_not_approved(w.move_link(&w.thief, &[], &[forged, arrives()]));
+    }
+    assert_eq!(w.record().unwrap().owner, w.owner.address);
+}
+
+#[test]
+fn a_move_that_cannot_open_its_line_does_not_happen() {
+    let w = World::new();
+    w.link_the_owner();
+    let poor = person(&w.env, 6, ONE + ONE / 2 - 1);
+    let lines = [w.dollar.clone()];
+    let leaves = w.sign(&w.owner, w.move_call(&poor));
+    let arrives = w.sign(&poor, w.move_link_call(&poor, &lines));
+    let r = w.move_link(&poor, &lines, &[leaves.clone(), arrives]);
+    assert_eq!(r, Err(Err(InvokeError::Contract(14))));
+    assert_eq!(w.record().unwrap().owner, w.owner.address);
+    // Nothing happened, so the owner's approval is still good for a move without.
+    let arrives = w.sign(&poor, w.move_link_call(&poor, &[]));
+    assert_eq!(w.move_link(&poor, &[], &[leaves, arrives]), Ok(Ok(())));
+}
+
+#[test]
+fn a_move_cannot_be_repeated_with_the_same_approval() {
+    let w = World::new();
+    w.link_the_owner();
+    let friend = person(&w.env, 6, 10 * ONE);
+    let there = w.sign(&w.owner, w.move_call(&friend));
+    let arrives = w.sign(&friend, w.move_link_call(&friend, &[]));
+    let both = [there, arrives];
+    assert_eq!(w.move_link(&friend, &[], &both), Ok(Ok(())));
+    let back = w.sign(&friend, w.move_call(&w.owner));
+    let home = w.sign(&w.owner, w.move_link_call(&w.owner, &[]));
+    assert_eq!(w.move_link(&w.owner, &[], &[back, home]), Ok(Ok(())));
+    assert_not_approved(w.move_link(&friend, &[], &both));
+    assert_eq!(w.record().unwrap().owner, w.owner.address);
 }
