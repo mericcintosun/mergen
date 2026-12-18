@@ -2,7 +2,70 @@
 
 Every change that a user or a developer can notice, newest first. Dates are in UTC. The commits behind each entry are in the git history.
 
-## Unreleased: since v0.1.0
+## v0.2.0
+
+The person behind the number: one can change wallets and keep the number, and the payer can tell that it is still the same person.
+
+### 2026-12-18 and 19
+
+**New**
+
+- **Change wallets, keep your number.** "Change wallet" moves a number to another wallet. Both wallets approve it and nobody else is asked. A payment that was approved for the old wallet does not go through.
+- **Three pictures for every person.** Stellar draws them when somebody first gets a number. The owner and the payer see the same three. They stay when the number moves, and change when somebody else gets it: then the app stops and asks before it pays.
+- **A wallet that stays.** The app makes a wallet that opens with a fingerprint or a face. It is still there after the page was closed, with its number, and it pays with a touch. Where a passkey cannot open an ordinary account, the app makes a smart wallet with it. "I made a wallet here before" opens it on another device.
+- **Payments every month.** After a payment, "Repeat every month" sets up five more. They follow the person to a new wallet, and stop when the number is turned off. The money stays in the payer's wallet until each payment.
+- **Dollars at the live price.** Amounts are typed in dollars, also when XLM is sent, and Stellar compares the two inside the payment. The amount is shown in the reader's own money as well.
+- **English and Turkish,** on the site and in the app.
+- **A number of your own,** proven with Telegram, on a host that has it switched on. The public site does not yet.
+
+**The app and the site**
+
+- The first screen is three steps and one button, and the steps tick themselves off. The guide after it has five things to try.
+- My number shows what is in the wallet, and uses a large screen for two columns.
+- A new landing page, with figures that answer when they are pressed, a comparison with other ways to be paid, and a film of the app in use.
+- Every page is in its HTML before the scripts arrive, in each language, so the words are there at once and without scripts.
+- A demo number stays linked for 7 days instead of 24 hours.
+- The code is in folders by what a person does (`features`), with the state apart (`state/machine`, `state/effects`, `state/wallets`).
+
+**Packages** (0.2.0, and now under `@mergenpay`: on npm, `@mergen` belongs to somebody else)
+
+- `@mergenpay/sdk`: `payPhoneNumber` does a whole payment in one call, and knows whether it is the same person as last time. Moves, standing orders, allowances, live rates, and numbers of an app's own users. Without any settings everything uses the public demo.
+- `@mergenpay/passkey`, new: a Stellar wallet that opens with a passkey, and in `@mergenpay/passkey/smart` a smart wallet for the passkeys that give no secret.
+- `@mergenpay/mcp`, new: an MCP server with which an AI assistant pays the people you name, up to a limit that Stellar enforces.
+- `@mergenpay/cli`: `find`, `pay` and the rest work without settings.
+- Eight examples, and a rewritten [integration guide](docs/INTEGRATE.md). CI installs the packed packages and runs them.
+- Every transaction offers the same fee, and one that the network did not take is handed over again. A link in the app no longer waits for a minute and a half on a busy network.
+
+**Services**
+
+- The public site has a lookup key of its own. The sandbox keeps the published test key.
+- All ways to look a number up share one limit for each caller: 60 a minute and 2,000 a day. The addresses of one IPv6 network count as one caller.
+- `GET /v1/rates` gives live rates, and `POST /v1/orders/run` triggers a standing order that is due.
+- The address service answers with an id memo for a number in a shared account.
+
+**Contracts, after a review** (deployed again on testnet, as `demo` and `sandbox`)
+
+- `mandate`: ending a rule always works. Before, a payment of another rule in the seconds between signing and sending made the end fail, so an assistant could keep a budget alive.
+- `mandate`: an allowance that the payer took back at the token, or that ran out, does not come back with the next order. Rules that lost their allowance are over.
+- `mandate`: a period is between a minute and 160 days, also for a single payment. One payment with a very long period could never be made.
+- `mandate`: the events of a payment name the attester and the person's mark, like those of the pay contract.
+- `directory`: when the same wallet links a number again after the link had run out, its date starts again, so a payer is told about a wallet they have not seen for a while. The person keeps the mark.
+- `pay`: `link` refuses the pay contract itself as the party that vouches.
+
+### 2026-12-17
+
+**Contracts** (new deployments on testnet, a `demo` and a `sandbox`)
+
+- `directory`: every record has a `mark`, drawn by the network for a new person, and `move_to` takes a number to another wallet.
+- `pay`: `worth` ties an amount to its value in dollars, checked with Reflector's price feed. `move_link` moves a number and opens the dollar line of the new wallet in one approval.
+- `mandate`, new: standing orders, and allowances for an assistant with a limit, a list of people and an end date.
+- `mergen-interface`, a crate with the types and clients for other contracts, and `one-per-number`, an example that uses it.
+
+**Core and scripts**
+
+- `core`: the three pictures of a mark, from a fixed list of 128, with their names in each language.
+- `pnpm chain:proof` moves a number and shows that a payment signed before the move fails. The launch on the main network shows a move as well.
+- Two deployments, and `pnpm chain:verify` compares both with this source.
 
 ### 2026-12-15
 
