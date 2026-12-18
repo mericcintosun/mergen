@@ -28,7 +28,7 @@ import { OneKeyModule } from "@creit.tech/stellar-wallets-kit/modules/onekey";
 import { RabetModule } from "@creit.tech/stellar-wallets-kit/modules/rabet";
 import { VarialModule } from "@creit.tech/stellar-wallets-kit/modules/varial";
 import type { ModuleInterface } from "@creit.tech/stellar-wallets-kit/types";
-import { withTimeout, type WalletKit, type WalletOption } from "./wallets";
+import { withTimeout, type WalletKit, type WalletOption } from "./types";
 
 /** The kit's own limit: a wallet that takes longer to say it is there counts as not there. */
 const DETECT_MS = 1_000;

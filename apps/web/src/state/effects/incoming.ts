@@ -1,25 +1,35 @@
 /**
  * Money that arrives for the linked number: a live stream, with a poll beside it. Both report
- * the same payments; the reducer drops one it has already seen.
+ * the same payments; the reducer drops one it has already seen. A smart wallet has the poll
+ * alone, and it is asked of the contracts (smart.ts).
  */
-import type { IncomingPaymentSummary } from "@mergen/sdk";
+import type { IncomingPaymentSummary } from "@mergenpay/sdk";
 import { claimOf } from "../machine";
 import type { Currency } from "../money";
+import { isSmartAddress } from "../wallets/types";
 import type { Shared } from "./context";
+import type { SmartEffects } from "./smart";
 
 /** A note that could not be read is asked for again on this many later polls. */
 const NOTE_RETRIES = 2;
 
-export function createIncomingEffects(shared: Shared) {
+export function createIncomingEffects(shared: Shared, smart: SmartEffects) {
   const { dispatch, getState, config, sdk, now, horizon, txHref } = shared;
   /** What to report besides XLM, and the contract whose payments carry a note. */
-  const wanted = config.pay ?? {};
+  const wanted = config.pay;
   let inflight = false;
   /** Payments whose note could not be read yet, with the number of tries so far. */
   const noteMisses = new Map<string, number>();
 
-  function arrived(p: IncomingPaymentSummary, memo: string | null, via: "stream" | "poll"): void {
+  function arrived(
+    account: string,
+    p: IncomingPaymentSummary,
+    memo: string | null,
+    via: "stream" | "poll",
+  ): void {
     const { id, hash, from, amount, at } = p;
+    // What the wallet trades with itself, as for its first test dollars, did not arrive.
+    if (from === account) return;
     // The SDK reports only XLM and the assets it was asked for.
     const currency = p.asset as Currency;
     const payment = { id, hash, from, amount, currency, at, memo };
@@ -32,6 +42,7 @@ export function createIncomingEffects(shared: Shared) {
    * because the stream alone does not always deliver in the browser build.
    */
   function startWatcher(account: string): () => void {
+    if (isSmartAddress(account)) return () => undefined;
     dispatch({ type: "WATCHER_STATUS", status: "live" });
     let stopped = false;
     const stop = sdk.watchPayments({
@@ -39,7 +50,7 @@ export function createIncomingEffects(shared: Shared) {
       account,
       ...wanted,
       onPayment: (p) => {
-        if (!stopped) arrived(p, p.memo, "stream");
+        if (!stopped) arrived(account, p, p.memo, "stream");
       },
       onError: () => {
         if (stopped) return;
@@ -64,7 +75,9 @@ export function createIncomingEffects(shared: Shared) {
     const since = Date.parse(sinceIso);
     try {
       const server = horizon();
-      const payments = await sdk.recentIncomingPayments({ horizon: server, account, ...wanted });
+      const payments = isSmartAddress(account)
+        ? await smart.payments(account, sinceIso)
+        : await sdk.recentIncomingPayments({ horizon: server, account, ...wanted });
       for (const p of payments) {
         if (!Number.isNaN(since) && Date.parse(p.at) < since) continue;
         if (getState().incoming.items.some((item) => item.id === p.id)) continue;
@@ -86,7 +99,7 @@ export function createIncomingEffects(shared: Shared) {
         }
         // The link may have ended while the note was being read.
         if (claimOf(getState().mine)?.record.claimedAt !== sinceIso) return;
-        arrived(p, memo, "poll");
+        arrived(account, p, memo, "poll");
       }
       if (getState().incoming.watcher !== "live")
         dispatch({ type: "WATCHER_STATUS", status: "polling" });

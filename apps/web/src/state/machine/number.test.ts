@@ -1,0 +1,224 @@
+import { describe, expect, it } from "vitest";
+import {
+  DAY,
+  NOW,
+  OWN,
+  PASSKEY,
+  TEST,
+  addressOf,
+  claimBy,
+  iso,
+  linkedState,
+  lookedUp,
+  payingFromTheirs,
+  mineOf,
+  recordInfo,
+  run,
+  txHref,
+  unlinkedState,
+} from "../test-kit";
+import { createInitialState, type State } from ".";
+
+const start = createInitialState();
+
+describe("moving the number to another wallet", () => {
+  const moving = run(linkedState(TEST), { type: "MOVE_REQUESTED", to: PASSKEY });
+
+  it("keeps the number and the person, and changes the wallet", () => {
+    expect(moving.mine).toEqual({
+      kind: "moving",
+      claim: claimBy(TEST),
+      to: PASSKEY,
+      stage: "wallet",
+      asked: null,
+    });
+    const record = recordInfo({ owner: addressOf("passkey"), ownerSince: iso(NOW) });
+    const state = run(
+      { ...moving, balance: { USDC: 1, XLM: 1 } },
+      { type: "CHANGE_STAGE", stage: "approve", asked: PASSKEY },
+      { type: "CHANGE_STAGE", stage: "linking", asked: PASSKEY },
+      { type: "MOVE_DONE", wallet: PASSKEY, record, href: txHref("m"), at: NOW },
+    );
+    const { claim } = mineOf(state, "linked");
+    expect(claim).toEqual({ number: OWN, source: "demo", wallet: PASSKEY, record });
+    expect(claim.record.mark).toBe(claimBy(TEST).record.mark);
+    // The balance on the screen was the old wallet's.
+    expect(state.balance).toBeNull();
+    expect(state.guide.done.move).toBe(true);
+    expect(state.activity[0]).toMatchObject({ kind: "moved", number: OWN, href: txHref("m") });
+  });
+
+  it("knows which of the two wallets is being asked", () => {
+    const approve = { type: "CHANGE_STAGE", stage: "approve" } as const;
+    expect(run(moving, { ...approve, asked: TEST }).mine).toMatchObject({ asked: TEST });
+    const second = run(moving, { ...approve, asked: TEST }, { ...approve, asked: PASSKEY });
+    expect(second.mine).toMatchObject({ stage: "approve", asked: PASSKEY });
+  });
+
+  it("leaves the number where it was when it did not work, and says why", () => {
+    for (const reason of ["cancelled", "low_funds", "unknown", "no_money"] as const) {
+      const state = run(moving, { type: "CHANGE_FAILED", reason });
+      expect(state.mine).toEqual({
+        kind: "linked",
+        claim: claimBy(TEST),
+        problem: { what: "move", reason },
+      });
+      expect(state.guide.done.move).toBe(false);
+    }
+    const stopped = run(moving, { type: "CHANGE_STOPPED" });
+    expect(stopped.mine).toMatchObject({ problem: { what: "move", reason: "stopped" } });
+  });
+
+  it("starts with a clean line after one that failed", () => {
+    const failed = run(moving, { type: "CHANGE_FAILED", reason: "failed" });
+    const again = run(failed, { type: "MOVE_REQUESTED", to: null });
+    expect(again.mine).toEqual({
+      kind: "moving",
+      claim: claimBy(TEST),
+      to: null,
+      stage: "wallet",
+      asked: null,
+    });
+  });
+
+  it("needs a number that nothing else is happening to", () => {
+    for (const state of [start, moving, unlinkedState()]) {
+      expect(run(state, { type: "MOVE_REQUESTED", to: null })).toBe(state);
+    }
+    expect(
+      run(linkedState(), { type: "MOVE_DONE", wallet: TEST, record: recordInfo(), at: NOW }).mine,
+    ).toMatchObject({ kind: "linked", claim: claimBy(TEST) });
+  });
+});
+
+describe("turning the number off", () => {
+  const unlinking = run(linkedState(), { type: "UNLINK_REQUESTED" });
+
+  it("keeps the number on the screen and lists only the checks that ran", () => {
+    expect(unlinking.mine).toMatchObject({ kind: "unlinking", stage: "linking" });
+    let state = run(unlinking, {
+      type: "UNLINK_DONE",
+      unlinkedAt: iso(NOW),
+      href: txHref("u"),
+      at: NOW,
+    });
+    expect(state.mine).toEqual({
+      kind: "unlinked",
+      claim: claimBy(TEST),
+      at: iso(NOW),
+      readers: [],
+    });
+    expect(state.guide.done).toMatchObject({ unlink: true, blocked: false });
+    expect(state.activity[0]).toMatchObject({ kind: "unlinked", number: OWN, href: txHref("u") });
+
+    state = run(
+      state,
+      { type: "READER_STARTED", id: "thisApp" },
+      { type: "READER_RESULT", id: "thisApp", status: "not-found" },
+      // No answer is expected from this one, so it must not show up.
+      { type: "READER_RESULT", id: "walletLookup", status: "not-found" },
+    );
+    expect(mineOf(state, "unlinked").readers).toEqual([{ id: "thisApp", status: "not-found" }]);
+  });
+
+  it("stays on when it did not work, and can be tried again", () => {
+    const failed = run(unlinking, { type: "CHANGE_FAILED", reason: "other_account" });
+    expect(failed.mine).toEqual({
+      kind: "linked",
+      claim: claimBy(TEST),
+      problem: { what: "unlink", reason: "other_account" },
+    });
+    expect(failed.guide.done.unlink).toBe(false);
+    expect(failed.activity.map((item) => item.kind)).toEqual(["linked"]);
+    expect(run(failed, { type: "UNLINK_REQUESTED" }).mine.kind).toBe("unlinking");
+  });
+
+  it("shows only the stages that an unlink has", () => {
+    const asked = { type: "CHANGE_STAGE", stage: "approve", asked: TEST } as const;
+    expect(run(unlinking, asked).mine).toMatchObject({ stage: "approve" });
+    expect(run(unlinking, { ...asked, stage: "money" })).toBe(unlinking);
+  });
+
+  it("drops a check that answers after the next number was started", () => {
+    const next = run(unlinkedState(), { type: "SETUP_STARTED", how: "test" });
+    expect(run(next, { type: "READER_STARTED", id: "thisApp" })).toBe(next);
+    expect(run(next, { type: "READER_RESULT", id: "thisApp", status: "found" })).toBe(next);
+  });
+});
+
+describe("starting over", () => {
+  const busy = (): State => {
+    const order = {
+      id: "1",
+      identifier: "i",
+      number: OWN,
+      mark: 1,
+      amount: "1",
+      currency: "USDC" as const,
+      everySeconds: 60,
+      left: 1,
+      nextAt: iso(NOW + DAY),
+      stopping: false,
+    };
+    return run(
+      payingFromTheirs(linkedState(PASSKEY)),
+      { type: "RATES_READ", rates: { at: iso(NOW), dollarsPer: { XLM: 0.1 } } },
+      { type: "ORDER_MADE", order },
+      { type: "NOTE_CHANGED", note: "Lunch" },
+      { type: "AMOUNT_CHANGED", amount: 9 },
+    );
+  };
+
+  it("forgets the number, the payment and the person's own wallet", () => {
+    const state = run(busy(), { type: "START_OVER" });
+    expect(state.mine).toEqual({ kind: "start" });
+    expect(state.tab).toBe("mine");
+    expect(state.pay).toMatchObject({
+      note: "",
+      amount: 1,
+      prefill: "sample",
+      tray: { kind: "closed" },
+    });
+    expect(state.wallets).toMatchObject({ connected: null, source: "passkey" });
+    expect(state.incoming.items).toEqual([]);
+    expect(Object.values(state.guide.done)).not.toContain(true);
+  });
+
+  it("keeps what stays true: the wallet made here, what happened, and what repeats", () => {
+    const before = busy();
+    const state = run(before, { type: "START_OVER" });
+    expect(state.wallets.passkey).toEqual({ address: addressOf("passkey") });
+    expect(state.activity).toEqual(before.activity);
+    expect(state.orders).toEqual(before.orders);
+    expect(state.rates).toEqual(before.rates);
+    expect(state.guest).toEqual(before.guest);
+  });
+
+  it("drops a look-up that was still running", () => {
+    const looking = run(busy(), { type: "PAY_OWN" });
+    const { seq } = looking.pay;
+    const state = run(looking, { type: "START_OVER" });
+    const late = run(state, {
+      type: "LOOKUP_RESULT",
+      seq,
+      result: { status: "unavailable" },
+      at: NOW,
+    });
+    expect(late).toBe(state);
+  });
+
+  it("waits until nothing is on its way", () => {
+    const sending = run(
+      lookedUp(linkedState()),
+      { type: "REVIEW", now: NOW },
+      { type: "SEND_CONFIRMED" },
+    );
+    const opening = run(start, { type: "SAVED_WALLET_FOUND" }, { type: "OPEN_REQUESTED" });
+    const running = run(start, { type: "SETUP_STARTED", how: "test" });
+    const moving = run(linkedState(), { type: "MOVE_REQUESTED", to: null });
+    const unlinking = run(linkedState(), { type: "UNLINK_REQUESTED" });
+    for (const state of [sending, opening, running, moving, unlinking]) {
+      expect(run(state, { type: "START_OVER" })).toBe(state);
+    }
+  });
+});

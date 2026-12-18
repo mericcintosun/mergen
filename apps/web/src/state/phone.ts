@@ -24,7 +24,10 @@ import {
   validatePhoneNumberLength,
   type CountryCode,
 } from "libphonenumber-js";
-import { isDemoNumber } from "@mergen/core";
+import { isDemoNumber } from "@mergenpay/core";
+import type { Language } from "@/i18n/languages";
+import { currentLocale } from "@/i18n/locale";
+import "@/lib/phone-library";
 
 export type { CountryCode };
 
@@ -36,13 +39,13 @@ export const MAX_NATIONAL_DIGITS = 17;
 
 export interface Country {
   code: CountryCode;
-  /** English name, as the picker shows it. */
+  /** Its name in the language of the page, as the picker shows it. */
   name: string;
   /** Calling code with the plus, e.g. "+44". */
   calling: string;
 }
 
-/** Names that read better than the browser's, or that older browsers lack. */
+/** English names that read better than the browser's, or that older browsers lack. */
 const NAMES: Partial<Record<CountryCode, string>> = {
   AC: "Ascension Island",
   CZ: "Czechia",
@@ -111,29 +114,55 @@ const TAKES_THE = new Set<CountryCode>(["BS", "GM", "KM", "MV", "PH", "SC"]);
 const TAKES_THE_PATTERN =
   /^(United |Isle of )|( Islands| Republic| Territories| Territory|Netherlands)$/;
 
-function buildCountries(): Country[] {
-  const names = new Intl.DisplayNames(["en"], { type: "region" });
-  const order = new Intl.Collator("en");
+function buildCountries(language: Language): Country[] {
+  const names = new Intl.DisplayNames([language], { type: "region" });
+  const order = new Intl.Collator(language);
+  const better = language === "en" ? NAMES : {};
   return getCountries()
     .map((code) => ({
       code,
-      name: NAMES[code] ?? names.of(code) ?? code,
+      name: better[code] ?? names.of(code) ?? code,
       calling: `+${getCountryCallingCode(code)}`,
     }))
     .sort((a, b) => order.compare(a.name, b.name));
 }
 
 /** Every country with a calling code, A to Z by English name. */
-export const COUNTRIES: readonly Country[] = buildCountries();
+export const COUNTRIES: readonly Country[] = buildCountries("en");
 
-const BY_CODE = new Map(COUNTRIES.map((c) => [c.code, c]));
+interface CountryBook {
+  list: readonly Country[];
+  byCode: ReadonlyMap<CountryCode, Country>;
+  searchable: readonly Searchable[];
+}
+
+/** One list per language, made the first time it is needed. */
+const books = new Map<Language, CountryBook>();
+
+function book(language: Language = currentLocale()): CountryBook {
+  let found = books.get(language);
+  if (!found) {
+    const list = language === "en" ? COUNTRIES : buildCountries(language);
+    const byCode = new Map(list.map((c) => [c.code, c]));
+    found = { list, byCode, searchable: list.map(toSearchable) };
+    books.set(language, found);
+  }
+  return found;
+}
+
+/** Every country, A to Z in the language of the page. */
+export const countries = (): readonly Country[] => book().list;
+
+const ENGLISH_NAME = new Map(COUNTRIES.map((c) => [c.code, c.name]));
 const POSITION = new Map(COUNTRIES.map((c, i) => [c.code, i]));
 /** Calling codes without the plus. No calling code is the start of another one. */
 const CALLING_CODES = new Set(COUNTRIES.map((c) => c.calling.slice(1)));
 
 /** The list entry of one country. */
 export function countryOf(code: CountryCode): Country {
-  return BY_CODE.get(code) ?? { code, name: code, calling: `+${getCountryCallingCode(code)}` };
+  return (
+    book().byCode.get(code) ?? { code, name: code, calling: `+${getCountryCallingCode(code)}` }
+  );
 }
 
 /** "United Kingdom" for "GB". */
@@ -141,9 +170,10 @@ export function countryName(code: CountryCode): string {
   return countryOf(code).name;
 }
 
-/** The name as it reads inside a sentence: "the United Kingdom", "Türkiye". */
+/** The name as it reads inside a sentence. English needs "the" for some: "the United Kingdom". */
 export function countryInSentence(code: CountryCode): string {
   const name = countryName(code);
+  if (currentLocale() !== "en") return name;
   return TAKES_THE.has(code) || TAKES_THE_PATTERN.test(name) ? `the ${name}` : name;
 }
 
@@ -169,9 +199,12 @@ interface Searchable {
   otherWords: string[];
 }
 
-const SEARCHABLE: readonly Searchable[] = COUNTRIES.map((country) => {
+/** What a country is found by: its name on the page, its English name and other names people type. */
+function toSearchable(country: Country): Searchable {
   const name = fold(country.name);
+  const english = fold(ENGLISH_NAME.get(country.code) ?? "");
   const others = (OTHER_NAMES[country.code] ?? []).map(fold);
+  if (english && english !== name) others.push(english);
   // "St. Lucia" is also found as "Saint Lucia".
   if (name.startsWith("st ")) others.push(`saint ${name.slice(3)}`);
   return {
@@ -182,7 +215,7 @@ const SEARCHABLE: readonly Searchable[] = COUNTRIES.map((country) => {
     others,
     otherWords: others.flatMap((other) => other.split(" ").slice(1)),
   };
-});
+}
 
 /** How well a country answers a text query: 0 is best, -1 is no match. */
 function rank(entry: Searchable, query: string): number {
@@ -224,7 +257,7 @@ function splitCallingCode(digits: string): { calling: string; rest: string } | n
 /** The countries of one calling code: the main one first, then A to Z. */
 function countriesOf(calling: string): Country[] {
   const main = MAIN_COUNTRY[calling];
-  const all = COUNTRIES.filter((c) => c.calling === `+${calling}`);
+  const all = countries().filter((c) => c.calling === `+${calling}`);
   return [...all.filter((c) => c.code === main), ...all.filter((c) => c.code !== main)];
 }
 
@@ -244,13 +277,15 @@ function searchByDigits(digits: string): Country[] {
     return [...group.filter((c) => c.code === exact), ...group.filter((c) => c.code !== exact)];
   }
   // Part of a code so far: "+4" lists +40, +41, +43 and so on.
-  return COUNTRIES.filter((c) => c.calling.slice(1).startsWith(digits)).sort(
-    (a, b) =>
-      a.calling.length - b.calling.length ||
-      Number(a.calling) - Number(b.calling) ||
-      Number(MAIN_COUNTRY[b.calling.slice(1)] === b.code) -
-        Number(MAIN_COUNTRY[a.calling.slice(1)] === a.code),
-  );
+  return countries()
+    .filter((c) => c.calling.slice(1).startsWith(digits))
+    .sort(
+      (a, b) =>
+        a.calling.length - b.calling.length ||
+        Number(a.calling) - Number(b.calling) ||
+        Number(MAIN_COUNTRY[b.calling.slice(1)] === b.code) -
+          Number(MAIN_COUNTRY[a.calling.slice(1)] === a.code),
+    );
 }
 
 /**
@@ -269,7 +304,8 @@ export function searchCountries(query: string): Country[] | null {
   }
   const folded = fold(typed);
   if (folded === "") return [];
-  return SEARCHABLE.map((entry) => ({ country: entry.country, rank: rank(entry, folded) }))
+  return book()
+    .searchable.map((entry) => ({ country: entry.country, rank: rank(entry, folded) }))
     .filter((hit) => hit.rank >= 0)
     .sort((a, b) => a.rank - b.rank || position(a.country.code) - position(b.country.code))
     .map((hit) => hit.country);

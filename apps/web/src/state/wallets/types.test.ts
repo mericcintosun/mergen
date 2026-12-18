@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { en } from "@/i18n/locales/en";
-import type { SendFailure } from "./machine";
-import { WalletTimeout, walletFailure, withTimeout, type WalletFailure } from "./wallets";
+import { en } from "@/i18n/en/app";
+import type { SendFailure } from "../machine";
+import { WalletTimeout, walletFailure, withTimeout, type WalletFailure } from "./types";
 
 describe("what a wallet's refusal means", () => {
   it("knows the person said no, by the standard code or by the words", () => {
@@ -88,6 +88,7 @@ describe("the words for a wallet that could not pay or connect", () => {
         "no_line",
         "not_enough",
         "other_account",
+        "rate_moved",
         "stopped",
         "wallet_failed",
         "wrong_network",

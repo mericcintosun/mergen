@@ -1,10 +1,9 @@
 /**
  * The note on a payment. Pure helpers, no logging.
  *
- * A note travels with the payment, so it is public, and how long it may be depends
- * on how the payment is made (PayTerms in money.ts), in bytes of UTF-8. The field
- * never lets a note grow past that, and a note read back from the network is shown
- * as one line of plain text.
+ * A note travels with the payment, so it is public, and the pay contract takes so many
+ * bytes of UTF-8 (NOTE_BYTES in money.ts). The field never lets a note grow past that, and
+ * a note read back from the network is shown as one line of plain text.
  */
 
 /** The counter appears once this few bytes are left. */

@@ -1,0 +1,251 @@
+/**
+ * The person's number: set it up, open it again, move it to another wallet, turn it off.
+ *
+ * Steps advance only on real results from the effects. An error keeps what was already done:
+ * a wallet that was made stays made, and the next try goes on from there.
+ */
+import type { Wallet, WalletKind } from "../wallets/types";
+import type { Event } from "./events";
+import { SAMPLE_E164, freshGuide, freshPay, nothingReceived } from "./initial";
+import { claimOf, isChanging, isSending, record, tick } from "./shared";
+import type { Claim, Mine, NumberSource, State } from "./types";
+
+type Setup = Extract<Mine, { kind: "setup" }>;
+
+/** Where a person can ask for a number: when they have none, or cannot say which. */
+const CAN_START: ReadonlySet<Mine["kind"]> = new Set(["start", "locked", "recall", "unlinked"]);
+
+/** The wallet a new setup can start with, when there is one already. */
+function readyWallet(state: State, how: WalletKind, given: Wallet | undefined): Wallet | null {
+  if (given) return given;
+  if (how === "passkey" && state.wallets.passkey)
+    return { kind: "passkey", ...state.wallets.passkey };
+  return null;
+}
+
+function startSetup(
+  state: State,
+  how: WalletKind,
+  source: NumberSource,
+  wallet: Wallet | null,
+): State {
+  const guest =
+    how === "test" && state.guest.phase === "failed"
+      ? { ...state.guest, phase: "idle" as const }
+      : state.guest;
+  const mine: Setup = {
+    kind: "setup",
+    how,
+    source,
+    wallet,
+    stage: wallet ? "number" : "wallet",
+    number: null,
+    proof: null,
+    error: null,
+  };
+  return { ...state, tab: "mine", guest, mine };
+}
+
+function linked(state: State, claim: Claim): State {
+  return { ...state, mine: { kind: "linked", claim, problem: null } };
+}
+
+export function numberStep(state: State, event: Event): State {
+  const { mine } = state;
+  switch (event.type) {
+    /* ----- set up */
+    case "SETUP_STARTED": {
+      if (!CAN_START.has(mine.kind) || isChanging(mine)) return state;
+      const wallet = readyWallet(state, event.how, event.wallet);
+      return startSetup(state, event.how, event.source ?? "demo", wallet);
+    }
+    case "SETUP_RETRY":
+      if (mine.kind !== "setup" || !mine.error) return state;
+      return startSetup(state, mine.how, mine.source, mine.wallet);
+    case "SETUP_LEFT":
+      if (mine.kind !== "setup" || !mine.error) return state;
+      return { ...state, mine: { kind: "start" } };
+    case "SETUP_STAGE":
+      if (mine.kind !== "setup" || mine.error || mine.stage === event.stage) return state;
+      return { ...state, mine: { ...mine, stage: event.stage } };
+    case "SETUP_WALLET": {
+      const { wallet } = event;
+      const wallets =
+        wallet.kind === "passkey"
+          ? { ...state.wallets, passkey: { address: wallet.address } }
+          : state.wallets;
+      const next = { ...state, wallets };
+      return mine.kind === "setup" ? { ...next, mine: { ...mine, wallet } } : next;
+    }
+    case "SETUP_NUMBER":
+      if (mine.kind !== "setup") return state;
+      return { ...state, mine: { ...mine, number: event.number, proof: null, stage: "linking" } };
+    case "PROOF_ASKED": {
+      if (mine.kind !== "setup") return state;
+      const { clientId, nonce } = event;
+      return { ...state, mine: { ...mine, stage: "number", proof: { clientId, nonce } } };
+    }
+    case "SETUP_DONE": {
+      if (mine.kind !== "setup" && mine.kind !== "locked" && mine.kind !== "recall") return state;
+      const { number, source, record: info, wallet } = event;
+      let next = linked(state, { number, source, record: info, wallet });
+      next = { ...next, incoming: nothingReceived(), balance: null };
+      // A person's own wallet is the one they will want to pay from.
+      if (wallet.kind === "passkey")
+        next = { ...next, wallets: { ...next.wallets, source: "passkey" } };
+      next = tick(next, "link");
+      if (event.restored) return next;
+      return record(next, event.at, { kind: "linked", number, href: event.href ?? null });
+    }
+    case "SETUP_FAILED": {
+      if (mine.kind !== "setup") return state;
+      const retryUntil = event.retryAfter != null ? event.at + event.retryAfter * 1000 : null;
+      const error = { reason: event.reason, retryUntil };
+      return { ...state, mine: { ...mine, number: null, proof: null, error } };
+    }
+
+    /* ----- open a wallet that was made earlier, here or on another device */
+    case "SAVED_WALLET_FOUND":
+      if (mine.kind !== "start") return state;
+      return { ...state, mine: { kind: "locked", known: true, opening: false, error: null } };
+    case "OPEN_REQUESTED":
+      if (event.pick && mine.kind === "start")
+        return { ...state, mine: { kind: "locked", known: false, opening: true, error: null } };
+      if (mine.kind !== "locked" || mine.opening) return state;
+      return { ...state, mine: { ...mine, opening: true, error: null } };
+    case "OPEN_FAILED":
+      if (mine.kind !== "locked") return state;
+      return { ...state, mine: { ...mine, opening: false, error: event.reason } };
+    case "PEOPLE_READ":
+      return { ...state, people: { ...event.people, ...state.people } };
+    case "OPEN_SKIPPED":
+      return mine.kind === "locked" && !mine.opening
+        ? { ...state, mine: { kind: "start" } }
+        : state;
+    case "OPENED": {
+      const wallets = { ...state.wallets, passkey: { address: event.address } };
+      const next = { ...state, wallets: { ...wallets, source: "passkey" as const } };
+      if (mine.kind !== "locked") return next;
+      if (event.remembered) return { ...next, mine: { kind: "start" } };
+      return { ...next, mine: { kind: "recall", checking: false, error: null } };
+    }
+
+    /* ----- which number leads to it, when only the person can say */
+    case "RECALL_REQUESTED":
+      if (mine.kind !== "recall" || mine.checking) return state;
+      return { ...state, mine: { kind: "recall", checking: true, error: null } };
+    case "RECALL_FAILED":
+      if (mine.kind !== "recall") return state;
+      return { ...state, mine: { kind: "recall", checking: false, error: event.reason } };
+
+    /* ----- move it to another wallet */
+    case "MOVE_REQUESTED":
+      if (mine.kind !== "linked") return state;
+      return {
+        ...state,
+        mine: { kind: "moving", claim: mine.claim, to: event.to, stage: "wallet", asked: null },
+      };
+    case "MOVE_DONE": {
+      if (mine.kind !== "moving") return state;
+      const { number } = mine.claim;
+      let next = linked(state, { ...mine.claim, wallet: event.wallet, record: event.record });
+      next = { ...tick(next, "move"), balance: null };
+      // As after setting up: the wallet that was made here is the one to pay from.
+      if (event.wallet.kind === "passkey")
+        next = { ...next, wallets: { ...next.wallets, source: "passkey" } };
+      return record(next, event.at, { kind: "moved", number, href: event.href ?? null });
+    }
+
+    /* ----- turn it off */
+    case "UNLINK_REQUESTED":
+      if (mine.kind !== "linked") return state;
+      return { ...state, mine: { kind: "unlinking", claim: mine.claim, stage: "linking" } };
+    case "UNLINK_DONE": {
+      if (mine.kind !== "unlinking") return state;
+      const { claim } = mine;
+      let next: State = {
+        ...state,
+        mine: { kind: "unlinked", claim, at: event.unlinkedAt, readers: [] },
+      };
+      next = tick(next, "unlink");
+      const { number } = claim;
+      return record(next, event.at, { kind: "unlinked", number, href: event.href ?? null });
+    }
+
+    /* ----- either change */
+    case "CHANGE_STAGE":
+      if (mine.kind === "moving")
+        return { ...state, mine: { ...mine, stage: event.stage, asked: event.asked } };
+      if (mine.kind === "unlinking" && (event.stage === "approve" || event.stage === "linking"))
+        return { ...state, mine: { ...mine, stage: event.stage } };
+      return state;
+    case "CHANGE_STOPPED":
+      if (mine.kind === "setup") {
+        const error = { reason: "stopped" as const, retryUntil: null };
+        return { ...state, mine: { ...mine, number: null, proof: null, error } };
+      }
+      return changeFailed(state, "stopped");
+    case "CHANGE_FAILED":
+      return changeFailed(state, event.reason);
+
+    /* ----- the checks after an unlink */
+    case "READER_STARTED": {
+      if (mine.kind !== "unlinked") return state;
+      const readers = mine.readers.filter((r) => r.id !== event.id);
+      return {
+        ...state,
+        mine: { ...mine, readers: [...readers, { id: event.id, status: "checking" }] },
+      };
+    }
+    case "READER_RESULT": {
+      if (mine.kind !== "unlinked") return state;
+      const readers = mine.readers.map((r) =>
+        r.id === event.id ? { ...r, status: event.status } : r,
+      );
+      return { ...state, mine: { ...mine, readers } };
+    }
+
+    /* ----- the test wallets */
+    case "GUEST_STEP":
+      return { ...state, guest: { ...state.guest, phase: event.step } };
+
+    /*
+     * ----- start over: back to the first screen. Wallets that were opened stay open, and so
+     * does the Activity list: what happened in this visit still happened.
+     */
+    case "START_OVER": {
+      if (isSending(state) || isChanging(mine)) return state;
+      const source = state.wallets.passkey ? "passkey" : "test";
+      return {
+        ...state,
+        tab: "mine",
+        mine: { kind: "start" },
+        pay: freshPay(SAMPLE_E164, "sample", state.pay.seq, state.pay.currency),
+        wallets: {
+          ...state.wallets,
+          source,
+          connected: null,
+          search: { status: "idle" },
+          ask: { status: "idle" },
+        },
+        guide: freshGuide(),
+        incoming: nothingReceived(),
+        balance: null,
+      };
+    }
+    default:
+      return state;
+  }
+}
+
+/** A move or an unlink that did not happen: the number is as it was, and the screen says why. */
+function changeFailed(
+  state: State,
+  reason: NonNullable<Extract<Mine, { kind: "linked" }>["problem"]>["reason"],
+): State {
+  const { mine } = state;
+  const claim = claimOf(mine);
+  if (!claim || (mine.kind !== "moving" && mine.kind !== "unlinking")) return state;
+  const what = mine.kind === "moving" ? "move" : "unlink";
+  return { ...state, mine: { kind: "linked", claim, problem: { what, reason } } };
+}

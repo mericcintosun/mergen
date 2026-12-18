@@ -1,21 +1,22 @@
 /**
- * The person's own Stellar wallet: finding it in this browser, asking it for access, and
- * asking it to approve one transaction.
+ * The wallets that approve for themselves: the one opened with the person's passkey, and the
+ * one they already have in this browser.
  *
  * The app always builds the transaction itself, for the test network. A wallet is only asked
  * to approve it, and nothing but its signature is used from what it sends back.
  */
 import { Networks, StrKey, type Transaction } from "@stellar/stellar-sdk";
-import type { WalletApproval } from "@mergen/sdk";
+import type { WalletApproval } from "@mergenpay/sdk";
 import type { WalletRefusal } from "../machine";
 import {
   walletFailure,
   withTimeout,
+  type ApprovingWallet,
   type ConnectedWallet,
   type WalletFailure,
   type WalletOption,
   type WalletPurpose,
-} from "../wallets";
+} from "../wallets/types";
 import type { Shared } from "./context";
 
 /** How long a wallet has to give access before the app stops waiting. */
@@ -41,7 +42,7 @@ const NOT_APPROVED: Record<Exclude<WalletApproval, "approved">, WalletRefusal> =
   unsigned: "wallet_failed",
 };
 
-export function createWalletEffects({ dispatch, loadWallets, sdk }: Shared) {
+export function createWalletEffects({ dispatch, loadWallets, passkeys, sdk }: Shared) {
   let searchRun = 0;
   let askRun = 0;
 
@@ -59,9 +60,9 @@ export function createWalletEffects({ dispatch, loadWallets, sdk }: Shared) {
   }
 
   /**
-   * Asks one wallet for access, to pay from it or to link it. The address it gives is kept in
-   * the in-memory state for building transactions; it is never shown, stored or logged.
-   * Resolves with the wallet once it has agreed, or null.
+   * Asks one wallet for access. The address it gives is kept in the in-memory state for
+   * building transactions; it is never shown, stored or logged. Resolves with the wallet once
+   * it has agreed, or null.
    */
   async function connectWallet(
     wallet: WalletOption,
@@ -74,8 +75,9 @@ export function createWalletEffects({ dispatch, loadWallets, sdk }: Shared) {
       const { address } = await withTimeout(kit.connect(wallet.id), CONNECT_TIMEOUT_MS);
       if (run !== askRun) return null;
       if (!StrKey.isValidEd25519PublicKey(address)) throw new Error("no usable address");
-      dispatch({ type: "WALLET_CONNECTED", wallet, address, purpose });
-      return { ...wallet, address };
+      const connected = { ...wallet, address };
+      dispatch({ type: "WALLET_CONNECTED", wallet: connected, purpose });
+      return connected;
     } catch (err) {
       if (run === askRun)
         dispatch({ type: "WALLET_ASK_FAILED", wallet, reason: walletFailure(err) });
@@ -93,7 +95,8 @@ export function createWalletEffects({ dispatch, loadWallets, sdk }: Shared) {
    * Whether the wallet is known to be on another network. Not every wallet can say; the check
    * of what it signs, in approve(), does not depend on this.
    */
-  async function onAnotherNetwork(wallet: ConnectedWallet): Promise<boolean> {
+  async function onAnotherNetwork(wallet: ApprovingWallet): Promise<boolean> {
+    if (wallet.kind === "passkey") return false;
     const kit = await loadWallets();
     const network = await kit.network(wallet.id);
     return network !== null && network !== Networks.TESTNET;
@@ -105,7 +108,8 @@ export function createWalletEffects({ dispatch, loadWallets, sdk }: Shared) {
    * signature is added to `tx`, so a wallet cannot change where money goes, how much, or the
    * network. Resolves with null once approved, or with the reason it was not.
    */
-  async function approve(wallet: ConnectedWallet, tx: Transaction): Promise<WalletRefusal | null> {
+  async function approve(wallet: ApprovingWallet, tx: Transaction): Promise<WalletRefusal | null> {
+    if (wallet.kind === "passkey") return passkeys.sign(tx);
     const kit = await loadWallets();
     let answer: string;
     try {

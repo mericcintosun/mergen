@@ -1,0 +1,277 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Note } from "../device";
+import { createInitialState, type State } from "../machine";
+import {
+  FRIEND,
+  NOW,
+  OWN,
+  PASSKEY,
+  addressOf,
+  config,
+  deferred,
+  found,
+  iso,
+  linkedTo,
+  run,
+  setup,
+  start,
+  type World,
+} from "../test-kit";
+import { clearGuestKeys } from "../wallets/key-vault";
+
+beforeEach(clearGuestKeys);
+
+const IDENTIFIER = "e".repeat(64);
+const friend = { mark: 3, owner: addressOf("stranger") };
+const note = (over: Partial<Note> = {}): Note => ({
+  number: { e164: FRIEND, identifier: IDENTIFIER, source: "telegram" },
+  people: { [IDENTIFIER]: friend },
+  ...over,
+});
+
+/** Somebody who made a wallet here comes back; the wallet remembers `remembered`. */
+function comeBack(world: World = {}, remembered = note()) {
+  const app = setup({
+    state: run(createInitialState(), { type: "SAVED_WALLET_FOUND" }),
+    ...world,
+    passkeys: {
+      open: async () => ({ ok: true, value: { address: PASSKEY.address, note: remembered } }),
+      ...world.passkeys,
+    },
+  });
+  const open = async () => {
+    app.dispatch({ type: "OPEN_REQUESTED" });
+    await app.effects.open();
+  };
+  return { app, open };
+}
+
+const isThere = (state: State) => state.wallets.passkey?.address === PASSKEY.address;
+
+describe("opening the wallet that was made here", () => {
+  it("reads its number back from Stellar, not from the note", async () => {
+    const { app, open } = comeBack({
+      sdk: { readDirectory: async () => linkedTo(PASSKEY.address, { mark: 9 }) },
+    });
+    await open();
+    expect(app.sdk.readDirectory).toHaveBeenCalledWith(IDENTIFIER, config.directory);
+    expect(app.state().mine).toMatchObject({
+      kind: "linked",
+      claim: {
+        number: FRIEND,
+        source: "telegram",
+        wallet: PASSKEY,
+        record: { mark: 9, owner: PASSKEY.address, identifier: IDENTIFIER },
+      },
+    });
+    expect(app.state().wallets.source).toBe("passkey");
+    // Nothing happened just now, so nothing is listed, and nothing new was made or asked for.
+    expect(app.state().activity).toEqual([]);
+    expect(app.sdk.claimDemoNumber).not.toHaveBeenCalled();
+    expect(app.sdk.prepareTestDollars).not.toHaveBeenCalled();
+    expect(app.sdk.resolvePhone).not.toHaveBeenCalled();
+  });
+
+  it("remembers who was paid before", async () => {
+    const { app, open } = comeBack();
+    await open();
+    expect(app.state().people).toEqual({ [IDENTIFIER]: friend });
+  });
+
+  it("is ready for a new number when the old one leads nowhere, or to somebody else", async () => {
+    for (const read of [
+      { status: "none" } as const,
+      { status: "expired", expiredAt: NOW / 1000 } as const,
+      linkedTo(addressOf("stranger")),
+    ]) {
+      const { app, open } = comeBack({ sdk: { readDirectory: async () => read } });
+      await open();
+      expect(app.state().mine).toEqual({ kind: "start" });
+      expect(isThere(app.state())).toBe(true);
+
+      app.dispatch({ type: "SETUP_STARTED", how: "passkey" });
+      await app.effects.setUp();
+      expect(app.state().mine).toMatchObject({ kind: "linked", claim: { number: OWN } });
+      expect(app.passkeys.make).not.toHaveBeenCalled();
+    }
+  });
+
+  it("asks Stellar nothing when it never had a number", async () => {
+    const { app, open } = comeBack({}, note({ number: null, people: {} }));
+    await open();
+    expect(app.sdk.readDirectory).not.toHaveBeenCalled();
+    expect(app.state().mine).toEqual({ kind: "start" });
+    expect(isThere(app.state())).toBe(true);
+  });
+
+  it("does not call the number gone when Stellar cannot be asked", async () => {
+    const { app, open } = comeBack();
+    vi.mocked(app.sdk.readDirectory).mockResolvedValueOnce({ status: "unavailable" });
+    await open();
+    expect(app.state().mine).toEqual({
+      kind: "locked",
+      known: true,
+      opening: false,
+      error: "failed",
+    });
+    vi.mocked(app.sdk.readDirectory).mockRejectedValueOnce(new Error("offline"));
+    await open();
+    expect(app.state().mine).toMatchObject({ kind: "locked", error: "failed" });
+
+    vi.mocked(app.sdk.readDirectory).mockResolvedValueOnce(linkedTo(PASSKEY.address));
+    await open();
+    expect(app.state().mine).toMatchObject({ kind: "linked", claim: { number: FRIEND } });
+  });
+
+  it("stays locked when the passkey does not open it, and says why", async () => {
+    for (const reason of ["cancelled", "unsupported", "not_found", "failed"] as const) {
+      const { app, open } = comeBack({ passkeys: { open: async () => ({ ok: false, reason }) } });
+      await open();
+      expect(app.state().mine).toEqual({
+        kind: "locked",
+        known: true,
+        opening: false,
+        error: reason,
+      });
+      expect(isThere(app.state())).toBe(false);
+    }
+  });
+
+  it("asks for the passkey once, however often the button is pressed", async () => {
+    const { app } = comeBack();
+    app.dispatch({ type: "OPEN_REQUESTED" });
+    await Promise.all([app.effects.open(), app.effects.open()]);
+    expect(app.passkeys.open).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("starting without it", () => {
+  it("asks for nothing and leaves the wallet where it is", async () => {
+    const { app } = comeBack();
+    app.dispatch({ type: "OPEN_SKIPPED" });
+    await app.effects.open();
+    expect(app.passkeys.open).not.toHaveBeenCalled();
+    expect(app.state().mine).toEqual({ kind: "start" });
+    expect(isThere(app.state())).toBe(false);
+
+    app.dispatch({ type: "SETUP_STARTED", how: "test" });
+    await app.effects.setUp();
+    expect(app.state().mine).toMatchObject({ kind: "linked", claim: { wallet: { kind: "test" } } });
+  });
+
+  it("is not possible in the middle of opening", async () => {
+    const answer = deferred<Awaited<ReturnType<typeof linkedTo>>>();
+    const { app, open } = comeBack({ sdk: { readDirectory: () => answer.promise } });
+    const done = open();
+    await vi.waitFor(() => expect(app.sdk.readDirectory).toHaveBeenCalled());
+    app.dispatch({ type: "OPEN_SKIPPED" });
+    expect(app.state().mine.kind).toBe("locked");
+    answer.resolve(linkedTo(PASSKEY.address, { expiresAt: NOW / 1000 + 60 }));
+    await done;
+    expect(app.state().mine).toMatchObject({
+      kind: "linked",
+      claim: { record: { expiresAt: iso(NOW + 60_000) } },
+    });
+  });
+});
+
+describe("opening a wallet on a device that does not know of it", () => {
+  /** The passkey is there, as on another device of the same person, and nothing else is. */
+  function elsewhere(world: World = {}) {
+    const app = setup({
+      ...world,
+      passkeys: {
+        open: async () => ({ ok: true, value: { address: PASSKEY.address, note: null } }),
+        ...world.passkeys,
+      },
+    });
+    const open = async () => {
+      app.dispatch({ type: "OPEN_REQUESTED", pick: true });
+      await app.effects.open();
+    };
+    const type = async (number: string) => {
+      app.dispatch({ type: "RECALL_REQUESTED" });
+      await app.effects.recall(number);
+    };
+    return { app, open, type };
+  }
+
+  it("lets the person pick, and then asks which number is theirs", async () => {
+    const { app, open } = elsewhere();
+    await open();
+    expect(app.passkeys.open).toHaveBeenCalledWith({ pick: true });
+    expect(app.state().mine).toEqual({ kind: "recall", checking: false, error: null });
+    expect(isThere(app.state())).toBe(true);
+    // Nobody knows yet what it could be asked about.
+    expect(app.sdk.readDirectory).not.toHaveBeenCalled();
+  });
+
+  it("asks for the passkey it knows, when it knows one", async () => {
+    const { app, open } = comeBack();
+    await open();
+    expect(app.passkeys.open).toHaveBeenCalledWith({ pick: false });
+  });
+
+  it("takes a number only when Stellar says that it leads to this wallet", async () => {
+    const answers = {
+      elsewhere: [
+        found({ owner: addressOf("stranger") }),
+        { status: "none", path: "blind" },
+        { status: "expired", path: "blind", expiredAt: iso(NOW) },
+        { status: "conflict", path: "blind" },
+        { status: "invalid", path: "blind" },
+      ],
+      failed: [{ status: "unavailable" }, { status: "rate_limited", retryAfter: 9 }],
+    } as const;
+    for (const [reason, results] of Object.entries(answers)) {
+      for (const result of results) {
+        const { app, open, type } = elsewhere({ sdk: { resolvePhone: async () => result } });
+        await open();
+        await type(OWN);
+        expect(app.state().mine, result.status).toEqual({
+          kind: "recall",
+          checking: false,
+          error: reason,
+        });
+        expect(app.passkeys.remember).not.toHaveBeenCalled();
+      }
+    }
+  });
+
+  it("brings the number back, and remembers it on this device from now on", async () => {
+    const { app, open, type } = elsewhere({
+      sdk: { resolvePhone: async (number) => found({ owner: PASSKEY.address, mark: 9 }, number) },
+    });
+    await open();
+    await type(FRIEND);
+    expect(app.state().mine).toMatchObject({
+      kind: "linked",
+      claim: { number: FRIEND, source: "demo", wallet: PASSKEY, record: { mark: 9 } },
+    });
+    expect(app.state().activity).toEqual([]);
+    expect(app.passkeys.remember).toHaveBeenCalledWith({
+      number: { e164: FRIEND, identifier: "c".repeat(64), source: "demo" },
+      people: {},
+    });
+  });
+
+  it("does not take it for theirs when the network drops", async () => {
+    const { app, open, type } = elsewhere({
+      sdk: { resolvePhone: () => Promise.reject(new Error("offline")) },
+    });
+    await open();
+    await type(OWN);
+    expect(app.state().mine).toMatchObject({ kind: "recall", error: "failed" });
+  });
+
+  it("gives the same wallet a new number when nobody remembers the old one", async () => {
+    const { app, open } = elsewhere();
+    await open();
+    await start(app, "passkey");
+    expect(app.state().mine).toMatchObject({
+      kind: "linked",
+      claim: { number: OWN, wallet: PASSKEY },
+    });
+    expect(app.passkeys.make).not.toHaveBeenCalled();
+  });
+});

@@ -1,10 +1,11 @@
 /**
- * Looking a number up: what the Pay screen shows, and the check made right before money moves.
+ * Looking a number up: what the Pay screen shows, and what is asked again when Stellar refused
+ * a payment.
  *
  * With config.pepperUrl set the SDK takes the blind path, so only a blinded point leaves the
  * tab. With it empty, the server path sends the number in a POST body.
  */
-import type { ResolveResult } from "@mergen/sdk";
+import type { ResolveResult } from "@mergenpay/sdk";
 import type { LookupResult, Tray } from "../machine";
 import type { Shared } from "./context";
 
@@ -15,7 +16,8 @@ export function createLookupEffects({ dispatch, config, sdk, now }: Shared) {
       return await sdk.resolvePhone(e164, {
         attesterUrl: config.attesterUrl,
         pepperUrl: config.pepperUrl || undefined,
-        directory: config.directory ?? undefined,
+        lookupKey: config.lookupKey,
+        directory: config.directory,
       });
     } catch {
       return { status: "unavailable" };
@@ -29,7 +31,7 @@ export function createLookupEffects({ dispatch, config, sdk, now }: Shared) {
   }
 
   /**
-   * Looks the number up once more, right before money moves. The person may have had the
+   * Looks the number up once more after Stellar refused a payment. The person may have had the
    * confirm step open for minutes, and the owner may have unlinked the number, or moved it to
    * another wallet, in the meantime. True when it still leads to the wallet they confirmed;
    * otherwise the tray says what changed, and nothing is sent.
@@ -68,6 +70,8 @@ function toLookupResult(r: ResolveResult): LookupResult {
           claimedAt: r.record.claimedAt,
           ownerSince: r.record.ownerSince,
           expiresAt: r.record.expiresAt,
+          mark: r.record.mark,
+          markSince: r.record.markSince,
         },
         destination: r.destination,
       };

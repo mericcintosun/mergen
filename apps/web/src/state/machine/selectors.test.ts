@@ -1,0 +1,163 @@
+import { describe, expect, it } from "vitest";
+import { NOW, OWN, PASSKEY, THEIRS, linkedState, lookedUp, run, unlinkedState } from "../test-kit";
+import {
+  GUIDE_STEPS,
+  afterFailure,
+  balanceInDollars,
+  claimOf,
+  createInitialState,
+  guideNext,
+  incomingTotals,
+  isChanging,
+  setupSteps,
+  type GuideStep,
+  type SendFailure,
+  type SetupStage,
+  type State,
+} from ".";
+
+const start = createInitialState();
+
+describe("the three steps of setting up", () => {
+  const at = (stage: SetupStage) =>
+    setupSteps(
+      run(start, { type: "SETUP_STARTED", how: "passkey" }, { type: "SETUP_STAGE", stage }).mine,
+    );
+
+  it("are done one after the other", () => {
+    expect(setupSteps(start.mine)).toEqual({
+      wallet: "waiting",
+      number: "waiting",
+      link: "waiting",
+    });
+    expect(at("wallet")).toEqual({ wallet: "active", number: "waiting", link: "waiting" });
+    expect(at("money")).toEqual(at("wallet"));
+    expect(at("number")).toEqual({ wallet: "done", number: "active", link: "waiting" });
+    expect(at("approve")).toEqual({ wallet: "done", number: "done", link: "active" });
+    expect(at("linking")).toEqual(at("approve"));
+  });
+
+  it("show the one that did not work, and keep what was done", () => {
+    const failed = run(
+      start,
+      { type: "SETUP_STARTED", how: "own", wallet: THEIRS },
+      { type: "SETUP_STAGE", stage: "approve" },
+      { type: "SETUP_FAILED", reason: "cancelled", at: NOW },
+    );
+    expect(setupSteps(failed.mine)).toEqual({ wallet: "done", number: "done", link: "error" });
+  });
+});
+
+describe("the number the person has", () => {
+  it("is there from the link until the next start", () => {
+    expect(claimOf(start.mine)).toBeNull();
+    const linked = linkedState(PASSKEY);
+    for (const state of [
+      linked,
+      run(linked, { type: "MOVE_REQUESTED", to: null }),
+      run(linked, { type: "UNLINK_REQUESTED" }),
+      unlinkedState(PASSKEY),
+    ]) {
+      expect(claimOf(state.mine)).toMatchObject({ number: OWN, wallet: PASSKEY });
+    }
+  });
+
+  it("is busy while something about it is being written", () => {
+    const running = run(start, { type: "SETUP_STARTED", how: "test" });
+    expect(isChanging(running.mine)).toBe(true);
+    const failed = run(running, { type: "SETUP_FAILED", reason: "taken", at: NOW });
+    expect(isChanging(failed.mine)).toBe(false);
+    expect(isChanging(linkedState().mine)).toBe(false);
+    expect(isChanging(run(linkedState(), { type: "UNLINK_REQUESTED" }).mine)).toBe(true);
+  });
+});
+
+describe("the guide's next step", () => {
+  it("is the first that was not done, and none at the end", () => {
+    const after = (...steps: GuideStep[]): State => {
+      const done = { ...start.guide.done };
+      for (const step of steps) done[step] = true;
+      return { ...start, guide: { ...start.guide, done } };
+    };
+    expect(guideNext(start)).toBe("link");
+    expect(guideNext(after("link", "move"))).toBe("receive");
+    expect(guideNext(after(...GUIDE_STEPS))).toBeNull();
+  });
+});
+
+describe("what helps after a payment that did not go out", () => {
+  const RATES = { type: "RATES_READ", rates: { at: "now", dollarsPer: { XLM: 0.1 } } } as const;
+  const after = (reason: SendFailure, from: State = linkedState(), unknown = false) =>
+    run(
+      lookedUp(from),
+      { type: "REVIEW", now: NOW },
+      { type: "SEND_CONFIRMED" },
+      { type: "SEND_FAILED", code: reason, reason, unknown, at: NOW },
+    );
+  const rated = run(linkedState(), RATES);
+  const theirs = run(linkedState(PASSKEY), RATES);
+  const broke = (state: State): State => ({ ...state, guest: { ...state.guest, dollars: false } });
+
+  it("is our test wallet when the person's own cannot pay", () => {
+    for (const reason of ["no_funds", "not_enough", "changed"] as const) {
+      expect(afterFailure(after(reason, theirs))).toBe("test");
+    }
+    // It has no dollars, and there is no rate to work out how much XLM to send instead.
+    expect(afterFailure(after("not_enough", broke(linkedState(PASSKEY))))).toBeNull();
+    expect(afterFailure(after("not_enough", broke(theirs)))).toBe("test");
+    // Ours has nothing behind it.
+    expect(afterFailure(after("not_enough", rated))).toBe("retry");
+  });
+
+  it("is XLM when the payment cannot be made in dollars, while there is a rate", () => {
+    for (const reason of ["no_line", "no_dollars"] as const) {
+      expect(afterFailure(after(reason, rated))).toBe("xlm");
+      expect(afterFailure(after(reason, linkedState()))).toBeNull();
+    }
+  });
+
+  it("is another look when the price moved, and the same again otherwise", () => {
+    expect(afterFailure(after("rate_moved", rated))).toBe("review");
+    for (const reason of ["refused", "cancelled", "no_answer", "stopped"] as const) {
+      expect(afterFailure(after(reason, theirs))).toBe("retry");
+    }
+  });
+
+  it("is really possible: what it offers leads somewhere", () => {
+    const test = after("not_enough", broke(theirs));
+    expect(run(test, { type: "SEND_FROM_TEST", now: NOW }).pay.tray.kind).toBe("confirm");
+    const xlm = after("no_line", rated);
+    expect(run(xlm, { type: "SEND_IN_XLM" }).pay.tray.kind).toBe("confirm");
+    const retry = after("cancelled", theirs);
+    expect(run(retry, { type: "SEND_RETRY" }).pay.tray.kind).toBe("sending");
+  });
+
+  it("is nothing while there is no failure", () => {
+    expect(afterFailure(linkedState())).toBeNull();
+  });
+});
+
+describe("sums on the screen", () => {
+  const received = (USDC: number, XLM: number): State => ({
+    ...start,
+    incoming: { ...start.incoming, totals: { USDC, XLM } },
+  });
+
+  it("show the currencies that came in, dollars first, and $0 before that", () => {
+    expect(incomingTotals(start)).toEqual([{ currency: "USDC", amount: 0 }]);
+    expect(incomingTotals(received(0, 15_000_000))).toEqual([{ currency: "XLM", amount: 1.5 }]);
+    expect(incomingTotals(received(20_000_000, 10_000_000))).toEqual([
+      { currency: "USDC", amount: 2 },
+      { currency: "XLM", amount: 1 },
+    ]);
+  });
+
+  it("add a balance up in dollars only when every part of it is known", () => {
+    const balance = { USDC: 20, XLM: 100 };
+    const rates = { at: "now", dollarsPer: { XLM: 0.1 } };
+    expect(balanceInDollars({ ...start, balance, rates })).toBe(30);
+    expect(balanceInDollars({ ...start, balance })).toBeNull();
+    expect(balanceInDollars({ ...start, balance, rates: { ...rates, dollarsPer: {} } })).toBeNull();
+    expect(balanceInDollars({ ...start, rates })).toBeNull();
+  });
+});

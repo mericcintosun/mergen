@@ -1,42 +1,60 @@
 /**
- * Async flows behind the reducer. Each one calls @mergen/sdk and reports every real result as
+ * Async flows behind the reducer. Each one calls @mergenpay/sdk and reports every real result as
  * an event; nothing is simulated or padded. The flows live in ./effects, one file for each:
- * guest (the demo wallets), lookup, wallets (the person's own), link, pay and incoming.
+ * guest (the test wallets), wallets (the person's own), smart (the kind of wallet that only
+ * approves), holder, number, lookup, pay, orders, incoming and world (rates and options).
  *
  * Rules kept in every one of them:
- * - Secret keys come from and go to key-vault.ts only. Only public keys are dispatched into
+ * - Secret keys come from and go to state/wallets only. Only public keys are dispatched into
  *   state. Nothing is logged: no console calls at all.
  * - The phone number is sent only where the running code says so: the lookup (blind path: only
  *   a blinded point; server path: the number in a POST body) and the checks after an unlink.
- * - The code that talks to wallets is downloaded when the person opens the wallet list, not
- *   before.
+ * - The code that talks to wallets is downloaded when the person needs it, not before.
  */
 import { createShared, type EffectContext } from "./effects/context";
 import { createGuestEffects } from "./effects/guest";
+import { createHolders } from "./effects/holder";
 import { createIncomingEffects } from "./effects/incoming";
-import { createLinkEffects } from "./effects/link";
 import { createLookupEffects } from "./effects/lookup";
+import { createNumberEffects } from "./effects/number";
+import { createOrderEffects } from "./effects/orders";
 import { createPayEffects } from "./effects/pay";
+import { createSmartEffects } from "./effects/smart";
 import { createWalletEffects } from "./effects/wallets";
+import { createWorldEffects } from "./effects/world";
 
 export { defaultSdk, type EffectContext, type Sdk } from "./effects/context";
-export { isDefiniteFailure } from "./effects/rails";
 export { APPROVE_TIMEOUT_MS, CONNECT_TIMEOUT_MS } from "./effects/wallets";
-
-export const LOOKUP_DEBOUNCE_MS = 250;
-export const POLL_INTERVAL_MS = 4_000;
 
 export function createEffects(ctx: EffectContext) {
   const shared = createShared(ctx);
   const { ensureGuestKeys } = createGuestEffects(shared);
   const lookup = createLookupEffects(shared);
   const wallets = createWalletEffects(shared);
+  const smart = createSmartEffects(shared, ensureGuestKeys);
+  const holderOf = createHolders(shared, wallets, ensureGuestKeys);
+  const number = createNumberEffects(shared, { ensureGuestKeys, wallets, smart, holderOf });
+  const world = createWorldEffects(shared);
+  const onPaid = () => {
+    number.remember();
+    void number.readBalance();
+  };
   return {
     ensureGuestKeys,
     lookup: lookup.lookup,
-    ...createLinkEffects(shared, { ensureGuestKeys, wallets }),
-    ...createPayEffects(shared, { ensureGuestKeys, lookup, wallets }),
-    ...createIncomingEffects(shared),
+    ...number,
+    ...createPayEffects(shared, {
+      ensureGuestKeys,
+      lookup,
+      wallets,
+      smart,
+      holderOf,
+      onPaid,
+      readRates: world.readRates,
+    }),
+    ...createOrderEffects(shared, { wallets, holderOf }),
+    ...createIncomingEffects(shared, smart),
+    ...world,
     findWallets: wallets.findWallets,
     connectWallet: wallets.connectWallet,
     leaveWalletAsk: wallets.leaveWalletAsk,

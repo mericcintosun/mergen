@@ -1,0 +1,91 @@
+/** What the app reads from the network, and the guide. */
+import { toUnits } from "../money";
+import { receivedNote } from "../note";
+import type { Event } from "./events";
+import { freshGuide } from "./initial";
+import { claimOf, isChanging, isSending, record, tick } from "./shared";
+import type { IncomingItem, State } from "./types";
+
+const INCOMING_LIMIT = 50;
+
+export function worldStep(state: State, event: Event): State {
+  switch (event.type) {
+    case "TAB_CHANGED":
+      return state.tab === event.tab || isSending(state) ? state : { ...state, tab: event.tab };
+    case "BALANCE_READ":
+      return { ...state, balance: event.balance };
+    case "OPTIONS_READ":
+      return { ...state, ownNumbers: event.ownNumbers };
+    case "WATCHER_STATUS":
+      if (state.incoming.watcher === event.status) return state;
+      return { ...state, incoming: { ...state.incoming, watcher: event.status } };
+    case "PAYMENT_ARRIVED":
+      return arrived(state, event);
+
+    /* ----- payments that repeat */
+    case "ORDERS_READ": {
+      // The ledger has no phone numbers: the ones made in this visit keep theirs.
+      // One that is being stopped is still being stopped, whatever was read meanwhile.
+      const known = new Map(state.orders.map((order) => [order.id, order]));
+      const orders = event.orders.map((order) => ({
+        ...order,
+        number: order.number ?? known.get(order.id)?.number ?? null,
+        stopping: known.get(order.id)?.stopping ?? order.stopping,
+      }));
+      return { ...state, orders };
+    }
+    case "ORDER_STOP_REQUESTED":
+    case "ORDER_STOP_FAILED": {
+      const stopping = event.type === "ORDER_STOP_REQUESTED";
+      const orders = state.orders.map((o) => (o.id === event.id ? { ...o, stopping } : o));
+      return { ...state, orders };
+    }
+    case "ORDER_STOPPED":
+      return { ...state, orders: state.orders.filter((order) => order.id !== event.id) };
+
+    /* ----- the guide */
+    case "GUIDE_HIDDEN":
+      return { ...state, guide: { ...state.guide, hidden: true } };
+    case "GUIDE_SHOWN":
+      return { ...state, guide: { ...state.guide, hidden: false } };
+    case "GUIDE_RESTARTED": {
+      if (isSending(state) || isChanging(state.mine)) return state;
+      const fresh = freshGuide();
+      const link = state.mine.kind === "linked";
+      return { ...state, guide: { ...fresh, done: { ...fresh.done, link } } };
+    }
+    default:
+      return state;
+  }
+}
+
+function arrived(state: State, event: Extract<Event, { type: "PAYMENT_ARRIVED" }>): State {
+  if (!claimOf(state.mine)) return state;
+  const { incoming } = state;
+  const { memo, ...payment } = event.payment;
+  if (incoming.items.some((item) => item.id === payment.id)) return state;
+  const item: IncomingItem = {
+    ...payment,
+    href: event.href,
+    note: receivedNote(memo),
+  };
+  const { currency, amount, note, href } = item;
+  const polled = incoming.watcher === "offline" ? "polling" : incoming.watcher;
+  const next: State = {
+    ...state,
+    incoming: {
+      items: [item, ...incoming.items].slice(0, INCOMING_LIMIT),
+      totals: { ...incoming.totals, [currency]: incoming.totals[currency] + toUnits(amount) },
+      watcher: event.via === "stream" ? "live" : polled,
+      lastArrivedId: item.id,
+    },
+  };
+  // Somebody who comes back reads what arrived while they were away: each has its own time.
+  return record(tick(next, "receive"), Date.parse(payment.at) || event.at, {
+    kind: "received",
+    amount,
+    currency,
+    note,
+    href,
+  });
+}

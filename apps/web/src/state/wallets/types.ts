@@ -1,10 +1,13 @@
 /**
- * The person's own Stellar wallet, to pay from or to link a number to: the shapes
- * the state uses and the few pure rules around them. The code that talks to wallets is in wallet-kit.ts,
- * which is loaded only when the person opens the wallet list.
+ * The wallets this app works with, and what it asks of them. Three kinds can hold a number or
+ * pay one:
  *
- * Privacy: a connected wallet lives in memory only, like everything else in the
- * state. Its address is used to build transactions and is never shown or stored.
+ * - "passkey": made here, and opened with the person's fingerprint, face or device code. It
+ *   is still there after the page is closed (see ./passkey.ts).
+ * - "own": a Stellar wallet the person already has in this browser (see ./kit.ts).
+ * - "test": made in this tab with free test money, and gone with it (see ./key-vault.ts).
+ *
+ * Privacy: an address is used to build transactions. It is never shown.
  */
 
 /** A wallet found in this browser, by the name its maker gave it. */
@@ -13,15 +16,29 @@ export interface WalletOption {
   name: string;
 }
 
-/** A wallet that has given this page access. The address is never shown. */
+/** A wallet that has given this page access. */
 export interface ConnectedWallet extends WalletOption {
   address: string;
 }
 
-/** What a wallet is asked for access for: to pay from it, or to link a number to it. */
-export type WalletPurpose = "pay" | "link";
+export type Wallet =
+  { kind: "test" } | { kind: "passkey"; address: string } | ({ kind: "own" } & ConnectedWallet);
 
-/** What the app needs from wallets. wallet-kit.ts provides it; tests pass a fake. */
+export type WalletKind = Wallet["kind"];
+
+/** A wallet that approves every transaction itself: all but the test wallets. */
+export type ApprovingWallet = Exclude<Wallet, { kind: "test" }>;
+
+/**
+ * Whether an address is a smart wallet's: a contract account, which approves but cannot send or
+ * pay a fee. The person's passkey wallet is one on devices whose passkeys give no secret.
+ */
+export const isSmartAddress = (address: string): boolean => address.startsWith("C");
+
+/** What a wallet is asked for access for: to pay from it, to link a number to it, to move one. */
+export type WalletPurpose = "pay" | "link" | "move";
+
+/** What the app needs from the wallets in this browser. ./kit.ts provides it; tests pass a fake. */
 export interface WalletKit {
   /** The wallets that are in this browser right now. Empty when there is none. */
   findWallets(): Promise<WalletOption[]>;

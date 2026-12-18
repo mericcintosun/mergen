@@ -1,31 +1,53 @@
 import { describe, expect, it } from "vitest";
-import { PLAIN_TERMS, formatMoney, fromUnits, payTerms, toUnits } from "./money";
+import { amountFor, formatLocal, formatMoney, fromUnits, toUnits } from "./money";
 
-describe("amounts", () => {
-  it("are added up without float errors", () => {
-    expect(toUnits("1.0000000")).toBe(10_000_000);
-    expect(toUnits("0.1")).toBe(1_000_000);
-    expect(toUnits("0.2") + toUnits("0.1")).toBe(3_000_000);
-    expect(toUnits("not a number")).toBe(0);
-    expect(fromUnits(toUnits("2.5000000"))).toBe(2.5);
-  });
+const RATES = { XLM: 0.1134, TRY: 0.0195, EUR: 1.07 };
 
-  it("are written the way people write money", () => {
+describe("amounts as they are written", () => {
+  it("writes dollars and XLM the way a person does", () => {
     expect(formatMoney("5.0000000", "USDC")).toBe("$5");
     expect(formatMoney(1.5, "USDC")).toBe("$1.50");
     expect(formatMoney("1250", "USDC")).toBe("$1,250");
-    expect(formatMoney("0.0000001", "USDC")).toBe("$0.0000001");
-    expect(formatMoney("5.0000000", "XLM")).toBe("5 XLM");
-    expect(formatMoney("2.5", "XLM")).toBe("2.5 XLM");
+    expect(formatMoney("44.0900000", "XLM")).toBe("44.09 XLM");
+  });
+
+  it("follows the language of the page", () => {
+    expect(formatMoney(1250.5, "USDC", "tr")).toBe("$1.250,50");
+    expect(formatMoney("44.09", "XLM", "tr")).toBe("44,09 XLM");
+  });
+
+  it("says what it is worth in other money, rounded, and says nothing without a rate", () => {
+    expect(formatLocal(5, "TRY", RATES, "tr")).toBe("₺256");
+    expect(formatLocal(5, "EUR", RATES, "en")).toBe("€4.67");
+    expect(formatLocal(5, "CLP", RATES)).toBeNull();
+    expect(formatLocal(5, "TRY", undefined)).toBeNull();
   });
 });
 
-describe("what payments can do", () => {
-  it("follows from the settings", () => {
-    expect(payTerms(null)).toBe(PLAIN_TERMS);
-    const assets = [{ code: "XLM" }, { code: "USDC" }, { code: "OTHER" }];
-    // Dollars first: that is what a new payment starts in.
-    expect(payTerms({ assets })).toEqual({ currencies: ["USDC", "XLM"], noteBytes: 64 });
-    expect(payTerms({ assets: assets.slice(0, 1) }).currencies).toEqual(["XLM"]);
+describe("what leaves the wallet", () => {
+  it("is the dollars themselves, or as much XLM as they are worth", () => {
+    expect(amountFor(5, "USDC", undefined)).toBe("5");
+    expect(amountFor(5, "XLM", RATES)).toBe("44.09");
+    expect(Math.abs(44.09 * RATES.XLM - 5)).toBeLessThan(0.001);
+  });
+
+  it("is unknown without a rate that makes sense", () => {
+    const useless: (Record<string, number> | undefined)[] = [
+      undefined,
+      {},
+      { XLM: 0 },
+      { XLM: Number.NaN },
+    ];
+    for (const rates of useless) {
+      expect(amountFor(5, "XLM", rates)).toBeNull();
+    }
+  });
+});
+
+describe("sums of what arrived", () => {
+  it("adds without float errors", () => {
+    expect(fromUnits(toUnits("0.1") + toUnits("0.2"))).toBe(0.3);
+    expect(toUnits("12.3456789")).toBe(123456789);
+    expect(toUnits("nonsense")).toBe(0);
   });
 });

@@ -1,0 +1,438 @@
+/**
+ * Everything the app knows, as types. The state lives in memory: the phone number is never put
+ * in the URL, the page title, a cookie or a log, and the only copy that outlives the tab is
+ * sealed with the person's passkey (state/device.ts). Secret keys are never in here.
+ */
+import type { CountryCode } from "../phone";
+import type { Currency } from "../money";
+import type {
+  ConnectedWallet,
+  Wallet,
+  WalletFailure,
+  WalletKind,
+  WalletOption,
+} from "../wallets/types";
+
+export type Tab = "mine" | "pay" | "activity";
+export type LookupPath = "blind" | "server";
+
+/** The fields of a number's record that the app reads (a subset of RecordView in @mergenpay/core). */
+export interface RecordInfo {
+  identifier: string;
+  /** The wallet the number leads to. */
+  owner: string;
+  source: string;
+  claimedAt: string;
+  /** Since when it leads to this wallet. */
+  ownerSince: string;
+  expiresAt: string;
+  /** What Stellar drew for the person who has the number. Shown as three pictures. */
+  mark: number;
+  /** Since when that person has it, whatever wallet was behind it. */
+  markSince: string;
+}
+
+/* ------------------------------------------------------------ the test wallets */
+
+/** The public side of the two wallets made in this tab. Their secrets stay in key-vault.ts. */
+export interface Guest {
+  phase: "idle" | "keys" | "funding" | "ready" | "failed";
+  owner: string | null;
+  payer: string | null;
+  /** Whether our test wallet got test dollars. Null while it is not known. */
+  dollars: boolean | null;
+}
+
+/* ------------------------------------------------------------ my number */
+
+/** Why a wallet did not approve something. */
+export type WalletRefusal =
+  /** The person said no. */
+  | "cancelled"
+  | "no_answer"
+  | "wrong_network"
+  /** The wallet approved with another account than the one it gave access to. */
+  | "other_account"
+  /** The wallet sent back something else than what it was asked to approve. */
+  | "changed"
+  | "wallet_failed";
+
+/** Why a wallet could not be made or opened with a passkey. */
+export type PasskeyFailure =
+  | "cancelled"
+  /** This browser, or the place it keeps passkeys in, cannot hold a wallet. */
+  | "unsupported"
+  /** The passkey is not on this device any more. */
+  | "not_found"
+  | "failed";
+
+/** Why a number that the person typed was not taken as theirs. */
+export type RecallFailure =
+  /** It leads to another wallet, or to none. */
+  | "elsewhere"
+  /** Stellar could not be asked. */
+  | "failed";
+
+/**
+ * Where setting up is. The screen shows three steps: the wallet ("wallet", "money"), the
+ * number ("number") and the link ("approve", "linking").
+ */
+export type SetupStage = "wallet" | "money" | "number" | "approve" | "linking";
+
+/** What Telegram needs to know to say that a number is the person's. */
+export interface ProofRequest {
+  clientId: string;
+  nonce: string;
+}
+
+export type SetupFailure =
+  | "no_money"
+  | "pool_exhausted"
+  | "rate_limited"
+  | "bad_signature"
+  | "taken"
+  | "not_proven"
+  | "unavailable"
+  /** The connection dropped after the link was sent: it may have worked. A retry checks first. */
+  | "unconfirmed"
+  | "low_funds"
+  /** The person stopped waiting before their wallet answered. */
+  | "stopped"
+  | `passkey_${PasskeyFailure}`
+  | WalletRefusal;
+
+export interface SetupError {
+  reason: SetupFailure;
+  /** Set when there is a wait before the next try. */
+  retryUntil: number | null;
+}
+
+/** Where a number comes from: a made-up one, or the person's own, shown by Telegram to be theirs. */
+export type NumberSource = "demo" | "telegram";
+
+/** A number that leads to one of the person's wallets. */
+export interface Claim {
+  number: string;
+  source: NumberSource;
+  record: RecordInfo;
+  wallet: Wallet;
+}
+
+export type ChangeFailure =
+  | "failed"
+  /** It was sent and nobody could say how it ended. */
+  | "unknown"
+  | "no_money"
+  | "low_funds"
+  | "stopped"
+  | WalletRefusal;
+
+export type ReaderId = "thisApp" | "walletLookup";
+export type ReaderStatus = "checking" | "found" | "not-found" | "error";
+export interface Reader {
+  id: ReaderId;
+  status: ReaderStatus;
+}
+
+export type Mine =
+  | { kind: "start" }
+  /**
+   * A wallet waits for its passkey. `known`: it was made on this device, so the app knows which
+   * passkey that is. Otherwise the person picks it from the browser's own list.
+   */
+  | { kind: "locked"; known: boolean; opening: boolean; error: PasskeyFailure | null }
+  /** The wallet is open, and nothing on this device says which number leads to it. */
+  | { kind: "recall"; checking: boolean; error: RecallFailure | null }
+  | {
+      kind: "setup";
+      how: WalletKind;
+      source: NumberSource;
+      /** Null until there is one. */
+      wallet: Wallet | null;
+      stage: SetupStage;
+      /** Shown as soon as it is known, while Stellar is still linking it. */
+      number: string | null;
+      /** Set while the app waits for the person to prove a number of their own. */
+      proof: ProofRequest | null;
+      error: SetupError | null;
+    }
+  /** problem: why the last change (a move or an unlink) did not work. */
+  | {
+      kind: "linked";
+      claim: Claim;
+      problem: { what: "move" | "unlink"; reason: ChangeFailure } | null;
+    }
+  | { kind: "moving"; claim: Claim; to: Wallet | null; stage: SetupStage; asked: Wallet | null }
+  | { kind: "unlinking"; claim: Claim; stage: "approve" | "linking" }
+  | { kind: "unlinked"; claim: Claim; at: string; readers: Reader[] };
+
+/* ------------------------------------------------------------ pay */
+
+/** What a lookup returned, mirrored from ResolveResult in @mergenpay/sdk. */
+export type LookupResult =
+  | { status: "found"; path: LookupPath; e164: string; record: RecordInfo; destination: string }
+  | { status: "none" | "conflict" | "invalid"; path: LookupPath }
+  | { status: "expired"; path: LookupPath; expiredAt: string }
+  | { status: "rate_limited"; retryAfter: number }
+  | { status: "unavailable" };
+
+/** A look-up whose answer is not "found": there is nobody to pay. */
+export type Miss = Exclude<LookupResult, { status: "found" }>;
+
+export type Lookup =
+  | { status: "incomplete" }
+  | { status: "looking"; e164: string; seq: number }
+  | { status: "done"; e164: string; seq: number; result: LookupResult; retryUntil: number | null };
+
+/**
+ * What the payer can tell about who holds the number now, from the last time they paid it:
+ * - "first": they never paid it from here;
+ * - "same": the same person, in the same wallet;
+ * - "moved": the same person, who moved the number to another wallet themselves;
+ * - "someone-else": the number now belongs to somebody else.
+ */
+export type Familiar = "first" | "same" | "moved" | "someone-else";
+
+/** Who held a number when it was paid from here. Kept by the number's identifier. */
+export interface Known {
+  mark: number;
+  owner: string;
+}
+
+export interface Recipient {
+  e164: string;
+  record: RecordInfo;
+  destination: string;
+  path: LookupPath;
+}
+
+/** What is sent, worked out when the payment is reviewed. */
+export interface Money {
+  /** What the person typed, in dollars. */
+  dollars: number;
+  currency: Currency;
+  /** What leaves the wallet, in `currency`, with up to 7 decimals. */
+  amount: string;
+}
+
+/**
+ * What every tray of one payment carries from confirm to receipt.
+ * note: the trimmed note that travels with the payment, in public, or null.
+ * isNew: the number was linked under 7 days ago, which the payment has to accept.
+ */
+export interface Payment {
+  recipient: Recipient;
+  money: Money;
+  note: string | null;
+  isNew: boolean;
+  familiar: Familiar;
+  from: Wallet;
+}
+
+/**
+ * Where a payment being sent is:
+ * - "wallet": our test wallet is still being made;
+ * - "approve": the person's wallet has been asked and has not answered yet;
+ * - "signing": the payment is signed and on its way to the network.
+ */
+export type SendStage = "wallet" | "approve" | "signing";
+
+/**
+ * Why a payment was not sent, where the app can tell. Each has its own sentence.
+ * "refused" is every other definite failure.
+ */
+export type SendFailure =
+  | "refused"
+  | "stopped"
+  /** The wallet has no account on the test network. */
+  | "no_funds"
+  | "not_enough"
+  /** The person being paid cannot receive dollars yet. */
+  | "no_line"
+  /** Our test wallet got no test dollars: nobody was selling any. */
+  | "no_dollars"
+  /** The price of XLM moved while the payment was being approved. */
+  | "rate_moved"
+  | WalletRefusal;
+
+export type OutcomeKind =
+  | "none"
+  | "expired"
+  | "conflict"
+  | "rate_limited"
+  | "unavailable"
+  /** The number leads to another wallet than the one the person confirmed. */
+  | "moved";
+
+/** Making a payment repeat, from its receipt. */
+export type Repeat = "idle" | "asking" | "done" | "failed";
+
+export type Tray =
+  | { kind: "closed" }
+  /** sure: the person said it is the right one, after the number had gone to somebody else. */
+  | ({ kind: "confirm"; sure: boolean } & Payment)
+  | ({ kind: "sending"; stage: SendStage } & Payment)
+  | ({ kind: "receipt"; hash: string; href: string; repeat: Repeat } & Payment)
+  /**
+   * unknown: the submit result is not known, so the copy must not say "Nothing was sent".
+   * href: the payment's page on the explorer when one was submitted, else null.
+   */
+  | ({
+      kind: "failed";
+      code: string;
+      reason: SendFailure;
+      unknown: boolean;
+      href: string | null;
+    } & Payment)
+  | {
+      kind: "outcome";
+      outcome: OutcomeKind;
+      e164: string;
+      expiredAt: string | null;
+      retryUntil: number | null;
+      afterUnlink: boolean;
+    };
+
+export type Prefill = "sample" | "own" | null;
+
+export interface Pay {
+  country: CountryCode;
+  national: string;
+  prefill: Prefill;
+  /** In dollars, always. */
+  amount: number;
+  /** What it is paid in. */
+  currency: Currency;
+  /** The note as typed, never over the limit (see note.ts). It is public. */
+  note: string;
+  lookup: Lookup;
+  tray: Tray;
+  seq: number;
+}
+
+/* ------------------------------------------------------------ wallets */
+
+export type WalletSearch =
+  | { status: "idle" }
+  | { status: "looking" }
+  /** An empty list means no wallet was found in this browser. */
+  | { status: "done"; wallets: WalletOption[] }
+  /** The wallet list could not be loaded at all. */
+  | { status: "failed" };
+
+export type WalletAsk =
+  | { status: "idle" }
+  | { status: "asking"; wallet: WalletOption }
+  | { status: "failed"; wallet: WalletOption; reason: WalletFailure };
+
+export interface Wallets {
+  /** What Pay sends from. */
+  source: WalletKind;
+  /** The wallet made here with a passkey, once it has been opened. */
+  passkey: { address: string } | null;
+  /** The person's own wallet, once it has given access. */
+  connected: ConnectedWallet | null;
+  search: WalletSearch;
+  ask: WalletAsk;
+}
+
+/** What is in the wallet the number leads to. */
+export type Balance = Record<Currency, number>;
+
+/** How many dollars one unit of each currency is worth, and when that was read. */
+export interface Rates {
+  at: string;
+  dollarsPer: Readonly<Record<string, number>>;
+}
+
+/* ------------------------------------------------------------ what happened */
+
+export interface IncomingItem {
+  id: string;
+  hash: string;
+  from: string;
+  amount: string;
+  currency: Currency;
+  at: string;
+  href: string;
+  /** The payer's public note, cleaned for display (see receivedNote), or null. */
+  note: string | null;
+}
+
+export type WatcherStatus = "idle" | "live" | "polling" | "offline";
+
+export interface Incoming {
+  items: IncomingItem[];
+  /** What arrived in each currency, in its smallest unit. */
+  totals: Record<Currency, number>;
+  watcher: WatcherStatus;
+  lastArrivedId: string | null;
+}
+
+/**
+ * One thing that happened in this visit, as the Activity tab lists it. Only a real
+ * result makes an item. A payment that was refused leaves none, because nothing was sent.
+ */
+export type ActivityItem = { id: number; at: number } & (
+  | { kind: "received"; amount: string; currency: Currency; note: string | null; href: string }
+  | { kind: "sent"; money: Money; number: string; note: string | null; href: string }
+  /** Submitted, but the answer never came back: it may or may not have gone through. */
+  | { kind: "unconfirmed"; money: Money; number: string; note: string | null; href: string | null }
+  | { kind: "linked"; number: string; href: string | null }
+  | { kind: "moved"; number: string; href: string | null }
+  | { kind: "unlinked"; number: string; href: string | null }
+);
+
+export type NewActivity = ActivityItem extends infer Item
+  ? Item extends unknown
+    ? Omit<Item, "id" | "at">
+    : never
+  : never;
+
+/** A payment that repeats until the person stops it. */
+export interface StandingOrder {
+  id: string;
+  identifier: string;
+  /** Known only for orders made in this visit: the ledger has no phone numbers. */
+  number: string | null;
+  mark: number;
+  /** What every payment is: an amount of one currency, the same each time. */
+  amount: string;
+  currency: Currency;
+  everySeconds: number;
+  left: number;
+  nextAt: string;
+  stopping: boolean;
+}
+
+/* ------------------------------------------------------------ the guide */
+
+/** The things worth trying once, in order. Each is ticked by a real result. */
+export const GUIDE_STEPS = ["link", "receive", "move", "unlink", "blocked"] as const;
+export type GuideStep = (typeof GUIDE_STEPS)[number];
+
+export interface Guide {
+  done: Readonly<Record<GuideStep, boolean>>;
+  hidden: boolean;
+}
+
+/* ------------------------------------------------------------ all of it */
+
+export interface State {
+  tab: Tab;
+  guest: Guest;
+  mine: Mine;
+  pay: Pay;
+  wallets: Wallets;
+  balance: Balance | null;
+  rates: Rates | null;
+  /** Whether a person can prove a number of their own here. */
+  ownNumbers: boolean;
+  people: Readonly<Record<string, Known>>;
+  orders: readonly StandingOrder[];
+  guide: Guide;
+  incoming: Incoming;
+  /** Newest first. In memory only: closing the page clears it. */
+  activity: readonly ActivityItem[];
+  nextId: number;
+}

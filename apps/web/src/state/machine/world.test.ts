@@ -1,0 +1,240 @@
+import { describe, expect, it } from "vitest";
+import {
+  DAY,
+  NOW,
+  OWN,
+  addressOf,
+  hashOf,
+  iso,
+  linkedState,
+  lookedUp,
+  run,
+  txHref,
+  unlinkedState,
+} from "../test-kit";
+import { createInitialState, type Event, type IncomingPaymentEvent, type StandingOrder } from ".";
+
+const arrived = (
+  over: Partial<IncomingPaymentEvent> = {},
+  via: "stream" | "poll" = "poll",
+): Event => ({
+  type: "PAYMENT_ARRIVED",
+  payment: {
+    id: "1",
+    hash: hashOf("a"),
+    from: addressOf("stranger"),
+    amount: "1.0000000",
+    currency: "USDC",
+    at: iso(NOW),
+    memo: null,
+    ...over,
+  },
+  via,
+  href: txHref(hashOf("a")),
+  at: NOW,
+});
+
+describe("money that arrives", () => {
+  it("is listed once, however it was seen", () => {
+    const once = run(linkedState(), arrived({}, "stream"));
+    expect(run(once, arrived({}, "poll"))).toBe(once);
+    expect(once.incoming.items).toHaveLength(1);
+    expect(once.incoming.lastArrivedId).toBe("1");
+    expect(once.guide.done.receive).toBe(true);
+    expect(once.activity[0]).toMatchObject({
+      kind: "received",
+      amount: "1.0000000",
+      currency: "USDC",
+      href: txHref(hashOf("a")),
+    });
+  });
+
+  it("adds dollars and XLM up apart, without rounding errors", () => {
+    const state = run(
+      linkedState(),
+      arrived({ id: "1", amount: "0.1000000" }),
+      arrived({ id: "2", amount: "0.2000000" }),
+      arrived({ id: "3", amount: "3.0000001", currency: "XLM" }),
+    );
+    expect(state.incoming.totals).toEqual({ USDC: 3_000_000, XLM: 30_000_001 });
+  });
+
+  it("shows the payer's words as plain text", () => {
+    const state = run(
+      linkedState(),
+      arrived({ memo: "Lunch‮ \u0007today", from: addressOf("payer") }),
+    );
+    const [item] = state.incoming.items;
+    expect(item?.note).toBe("Lunch today");
+    expect(state.activity[0]).toMatchObject({ note: "Lunch today" });
+    const other = run(linkedState(), arrived());
+    expect(other.incoming.items[0]?.note).toBeNull();
+  });
+
+  it("does not say that a payment from an earlier visit came in just now", () => {
+    // Somebody who opens their wallet again gets what arrived since the number was linked.
+    const state = run(linkedState(), arrived({ at: iso(NOW - 2 * DAY) }));
+    expect(state.incoming.items[0]?.at).toBe(iso(NOW - 2 * DAY));
+    const justNow = state.activity.filter((item) => item.kind === "received" && item.at === NOW);
+    expect(justNow).toEqual([]);
+  });
+
+  it("is dropped when no number of the person's is there", () => {
+    const start = createInitialState();
+    expect(run(start, arrived())).toBe(start);
+    // A payment that was on its way when the number was turned off still counts.
+    expect(run(unlinkedState(), arrived()).incoming.items).toHaveLength(1);
+  });
+
+  it("keeps the last fifty", () => {
+    const many = Array.from({ length: 60 }, (_, i) => arrived({ id: String(i) }));
+    const state = run(linkedState(), ...many);
+    expect(state.incoming.items).toHaveLength(50);
+    expect(state.incoming.items[0]?.id).toBe("59");
+    // The total still counts all of them.
+    expect(state.incoming.totals.USDC).toBe(60 * 10_000_000);
+  });
+
+  it("says whether it is watching, asking now and then, or cut off", () => {
+    const watcher = (...events: Event[]) => run(linkedState(), ...events).incoming.watcher;
+    expect(watcher()).toBe("idle");
+    expect(watcher({ type: "WATCHER_STATUS", status: "live" })).toBe("live");
+    expect(watcher({ type: "WATCHER_STATUS", status: "offline" })).toBe("offline");
+    // A payment that came in shows that the connection is back.
+    expect(watcher({ type: "WATCHER_STATUS", status: "offline" }, arrived())).toBe("polling");
+    expect(watcher({ type: "WATCHER_STATUS", status: "polling" }, arrived({}, "stream"))).toBe(
+      "live",
+    );
+    const live = run(linkedState(), { type: "WATCHER_STATUS", status: "live" });
+    expect(run(live, { type: "WATCHER_STATUS", status: "live" })).toBe(live);
+  });
+});
+
+describe("the Activity list", () => {
+  it("has the newest first, gives every line its own name, and keeps fifty", () => {
+    const many = Array.from({ length: 60 }, (_, i) =>
+      arrived({ id: String(i), amount: String(i) }),
+    );
+    const { activity } = run(linkedState(), ...many);
+    expect(activity).toHaveLength(50);
+    expect(activity[0]).toMatchObject({ kind: "received", amount: "59" });
+    expect(new Set(activity.map((item) => item.id)).size).toBe(50);
+  });
+
+  it("tells the story of a whole visit, and goes on after starting over", () => {
+    const paid = run(
+      lookedUp(linkedState()),
+      { type: "REVIEW", now: NOW },
+      { type: "SEND_CONFIRMED" },
+      { type: "SEND_SUCCEEDED", hash: hashOf("b"), href: txHref(hashOf("b")), at: NOW },
+      { type: "TRAY_CLOSED" },
+      arrived(),
+      { type: "UNLINK_REQUESTED" },
+      { type: "UNLINK_DONE", unlinkedAt: iso(NOW), at: NOW },
+    );
+    expect(paid.activity.map((item) => item.kind)).toEqual([
+      "unlinked",
+      "received",
+      "sent",
+      "linked",
+    ]);
+    const next = run(paid, { type: "START_OVER" });
+    expect(next.activity).toBe(paid.activity);
+    expect(next.nextId).toBe(paid.nextId);
+  });
+});
+
+describe("payments that repeat", () => {
+  const order = (id: string, number: string | null = null): StandingOrder => ({
+    id,
+    identifier: "c".repeat(64),
+    number,
+    mark: 1,
+    amount: "1",
+    currency: "USDC",
+    everySeconds: 2_592_000,
+    left: 5,
+    nextAt: iso(NOW),
+    stopping: false,
+  });
+  const made = run(linkedState(), { type: "ORDER_MADE", order: order("1", OWN) });
+
+  it("keep the number that was known when they were made", () => {
+    // The ledger has no phone numbers, so a list read from it has none either.
+    const state = run(made, {
+      type: "ORDERS_READ",
+      orders: [{ ...order("1"), left: 4 }, order("2")],
+    });
+    expect(state.orders.map(({ id, number, left }) => ({ id, number, left }))).toEqual([
+      { id: "1", number: OWN, left: 4 },
+      { id: "2", number: null, left: 5 },
+    ]);
+  });
+
+  it("are gone from the list only once Stellar has ended them", () => {
+    const stopping = run(made, { type: "ORDER_STOP_REQUESTED", id: "1" });
+    expect(stopping.orders).toEqual([{ ...order("1", OWN), stopping: true }]);
+    expect(run(stopping, { type: "ORDER_STOP_FAILED", id: "1" }).orders).toEqual(made.orders);
+    expect(run(stopping, { type: "ORDER_STOPPED", id: "1" }).orders).toEqual([]);
+  });
+
+  it("stay marked as being stopped while the list is read again", () => {
+    const state = run(
+      made,
+      { type: "ORDER_STOP_REQUESTED", id: "1" },
+      { type: "ORDERS_READ", orders: [order("1")] },
+    );
+    expect(state.orders[0]).toMatchObject({ number: OWN, stopping: true });
+  });
+});
+
+describe("the guide", () => {
+  it("ticks each thing once, and only for a real result", () => {
+    const state = linkedState();
+    expect(state.guide.done).toEqual({
+      link: true,
+      receive: false,
+      move: false,
+      unlink: false,
+      blocked: false,
+    });
+    const paid = run(state, arrived());
+    expect(paid.guide.done).toMatchObject({ link: true, receive: true, move: false });
+    expect(run(paid, arrived({ id: "2" })).guide).toBe(paid.guide);
+  });
+
+  it("can be put away and brought back", () => {
+    const hidden = run(linkedState(), { type: "GUIDE_HIDDEN" });
+    expect(hidden.guide.hidden).toBe(true);
+    expect(hidden.guide.done.link).toBe(true);
+    expect(run(hidden, { type: "GUIDE_SHOWN" }).guide.hidden).toBe(false);
+  });
+
+  it("starts again with what is still true: the number that is linked", () => {
+    const paid = run(linkedState(), arrived());
+    expect(run(paid, { type: "GUIDE_RESTARTED" }).guide.done).toMatchObject({
+      link: true,
+      receive: false,
+    });
+    expect(run(unlinkedState(), { type: "GUIDE_RESTARTED" }).guide.done).toMatchObject({
+      link: false,
+      unlink: false,
+    });
+    const moving = run(linkedState(), { type: "MOVE_REQUESTED", to: null });
+    expect(run(moving, { type: "GUIDE_RESTARTED" })).toBe(moving);
+  });
+});
+
+describe("what is read from the network", () => {
+  it("is kept as it is: the balance, the rates and whether a real number can be used", () => {
+    const rates = { at: iso(NOW), dollarsPer: { XLM: 0.1, TRY: 0.02 } };
+    const state = run(
+      createInitialState(),
+      { type: "BALANCE_READ", balance: { USDC: 20, XLM: 100 } },
+      { type: "RATES_READ", rates },
+      { type: "OPTIONS_READ", ownNumbers: true },
+    );
+    expect(state).toMatchObject({ balance: { USDC: 20, XLM: 100 }, rates, ownNumbers: true });
+    expect(run(state, { type: "BALANCE_READ", balance: null }).balance).toBeNull();
+  });
+});
