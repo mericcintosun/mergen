@@ -8,7 +8,7 @@ import {
   identifierForNumber,
   TEST_KEY,
   unblindAndVerify,
-} from "@mergen/core";
+} from "@mergenpay/core";
 import { describe, expect, it } from "vitest";
 
 const BASE = "http://pepper.test";
@@ -78,5 +78,25 @@ describe("pepper", () => {
     const res = await exports.default.fetch(`${BASE}/v1/evaluate`, { method: "OPTIONS" });
     expect(res.status).toBe(204);
     expect(res.headers.get("access-control-allow-origin")).toBe("*");
+  });
+});
+
+describe("how often one caller may ask", () => {
+  const ask = (ip: string) =>
+    exports.default.fetch(`${BASE}/v1/evaluate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "cf-connecting-ip": ip },
+      body: JSON.stringify({ keyVersion: 0, blinded: "00".repeat(48) }),
+    });
+
+  it("counts a whole IPv6 network as one caller, and says how long to wait", async () => {
+    // The points are no points, so nothing is worked out here: the count comes first.
+    for (let i = 0; i < 60; i++) expect((await ask(`2001:db8:1:2::${i}`)).status).toBe(400);
+    const refused = await ask("2001:db8:1:2:ffff::1");
+    expect(refused.status).toBe(429);
+    const { error, retryAfter } = (await refused.json()) as { error: string; retryAfter: number };
+    expect(error).toBe("rate_limited");
+    expect(retryAfter).toBeGreaterThan(0);
+    expect((await ask("2001:db8:1:3::1")).status).toBe(400);
   });
 });

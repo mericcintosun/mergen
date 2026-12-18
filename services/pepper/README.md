@@ -8,7 +8,7 @@ It is a Hono app ([src/app.ts](src/app.ts)) with a Cloudflare Workers entry ([sr
 
 ## Which key it uses
 
-**The published test key, unless it is given another one.** That is `TEST_KEY` from `@mergen/core`, and its secret is in the repository. Anyone can compute the identifier of any number with it, so in the demo the blind step protects nothing. It exists so that the whole lookup path runs exactly as it would with a secret key. `GET /health` and `GET /v1/key` both say `"testKey": true`.
+**The published test key, unless it is given another one.** That is `TEST_KEY` from `@mergenpay/core`, and its secret is in the repository. Anyone can compute the identifier of any number with it, so in the demo the blind step protects nothing. It exists so that the whole lookup path runs exactly as it would with a secret key. `GET /health` and `GET /v1/key` both say `"testKey": true`.
 
 **A key of the host's own**, when `LOOKUP_SECRET` and `LOOKUP_KEY_VERSION` are set. Both endpoints then name its public half and its version, and say `"testKey": false`. The [number service](../attester/README.md) of the same host needs the same two settings, or the two services would give one number two identifiers.
 
@@ -43,7 +43,7 @@ curl -s http://localhost:8793/v1/key
 }
 ```
 
-A client calls `POST /v1/evaluate` through `resolvePhone` in [`@mergen/sdk`](../../packages/sdk/README.md#lookup) when it is given a `pepperUrl`.
+A client calls `POST /v1/evaluate` through `resolvePhone` in [`@mergenpay/sdk`](../../packages/sdk/README.md) when it is given a `pepperUrl`.
 
 ## Settings, limits and logging
 
@@ -54,14 +54,14 @@ A client calls `POST /v1/evaluate` through `resolvePhone` in [`@mergen/sdk`](../
 | `LOOKUP_KEY_VERSION` | empty                                               | The version of that key, a whole number from 1                                |
 | `MERGEN_NETWORK`     | empty                                               | `mainnet`: the host must have a key of its own                                |
 
-- The limit is 120 evaluations a minute per client address, counted in memory. It resets when the process restarts and is not shared between instances.
+- The number of answers is what keeps somebody from working through all phone numbers there are. One client gets 60 a minute and 2,000 a day, where the addresses of one IPv6 /64 count as one client; everybody together gets 6,000 a minute. Lookups by number count against the same allowance when both services run in one process. The counters ([services/limits](../limits/src/index.ts)) are in memory: they reset when the process restarts and are not shared between instances.
 - Nothing is logged, and observability is off in `wrangler.jsonc`.
 
 ## Test
 
 ```sh
-pnpm --filter @mergen/pepper test       # 11 tests
-pnpm --filter @mergen/pepper typecheck
+pnpm --filter @mergenpay/pepper test       # 12 tests
+pnpm --filter @mergenpay/pepper typecheck
 ```
 
 The tests run in the Workers runtime. They cover the health and key answers, one full round trip (the client ends with the same identifier the number service computes directly), bad points, a wrong key version and the preflight answer. With a key of the host's own they cover the same round trip, that the test key no longer fits, and the 503 when that key is missing on the main network or malformed.

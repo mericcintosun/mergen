@@ -7,7 +7,8 @@ import {
   hexToBytes,
   publicKeyHex,
   type LookupKey,
-} from "@mergen/core";
+} from "@mergenpay/core";
+import { clientKey, waitBeforeAsking } from "@mergenpay/limits";
 import { z } from "zod";
 import { lookupKeyOf, type KeyEnv } from "./key";
 
@@ -19,7 +20,7 @@ import { lookupKeyOf, type KeyEnv } from "./key";
  * identifier itself, so this service never sees a number, an identifier or a result.
  *
  * k is the host's own lookup key when LOOKUP_SECRET is set. Otherwise it is the PUBLISHED TEST
- * KEY from @mergen/core, with which anyone can recompute every identifier: it exists so the
+ * KEY from @mergenpay/core, with which anyone can recompute every identifier: it exists so the
  * blind path can run locally without a secret. GET /v1/key says which of the two is in use.
  * This service never logs a request URL or a body.
  *
@@ -40,24 +41,6 @@ const COMMON_HEADERS: Record<string, string> = {
   "Cache-Control": "no-store",
 };
 const HEX_G1 = new RegExp(`^[0-9a-fA-F]{${G1_BYTES * 2}}$`);
-
-/**
- * Stand-in rate limit: an in-memory counter per isolate (and per client IP when the platform
- * provides one). The full product keeps per-client and pool counters in a Durable Object.
- */
-const LIMIT_PER_MINUTE = 120;
-const hits = new Map<string, { count: number; resetAt: number }>();
-function limited(key: string, now = Date.now()): number {
-  const entry = hits.get(key);
-  if (!entry || entry.resetAt <= now) {
-    if (hits.size > 10_000) hits.clear();
-    hits.set(key, { count: 1, resetAt: now + 60_000 });
-    return 0;
-  }
-  if (entry.count >= LIMIT_PER_MINUTE) return Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
-  entry.count += 1;
-  return 0;
-}
 
 const evaluateBody = z.object({ keyVersion: z.number().int(), blinded: z.string() });
 
@@ -118,8 +101,7 @@ app.post("/v1/evaluate", async (c) => {
   if (parsed.data.keyVersion !== key.keyVersion) return c.json({ error: "bad_key_version" }, 400);
   if (!HEX_G1.test(parsed.data.blinded)) return c.json({ error: "bad_point" }, 400);
 
-  // The connecting IP: Cloudflare's header first, then the one other hosts set.
-  const wait = limited(c.req.header("cf-connecting-ip") ?? c.req.header("x-real-ip") ?? "local");
+  const wait = waitBeforeAsking(clientKey(c.req.raw.headers));
   if (wait) return c.json({ error: "rate_limited", retryAfter: wait }, 429);
 
   try {

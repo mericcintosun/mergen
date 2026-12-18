@@ -1,4 +1,4 @@
-import { lookupKeyFromHex, TEST_LOOKUP_KEY, type LookupKey } from "@mergen/core";
+import { lookupKeyFromHex, TEST_LOOKUP_KEY, type LookupKey } from "@mergenpay/core";
 
 /** The settings that choose the key of this service. */
 export type KeyEnv = {

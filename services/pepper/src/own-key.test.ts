@@ -11,7 +11,7 @@ import {
   TEST_KEY,
   unblindAndVerify,
   VerificationError,
-} from "@mergen/core";
+} from "@mergenpay/core";
 import { describe, expect, it } from "vitest";
 import app, { type PepperEnv } from "./app";
 
