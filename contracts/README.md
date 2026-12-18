@@ -32,18 +32,18 @@ Apps show the mark as three small pictures ([`picturesOf`](../packages/core/READ
 
 ## On Stellar testnet
 
-Two deployments run the same code. Their addresses are in [deployments/](deployments), written by `pnpm chain:deploy` on 2026-12-17.
+Two deployments run the same code. Their addresses are in [deployments/](deployments), written by `pnpm chain:deploy` on 2026-12-18.
 
 | Contract       | Sandbox: `pnpm dev`, CI, contributors                                                                                                                                   | Demo: the public site                                                                                                                                                   |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Directory      | [`CBHWSUTDRD7X4SP63TZJZ73B6WAREANJY26VARMLXGTWYCJXO6WAATMS`](https://stellar.expert/explorer/testnet/contract/CBHWSUTDRD7X4SP63TZJZ73B6WAREANJY26VARMLXGTWYCJXO6WAATMS) | [`CDATJRRAWPGPZITUPBYIT7IQOZUSONIYK4I35SDTA227ZMKCG4ZN6GZO`](https://stellar.expert/explorer/testnet/contract/CDATJRRAWPGPZITUPBYIT7IQOZUSONIYK4I35SDTA227ZMKCG4ZN6GZO) |
-| Pay            | [`CAWORADACAUP4A4PL52Y7UNI325EZXLWSO3UO6UOBYLKST2SNB4QY3HU`](https://stellar.expert/explorer/testnet/contract/CAWORADACAUP4A4PL52Y7UNI325EZXLWSO3UO6UOBYLKST2SNB4QY3HU) | [`CB32Z5UDH36F73DPLYLOVJXJUDLYIHQOKEY7MY54L3MFHHNJHKSGISAK`](https://stellar.expert/explorer/testnet/contract/CB32Z5UDH36F73DPLYLOVJXJUDLYIHQOKEY7MY54L3MFHHNJHKSGISAK) |
-| Mandate        | [`CBVGRE2C52SVHXUKERREWYDKQJEDYC6KYXKVE5JSHBFAIY2IBUGSF4QV`](https://stellar.expert/explorer/testnet/contract/CBVGRE2C52SVHXUKERREWYDKQJEDYC6KYXKVE5JSHBFAIY2IBUGSF4QV) | [`CCIQYP6RZJLO265PIXAK34B6UOUTRASKML3LKV6PCA2DXB5TGHTNLKV2`](https://stellar.expert/explorer/testnet/contract/CCIQYP6RZJLO265PIXAK34B6UOUTRASKML3LKV6PCA2DXB5TGHTNLKV2) |
-| One per number | [`CATBE6FYEMMN6XDXKX7526HQDEWSROUU3YGDR5JJ7C6ONVA4YPS2CU46`](https://stellar.expert/explorer/testnet/contract/CATBE6FYEMMN6XDXKX7526HQDEWSROUU3YGDR5JJ7C6ONVA4YPS2CU46) | [`CC6ATE7MSK7SQBY6FG3X5U2E7XO3JBJFDJ7TT2S2L5I55XA4I6FJQMFE`](https://stellar.expert/explorer/testnet/contract/CC6ATE7MSK7SQBY6FG3X5U2E7XO3JBJFDJ7TT2S2L5I55XA4I6FJQMFE) |
+| Directory      | [`CCRHZCUZCWW3DNSWSDAWPCJXPYHUSCLWOZCGQP5VVKAUMKMACGWBQA3H`](https://stellar.expert/explorer/testnet/contract/CCRHZCUZCWW3DNSWSDAWPCJXPYHUSCLWOZCGQP5VVKAUMKMACGWBQA3H) | [`CAYS7RJY5DZUD2HOCENVGOPHNY6HNMEA6LQJDJOOPD72XOX4RVOC2ZZP`](https://stellar.expert/explorer/testnet/contract/CAYS7RJY5DZUD2HOCENVGOPHNY6HNMEA6LQJDJOOPD72XOX4RVOC2ZZP) |
+| Pay            | [`CCCYDQJAD2ASYR5LDYQJWHFNWIIWAMBNXJCMNBUYUJCTKA2Q73D76ZSX`](https://stellar.expert/explorer/testnet/contract/CCCYDQJAD2ASYR5LDYQJWHFNWIIWAMBNXJCMNBUYUJCTKA2Q73D76ZSX) | [`CC5SE2YCUM22JPMCK6Q26RYWRGCDRXTWGZOUEE2GOIIQFYDYCPMG6SJA`](https://stellar.expert/explorer/testnet/contract/CC5SE2YCUM22JPMCK6Q26RYWRGCDRXTWGZOUEE2GOIIQFYDYCPMG6SJA) |
+| Mandate        | [`CB5EKXQSJCD2F3CLCQDZKLVWERCUV2AFY6CFDXMQKDSE2OLGYOPNYJUM`](https://stellar.expert/explorer/testnet/contract/CB5EKXQSJCD2F3CLCQDZKLVWERCUV2AFY6CFDXMQKDSE2OLGYOPNYJUM) | [`CBW7KNQKOINWN42LY53T7Z3ZQF5ARDYPMMOFXCP7LSSXHSZJ55OXRAD6`](https://stellar.expert/explorer/testnet/contract/CBW7KNQKOINWN42LY53T7Z3ZQF5ARDYPMMOFXCP7LSSXHSZJ55OXRAD6) |
+| One per number | [`CDTOVZJZLIRZIQLHX63PVWTHWSXY3ELNCDC7EHME3COHL3MOVUUVQXB5`](https://stellar.expert/explorer/testnet/contract/CDTOVZJZLIRZIQLHX63PVWTHWSXY3ELNCDC7EHME3COHL3MOVUUVQXB5) | [`CCFAR7KDAY6UNHH6QMPK6GTOYW3EOX6LU24P6Z6PUGZ66ZQFJ36VFZVY`](https://stellar.expert/explorer/testnet/contract/CCFAR7KDAY6UNHH6QMPK6GTOYW3EOX6LU24P6Z6PUGZ66ZQFJ36VFZVY) |
 
 They differ in one thing, the **lookup key** that turns a number into its identifier:
 
-- The sandbox uses the published test key of `@mergen/core` (version 0), so anybody can run the whole system. It hides nothing, and only made-up numbers belong in it.
+- The sandbox uses the published test key of `@mergenpay/core` (version 0), so anybody can run the whole system. It hides nothing, and only made-up numbers belong in it.
 - The demo uses a secret key of its own (version 1). Only its host and its maintainers have it, so nobody else can tell which record belongs to which number.
 
 The rest is the same in both. Nobody can change any of it:
@@ -51,7 +51,7 @@ The rest is the same in both. Nobody can change any of it:
 - They pay in XLM, through the network's own contract `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`, and in USDC, Circle's test dollar, through `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`. Anyone can get some at https://faucet.circle.com.
 - The price of XLM comes from [Reflector](https://reflector.network)'s feed for crypto assets, `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63`. One USDC counts as one dollar.
 
-Earlier versions from 2026-12-11 and 2026-12-14 are still on testnet and are not used any more. On the main network only the directory and the pay contract are planned: see [scripts/mainnet](../scripts/mainnet/README.md).
+Earlier versions from 2026-12-11, 2026-12-14 and 2026-12-17 are still on testnet and are not used any more. On the main network only the directory and the pay contract are planned: see [scripts/mainnet](../scripts/mainnet/README.md).
 
 ### Check that the deployed code is this source
 
@@ -63,9 +63,9 @@ pnpm chain:verify
 
 | Contract       | Size         | SHA-256 of the code                                                |
 | -------------- | ------------ | ------------------------------------------------------------------ |
-| Directory      | 13,367 bytes | `f673677682b07f5595ef5181b59eecafa3aaf1d452b5dfd18509a362fd53ff38` |
-| Pay            | 10,934 bytes | `ea72003953f23b597bfa2c83be42632bedbe84014fbbe462721b8e1a1f87f07f` |
-| Mandate        | 19,255 bytes | `b143f87b982f0950b08491aafeb9294bed2ddbc0f3cdd906e7dcfdc6632055ee` |
+| Directory      | 13,383 bytes | `582088d6b01f2de2c87b625e04c6493b02566905be807fe1fe33009e068a87da` |
+| Pay            | 10,961 bytes | `b24f28c6e1a449886ac261e1e9e6ba571ab3f0abbb5998bf8fe3b5c0e32db785` |
+| Mandate        | 20,620 bytes | `b4a81034979c7eff43f5aa1280811a8fcb266f995232707e55929457ec674090` |
 | One per number | 3,641 bytes  | `ccfd1afe093f5938c1d04b675e5562ecedfeb2605fa4b40e3c55548039ac8a27` |
 
 The build needs Rust 1.96.0 with the `wasm32v1-none` target, and the Stellar CLI. Without them the script compares with the last local build, if there is one, and says so. A build from scratch in another folder gave the same hashes, with Stellar CLI 30.0.1 on macOS. CI builds the contracts on Linux and prints the same comparison. Other versions of the toolchain have not been tried and may produce other bytes.
@@ -116,7 +116,7 @@ The rules of `register`:
 - The owner and the attester must be different addresses (`SelfAttestation`).
 - `issued_at` may be at most 60 seconds ahead of the ledger clock (`IssuedInFuture`) and at most 5 minutes old (`StaleIssuedAt`). `expires_at` must be in the future and at most 180 days away (`InvalidExpiry`).
 - While a record is live, only its own owner can register it again. Anybody else gets `RecordTaken`. While a number is reserved, only the owner it is reserved for can register it. Anybody else gets `OnHold`.
-- The same recipient (owner and `muxed_id`) keeps `owner_since`, the mark and `mark_since`. Anybody else starts with the date of today and a new mark, another customer inside the same account included.
+- The same recipient (owner and `muxed_id`) keeps the mark and `mark_since`, and keeps `owner_since` while the link is running. A link that had ended starts `owner_since` again: nobody saw who had the number in between, so a payer gets the warning about a new wallet. Anybody else starts with the date of today and a new mark, another customer inside the same account included.
 
 The rules of `move_to`:
 
@@ -136,7 +136,7 @@ The rules of `resolve`:
 
 An attester can delete a record it vouched for, for example when the owner lost the wallet. It is also the first thing somebody with a stolen attester key would try: delete the record, then register the number for themselves. So when the attester deletes a live record, the directory reserves the number for the owner it had.
 
-- The reservation lasts as long as that wallet had the number, and at most 7 days. A link that existed for an hour reserves the number for an hour, so a wrong link that is removed quickly does not block the real owner for long.
+- The reservation lasts as long as that wallet had the number, and at most 7 days. A link that existed for an hour reserves the number for an hour, so a wrong link that is removed quickly does not block the real owner for long. The time counts from `owner_since`, so a link that came back after it had ended counts from the day it came back.
 - If the owner comes back, the new record carries the old dates and the old mark. Payers do not see a new person.
 - The owner can end the reservation early by calling `revoke` too. Nobody else can, the attester included.
 - The owner's own `revoke` reserves nothing. Neither does deleting a record that has ended.
@@ -176,7 +176,7 @@ What this does not do:
 | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `__constructor(directory: Address, tokens: Vec<Token>, oracle: Option<Address>)`                                                           | The deployer, once             | Stores the directory, the 1 to 4 tokens it pays in and the price feed. `Token { address, symbol }`: the `symbol` is the token's name in the feed, or none for a dollar token |
 | `pay(from, identifier, attesters, max_age, token, amount: i128, to: MuxedAddress, accept_new, note: Option<String>, worth: Option<Worth>)` | The payer (`from`)             | Pays `amount` of `token`, in its smallest unit, to the owner of the record, after the checks                                                                                 |
-| `link(attester, identifier, owner, muxed_id, discoverable, expires_at, issued_at, lines: Vec<Address>)`                                    | The attester **and** the owner | Links the number in the directory and opens the owner's trustline for each token in `lines`                                                                                  |
+| `link(attester, identifier, owner, muxed_id, discoverable, expires_at, issued_at, lines: Vec<Address>)`                                    | The attester **and** the owner | Links the number in the directory and opens the owner's trustline for each token in `lines`. Refuses itself as the attester (`SelfAttestation`)                              |
 | `move_link(attester, identifier, new_owner, new_muxed_id, lines: Vec<Address>)`                                                            | The old **and** the new wallet | Moves the number in the directory and opens the new wallet's trustlines                                                                                                      |
 | `directory()`, `tokens()`, `oracle()`                                                                                                      | Anyone                         | What the constructor stored. There is no admin, and none of it can change                                                                                                    |
 | `keepalive()`                                                                                                                              | Anyone                         | [Pays for the storage](#storage-lifetime) of the contract                                                                                                                    |
@@ -260,11 +260,11 @@ Both name people and not wallets: the identifier of a number and the mark of its
 | `run(id)`                                                                                                 | Anyone        | Makes the payment of an order that is due. It pays once, whatever the delay: payments that were missed are skipped and not made up for                                   |
 | `allow(from, spender, attester, people: Vec<Person>, token, limit, window_secs, until) -> u64`            | The payer     | Lets `spender` pay up to 10 people, at most `limit` in any `window_secs`, before `until`. In all it is at most `limit` for each window that fits, rounded to the nearest |
 | `spend(id, identifier, amount, note)`                                                                     | The assistant | Pays one of those people                                                                                                                                                 |
-| `stop(id)`                                                                                                | The payer     | Ends an order or a budget at any moment, and takes its part of the allowance back                                                                                        |
+| `stop(id)`                                                                                                | The payer     | Ends an order or a budget at any moment, always. The allowance is lowered with it when the payer's approval covers the new sum, and it is never raised                   |
 | `get_order(id)`, `get_allowance(id)`, `orders_of(from)`, `allowances_of(from)`, `directory()`, `tokens()` | Anyone        | What there is. Orders and budgets are public, like everything on a ledger                                                                                                |
 | `keepalive()`                                                                                             | Anyone        | [Pays for the storage](#storage-lifetime) of the contract                                                                                                                |
 
-The limits: a rule lives for at most 160 days, because the network keeps an allowance for 180. An order pays at most once a minute. A payer has at most 10 rules, and rules that ended make room. One window holds at most 32 payments.
+The limits: a budget ends at most 160 days after it was made, and every payment of an order is due within 160 days of the day it was set up, because the network keeps an allowance for 180. A period is between 60 seconds and 160 days. A payment that nobody triggered in time can still be made until the next one would have been due, the last one for one more period, as long as the token still honours the allowance: the network keeps it for about 180 days after the payer last approved something in that token. An order pays at most once in each period, so a payment that was triggered late can be followed directly by the next one. A payer has at most 10 rules, and rules that ended make room. One window holds at most 32 payments.
 
 The limit of a budget holds in **every** window of that length, wherever it starts. The contract keeps the payments of the last window and adds them up. One number that shrinks with time would be simpler and would let almost twice the limit through.
 
@@ -272,7 +272,7 @@ The limit of a budget holds in **every** window of that length, wherever it star
 
 In the payer's own wallet, until the moment it is paid. The contract never holds any. It has an allowance on the payer's token (`approve`), and the only code that uses it is the two payments above.
 
-A token knows one allowance per payer and contract, so all rules of a payer in one token share it. Each time the payer approves something, it is set to the sum of what their rules can still use. A payer who takes the allowance back at the token stops every rule at once. A wallet with too little money makes one payment fail (error 10) and breaks nothing: the order waits, and a later `run` can pay.
+A token knows one allowance per payer and contract, so all rules of a payer in one token share it. When the payer approves a new rule, it is set to exactly the sum of what their rules in that token can still use. When a rule is stopped or has run out, it is lowered to that sum if the payer's approval covers it, and it is never raised. A payer who takes the allowance back at the token stops every rule in that token at once. Rules that the token allows less than they need do not come back: the next rule the payer approves there is counted alone and those older ones are removed, also when it was the network that let the allowance go. A new order or budget is refused when another rule paid between signing and sending, because the signed sum no longer fits; a payer who is kept from it that way stops that rule first, which always goes through. One thing stays open: when an order skipped payments and then made its last one, what the skipped payments would have used stays allowed until the payer next approves or stops something in that token. No rule can use it. A wallet with too little money makes one payment fail (error 10) and breaks nothing: the order waits, and a later `run` can pay.
 
 A record that leads into a shared account is refused (`SharedAccount`): an allowance cannot name the customer, and the money would reach the wrong one.
 
@@ -286,7 +286,7 @@ A record that leads into a shared account is refused (`SharedAccount`): an allow
 | 142        | `WrongToken`      | The token is not one this contract was made for                              |
 | 143        | `InvalidAmount`   | The amount is not positive, or too large to count                            |
 | 144        | `NoteTooLong`     | The note is longer than 64 bytes                                             |
-| 145        | `InvalidSchedule` | The times do not fit: too often, never, or more than 160 days ahead          |
+| 145        | `InvalidSchedule` | The times do not fit: too often, never, or more than 160 days apart or ahead |
 | 146        | `NoRule`          | There is no such rule, or it is not of this kind                             |
 | 147        | `NotDue`          | The next payment is not due yet                                              |
 | 148        | `Ended`           | The rule has ended                                                           |
@@ -297,7 +297,7 @@ A record that leads into a shared account is refused (`SharedAccount`): an allow
 | 153        | `TooManyRules`    | The payer has 10 rules already                                               |
 | 154        | `BadTokenList`    | The constructor's token list is empty or longer than 4                       |
 
-Its events are `Ordered`, `Ran`, `Allowed`, `Spent` and `Stopped`. Each has the id and the payer as topics; `Ran` and `Spent` add the wallet that was paid.
+Its events are `Ordered`, `Ran`, `Allowed`, `Spent` and `Stopped`. Each has the id and the payer as topics; `Ran` and `Spent` add the wallet that was paid. `Ordered`, `Ran` and `Spent` name the `attester` and the `mark` next to the identifier, as `Paid` does: the same identifier can lead somewhere else under another attester, so a reader counts only the events of an attester it trusts.
 
 ## Build your own contract on it
 
@@ -334,7 +334,7 @@ pnpm chain:keepalive
 
 [scripts/chain-keepalive.mjs](../scripts/chain-keepalive.mjs) extends all contracts of both deployments to the longest the network allows, from a throwaway account that Friendbot funds. It needs no key of this project, so anyone can run it. For each contract it prints the date it was stored until before and after, and a link to the transaction.
 
-It was last run on 2026-12-17. All eight contracts are now stored until about 2027-06-15 (ledger 9,399,183). The date is an estimate from the pace of the network, one ledger in five seconds.
+It was last run on 2026-12-18. All eight contracts are now stored until about 2027-06-16 (ledger 9,432,889). The date is an estimate from the pace of the network, one ledger in five seconds.
 
 ## What it costs
 
@@ -355,7 +355,7 @@ That is why the code is kept small. One thing is easy to miss: a `///` comment o
 
 ```sh
 cd contracts
-cargo test                                               # 149 tests: directory 63, pay 48, mandate 34, one per number 4
+cargo test                                               # 163 tests: directory 65, pay 50, mandate 44, one per number 4
 cargo fmt --all -- --check
 cargo clippy --all-targets --locked -- -D warnings
 stellar contract build                                   # the wasm files, in target/wasm32v1-none/release
