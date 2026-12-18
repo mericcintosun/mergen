@@ -8,14 +8,14 @@ It is one request handler ([src/app.ts](src/app.ts)) with a Cloudflare Workers e
 
 ## Endpoints
 
-| Method and path                                                      | Answer                                                                                              |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `GET /.well-known/stellar.toml`                                      | 200, `text/plain`: `FEDERATION_SERVER="<PUBLIC_ORIGIN>/address"` and the passphrase of the network  |
-| `GET /address?q=+<number>*<domain>&type=name`                        | 200 `{ stellar_address, account_id }`, and on the test network `memo_type: "text", memo: "TESTNET"` |
-| `POST /address` with `{ "q": "+<number>*<domain>", "type": "name" }` | The same answer as the GET                                                                          |
-| `GET /health`                                                        | 200 `{ "ok": true, "service": "bridge" }`                                                           |
-| Any miss                                                             | 404 `{"detail":"not found"}`                                                                        |
-| The number service cannot be reached                                 | 503 `{"detail":"unavailable"}`                                                                      |
+| Method and path                                                      | Answer                                                                                                                                             |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /.well-known/stellar.toml`                                      | 200, `text/plain`: `FEDERATION_SERVER="<PUBLIC_ORIGIN>/address"` and the passphrase of the network                                                 |
+| `GET /address?q=+<number>*<domain>&type=name`                        | 200 `{ stellar_address, account_id }`, and on the test network `memo_type: "text", memo: "TESTNET"` (see also [Shared accounts](#shared-accounts)) |
+| `POST /address` with `{ "q": "+<number>*<domain>", "type": "name" }` | The same answer as the GET                                                                                                                         |
+| `GET /health`                                                        | 200 `{ "ok": true, "service": "bridge" }`                                                                                                          |
+| Any miss                                                             | 404 `{"detail":"not found"}`                                                                                                                       |
+| The number service cannot be reached                                 | 503 `{"detail":"unavailable"}`                                                                                                                     |
 
 Wallets use the GET, as SEP-0002 defines it, and that puts the number in the query string. The POST is for a caller that must keep the number out of a URL: the Mergen app uses it for the check it runs after an unlink. A POST reads its body only (at most 1024 bytes) and ignores any query string.
 
@@ -24,6 +24,12 @@ Wallets use the GET, as SEP-0002 defines it, and that puts the number in the que
 SEP-0002 has no field for the network, so an answer cannot say where its address belongs. An answer for the test network therefore carries the memo `TESTNET`: a warning for someone whose wallet is on the main network.
 
 With `MERGEN_NETWORK=mainnet` the service answers for Stellar's main network. `stellar.toml` then names that network's passphrase, and answers carry no memo, so a payment goes out as the sender wrote it. The only other difference is the time limit in the [serving rules](#serving-rules).
+
+## Shared accounts
+
+A number can lead to one customer inside a shared account, such as an exchange's. Then the answer is the account, with the customer's number as its memo: `memo_type: "id", memo: "4150000"`, on either network. The standard has these fields for exactly that, and a wallet fills the memo in by itself, so nobody can forget it. On the test network this memo takes the place of `TESTNET`.
+
+If the customer's number cannot be read, the answer is the usual 404: money sent to the account alone would reach it and nobody in it.
 
 ## Example
 
@@ -81,8 +87,8 @@ Wallets and the Stellar SDK depend on these, and the tests pin each one.
 ## Test
 
 ```sh
-pnpm --filter @mergen/bridge test       # 24 tests
-pnpm --filter @mergen/bridge typecheck
+pnpm --filter @mergenpay/bridge test       # 26 tests
+pnpm --filter @mergenpay/bridge typecheck
 ```
 
-The tests run in the Workers runtime with a fake number service. They cover `stellar.toml`, the GET and the POST lookups, every kind of miss, the answer after an unlink, the 503 and the preflight answer, and what is different on the main network: the passphrase, no memo and the longer time limit.
+The tests run in the Workers runtime with a fake number service. They cover `stellar.toml`, the GET and the POST lookups, every kind of miss, the answer after an unlink, shared accounts, the 503 and the preflight answer, and what is different on the main network: the passphrase, no memo and the longer time limit.

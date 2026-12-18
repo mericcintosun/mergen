@@ -1,5 +1,5 @@
 {
-  "name": "@mergen/bridge",
+  "name": "@mergenpay/bridge",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
     "cf-typegen": "WRANGLER_HIDE_BANNER=true wrangler types --strict-vars=false"
   },
   "dependencies": {
-    "@mergen/core": "workspace:*",
+    "@mergenpay/core": "workspace:*",
     "@stellar/stellar-sdk": "^17.5.0"
   },
   "devDependencies": {

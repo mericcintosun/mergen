@@ -104,6 +104,31 @@ describe("the test network", () => {
   });
 });
 
+describe("a number inside a shared account", () => {
+  const customer = (muxedId: unknown): Ask => {
+    return async () => Response.json({ status: "found", record: { owner: OWNER, muxedId } });
+  };
+
+  it("comes with its customer's number as an id memo, on both networks", async () => {
+    for (const network of ["mainnet", undefined]) {
+      const res = await ask(question(), service(network, customer("18446744073709551615")));
+      expect(await res.json()).toEqual({
+        stellar_address: `${NUMBER}*${DOMAIN}`,
+        account_id: OWNER,
+        memo_type: "id",
+        memo: "18446744073709551615",
+      });
+    }
+  });
+
+  it("is a miss when that number cannot be read, rather than a payment to nobody", async () => {
+    for (const muxedId of [7, "", "-1", "seven", "1".repeat(21), {}]) {
+      const res = await ask(question(), service(undefined, customer(muxedId)));
+      expect(res.status, JSON.stringify(muxedId)).toBe(404);
+    }
+  });
+});
+
 /** AbortSignal.timeout runs on the runtime's own clock; this one runs on the test's. */
 function timeoutSignal(ms: number): AbortSignal {
   const controller = new AbortController();

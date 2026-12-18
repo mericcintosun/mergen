@@ -18,6 +18,10 @@ import { Networks, StrKey } from "@stellar/stellar-sdk";
  * "TESTNET": a warning for someone whose wallet is on the main network. An answer for the main
  * network carries no memo, so a payment goes out as the wallet's owner wrote it.
  *
+ * A number can also lead to one customer inside a shared account, such as an exchange's. Then
+ * the answer carries that customer's number as an id memo, on either network, and the payer's
+ * wallet fills it in: nobody has to know about it, and nobody can forget it.
+ *
  * Serving rules (wallets and the Stellar SDK depend on them):
  * - Access-Control-Allow-Origin: * and Cache-Control: no-store on every response, 404s included.
  * - Never a redirect: "/address/" is a 404, not a 3xx.
@@ -56,6 +60,8 @@ const COMMON_HEADERS: Record<string, string> = {
   "Cache-Control": "no-store",
 };
 const NAME = /^\+[0-9]{8,15}$/;
+/** A customer's number inside a shared account: a whole number, written in digits. */
+const UNSIGNED = /^[0-9]{1,20}$/;
 const NOT_FOUND_BODY = JSON.stringify({ detail: "not found" });
 const UNAVAILABLE_BODY = JSON.stringify({ detail: "unavailable" });
 /**
@@ -78,7 +84,8 @@ function json(body: string, status: number): Response {
 const notFound = () => json(NOT_FOUND_BODY, 404);
 const unavailable = () => json(UNAVAILABLE_BODY, 503);
 
-type Lookup = { kind: "found"; owner: string } | { kind: "miss" } | { kind: "unavailable" };
+type Found = { kind: "found"; owner: string; muxedId: string | null };
+type Lookup = Found | { kind: "miss" } | { kind: "unavailable" };
 
 /** Asks the number service for a live record. The number goes in a POST body, never a URL. */
 async function lookup(env: BridgeEnv, number: string, clientIp: string | null): Promise<Lookup> {
@@ -89,7 +96,8 @@ async function lookup(env: BridgeEnv, number: string, clientIp: string | null): 
       "Content-Type": "application/json",
       ...(clientIp ? { "CF-Connecting-IP": clientIp } : {}),
     },
-    body: JSON.stringify({ number }),
+    // A wallet fills in the memo it is given, so it can pay into a shared account as well.
+    body: JSON.stringify({ number, shared: true }),
     signal: AbortSignal.timeout(timeoutMs),
   });
 
@@ -109,7 +117,7 @@ async function lookup(env: BridgeEnv, number: string, clientIp: string | null): 
     }
   }
 
-  let body: { status?: unknown; record?: { owner?: unknown } };
+  let body: { status?: unknown; record?: { owner?: unknown; muxedId?: unknown } };
   try {
     body = await res.json();
   } catch {
@@ -118,10 +126,20 @@ async function lookup(env: BridgeEnv, number: string, clientIp: string | null): 
   if (res.status === 400) return { kind: "miss" };
   if (!res.ok) return { kind: "unavailable" };
   if (body.status !== "found") return { kind: "miss" };
-  const owner = body.record?.owner;
+  const { owner, muxedId = null } = body.record ?? {};
   // Wallets accept only G addresses from federation; anything else is a miss.
   if (typeof owner !== "string" || !StrKey.isValidEd25519PublicKey(owner)) return { kind: "miss" };
-  return { kind: "found", owner };
+  if (muxedId === null) return { kind: "found", owner, muxedId };
+  // Without its customer the money would reach the shared account and nobody in it, so a
+  // customer number that cannot be read is a miss too.
+  if (typeof muxedId !== "string" || !UNSIGNED.test(muxedId)) return { kind: "miss" };
+  return { kind: "found", owner, muxedId };
+}
+
+/** The memo that belongs to an answer, in the fields the standard has for it. */
+function memoFor(found: Found, env: BridgeEnv): { memo_type?: string; memo?: string } {
+  if (found.muxedId !== null) return { memo_type: "id", memo: found.muxedId };
+  return onMainnet(env) ? {} : { memo_type: "text", memo: "TESTNET" };
 }
 
 type Question = { q: string; type: string | null };
@@ -173,7 +191,7 @@ async function federation(req: Request, env: BridgeEnv): Promise<Response> {
     JSON.stringify({
       stellar_address: `${name}*${env.FEDERATION_DOMAIN}`,
       account_id: result.owner,
-      ...(onMainnet(env) ? {} : { memo_type: "text", memo: "TESTNET" }),
+      ...memoFor(result, env),
     }),
     { status: 200, headers: { ...COMMON_HEADERS, "Content-Type": "application/json" } },
   );
