@@ -1,0 +1,16 @@
+{
+  "name": "mergen-example-quickstart",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "node pay.mjs",
+    "check": "node --check pay.mjs"
+  },
+  "dependencies": {
+    "@mergenpay/sdk": "^0.2.0",
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}

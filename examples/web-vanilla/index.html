@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pay a phone number</title>
+    <style>
+      body {
+        max-width: 26rem;
+        margin: 4rem auto;
+        padding: 0 1rem;
+        font:
+          1rem/1.5 system-ui,
+          sans-serif;
+      }
+      label,
+      button {
+        display: block;
+        width: 100%;
+        margin-top: 1rem;
+      }
+      input,
+      button {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 0.6rem;
+        font: inherit;
+      }
+      .pictures {
+        font-size: 2.5rem;
+        letter-spacing: 0.4rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Pay a phone number</h1>
+    <p>On Stellar's test network, with test money.</p>
+    <form id="form">
+      <label>
+        Phone number
+        <input name="number" value="+447700900100" inputmode="tel" required />
+      </label>
+      <label>
+        Dollars
+        <input name="amount" value="1" inputmode="decimal" required />
+      </label>
+      <button>Pay</button>
+    </form>
+    <p id="result" role="status"></p>
+
+    <dialog id="dialog">
+      <p id="sum"></p>
+      <p class="pictures" id="pictures"></p>
+      <p id="words"></p>
+      <p id="caution"></p>
+      <form method="dialog">
+        <button value="yes">Pay them</button>
+        <button value="no">Stop</button>
+      </form>
+    </dialog>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

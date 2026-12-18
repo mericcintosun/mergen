@@ -1,0 +1,53 @@
+# The packages
+
+What other apps use of Mergen. All five have the same version and work on Stellar's test network without any settings. How to use them: [the integration guide](../docs/INTEGRATE.md).
+
+| Package                         | What it is                                                                             | Needs                                                 |
+| ------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| [`@mergenpay/sdk`](sdk)         | Pay a phone number, look one up, link, move and unlink it, standing orders, budgets    | `@stellar/stellar-sdk` 17.5, as a peer                |
+| [`@mergenpay/core`](core)       | The rules all parts share: number formats, the blind lookup, identifiers, the pictures | Nothing of Stellar                                    |
+| [`@mergenpay/passkey`](passkey) | A Stellar account that opens with a passkey                                            | A browser, and `@stellar/stellar-sdk` 17.5, as a peer |
+| [`@mergenpay/cli`](cli)         | `npx @mergenpay/cli find +447700900100`                                                | Node 22.12                                            |
+| [`@mergenpay/mcp`](mcp)         | Lets an AI assistant pay the people you name, up to a limit                            | Node 22.12                                            |
+
+`mergen` without the `@` is somebody else's package on npm. Never write `npx mergen`.
+
+## Check them the way npm users get them
+
+```sh
+node examples/run.mjs --check     # packs them, installs them into each example, builds what has a build
+node examples/run.mjs --lint      # files, entry points and types of the packed packages
+```
+
+## Release
+
+A published version can never be replaced, so a maintainer decides about every release.
+
+1. Give the five packages the same new version, and write it up in each `CHANGELOG.md`.
+2. On GitHub, run the workflow "Release the packages" on `main`. It is a dry run unless you untick the box: read the list of files, then run it again without the box. It leaves out every package whose version is on npm already, and it refuses to publish from any other branch.
+
+npm knows that workflow ([trusted publishing](https://docs.npmjs.com/trusted-publishers)), so there is no token anywhere, and npm shows that a package was built from this repository.
+
+### The first time
+
+npm can trust a workflow only for a package that exists. So the first version goes out by hand, from a clean checkout of `main`:
+
+1. Make an account on npmjs.com, turn on two-factor login, and create the free organisation `mergenpay` there (the packages are published under its name, `@mergenpay`).
+2. Log in on your machine: `npm login`.
+3. Look at what would be published, then publish it. npm asks for your second factor.
+
+   ```sh
+   pnpm install
+   pnpm -r --filter './packages/*' build
+   pnpm -r --filter './packages/*' publish --access public --dry-run
+   pnpm -r --filter './packages/*' publish --access public
+   ```
+
+4. Tell npm about the workflow, once for each package (npm 11.15 or newer). On npm's page, choose not to be asked again for 5 minutes:
+
+   ```sh
+   for name in core sdk passkey cli mcp; do
+     npm trust github @mergenpay/$name --repo mericcintosun/mergen --file release.yml --allow-publish --yes
+     sleep 2
+   done
+   ```

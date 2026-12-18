@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "mergen": {
+      "command": "npx",
+      "args": ["-y", "@mergenpay/mcp"]
+    }
+  }
+}

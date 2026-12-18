@@ -1,0 +1,16 @@
+{
+  "name": "mergen-example-own-numbers",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "node vouch.mjs",
+    "check": "node --check vouch.mjs"
+  },
+  "dependencies": {
+    "@mergenpay/sdk": "^0.2.0",
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}

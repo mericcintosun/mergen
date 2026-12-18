@@ -1,0 +1,21 @@
+{
+  "name": "mergen-example-web-vanilla",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "vite",
+    "build": "vite build",
+    "check": "vite build"
+  },
+  "dependencies": {
+    "@creit.tech/stellar-wallets-kit": "^2.8.0",
+    "@mergenpay/sdk": "^0.2.0",
+    "@stellar/stellar-sdk": "^17.5.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  }
+}

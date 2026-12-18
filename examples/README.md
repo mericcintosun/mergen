@@ -1,0 +1,24 @@
+# Examples
+
+Small programs that use Mergen the way an app of yours would: from the published packages, on Stellar's **test network**, with made-up numbers and test money.
+
+| Example                          | What it shows                                                                       | Needs                            |
+| -------------------------------- | ----------------------------------------------------------------------------------- | -------------------------------- |
+| [quickstart](quickstart)         | The shortest payment: one dollar to the sample number                               | Nothing                          |
+| [web-vanilla](web-vanilla)       | One page that pays a phone number from any Stellar wallet in the browser            | A wallet set to the test network |
+| [node-payout](node-payout)       | Pays a list of numbers from a file, and notices when somebody else has one of them  | Nothing                          |
+| [standing-order](standing-order) | The same amount to the same person every week, which follows them to another wallet | Nothing                          |
+| [own-numbers](own-numbers)       | An app that links its own users' numbers, with its own key                          | Nothing                          |
+| [contract-claim](contract-claim) | Another contract that uses the directory: one gift for each phone number            | Nothing                          |
+| [mcp](mcp)                       | An AI assistant that pays people by number, within a budget that Stellar enforces   | Nothing                          |
+| [python](python)                 | The same payment without any package of ours: one HTTP request, one contract call   | Python 3.9 and `stellar-sdk`     |
+
+Each folder is a project of its own: copy it out, `npm install`, `npm start`.
+
+From a checkout of this repository you can run them against the code as it is here, without npm:
+
+```sh
+node examples/run.mjs node-payout --dry-run
+```
+
+`run.mjs` packs the packages as npm would, installs them into a copy of the example in a temporary folder, and runs it there. CI does the same on every push, so an example that stops working is noticed.

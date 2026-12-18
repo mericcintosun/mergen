@@ -1,0 +1,16 @@
+{
+  "name": "mergen-example-standing-order",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "node order.mjs",
+    "check": "node --check order.mjs"
+  },
+  "dependencies": {
+    "@mergenpay/sdk": "^0.2.0",
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}

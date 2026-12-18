@@ -1,0 +1,16 @@
+{
+  "name": "mergen-example-node-payout",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "node payout.mjs",
+    "check": "node --check payout.mjs && node payout.mjs --help"
+  },
+  "dependencies": {
+    "@mergenpay/sdk": "^0.2.0",
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}

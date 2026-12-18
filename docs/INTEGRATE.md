@@ -1,19 +1,184 @@
-# Add "pay a phone number" to your app
+# Pay a phone number from your app
 
-For developers of a wallet, a payment app or a contract on Stellar. Everything here runs on the **test network**, against the public deployment at https://mergen-pi.vercel.app, and every command on this page was run as it stands on 2026-12-14.
+For developers of an app, a wallet, a contract or an assistant on Stellar. Your user types a phone number, sees who it is, and pays. The money goes straight from their wallet to the other person's, and Stellar checks inside the payment that the number still leads there.
 
-The sample number **+44 7700 900 100** is always linked, so you can pay it at any time. It is a made-up number from a range reserved for fiction, and it leads to a throwaway account: use test money only.
+Everything on this page is on the **test network**, with test money, against the public demo at https://mergen-pi.vercel.app. The number in the examples, **+44 7700 900 100**, is always linked, so you can pay it at any time. It is made up, from a range that is reserved for fiction.
 
-| You have                                           | What to do                                                          | Does Stellar check the link inside the payment? |
-| -------------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------- |
-| A wallet that accepts addresses like `name*domain` | [Nothing. Try it](#1-a-wallet-that-accepts-namedomain)              | No                                              |
-| An app in any language                             | [One HTTP request and one contract call](#2-any-language)           | Yes                                             |
-| A TypeScript app                                   | [One function with the SDK](#3-typescript), and no number leaves it | Yes                                             |
-| A Soroban contract                                 | [One call to the directory](#4-another-contract)                    | You decide                                      |
+> [!NOTE]
+> The packages are ready and not on npm yet. Until they are, clone this repository, run `pnpm install`, and start any example with `node examples/run.mjs quickstart`: it packs the packages the way npm would and installs them into a copy of the example.
 
-## 1. A wallet that accepts `name*domain`
+- [Try it in 10 seconds](#try-it-in-10-seconds)
+- [Pick your path](#pick-your-path)
+- [A payment in 60 seconds](#a-payment-in-60-seconds)
+- [A web page, with any wallet](#a-web-page-with-any-wallet)
+- [A wallet that takes name\*domain](#a-wallet-that-takes-namedomain)
+- [Any other language](#any-other-language)
+- [A contract](#a-contract)
+- [An AI assistant](#an-ai-assistant)
+- [Payments that repeat](#payments-that-repeat)
+- [Your own users' numbers](#your-own-users-numbers)
+- [What your screens should say](#what-your-screens-should-say)
+- [When something goes wrong](#when-something-goes-wrong)
+- [Who you trust, and what this cannot do](#who-you-trust-and-what-this-cannot-do)
+- [Costs, limits and versions](#costs-limits-and-versions)
 
-Mergen answers the standard address lookup (SEP-0002), so a wallet that supports it can pay a number today. Set the wallet to the test network, and enter this as the recipient:
+## Try it in 10 seconds
+
+You need Node 22.12 or newer, and nothing else. `npx` asks once before it downloads the tool.
+
+```sh
+npx @mergenpay/cli find +447700900100
+```
+
+```text
+Linked to a wallet.
+  Pictures  🐢 🎈 🍀  turtle, balloon, clover
+  Person    has had this number since 18 December 2026
+  Wallet    GCJD…2DU6
+            behind this number since 18 December 2026
+  Ends      18 March 2027, unless its owner renews it
+
+The person sees the same three pictures. They change if anybody else gets the number.
+Nobody was told which number you looked up: only a blinded point left this machine.
+```
+
+Now pay it, from a new wallet with free test money. You are asked before anything is sent:
+
+```sh
+npx @mergenpay/cli pay +447700900100 1 --test-wallet
+```
+
+## Pick your path
+
+| You are building                                                             | What you add                                                | Does Stellar check the number inside the payment? |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------- |
+| [A JavaScript or TypeScript app](#a-payment-in-60-seconds)                   | One function call                                           | Yes                                               |
+| [A web page that works with any wallet](#a-web-page-with-any-wallet)         | The same call, with the wallet's own `signTransaction`      | Yes                                               |
+| [A wallet that takes `name*domain` already](#a-wallet-that-takes-namedomain) | Nothing                                                     | No                                                |
+| [An app in any other language](#any-other-language)                          | One HTTP request and one contract call                      | Yes                                               |
+| [A contract](#a-contract)                                                    | One Rust crate and one call                                 | You decide                                        |
+| [An AI assistant](#an-ai-assistant)                                          | One entry in its settings                                   | Yes, and a spending limit too                     |
+| [An app that knows its users' numbers](#your-own-users-numbers)              | A key of your own, to link those numbers for others to find | Yes                                               |
+
+Every program on this page is a copy of a file that runs, in [examples](../examples) or in [contracts/examples](../contracts/examples). On every push CI compares the two, and installs the examples from the packed packages.
+
+## A payment in 60 seconds
+
+```sh
+mkdir pay-a-number && cd pay-a-number
+npm install @mergenpay/sdk @stellar/stellar-sdk
+```
+
+Save this as `pay.mjs`:
+
+<!-- from: examples/quickstart/pay.mjs -->
+
+```js
+import {
+  TESTNET,
+  createGuestKeys,
+  payPhoneNumber,
+  picturesInWords,
+  signWithKey,
+} from "@mergenpay/sdk";
+
+// A new wallet with free test money. In your app, this is the wallet of the person who pays.
+const { payer } = await createGuestKeys(TESTNET);
+
+const result = await payPhoneNumber({
+  number: "+447700900100",
+  dollars: "1",
+  asset: "XLM",
+  note: "Hello",
+  from: payer.publicKey(),
+  signTransaction: signWithKey(payer),
+  confirm: ({ amount, asset, record }) => {
+    console.log(`${amount} ${asset} to ${picturesInWords(record.mark)}`);
+    return true; // ask the person here
+  },
+});
+console.log(result.status, result.explorerUrl ?? result.message);
+```
+
+```sh
+node pay.mjs
+```
+
+```text
+8.5064578 XLM to turtle, balloon, clover
+paid https://stellar.expert/explorer/testnet/tx/693ed22900fd011952706bc18647831c9189b2c5ec0c996f7572bbf6900906a0
+```
+
+What happened:
+
+1. The number was looked up without telling the lookup service which one it was.
+2. One dollar became 8.81 XLM, with a price from a feed on Stellar.
+3. `confirm` got the person behind the number, as three pictures. [The screens](#what-your-screens-should-say) say more about them.
+4. The pay contract looked the number up again and checked the price, and moved the money in the same step. If the number had gone to another wallet in between, nothing would have moved.
+
+`payPhoneNumber` does not throw when a payment goes wrong. `status` is `paid`, `not_paid` with a `reason`, or `unknown`: the payment was sent and nobody could say yet how it ended.
+
+| Option                     | What it does                                                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `amount: "5"`              | 5 test dollars (USDC), or 5 XLM with `asset: "XLM"`                                                                                                    |
+| `dollars: "5"`             | The value in dollars instead, whatever the asset. If the price has moved by more than 1% when the payment runs, nothing is sent (`maxOffPercent`)      |
+| `note`                     | Up to 64 bytes. Everybody can read it                                                                                                                  |
+| `known`                    | `{ mark, owner }` of this person from the last payment. See [Recognise a person again](#recognise-a-person-again)                                      |
+| `confirm`                  | Your question to the payer. Return `false` and nothing is sent. Without it, a number that came to its wallet less than 7 days ago is refused, not paid |
+| `number`, `defaultCountry` | Any way a person writes a number. Without a calling code, name the country: `"GB"`                                                                     |
+
+To build, sign and send in steps of your own, use `resolvePhone`, `prepareCheckedPayment` and `submitSigned`: see [the SDK](../packages/sdk/README.md).
+
+## A web page, with any wallet
+
+`payPhoneNumber` takes the `signTransaction` that Stellar wallets have in common (SEP-43). With [Stellar Wallets Kit](https://stellarwalletskit.dev/), which talks to most of them:
+
+<!-- from: examples/web-vanilla/main.js -->
+
+```js
+const { address } = await StellarWalletsKit.authModal();
+say("Looking the number up…");
+const result = await payPhoneNumber({
+  number,
+  amount,
+  from: address,
+  signTransaction: (xdr, options) => StellarWalletsKit.signTransaction(xdr, options),
+  known: known.get(number),
+  confirm,
+});
+```
+
+Only text goes to the wallet and back, so it does not matter which version of the Stellar SDK the wallet uses. From the answer the SDK takes the signature and nothing else, and only if it is good for exactly the payment that was built.
+
+The whole page, with the dialog that shows who is being paid, is [examples/web-vanilla](../examples/web-vanilla). To run it you need a wallet in your browser that is set to the test network:
+
+```sh
+git clone https://github.com/mericcintosun/mergen
+cd mergen/examples/web-vanilla
+npm install
+npm start
+```
+
+The two services answer requests from any origin, so a page needs no server of its own.
+
+### Recognise a person again
+
+A number can move to another wallet of the same person, and it can go to another person. Both look the same in an address. So Stellar draws a random **mark** for a person when they first get a number. It stays when they move the number, and it is another one for anybody else.
+
+Keep `{ mark, owner }` with the contact after a payment, and hand it over as `known` the next time. Neither is secret. `confirm` then gets one of these as `person`:
+
+| `person`       | What it means                                           | What to do                            |
+| -------------- | ------------------------------------------------------- | ------------------------------------- |
+| `first_time`   | There is nothing to compare with                        | Show the three pictures               |
+| `same`         | The same person, in the same wallet                     | Nothing special                       |
+| `moved`        | The same person, who moved the number to another wallet | Mention it                            |
+| `someone_else` | Somebody else has the number now                        | Warn, and do not offer to pay at once |
+
+[examples/node-payout](../examples/node-payout) does this for a list of people: it keeps phone numbers and no addresses, and a line is not paid when the number belongs to somebody else than last time.
+
+## A wallet that takes name\*domain
+
+There is nothing to build. Mergen answers Stellar's standard address lookup (SEP-0002), so a wallet that supports it can pay a number today. Set the wallet to the test network and enter this as the recipient:
 
 ```text
 +447700900100*mergen-pi.vercel.app
@@ -28,17 +193,19 @@ curl -s 'https://mergen-pi.vercel.app/address?q=%2B447700900100*mergen-pi.vercel
 ```json
 {
   "stellar_address": "+447700900100*mergen-pi.vercel.app",
-  "account_id": "GDBH…X4BD",
+  "account_id": "GCJDXJQD6QJZWE2HU65BKW7GA45W35FZUQX27VZIH3AAJP63MD4H2DU6",
   "memo_type": "text",
   "memo": "TESTNET"
 }
 ```
 
-The wallet then sends a plain payment, so Stellar does not check the link again. If the owner unlinks between your lookup and the payment, the money still goes out. The two ways below do not have that gap.
+A number can also lead to a smart wallet, which is a contract (`C…`). The standard has no form for one, so the answer is the same 404 as for a number that nobody has linked. Every other way on this page can pay it.
 
-## 2. Any language
+This way has a gap that the others do not have. The wallet sends a plain payment, so Stellar does not look the number up again: if the owner unlinks it between the lookup and the payment, the money still goes to the old wallet. The number also travels in the address of a request, because the standard says so.
 
-**Look the number up.** The answer names the identifier and the wallet behind it. The number travels in the body of the request, never in a URL.
+## Any other language
+
+**1. Look the number up.** It goes in the body of the request, never in the address.
 
 ```sh
 curl -s https://mergen-pi.vercel.app/svc/attester/v1/lookup \
@@ -49,114 +216,271 @@ curl -s https://mergen-pi.vercel.app/svc/attester/v1/lookup \
 {
   "status": "found",
   "record": {
-    "identifier": "c50d6d5b11641d167c57a3626292628f5e37207e435ed033a44b56bc394aac2e",
-    "owner": "GDBH427CX2A5LLE7WKBJZ6SEB2CY7OEF6NZPTHJW4TNX3X5CK2I5X4BD",
-    "ownerSince": "2026-12-14T18:15:03.000Z",
-    "expiresAt": "2027-03-14T18:14:58.000Z"
+    "identifier": "53ba6e922697463d673a88fd411a5976e099829c0b09b21a07e0926c6765684a",
+    "owner": "GCJDXJQD6QJZWE2HU65BKW7GA45W35FZUQX27VZIH3AAJP63MD4H2DU6",
+    "ownerSince": "2026-12-18T23:21:10.000Z",
+    "expiresAt": "2027-03-18T23:21:05.000Z",
+    "mark": 195734544,
+    "markSince": "2026-12-18T23:21:10.000Z"
   }
 }
 ```
 
-`status` is `found`, `none`, `expired`, `conflict` or `invalid`.
+`status` is `found`, `none`, `expired` or `conflict`; a number that cannot exist gets a 400. `owner` is an account (`G…`) or a contract (`C…`), and the call below pays both. The answer has a few more fields, which you can ignore.
 
-**Show it to the person, then pay** with a call to `pay` on the pay contract. Here with the Stellar CLI and an account of your own called `payer`:
+**2. Show who it is, and ask.** The three pictures are `mark & 127`, `(mark >> 7) & 127` and `(mark >> 14) & 127` in [this list](../packages/core/pictures.json).
+
+**3. Pay** with a call to `pay` on the pay contract. With the Stellar CLI and a test account:
 
 ```sh
 stellar keys generate payer --network testnet --fund
 
 stellar contract invoke --network testnet --source-account payer \
-  --id CC4ZT63HEH2WRK4R4W5OEB3DVGDKUQZTTABGFNSUXAOMLJKABHODLBZE -- pay \
+  --id CC5SE2YCUM22JPMCK6Q26RYWRGCDRXTWGZOUEE2GOIIQFYDYCPMG6SJA -- pay \
   --from payer \
-  --identifier c50d6d5b11641d167c57a3626292628f5e37207e435ed033a44b56bc394aac2e \
+  --identifier 53ba6e922697463d673a88fd411a5976e099829c0b09b21a07e0926c6765684a \
   --attesters '["GDNNW4FTXVVXTPFDT5JJTPXPCGMP6U6QGOSRQAO3XYCQTZASL6YW4Z25"]' \
   --max_age 0 \
   --token CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC \
   --amount 10000000 \
-  --to GDBH427CX2A5LLE7WKBJZ6SEB2CY7OEF6NZPTHJW4TNX3X5CK2I5X4BD \
+  --to GCJDXJQD6QJZWE2HU65BKW7GA45W35FZUQX27VZIH3AAJP63MD4H2DU6 \
   --accept_new true \
   --note '"Lunch, thanks"'
 ```
 
-| Argument     | What it is                                                                                                                                                |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `from`       | The account that pays. Only it signs                                                                                                                      |
-| `identifier` | From the lookup. The number itself never reaches Stellar                                                                                                  |
-| `attesters`  | Whose word you accept that a number belongs to a wallet: here, the number service of this deployment                                                      |
-| `max_age`    | How old the attester's check may be, in seconds. 0 accepts any link that has not ended                                                                    |
-| `token`      | The contract of the asset: XLM above, or USDC, `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`                                                 |
-| `amount`     | In the smallest unit, 7 places down. 10000000 is 1                                                                                                        |
-| `to`         | The wallet the person has just confirmed. If the number leads somewhere else by the time the payment runs, nothing moves                                  |
-| `accept_new` | `true` only after you told the person that the number was linked less than 7 days ago (`ownerSince`). Otherwise `false`, and the contract refuses for you |
-| `note`       | Up to 64 bytes, public, or `null`                                                                                                                         |
+[examples/python/pay.py](../examples/python/pay.py) is the same in 40 lines of Python, with the `stellar-sdk` package and nothing of ours.
 
-What a refusal means is in [the contract's list of errors](../contracts/README.md#error-codes-of-the-pay-contract). The ones a person can meet: 100 the number is not linked, 101 the link has ended, 122 it leads to another wallet now, 123 it is newly linked, 13 the recipient cannot receive this asset, and 10 the payer does not have enough.
+<details>
+<summary>What each argument means</summary>
 
-## 3. TypeScript
+| Argument     | What it is                                                                                                                                                                   |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `from`       | The account that pays. Only it signs                                                                                                                                         |
+| `identifier` | From the lookup. It does not show the number                                                                                                                                 |
+| `attesters`  | Whose word you accept that a number belongs to a wallet. This is the number service of the demo                                                                              |
+| `max_age`    | How old its check may be, in seconds. 0 takes any link that has not ended                                                                                                    |
+| `token`      | The contract of the asset: XLM above, or USDC, `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`                                                                    |
+| `amount`     | In the smallest unit, 7 places down: 10000000 is 1                                                                                                                           |
+| `to`         | The wallet the payer was shown. If the number leads somewhere else when the payment runs, nothing moves                                                                      |
+| `accept_new` | `true` only after you told the payer that the number came to this wallet less than 7 days ago (`ownerSince`). With `false` the contract refuses such a payment               |
+| `note`       | Up to 64 bytes, public, or nothing                                                                                                                                           |
+| `worth`      | Nothing, or what the payer was told the payment is worth: `{"dollars":"50000000","max_off_bps":100}` is 5 dollars, give or take 1%. The contract checks it with a price feed |
 
-With [`@mergen/sdk`](../packages/sdk/README.md) the number does not leave your app at all: the lookup sends a blinded point, and the record is read from the contract. The package is not on npm yet, so use it from a checkout of this repository.
+</details>
 
-```ts
-import { readFile } from "node:fs/promises";
-import { TESTNET, prepareCheckedPayment, resolvePhone, submitSigned } from "@mergen/sdk";
+In this lookup the number service sees the number. It keeps nothing, but your users may not want that. The other way, which the SDK takes, sends only a blinded point: [how an identifier is derived](../packages/core/README.md#how-an-identifier-is-derived) has the five steps, for any language with a BLS12-381 library.
 
-const SITE = "https://mergen-pi.vercel.app";
-const deployment = JSON.parse(await readFile("contracts/testnet.json", "utf8"));
-const directory = {
-  rpcUrl: TESTNET.rpcUrl,
-  contractId: deployment.directory,
-  attester: deployment.attester,
-};
+## A contract
 
-/** Pays a phone number from `from`. `sign` is your wallet: it gets a transaction and signs it. */
-export async function payPhoneNumber(number, { from, sign, confirm, amount, asset = "XLM", note }) {
-  const found = await resolvePhone(number, {
-    attesterUrl: `${SITE}/svc/attester`,
-    pepperUrl: `${SITE}/svc/pepper`,
-    directory,
-  });
-  if (found.status !== "found") return found.status; // "none", "expired", "unavailable", …
+A contract can ask the directory which wallet a number leads to. Our interface crate has the types and the client:
 
-  // Newly linked: say so on your confirm screen.
-  const isNew = Date.now() - Date.parse(found.record.ownerSince) < 7 * 86_400_000;
-  if (!(await confirm({ number: found.e164, isNew }))) return "cancelled";
+```toml
+[dependencies]
+soroban-sdk = "30.0.0"
+mergen-interface = { git = "https://github.com/mericcintosun/mergen" }
+```
 
-  const payment = await prepareCheckedPayment({
-    rpcUrl: TESTNET.rpcUrl,
-    payContractId: deployment.pay,
-    attester: directory.attester,
-    identifier: found.record.identifier,
-    from,
-    to: found.destination,
-    assetId: deployment.assets.find((a) => a.code === asset).contractId,
-    amount, // "1.5"
-    note,
-    acceptNewOwner: isNew,
-  });
-  const { hash } = await submitSigned(TESTNET.rpcUrl, await sign(payment));
-  return hash;
+This one gives something once for each phone number, and never sees a number:
+
+<!-- from: contracts/examples/one-per-number/src/lib.rs -->
+
+```rust
+who.require_auth();
+let terms = Self::terms(env.clone());
+let directory = DirectoryClient::new(&env, &terms.directory);
+let found = directory.resolve(&identifier, &vec![&env, terms.attester], &0);
+// A number in a shared account (an exchange's) is the exchange's to sign for.
+if found.record.owner != who || found.record.muxed_id.is_some() {
+    return Err(Error::NotYours);
 }
 ```
 
-`prepareCheckedPayment` throws a `DirectoryError` when the contract already refuses the payment, and `submitSigned` when it failed on its way. `reason` says which: see [the SDK's README](../packages/sdk/README.md#payments-that-stellar-checks).
+[The contract](../contracts/examples/one-per-number/src/lib.rs) is on the test network, and [examples/contract-claim](../examples/contract-claim) claims a gift from it and is refused the second one. When the directory has no answer, the call fails with the directory's own code, for example 100: the number is not linked.
 
-## 4. Another contract
+Four rules worth copying:
 
-A contract can read the directory with a cross-contract call to `resolve(identifier, attesters, max_age)`, and gets the owner's address and the dates, or an error. [contracts/pay/src/lib.rs](../contracts/pay/src/lib.rs) is a complete example in about 60 lines: the two types to mirror, the client, and the rules worth copying.
+- **Fix the attester, or let the payer name it.** Never take it from the person who gains something: anybody can vouch for themselves.
+- **Pin the recipient the payer saw,** and compare it with the record inside your call.
+- **To pay the same person later, keep the `mark`,** and refuse when it differs. The wallet may change; the person may not.
+- **Mind shared accounts.** A record with a `muxed_id` is one customer inside an exchange's account. Pay both parts, or refuse.
 
-- Pin the recipient the person confirmed, and compare it with the record inside your call.
-- Ask for an explicit yes when `owner_since` is less than 7 days old.
-- Let the caller choose the attesters. Do not trust every record.
+Every function, event and error code is in [contracts/README.md](../contracts/README.md).
+
+## An AI assistant
+
+[`@mergenpay/mcp`](../packages/mcp/README.md) lets an assistant pay the people you name, up to a limit. You sign the limit once. From then on it is a rule on Stellar, not a sentence in a prompt: it holds whatever the assistant is told, and the money stays in your wallet until it is paid.
+
+Make the assistant's key and its budget, at most 20 test dollars in any 7 days:
+
+```sh
+npx @mergenpay/mcp setup --person "Sample=+447700900100" --limit 20 --period 7
+```
+
+Then add the server to the assistant's settings:
+
+<!-- from: examples/mcp/mcp.json -->
+
+```json
+{
+  "mcpServers": {
+    "mergen": {
+      "command": "npx",
+      "args": ["-y", "@mergenpay/mcp"]
+    }
+  }
+}
+```
+
+In Claude Code, this does the same:
+
+```sh
+claude mcp add mergen -- npx -y @mergenpay/mcp
+```
+
+Ask it "Who can you pay?", then "Pay Sample 1.50 for coffee." To take the budget away: `npx @mergenpay/mcp stop`.
+
+To give a budget to a program of your own, use `allowAssistant` and `spendAsAssistant` from [the SDK](../packages/sdk/README.md#later-and-again).
+
+## Payments that repeat
+
+A standing order names a person, not an address. The payer signs once:
+
+<!-- from: examples/standing-order/order.mjs -->
+
+```js
+// 5 XLM now, and again every week: four times in all.
+const { id } = await createOrder({
+  from: payer.publicKey(),
+  signer: payer,
+  identifier: record.identifier,
+  mark: record.mark, // this person, whichever wallet they move the number to
+  assetId: xlm.contractId,
+  amount: "5",
+  everySeconds: 7 * 86_400,
+  times: 4,
+  firstAt: 0, // 0 means now
+  note: "Piano lesson",
+});
+```
+
+The money stays in the payer's wallet. When a payment is due, anybody can trigger it (`runOrder`, or `askToRunOrder` to have the number service do it), and it can go to nobody else. If somebody else gets the number, the order pays nobody. The last payment has to be within 160 days. The whole program is [examples/standing-order](../examples/standing-order).
+
+## Your own users' numbers
+
+You have checked your users' phone numbers already? Then you can link them in the same directory, with a key of your own. Nobody has to allow it.
+
+<!-- from: examples/own-numbers/vouch.mjs -->
+
+```js
+// The same contracts as everybody, with your word in the place of ours.
+const deployment = { ...TESTNET_DEPLOYMENT, attester: attester.publicKey() };
+```
+
+<!-- from: examples/own-numbers/vouch.mjs -->
+
+```js
+// 1. Your server vouches: this number, this wallet, for 30 days.
+const voucher = await vouchForNumber({
+  attester,
+  number,
+  owner: owner.publicKey(),
+  days: 30,
+  deployment,
+});
+
+// 2. The user's wallet links the number. Only it can, and only with your voucher.
+const linked = await linkNumber({ number, voucher, owner, deployment });
+```
+
+Records of different keys are kept apart, and whoever pays chooses whose word counts. An app that hands this `deployment` to `payPhoneNumber` finds your users; every other app goes on as before. [examples/own-numbers](../examples/own-numbers) does all of it, with a payment at the end.
+
+Without numbers of your own, `claimDemoNumber({ owner })` links a made-up one to any wallet of the test network, for trying things out. `moveNumber` takes a number to another wallet with both wallets' approval, and `revokeNumber` unlinks it with the owner's signature alone.
+
+The wallet may be a smart wallet too. Vouch for its address (`C…`), and link with `asContractOwner(wallet, feePayer)` from [`@mergenpay/passkey/smart`](../packages/passkey/README.md#a-smart-wallet-for-the-other-passkeys) as the owner: it approves, and your `feePayer` sends.
+
+To run everything yourself, with your own contracts, services and lookup key, see [services/hosted](../services/hosted/README.md) and [contracts](../contracts/README.md). Then hand your own `deployment` to every call.
 
 ## What your screens should say
 
-- Before the payment: that the number is linked, and the caution when it is newly linked. Never show the address: nobody can check it, and the contract does.
-- After a refusal: "Nothing was sent", and why. With the pay contract that is always true.
-- Never put the number in a URL, a page title, a log or an analytics event.
+**Before the payment, show the three pictures**, large, with their names. The person who is paid sees the same three in their own app, so one question is enough: "Which pictures do you see?" A typing mistake, or a number that has changed hands, shows at once.
 
-## What is not there yet
+| When                             | Say                                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------------------ |
+| The first payment to this person | "They see the same pictures. Ask them."                                              |
+| `newWallet`, on that payment     | "This number came to this wallet less than 7 days ago."                              |
+| `person` is `moved`              | "The same person as last time. They moved to another wallet."                        |
+| `person` is `someone_else`       | "Careful: somebody else has this number now." Make paying the harder of the two ways |
+| After `not_paid`                 | "Nothing was sent", and why                                                          |
+| After `unknown`                  | "Sent, and not confirmed yet", with the link. Do not offer to pay again              |
 
-- **Linking a real number.** This deployment links only the made-up demo numbers it hands out. Proving that a real number is yours is planned.
-- **The main network.** Everything on this page is on the test network.
-- **A secret lookup key here.** The key of this deployment is published, so the blinded lookup shows how it works and protects nothing yet. A deployment with a key of its own gives the SDK its public part as `lookupKey`.
+- Show your own users their three pictures next to their number, so that they can answer.
+- Do not show the address for the payer to check. Nobody can, and the contract does.
+- Keep the number out of addresses of pages, titles, logs and statistics.
+- Say it before your users link a number: anybody who knows the number can find the wallet, and see what it does on Stellar.
 
-Questions, or something that does not work in your wallet: open an [issue](https://github.com/mericcintosun/mergen/issues).
+## When something goes wrong
+
+`reason` is made for your code, and `message` for your logs. If you call the contract yourself, the same things come as a number.
+
+| `reason`            | Contract error | What happened                                              | What helps the person                    |
+| ------------------- | -------------- | ---------------------------------------------------------- | ---------------------------------------- |
+| `invalid_number`    |                | This cannot be a phone number                              | Ask for the country                      |
+| `not_found`         | 100            | Nobody has linked the number                               | Invite the person                        |
+| `expired`           | 101            | The link has ended                                         | Ask the person to link it again          |
+| `conflict`          | 102            | The services you trust name different wallets              | Do not pay                               |
+| `person_changed`    | 140            | Somebody else has the number now                           | Ask the person for their new number      |
+| `recipient_changed` | 122            | The number went to another wallet since the payer said yes | Look it up again, and ask again          |
+| `new_owner`         | 123            | It came to this wallet less than 7 days ago                | Say so, and ask                          |
+| `rate_moved`        | 129            | The price moved by more than the payer allowed             | Show the new amount, and ask again       |
+| `no_rate`           | 127, 128       | The price feed has no fresh price                          | Offer to pay in dollars                  |
+| `not_enough`        | 10             | The payer does not have this much                          | Say how much is missing                  |
+| `no_line`           | 13             | The recipient's wallet cannot receive this asset           | Offer XLM                                |
+| `no_account`        | 6              | One of the two wallets does not exist on this network      | Check which network the wallet is set to |
+| `declined`          |                | The wallet did not sign                                    | Nothing: they may have said no           |
+| `not_included`      |                | No ledger took the payment, and none can any more          | Offer to try again                       |
+| `failed`            |                | A ledger took it and refused it. Only the fee was paid     | Look the number up again                 |
+| `rate_limited`      |                | Too many lookups from this address                         | Wait as long as `retryAfter` says        |
+| `unavailable`       |                | A service or the network could not be asked                | Try again in a moment                    |
+
+Functions that send one transaction (`createOrder`, `submitSigned` and others) throw a `MergenError` with the same `reason`, a `hint` for you, the contract's `code` and the `hash`. The reason `timeout` there is the same as `unknown` here: look the transaction up before you send anything again. [The SDK's list](../packages/sdk/README.md#when-something-goes-wrong) has all of them.
+
+## Who you trust, and what this cannot do
+
+- **The number service says which wallet a number belongs to when it is first linked.** If it is wrong, so is the link. It cannot take a linked number and give it to somebody else at once: it can take the number offline, and then the number is kept for its owner for up to 7 days. After that a new owner has new pictures. The pictures protect you from the second payment on; for the first one, ask the person what they see.
+- **On the demo nobody proves anything.** Its numbers are made up and handed out. A deployment can also let people prove a real number by logging in with Telegram (`startNumberProof`, test network only), and `GET /svc/attester/v1/options` says whether it does.
+- **Anybody who knows a number can find its wallet.** That is what it is for. The lookup service is asked blind and counts how often one address asks, which makes it slow to try out many numbers, and not impossible.
+- **Payments on Stellar are public:** the amount, the note and both wallets.
+- **The contracts are not audited.** They have no administrator, so nobody can change them, and a fix means new addresses.
+- **Nothing on this page uses the main network.** What there is of it is in [scripts/mainnet](../scripts/mainnet/README.md).
+
+## Costs, limits and versions
+
+Mergen takes no fee. This is what Stellar charged on the test network on 2026-12-17:
+
+| What                                       | Who pays      | XLM           |
+| ------------------------------------------ | ------------- | ------------- |
+| A payment                                  | The payer     | 0.001         |
+| Linking a number for a week                | Its owner     | 0.032         |
+| Moving or unlinking it                     | Its owner     | 0.002, 0.0005 |
+| A standing order for 4 weeks, for 5 months | The payer     | 0.20, 0.98    |
+| A budget for an assistant, for 30 days     | The payer     | 0.19          |
+| A payment by the assistant                 | The assistant | 0.02          |
+
+Opening a line for dollars holds back 0.5 XLM of the owner's own, which is part of Stellar's rules and comes back when the line is closed.
+
+The demo answers 60 lookups a minute and 2,000 a day from one address, and a made-up number stays linked for a week. Past that it answers 429 with `retryAfter`, the seconds to wait, and the SDK passes them on.
+
+|                     | Version or address                                         |
+| ------------------- | ---------------------------------------------------------- |
+| `@mergenpay/*`      | 0.2.0, for Node 22.12 or newer and for browsers            |
+| Stellar SDK         | `@stellar/stellar-sdk` 17.5, as a peer dependency          |
+| Contracts           | `soroban-sdk` 30                                           |
+| Directory           | `CAYS7RJY5DZUD2HOCENVGOPHNY6HNMEA6LQJDJOOPD72XOX4RVOC2ZZP` |
+| Pay                 | `CC5SE2YCUM22JPMCK6Q26RYWRGCDRXTWGZOUEE2GOIIQFYDYCPMG6SJA` |
+| Orders and budgets  | `CBW7KNQKOINWN42LY53T7Z3ZQF5ARDYPMMOFXCP7LSSXHSZJ55OXRAD6` |
+| One gift per number | `CCFAR7KDAY6UNHH6QMPK6GTOYW3EOX6LU24P6Z6PUGZ66ZQFJ36VFZVY` |
+| The demo's attester | `GDNNW4FTXVVXTPFDT5JJTPXPCGMP6U6QGOSRQAO3XYCQTZASL6YW4Z25` |
+
+In code all of these are in `TESTNET_DEPLOYMENT`, and as data in [contracts/deployments/demo.json](../contracts/deployments/demo.json). Stellar resets its test network from time to time. Then the addresses change, and a new version of the packages follows.
+
+Does something not work in your app or wallet? Open an [issue](https://github.com/mericcintosun/mergen/issues).
