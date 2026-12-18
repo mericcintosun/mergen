@@ -480,6 +480,23 @@ fn renewal_keeps_owner_since() {
 }
 
 #[test]
+fn a_link_that_ran_out_starts_its_time_again() {
+    // The same wallet comes back after a gap. Nobody saw who had the number in
+    // between, so the wallet is new to it again. The person's mark stays.
+    let c = Ctx::new();
+    let i = id(&c.env, 1);
+    let first = c.register(&c.attester, &i, &c.owner, DAY);
+    c.set_time(T0 + DAY);
+    let again = c.register(&c.attester, &i, &c.owner, DAY);
+    assert_eq!(again.owner_since, T0 + DAY);
+    assert_eq!((again.mark, again.mark_since), (first.mark, T0));
+    // In its last second the link is still running, and that is a renewal.
+    c.set_time(T0 + 2 * DAY - 1);
+    let renewed = c.register(&c.attester, &i, &c.owner, DAY);
+    assert_eq!(renewed.owner_since, T0 + DAY);
+}
+
+#[test]
 fn another_customer_of_the_same_account_starts_a_new_period() {
     let c = Ctx::new();
     let i = id(&c.env, 1);
@@ -693,6 +710,25 @@ fn a_reservation_is_never_longer_than_the_link_it_replaces() {
         c.set_time(until);
         assert_eq!(c.link(&i, &real_owner, None).unwrap().owner, real_owner);
     }
+}
+
+#[test]
+fn a_link_that_came_back_after_a_gap_reserves_only_its_new_time() {
+    // The link ran out long ago. The old wallet gets the number once more, the
+    // mistake is seen an hour later, and whoever has the number by now waits an
+    // hour for it, and not a week.
+    let c = Ctx::new();
+    let i = id(&c.env, 1);
+    let real_owner = g_account(&c.env);
+    c.register(&c.attester, &i, &c.owner, 30 * DAY);
+    c.set_time(T0 + 200 * DAY);
+    c.register(&c.attester, &i, &c.owner, 30 * DAY);
+    c.set_time(c.now() + 3_600);
+    c.revoke(&i, &c.attester).unwrap();
+    let until = c.now() + 3_600;
+    assert_eq!(c.hold(&i).unwrap().until, until);
+    c.set_time(until);
+    assert_eq!(c.link(&i, &real_owner, None).unwrap().owner, real_owner);
 }
 
 #[test]

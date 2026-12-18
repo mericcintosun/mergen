@@ -192,9 +192,16 @@ fn standing_of(
                 false => Ok(None),
             };
         }
+        // While a link was off, nobody saw who had the number. So after a gap the
+        // wallet's own date starts again, and a payer is told about a new wallet.
+        // The person is the same, and keeps the mark.
+        let owner_since = match not_expired(env, &last) {
+            true => last.owner_since,
+            false => now(env),
+        };
         // Another customer inside the same account is another person.
         return Ok((last.muxed_id == muxed_id).then_some(Standing {
-            owner_since: last.owner_since,
+            owner_since,
             mark: last.mark,
             mark_since: last.mark_since,
         }));
@@ -250,7 +257,8 @@ impl Directory {
     // contract only stores what both sides signed.
     //
     // Another owner can take neither a live record nor a reserved number. The
-    // same recipient (owner and muxed id) keeps its dates and its mark.
+    // same recipient (owner and muxed id) keeps its mark, and its dates as well
+    // unless the link had run out: then the wallet's own date starts again.
     pub fn register(
         env: Env,
         attester: Address,

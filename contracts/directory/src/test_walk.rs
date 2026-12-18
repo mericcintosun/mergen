@@ -42,6 +42,9 @@ impl Rules {
         if !known || (who, mux) != (self.who, self.mux) {
             self.since = t;
             self.person += 1;
+        } else if self.phase == Phase::Linked && !running {
+            // The same person after a gap: the wallet's own date starts again.
+            self.since = t;
         }
         (self.phase, self.who, self.mux, self.ends) = (Phase::Linked, who, mux, ends);
         Ok(())
@@ -137,6 +140,7 @@ fn random_steps_follow_the_rules() {
                 meet("reserved", expected == Err(Error::OnHold));
                 let same = expected.is_ok() && rules.person == before.person;
                 meet("back", same && before.phase == Phase::Reserved);
+                meet("after a gap", same && rules.since == t && before.since != t);
                 meet("new", expected.is_ok() && !same);
                 expected
             }
