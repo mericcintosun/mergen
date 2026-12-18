@@ -34,13 +34,51 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       # The one file the hosted deployment runs the three services from.
-      - run: pnpm --filter @mergen/hosted build
+      - run: pnpm --filter @mergenpay/hosted build
       # A build can be broken in ways the dev server never shows, so open every page of it.
-      - run: pnpm --filter @mergen/web exec playwright install --with-deps --only-shell chromium
-      - name: Open every page of the production build
-        run: pnpm --filter @mergen/web exec playwright test pages --project=desktop --project=phone
+      - run: pnpm --filter @mergenpay/web exec playwright install --with-deps --only-shell chromium
+      - name: Open every page of the production build, with and without its scripts
+        run: pnpm --filter @mergenpay/web exec playwright test pages first-paint --project=desktop --project=phone
         env:
           E2E_TARGET: build
+
+  packages:
+    name: Packages (Node ${{ matrix.node }}), installed as npm would
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest version the packages promise to run on, and the one this repository uses.
+        node: ["22.12", "24"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Packs every package, installs the tarballs into a fresh copy of each example and runs
+      # what an example can check without a wallet or the network.
+      - run: node examples/run.mjs --check
+      - name: Files, entry points and types of the packed packages
+        run: node examples/run.mjs --lint
+      # The programs and addresses on that page are the ones in this repository.
+      - name: The integration guide says what the examples do
+        run: node examples/check-guide.mjs
+      # Informational: they use the public demo and the test network, so they never fail the job.
+      - name: Run the examples that need no wallet
+        if: matrix.node == '24'
+        continue-on-error: true
+        run: |
+          failed=""
+          for example in quickstart node-payout standing-order own-numbers contract-claim "mcp --xlm"; do
+            echo "::group::$example"
+            node examples/run.mjs $example || failed="$failed $example"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "Did not work:$failed"; exit 1; fi
 
   contracts:
     name: Contracts (fmt, clippy, test, build)
@@ -67,7 +105,9 @@ jobs:
       - run: cargo test --locked
       - run: stellar contract build
       - name: SHA-256 of the built contracts
-        run: sha256sum target/wasm32v1-none/release/mergen_directory.wasm target/wasm32v1-none/release/mergen_pay.wasm
+        run: |
+          cd target/wasm32v1-none/release
+          sha256sum mergen_directory.wasm mergen_pay.wasm mergen_mandate.wasm one_per_number.wasm
 
       # Informational: is the code on Stellar testnet what this commit builds on this runner?
       # It reads from the public testnet RPC, so it never fails the job.

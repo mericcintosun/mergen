@@ -6,7 +6,7 @@
 
 - [ ] `pnpm exec prettier --check .`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`
 - [ ] Contracts changed: `cargo fmt`, `cargo clippy` and `cargo test` in `contracts/`
-- [ ] User-facing or payment change: `pnpm --filter @mergen/web e2e` against `pnpm dev`
+- [ ] User-facing or payment change: `pnpm --filter @mergenpay/web e2e` against `pnpm dev`
 
 ## Rules kept ([AGENTS.md](../AGENTS.md))
 

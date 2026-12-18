@@ -1,0 +1,72 @@
+name: Release the packages
+
+# Publishes packages/* to npm with provenance: npm then shows that a package was built from this
+# repository, by this workflow. No token is stored anywhere: npm trusts this workflow directly
+# (https://docs.npmjs.com/trusted-publishers). That can only be set up for a package that exists,
+# so the very first version is published by hand. See packages/README.md.
+#
+# Started by hand, and a dry run unless the box is unticked.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only show what would be published
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: ${{ inputs.dry_run && 'Dry run' || 'Publish' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # what npm checks to know this workflow
+    steps:
+      # A version on npm can never be replaced, so nothing is published from a branch by mistake.
+      - name: A real release comes from main only
+        if: ${{ !inputs.dry_run && github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::Run this on main to publish. This run is on $GITHUB_REF."
+          exit 1
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: node examples/run.mjs --check
+      - run: node examples/run.mjs --lint
+      - name: Pack
+        run: |
+          mkdir packed
+          pnpm -r --filter './packages/*' build
+          pnpm -r --filter './packages/*' exec pnpm pack --pack-destination "$PWD/packed"
+      # npm publishes the packed files as they are. A package that others here need goes first.
+      - name: ${{ inputs.dry_run && 'Show what would be published' || 'Publish' }}
+        run: |
+          for name in core sdk passkey cli mcp; do
+            # With "./" in front: npm takes "a/b.tgz" for a repository on GitHub.
+            file=$(ls ./packed/mergenpay-$name-*.tgz)
+            version=$(node -p "require('./packages/$name/package.json').version")
+            if npm view "@mergenpay/$name@$version" version > /dev/null 2>&1; then
+              echo "@mergenpay/$name $version is on npm already"
+            else
+              npm publish "$file" --access public $DRY_RUN
+            fi
+          done
+        env:
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
