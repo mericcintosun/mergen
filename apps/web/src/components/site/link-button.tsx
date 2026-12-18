@@ -2,6 +2,8 @@ import type { ComponentProps, ReactNode } from "react";
 import { Link, type To } from "react-router";
 import { m } from "motion/react";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/i18n";
+import { localTo } from "@/i18n/local-link";
 import { press } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +35,7 @@ export function LinkButton({
   children,
   ...rest
 }: LinkButtonProps) {
+  const language = useLanguage();
   return (
     <Button
       asChild
@@ -43,7 +46,12 @@ export function LinkButton({
         className,
       )}
     >
-      <MotionLink to={to} whileTap={{ scale: 0.97 }} transition={press} {...rest}>
+      <MotionLink
+        to={localTo(to, language)}
+        whileTap={{ scale: 0.97 }}
+        transition={press}
+        {...rest}
+      >
         {children}
       </MotionLink>
     </Button>

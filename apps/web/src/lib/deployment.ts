@@ -1,0 +1,26 @@
+/**
+ * Which contracts this build talks to. Two sets are on Stellar's test network, with the same
+ * code (contracts/deployments):
+ *
+ * - `sandbox`, for `pnpm dev`, the tests and contributors. Its lookup key is the published
+ *   test key, which hides nothing.
+ * - `demo`, for the public site (VITE_MERGEN_DEPLOYMENT=demo). Its lookup key is a secret of ours.
+ */
+import type { PayAsset } from "@mergenpay/sdk";
+import demo from "../../../../contracts/deployments/demo.json";
+import sandbox from "../../../../contracts/deployments/sandbox.json";
+
+export interface Deployment {
+  rpcUrl: string;
+  directory: string;
+  pay: string;
+  mandate: string;
+  assets: PayAsset[];
+  attester: string;
+  lookupKeyVersion: number;
+  /** BLS12-381 G2, compressed, as hex. */
+  lookupPublicKey: string;
+}
+
+export const deployment: Deployment =
+  import.meta.env.VITE_MERGEN_DEPLOYMENT === "demo" ? demo : sandbox;

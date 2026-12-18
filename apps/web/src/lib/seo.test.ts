@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import manifestSource from "../../public/site.webmanifest?raw";
-import { seo } from "../content/seo";
-import routerSource from "../router.tsx?raw";
+import { LANGUAGES } from "@/i18n/languages";
+import { seo } from "@/i18n/seo/en";
+import routesSource from "@/app/routes.tsx?raw";
 import {
   DEFAULT_SITE_URL,
   NOT_FOUND_PAGE,
@@ -10,8 +11,10 @@ import {
   PREVIEW_IMAGE,
   applyHead,
   canonicalUrl,
+  fileOf,
   headTags,
   pageFor,
+  pageLanguage,
   renderHead,
   resolveSiteUrl,
   robotsTxt,
@@ -23,12 +26,7 @@ const SITE = "https://example.test";
 /** Source files the table may name, as "src/…" paths. Nothing is loaded. */
 const sourceFiles = new Set(
   Object.keys(
-    import.meta.glob([
-      "../routes/**/*.tsx",
-      "../layouts/*.tsx",
-      "../screens/shell/*.tsx",
-      "./*.ts",
-    ]),
+    import.meta.glob(["../pages/**/*.tsx", "../app/*.tsx", "../features/**/*.tsx", "./*.ts"]),
   ).map((path) => (path.startsWith("./") ? `src/lib/${path.slice(2)}` : `src/${path.slice(3)}`)),
 );
 /** Files in public/, as the addresses they are served at. */
@@ -105,8 +103,8 @@ describe("the table of pages", () => {
   });
 
   it("covers every page the router can show", () => {
-    // Each lazy route in src/router.tsx has to be preloaded by some page's file.
-    const lazy = [...routerSource.matchAll(/import\("@\/([^"]+)"\)/g)].map((m) => `src/${m[1]}`);
+    // Each lazy route in src/app/routes.tsx has to be preloaded by some page's file.
+    const lazy = [...routesSource.matchAll(/import\("@\/([^"]+)"\)/g)].map((m) => `src/${m[1]}`);
     expect(lazy.length).toBeGreaterThanOrEqual(7);
     const named = new Set([...PAGES, NOT_FOUND_PAGE].flatMap((page) => page.modules));
     for (const module of lazy) {
@@ -117,7 +115,7 @@ describe("the table of pages", () => {
     }
     // And the router and this table name the same path segments, so a route cannot be
     // added without the HTML file the host needs to serve it ("app" is the tabs' parent).
-    const routed = [...routerSource.matchAll(/\bpath: "([^"]+)"/g)]
+    const routed = [...routesSource.matchAll(/\bpath: "([^"]+)"/g)]
       .map((m) => m[1] ?? "")
       .filter((path) => path !== "*");
     const tabled = new Set(PAGES.flatMap((page) => page.path.split("/").filter(Boolean)));
@@ -285,11 +283,69 @@ describe("keeping a live page's head in step", () => {
   });
 });
 
+describe("a page in two languages", () => {
+  const alternates = (tags: HeadTag[]) =>
+    Object.fromEntries(
+      tags.filter((t) => t.attrs.rel === "alternate").map((t) => [t.attrs.hreflang, t.attrs.href]),
+    );
+
+  it("is one page with an address, a file and words per language", () => {
+    const page = pageFor("/tr/privacy");
+    expect(page).toBe(pageFor("/privacy"));
+    expect(pageLanguage("/tr/privacy")).toBe("tr");
+    expect(LANGUAGES.map((language) => fileOf(page, language))).toEqual([
+      "privacy.html",
+      "tr/privacy.html",
+    ]);
+    expect(fileOf(pageFor("/"), "tr")).toBe("tr.html");
+    expect(titleOf(headTags(page, SITE, "tr"))).not.toBe(titleOf(headTags(page, SITE, "en")));
+  });
+
+  it("names its address in every language, and English for everybody else", () => {
+    for (const language of LANGUAGES) {
+      expect(alternates(headTags(pageFor("/privacy"), SITE, language))).toEqual({
+        en: `${SITE}/privacy`,
+        tr: `${SITE}/tr/privacy`,
+        "x-default": `${SITE}/privacy`,
+      });
+    }
+    const canonical = headTags(pageFor("/"), SITE, "tr").find((t) => t.attrs.rel === "canonical");
+    expect(canonical?.attrs.href).toBe(`${SITE}/tr`);
+  });
+
+  it("has no second address for the app or for a page that does not exist", () => {
+    expect(pageFor("/tr/app")).toBe(NOT_FOUND_PAGE);
+    expect(pageFor("/tr/nope")).toBe(NOT_FOUND_PAGE);
+    expect(alternates(headTags(pageFor("/app"), SITE))).toEqual({});
+  });
+
+  it("changes every tag when the language of an open page changes", () => {
+    document.head.innerHTML = renderHead(headTags(pageFor("/privacy"), SITE, "en"));
+    applyHead(document, headTags(pageFor("/tr/privacy"), SITE, "tr"));
+    const fresh = document.createElement("head");
+    fresh.innerHTML = renderHead(headTags(pageFor("/tr/privacy"), SITE, "tr"));
+    expect(document.head.querySelectorAll('link[rel="alternate"]')).toHaveLength(3);
+    expect(document.title).toBe(fresh.querySelector("title")?.textContent);
+    expect(document.head.querySelector('meta[property="og:locale"]')?.outerHTML).toBe(
+      fresh.querySelector('meta[property="og:locale"]')?.outerHTML,
+    );
+  });
+});
+
 describe("robots.txt, the sitemap and the web manifest", () => {
   it("lists exactly the public pages in the sitemap, by canonical address", () => {
     const xml = sitemapXml(SITE);
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-    expect(locs).toEqual([`${SITE}/`, `${SITE}/how-it-works`, `${SITE}/privacy`]);
+    expect(locs).toEqual([
+      `${SITE}/`,
+      `${SITE}/tr`,
+      `${SITE}/how-it-works`,
+      `${SITE}/tr/how-it-works`,
+      `${SITE}/privacy`,
+      `${SITE}/tr/privacy`,
+    ]);
+    // Every address names all of its languages, itself included.
+    expect([...xml.matchAll(/hreflang="tr" href="([^"]+)"/g)]).toHaveLength(locs.length);
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
   });
 

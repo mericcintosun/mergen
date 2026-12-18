@@ -1,3 +1,4 @@
+import "./phone-library";
 import { describe, expect, it } from "vitest";
 import { getCountries } from "libphonenumber-js";
 import {

@@ -8,6 +8,53 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
+ * What stands in for the text font until it has arrived: a font the device has, scaled to take
+ * the same room, so that lines break in the same places and nothing moves when the real one
+ * comes. Arial is on Apple and Windows devices, Roboto on Android.
+ *
+ * size-adjust is the width of Schibsted Grotesk over theirs, measured on the words of the landing
+ * page in both languages. Ascent and descent are its own (0.977 and 0.258 of the size), with 0.06
+ * more on both sides: the text stays where it is, and a browser that measures how soon the
+ * largest text was there does not take the same headline in the real font for a larger one.
+ */
+@font-face {
+  font-family: "Schibsted on Arial";
+  src: local("Arial"), local("ArialMT");
+  font-weight: 400 549;
+  size-adjust: 103.8%;
+  ascent-override: 99.9%;
+  descent-override: 30.6%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Schibsted on Arial";
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  font-weight: 550 900;
+  size-adjust: 100.1%;
+  ascent-override: 103.6%;
+  descent-override: 31.8%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Schibsted on Roboto";
+  src: local("Roboto"), local("Roboto-Regular");
+  font-weight: 400 549;
+  size-adjust: 103%;
+  ascent-override: 100.7%;
+  descent-override: 30.9%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Schibsted on Roboto";
+  src: local("Roboto Bold"), local("Roboto-Bold");
+  font-weight: 550 900;
+  size-adjust: 103.4%;
+  ascent-override: 100.3%;
+  descent-override: 30.8%;
+  line-gap-override: 0%;
+}
+
+/*
  * Mergen theme. shadcn/ui components read the semantic variables below; the
  * Mergen meaning tokens are added next to them and exposed as --color-* so
  * Tailwind utilities such as bg-number-tint or text-wallet-ink exist.
@@ -15,7 +62,9 @@
  * kept for "new number". There are no other hues.
  */
 @theme inline {
-  --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    "Schibsted Grotesk Variable", "Schibsted on Arial", "Schibsted on Roboto", ui-sans-serif,
+    system-ui, sans-serif;
   --font-heading: var(--font-sans);
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
@@ -304,7 +353,7 @@
 }
 
 /*
- * The header bar stays at the top of the screen (components/mergen/header-bar.tsx,
+ * The header bar stays at the top of the screen (components/brand/header-bar.tsx,
  * 72 px). Whatever the browser scrolls into view by itself (the next control on
  * Tab, the target of a link, a field that takes focus) stops below it instead
  * of under it.
@@ -314,7 +363,7 @@ html {
 }
 
 /*
- * Changing the look (components/mergen/theme-toggle.tsx). The page is captured
+ * Changing the look (components/brand/theme-toggle.tsx). The page is captured
  * whole and the new look opens as a circle from the switch. While that runs,
  * nothing else takes part in the transition and the default crossfade is off.
  */
@@ -338,7 +387,7 @@ html.theme-switch::view-transition-new(root) {
 /*
  * ── Landing hero ───────────────────────────────────────────────────────────
  * The hero of the landing page is set on ink: one very large disc
- * (routes/landing/hero-ink.tsx). Its lower-left edge is the arc the paper of
+ * (pages/landing/hero-ink.tsx). Its lower-left edge is the arc the paper of
  * the page rises under. The disc hangs from the point of its edge nearest the
  * hero text. At the top of the page it hangs steeper; as the page scrolls it
  * swings up to rest, so the paper comes up faster than the page. Only
@@ -441,7 +490,7 @@ html.theme-switch::view-transition-new(root) {
 /*
  * The header rests on the ink at the top of the landing page, so there it
  * takes the dark look's inks. Once the page scrolls it is its own strip of
- * card stock again (components/mergen/header-bar.tsx).
+ * card stock again (components/brand/header-bar.tsx).
  */
 html:not(.dark):has(.landing-hero) [data-slot="header-bar"]:not([data-condensed]) {
   --foreground: #ece9e3;
@@ -471,5 +520,119 @@ html:not(.dark):has(.landing-hero) [data-slot="header-bar"]:not([data-condensed]
   *::before,
   *::after {
     scroll-behavior: auto !important;
+  }
+}
+
+/*
+ * The picture beside the first steps (features/onboarding/setup-picture.tsx): a panel of ink
+ * whose lower-left corner is cut away along one arc.
+ */
+@layer components {
+  /* The logo draws its arc from the number to the wallet when it appears, and again when a pointer
+     comes back to it. On a page that the build wrote it has done so before the app starts, so the
+     app's own logo does not begin again (data-drawn, main.tsx). */
+  .logo-arc {
+    stroke-dasharray: 1;
+    animation: logo-arc 0.55s cubic-bezier(0.32, 0.72, 0, 1) 0.05s both;
+  }
+  .logo-wallet {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: logo-wallet 0.35s cubic-bezier(0.34, 1.45, 0.64, 1) 0.42s both;
+  }
+  html[data-drawn] :is(.logo-arc, .logo-wallet)[data-play="0"] {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .logo-arc,
+    .logo-wallet {
+      animation: none;
+    }
+  }
+  @keyframes logo-arc {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  @keyframes logo-wallet {
+    from {
+      opacity: 0;
+      scale: 0.5;
+    }
+  }
+
+  /* What a round button does, in words, for a pointer that rests on it (data-hint). It is the
+     button's name as well, so a screen reader has it without this. */
+  @media (hover: hover) {
+    [data-hint] {
+      position: relative;
+      &::after {
+        content: attr(data-hint);
+        position: absolute;
+        top: calc(100% + 8px);
+        left: 50%;
+        padding: 6px 12px;
+        border-radius: 8px;
+        background: var(--foreground);
+        color: var(--background);
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 16px;
+        letter-spacing: 0;
+        white-space: nowrap;
+        pointer-events: none;
+        opacity: 0;
+        translate: -50% -4px;
+        transition:
+          opacity 120ms,
+          translate 120ms;
+      }
+      &:is(:hover, :focus-visible):not(:active)::after {
+        opacity: 1;
+        translate: -50% 0;
+        transition-delay: 300ms;
+      }
+    }
+  }
+
+  /* The first button on a phone: at the bottom edge, with the paper fading in behind it. */
+  .setup-action {
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -1.5rem -1.25rem calc(-1 * max(1rem, env(safe-area-inset-bottom)));
+      z-index: -1;
+      background: linear-gradient(to top, var(--background) 70%, transparent);
+      pointer-events: none;
+    }
+  }
+  @media (min-width: 1024px) {
+    .setup-action::before {
+      display: none;
+    }
+  }
+
+  .setup-ink {
+    --arc: 200px;
+    background: #121314;
+    mask-image: radial-gradient(
+      circle at 0 calc(100% + 110px),
+      transparent calc(var(--arc) - 0.5px),
+      black calc(var(--arc) + 0.5px)
+    );
+  }
+  .dark .dark .setup-ink {
+    background: #1c1d1f;
+  }
+  @media (min-width: 1024px) {
+    .setup-ink {
+      --arc: 300px;
+      mask-image: radial-gradient(
+        circle at 10px calc(100% + 150px),
+        transparent calc(var(--arc) - 0.5px),
+        black calc(var(--arc) + 0.5px)
+      );
+    }
   }
 }

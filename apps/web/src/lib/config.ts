@@ -1,14 +1,11 @@
 /**
- * Runtime configuration from VITE_* variables, with the prototype's defaults.
- * The browser calls same-origin /svc/* paths (Vite proxies them to the local
- * Workers, see vite.config.ts) and, for the directory, Stellar's public RPC.
+ * Runtime configuration from VITE_* variables, with defaults that work after `pnpm dev`.
+ * The browser calls same-origin /svc/* paths (Vite proxies them to the local Workers, see
+ * vite.config.ts) and, for the contracts, Stellar's public test network RPC.
  */
-import type { DirectoryTarget, PayTarget } from "@mergen/sdk";
-import {
-  assets,
-  directory as deployedDirectory,
-  pay as payContractId,
-} from "../../../../contracts/testnet.json";
+import { hexToBytes, type LookupPublicKey } from "@mergenpay/core";
+import type { DirectoryTarget, PayTarget } from "@mergenpay/sdk";
+import { deployment } from "./deployment";
 
 const env = import.meta.env;
 
@@ -23,31 +20,28 @@ function readRequired(value: string | undefined, fallback: string): string {
 }
 
 /**
- * Where links between numbers and wallets are kept. With a contract and its attester set
- * (scripts/chain-deploy.mjs writes both to .env.local), that is the directory contract on
- * Stellar testnet. With neither, the local stand-in store of the number service.
+ * Every blind answer is checked against this key. The sandbox uses the published test key. Plain
+ * data: the curve arithmetic that checks with it comes with the effects, not with the first
+ * screen (config.test.ts makes sure that the files hold real keys).
  */
-function directoryTarget(): DirectoryTarget | null {
-  const contractId = read(env.VITE_DIRECTORY_CONTRACT_ID, "");
-  const attester = read(env.VITE_DIRECTORY_ATTESTER, "");
-  if (!contractId || !attester) return null;
-  return {
-    rpcUrl: readRequired(env.VITE_RPC_URL, "https://soroban-testnet.stellar.org"),
-    contractId,
-    attester,
-  };
-}
+const lookupKey: LookupPublicKey = {
+  keyVersion: deployment.lookupKeyVersion,
+  publicKey: hexToBytes(deployment.lookupPublicKey),
+};
 
 /**
- * The pay contract that belongs to the directory, with the assets it moves: payments go
- * through it, so Stellar checks the link again inside each one. Null without a directory, or
- * with a directory that contracts/testnet.json does not describe; then payments are plain.
+ * Where links between numbers and wallets are kept: the directory contract on Stellar's test
+ * network. Only records of the attester named here count. On a developer's machine it is their
+ * own (scripts/chain-setup.mjs writes it to .env.local).
  */
-function payTarget(directory: DirectoryTarget | null): PayTarget | null {
-  return directory?.contractId === deployedDirectory ? { payContractId, assets } : null;
-}
+const directory: DirectoryTarget = {
+  rpcUrl: readRequired(env.VITE_RPC_URL, deployment.rpcUrl),
+  contractId: deployment.directory,
+  attester: readRequired(env.VITE_DIRECTORY_ATTESTER, deployment.attester),
+};
 
-const directory = directoryTarget();
+/** The contract that payments go through, and what it can move. */
+const pay: PayTarget = { payContractId: deployment.pay, assets: deployment.assets };
 
 /**
  * The domain after the "*" in a wallet address. A deployment serves the wallet address
@@ -77,12 +71,11 @@ export const config = {
   horizonUrl: readRequired(env.VITE_HORIZON_URL, "https://horizon-testnet.stellar.org"),
   friendbotUrl: readRequired(env.VITE_FRIENDBOT_URL, "https://friendbot.stellar.org"),
   explorerUrl: readRequired(env.VITE_EXPLORER_URL, "https://stellar.expert/explorer/testnet"),
-  /** The directory contract on Stellar testnet, or null for the local stand-in store. */
+  lookupKey,
   directory,
-  /** The contract payments go through, or null for plain payments. */
-  pay: payTarget(directory),
-  /** Public source repository. Empty until the repository is published. */
-  sourceUrl: read(env.VITE_SOURCE_URL, ""),
+  pay,
+  /** The contract that holds the permissions for payments that repeat. */
+  mandateContractId: deployment.mandate,
 } as const;
 
 export type Config = typeof config;

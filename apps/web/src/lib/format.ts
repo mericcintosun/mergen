@@ -2,14 +2,30 @@
  * Display formatting. Pure functions, no logging: phone numbers passed here
  * stay in memory and are never written anywhere.
  */
-import {
-  AsYouType,
-  getCountryCallingCode,
-  parsePhoneNumberFromString,
-  type CountryCode,
-} from "libphonenumber-js";
+import type { CountryCode } from "libphonenumber-js";
+import { currentLocale } from "@/i18n/locale";
 
-const NBSP = " ";
+const NBSP = "\u00a0";
+
+/**
+ * What takes the rules of every country to know. They are large, so this file does not bring them
+ * along: the pages of the site show made-up British numbers only, and those are written here by
+ * hand. The app loads lib/phone-library.ts, which hands them over.
+ */
+export interface PhoneLibrary {
+  /** Calling code with a plus, e.g. "+44". */
+  callingCode: (country: CountryCode) => string;
+  /** The groups a country's digits are written in, or null when it cannot say. */
+  groups: (country: CountryCode, digits: string) => string[] | null;
+  /** A whole number taken apart, or null when it is not one. */
+  parts: (e164: string) => { code: string; country?: CountryCode; national: string } | null;
+}
+
+let library: PhoneLibrary | null = null;
+
+export function learnPhones(given: PhoneLibrary): void {
+  library = given;
+}
 
 /** Split a string of digits into groups of the given sizes; the rest goes in the last group. */
 function group(digits: string, sizes: number[]): string[] {
@@ -24,11 +40,6 @@ function group(digits: string, sizes: number[]): string[] {
   return out;
 }
 
-/** The digit runs of a formatted number: "(212) 555-0100" gives 212, 555, 0100. */
-function runs(formatted: string): string[] {
-  return formatted.split(/\D+/).filter(Boolean);
-}
-
 /**
  * Digit groups for a national number, also while it is being typed.
  * UK mobiles read 4-3-3 (7700 900 214), or 5-3-3 with the leading zero
@@ -41,43 +52,25 @@ export function nationalGroups(country: CountryCode, national: string): string[]
   if (country === "GB" && digits.startsWith("7")) return group(digits, [4, 3, 3]);
   if (country === "GB" && digits.startsWith("07")) return group(digits, [5, 3, 3]);
 
-  // libphonenumber groups national digits well only when they start with the
-  // national prefix (0…, 8…, 1…). Typed without it, the same digits group well
-  // as an international number, so that form is used with its calling code dropped.
-  try {
-    const typed = new AsYouType(country);
-    const candidates = [runs(typed.input(digits))];
-    if (!typed.isInternational() && typed.getNationalNumber() === digits) {
-      const abroad = runs(new AsYouType().input(`+${getCountryCallingCode(country)}${digits}`));
-      candidates.unshift(abroad.slice(1));
-    }
-    const fits = candidates.find((groups) => groups.length > 0 && groups.join("") === digits);
-    if (fits) return fits;
-  } catch {
-    // The formatter fails on a few inputs (an exit code followed by a calling
-    // code that does not exist). The digits are then shown as typed.
-  }
-  return [digits];
+  return library?.groups(country, digits) ?? [digits];
 }
 
 /** Calling code with a plus, e.g. "+44". */
 export function callingCode(country: CountryCode): string {
-  return `+${getCountryCallingCode(country)}`;
+  return country === "GB" ? "+44" : (library?.callingCode(country) ?? "+");
 }
+
+/** A demo number: +44 7700 900 and up to three more digits. */
+const DEMO = /^\+44(7700900\d{0,3})$/;
 
 /** Phone number parts: calling code and national digit groups. */
 export function phoneParts(e164: string): { code: string; groups: string[] } {
-  const parsed = parsePhoneNumberFromString(e164);
-  if (!parsed) {
-    const digits = e164.replace(/\D/g, "");
-    return { code: "+", groups: group(digits, [3, 3, 4]) };
-  }
-  // Demo numbers (+44 7700 900 xxx) are "possible" but not "valid", so
-  // libphonenumber leaves .country empty; fall back to the first possible one.
-  const country = parsed.country ?? parsed.getPossibleCountries()[0];
-  const national = parsed.nationalNumber;
-  const groups = country ? nationalGroups(country, national) : group(national, [3, 3, 4]);
-  return { code: `+${parsed.countryCallingCode}`, groups };
+  const demo = DEMO.exec(e164);
+  if (demo) return { code: "+44", groups: nationalGroups("GB", demo[1]!) };
+  const parts = library?.parts(e164);
+  if (!parts) return { code: "+", groups: group(e164.replace(/\D/g, ""), [3, 3, 4]) };
+  const { code, country, national } = parts;
+  return { code, groups: country ? nationalGroups(country, national) : group(national, [3, 3, 4]) };
 }
 
 /** "+44 7700 900 214" (no-break spaces so it never wraps mid-number). */
@@ -120,7 +113,11 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 ];
 
 /** "3 days ago", "in 5 minutes", "now" through Intl.RelativeTimeFormat. */
-export function relativeTime(date: Date, now: Date = new Date(), locale = "en"): string {
+export function relativeTime(
+  date: Date,
+  now: Date = new Date(),
+  locale: string = currentLocale(),
+): string {
   const seconds = Math.round((date.getTime() - now.getTime()) / 1000);
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
   const abs = Math.abs(seconds);
@@ -134,7 +131,7 @@ export function relativeTime(date: Date, now: Date = new Date(), locale = "en"):
 }
 
 /** Remaining time as "23 h 59 min" / "4 min" / "12 s" (Intl unit formatting). */
-export function formatDuration(ms: number, locale = "en"): string {
+export function formatDuration(ms: number, locale: string = currentLocale()): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);

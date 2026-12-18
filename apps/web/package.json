@@ -1,5 +1,5 @@
 {
-  "name": "@mergen/web",
+  "name": "@mergenpay/web",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -7,7 +7,8 @@
     "**/*.css",
     "./src/i18n/index.ts",
     "./src/main.tsx",
-    "./src/router.tsx"
+    "./src/app/router.tsx",
+    "./src/lib/phone-library.ts"
   ],
   "scripts": {
     "dev": "vite",
@@ -21,8 +22,9 @@
     "@creit.tech/stellar-wallets-kit": "^2.8.0",
     "@fontsource-variable/schibsted-grotesk": "^5.3.1",
     "@fontsource/ibm-plex-mono": "^5.3.2",
-    "@mergen/core": "workspace:*",
-    "@mergen/sdk": "workspace:*",
+    "@mergenpay/core": "workspace:*",
+    "@mergenpay/passkey": "workspace:*",
+    "@mergenpay/sdk": "workspace:*",
     "@number-flow/react": "^0.6.2",
     "@stellar/stellar-sdk": "^17.5.0",
     "@stellar/varial-sdk": "^7.0.0",

@@ -1,5 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
-import { NavLink, type To } from "react-router";
+import type { To } from "react-router";
+import { ArrowUpRight } from "lucide-react";
+import { LocalNavLink } from "@/i18n/local-link";
 import { cn } from "@/lib/utils";
 
 export interface TextLinkProps {
@@ -13,7 +15,7 @@ export interface TextLinkProps {
   standalone?: boolean;
   className?: string;
   children?: ReactNode;
-  onClick?: ComponentProps<typeof NavLink>["onClick"];
+  onClick?: ComponentProps<typeof LocalNavLink>["onClick"];
 }
 
 /**
@@ -32,6 +34,30 @@ export const textLinkClass = cn(
 const standaloneClass =
   "before:pointer-events-none before:absolute before:inset-x-0 before:-bottom-0.5 before:h-px before:bg-current before:opacity-25";
 
+/** The same for a page outside the site. It opens in a new tab, and the arrow says so. */
+export function OutsideLink({
+  href,
+  className,
+  children,
+}: {
+  href: string;
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer noopener"
+      className={cn(textLinkClass, standaloneClass, "gap-1", className)}
+    >
+      {children}
+      <ArrowUpRight aria-hidden className="size-3.5 shrink-0" strokeWidth={1.9} />
+      <span aria-hidden className="absolute inset-x-0 -inset-y-3" />
+    </a>
+  );
+}
+
 /** An inline router link with the growing underline. */
 export function TextLink({
   to,
@@ -42,7 +68,7 @@ export function TextLink({
   onClick,
 }: TextLinkProps) {
   return (
-    <NavLink
+    <LocalNavLink
       to={to}
       end={end}
       onClick={onClick}
@@ -51,6 +77,6 @@ export function TextLink({
       {children}
       {/* A taller place to tap; the line of text itself stays as it is. */}
       <span aria-hidden className="absolute inset-x-0 -inset-y-3" />
-    </NavLink>
+    </LocalNavLink>
   );
 }

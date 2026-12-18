@@ -5,17 +5,33 @@
  * One table (PAGES) feeds three readers, so they cannot drift apart:
  *   - the build (vite.seo.ts) writes one HTML file per page with these tags already in it,
  *     because link previews and many crawlers never run scripts;
- *   - the router (src/router.tsx) applies the same tags when a visitor moves between pages;
+ *   - the router (src/app/router.tsx) applies the same tags when a visitor moves between pages;
  *   - robots.txt and sitemap.xml are written from it.
  *
- * The words come from src/content/seo.ts. The address of the site comes from one place:
- * VITE_SITE_URL at build time, or DEFAULT_SITE_URL.
+ * Every page search engines may list has one address per language (/privacy, /tr/privacy),
+ * and each names the others. The words come from src/i18n/seo/. The address of the site comes
+ * from one place: VITE_SITE_URL at build time, or DEFAULT_SITE_URL.
  *
  * This file is loaded by the Vite config as well as by the app, so it imports nothing
  * through the "@/" alias and touches the document only inside applyHead().
  */
 // The ".ts" is for the Vite config, which loads this file with Node's own resolver.
-import { seo, type SeoPageKey } from "../content/seo.ts";
+import {
+  DEFAULT_LANGUAGE,
+  LANGUAGES,
+  languageOfPath,
+  localPath,
+  withoutLanguage,
+  type Language,
+} from "../i18n/languages.ts";
+import { seo as en, type SeoPageKey, type SeoWords } from "../i18n/seo/en.ts";
+import { seo as tr } from "../i18n/seo/tr.ts";
+
+/** What each language says about the pages. */
+export const SEO: Record<Language, SeoWords> = { en, tr };
+
+/** How link previews write a language. */
+const OG_LOCALE: Record<Language, string> = { en: "en_GB", tr: "tr_TR" };
 
 /** Where the site is published. Set VITE_SITE_URL at build time when the domain changes. */
 export const DEFAULT_SITE_URL = "https://mergen-pi.vercel.app";
@@ -37,16 +53,16 @@ export function resolveSiteUrl(value: string | undefined): string {
 }
 
 export interface SitePage {
-  /** Which entry of src/content/seo.ts describes it. */
+  /** Which entry of src/i18n/seo/ describes it. */
   key: SeoPageKey;
-  /** The path a visitor opens, without a trailing slash. Empty for the not-found page. */
+  /** Its English address, without a trailing slash. Empty for the not-found page. */
   path: string;
-  /** The file the build writes for it, relative to the output folder. */
+  /** The file the build writes for it in English, relative to the output folder. */
   file: string;
   /** Whether search engines may list it. */
   index: boolean;
   /**
-   * The lazily loaded route modules that draw it (the same files src/router.tsx imports).
+   * The lazily loaded route modules that draw it (the same files src/app/routes.tsx imports).
    * Its HTML file hints at them, so the browser fetches them with the first script and not
    * one round trip after it.
    */
@@ -54,7 +70,7 @@ export interface SitePage {
 }
 
 /** What every app tab loads: the layout, and the toaster main.tsx fetches on an app address. */
-const APP_SHELL = ["src/layouts/app-layout.tsx", "src/screens/shell/app-toaster.tsx"];
+const APP_SHELL = ["src/app/app-layout.tsx", "src/features/shell/app-toaster.tsx"];
 
 /** Every page with an address of its own. The app's tabs are real pages, but not for search. */
 export const PAGES: readonly SitePage[] = [
@@ -63,42 +79,42 @@ export const PAGES: readonly SitePage[] = [
     path: "/",
     file: "index.html",
     index: true,
-    modules: ["src/routes/landing/page.tsx"],
+    modules: ["src/pages/landing/page.tsx"],
   },
   {
     key: "howItWorks",
     path: "/how-it-works",
     file: "how-it-works.html",
     index: true,
-    modules: ["src/routes/how-it-works/page.tsx"],
+    modules: ["src/pages/how-it-works/page.tsx"],
   },
   {
     key: "privacy",
     path: "/privacy",
     file: "privacy.html",
     index: true,
-    modules: ["src/routes/privacy/page.tsx"],
+    modules: ["src/pages/privacy/page.tsx"],
   },
   {
     key: "app",
     path: "/app",
     file: "app.html",
     index: false,
-    modules: [...APP_SHELL, "src/routes/app/my-number.tsx"],
+    modules: [...APP_SHELL, "src/features/number/number-screen.tsx"],
   },
   {
     key: "app",
     path: "/app/pay",
     file: "app/pay.html",
     index: false,
-    modules: [...APP_SHELL, "src/routes/app/pay.tsx"],
+    modules: [...APP_SHELL, "src/features/pay/pay-screen.tsx"],
   },
   {
     key: "app",
     path: "/app/activity",
     file: "app/activity.html",
     index: false,
-    modules: [...APP_SHELL, "src/routes/app/activity.tsx"],
+    modules: [...APP_SHELL, "src/features/activity/activity-screen.tsx"],
   },
 ];
 
@@ -108,7 +124,7 @@ export const NOT_FOUND_PAGE: SitePage = {
   path: "",
   file: "404.html",
   index: false,
-  modules: ["src/routes/not-found/page.tsx"],
+  modules: ["src/pages/not-found/page.tsx"],
 };
 
 /** The picture a link preview shows: apps/web/public/og.jpg. */
@@ -119,15 +135,32 @@ export const PREVIEW_IMAGE = {
   height: 630,
 } as const;
 
-/** The page behind an address. Query, fragment and a trailing slash do not matter. */
+/** The page behind an address, in any language. Query, fragment and a trailing slash do not matter. */
 export function pageFor(pathname: string): SitePage {
   const clean = (pathname.split(/[?#]/)[0] ?? "").replace(/\/+$/, "") || "/";
-  return PAGES.find((page) => page.path === clean) ?? NOT_FOUND_PAGE;
+  const plain = withoutLanguage(clean);
+  const page = PAGES.find(({ path }) => path === plain);
+  // The app has no address per language: /tr/app is nobody's page.
+  return page && (page.index || plain === clean) ? page : NOT_FOUND_PAGE;
+}
+
+/** The language an address is written in. The app's addresses are written in none. */
+export const pageLanguage = (pathname: string): Language =>
+  languageOfPath(pathname) ?? DEFAULT_LANGUAGE;
+
+/** The languages a page has an address in. */
+export const languagesOf = (page: SitePage): readonly Language[] =>
+  page.index ? LANGUAGES : [DEFAULT_LANGUAGE];
+
+/** The file the build writes for a page in a language: how-it-works.html, tr/how-it-works.html. */
+export function fileOf(page: SitePage, language: Language): string {
+  if (language === DEFAULT_LANGUAGE) return page.file;
+  return page.path === "/" ? `${language}.html` : `${language}/${page.file}`;
 }
 
 /** The full address of a page, as search engines should know it. */
-export function canonicalUrl(page: SitePage, siteUrl: string): string {
-  return page.path === "/" ? `${siteUrl}/` : `${siteUrl}${page.path}`;
+export function canonicalUrl(page: SitePage, siteUrl: string, language: Language = "en"): string {
+  return `${siteUrl}${localPath(page.path, language)}`;
 }
 
 export interface HeadTag {
@@ -138,36 +171,43 @@ export interface HeadTag {
 }
 
 /** Structured data, with nothing in it that is not on the page: no ratings, counts or prices. */
-function structuredData(page: SitePage, siteUrl: string): Record<string, unknown> | null {
+function structuredData(
+  page: SitePage,
+  siteUrl: string,
+  language: Language,
+): Record<string, unknown> | null {
   if (!page.index) return null;
+  const seo = SEO[language];
+  const home = canonicalUrl(PAGES[0]!, siteUrl, language);
   if (page.key === "home") {
     return {
       "@context": "https://schema.org",
       "@type": "WebSite",
       "@id": `${siteUrl}/#website`,
-      url: `${siteUrl}/`,
+      url: home,
       name: seo.siteName,
       description: seo.tagline,
-      inLanguage: "en",
+      inLanguage: language,
     };
   }
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: seo.siteName, item: `${siteUrl}/` },
+      { "@type": "ListItem", position: 1, name: seo.siteName, item: home },
       {
         "@type": "ListItem",
         position: 2,
         name: seo.pages[page.key].title.replace(/ · .*$/, ""),
-        item: canonicalUrl(page, siteUrl),
+        item: canonicalUrl(page, siteUrl, language),
       },
     ],
   };
 }
 
 /** Every tag this module owns in <head>, for one page, in the order they are written. */
-export function headTags(page: SitePage, siteUrl: string): HeadTag[] {
+export function headTags(page: SitePage, siteUrl: string, language: Language = "en"): HeadTag[] {
+  const seo = SEO[language];
   const { title, description } = seo.pages[page.key];
   const image = `${siteUrl}${PREVIEW_IMAGE.path}`;
   const tags: HeadTag[] = [
@@ -182,18 +222,28 @@ export function headTags(page: SitePage, siteUrl: string): HeadTag[] {
     },
   ];
   if (page.index) {
-    tags.push({ tag: "link", attrs: { rel: "canonical", href: canonicalUrl(page, siteUrl) } });
+    const href = canonicalUrl(page, siteUrl, language);
+    tags.push({ tag: "link", attrs: { rel: "canonical", href } });
+    for (const other of languagesOf(page)) {
+      const address = canonicalUrl(page, siteUrl, other);
+      tags.push({ tag: "link", attrs: { rel: "alternate", hreflang: other, href: address } });
+    }
+    tags.push({
+      tag: "link",
+      attrs: { rel: "alternate", hreflang: "x-default", href: canonicalUrl(page, siteUrl) },
+    });
   }
   tags.push(
     { tag: "meta", attrs: { property: "og:type", content: "website" } },
     { tag: "meta", attrs: { property: "og:site_name", content: seo.siteName } },
+    { tag: "meta", attrs: { property: "og:locale", content: OG_LOCALE[language] } },
     { tag: "meta", attrs: { property: "og:title", content: title } },
     { tag: "meta", attrs: { property: "og:description", content: description } },
   );
   if (page.path) {
     tags.push({
       tag: "meta",
-      attrs: { property: "og:url", content: canonicalUrl(page, siteUrl) },
+      attrs: { property: "og:url", content: canonicalUrl(page, siteUrl, language) },
     });
   }
   tags.push(
@@ -204,7 +254,7 @@ export function headTags(page: SitePage, siteUrl: string): HeadTag[] {
     { tag: "meta", attrs: { property: "og:image:alt", content: seo.imageAlt } },
     { tag: "meta", attrs: { name: "twitter:card", content: "summary_large_image" } },
   );
-  const data = structuredData(page, siteUrl);
+  const data = structuredData(page, siteUrl, language);
   if (data) {
     tags.push({
       tag: "script",
@@ -238,13 +288,17 @@ export function renderHead(tags: readonly HeadTag[], indent = "    "): string {
 function selectorOf({ tag, attrs }: HeadTag): string {
   if (tag === "title") return "title";
   if (tag === "script") return 'script[type="application/ld+json"]';
-  if (tag === "link") return `link[rel="${attrs.rel}"]`;
+  if (tag === "link") {
+    const language = attrs.hreflang ? `[hreflang="${attrs.hreflang}"]` : "";
+    return `link[rel="${attrs.rel}"]${language}`;
+  }
   return attrs.property ? `meta[property="${attrs.property}"]` : `meta[name="${attrs.name}"]`;
 }
 
 /** Tags a page may lack. They are removed when the next page does not have them. */
 const OPTIONAL = [
   'link[rel="canonical"]',
+  ...[...LANGUAGES, "x-default"].map((name) => `link[rel="alternate"][hreflang="${name}"]`),
   'meta[property="og:url"]',
   'script[type="application/ld+json"]',
 ];
@@ -292,10 +346,20 @@ export function robotsTxt(siteUrl: string): string {
   ].join("\n");
 }
 
-/** sitemap.xml: the pages search engines may list, by their canonical address. */
+/** sitemap.xml: the pages search engines may list, by their canonical address in each language. */
 export function sitemapXml(siteUrl: string): string {
   const urls = PAGES.filter((page) => page.index)
-    .map((page) => `  <url><loc>${escapeText(canonicalUrl(page, siteUrl))}</loc></url>`)
+    .flatMap((page) =>
+      languagesOf(page).map((language) => {
+        const others = languagesOf(page)
+          .map((other) => {
+            const href = escapeAttr(canonicalUrl(page, siteUrl, other));
+            return `<xhtml:link rel="alternate" hreflang="${other}" href="${href}"/>`;
+          })
+          .join("");
+        return `  <url><loc>${escapeText(canonicalUrl(page, siteUrl, language))}</loc>${others}</url>`;
+      }),
+    )
     .join("\n");
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls}\n</urlset>\n`;
 }

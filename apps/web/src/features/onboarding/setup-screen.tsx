@@ -1,0 +1,238 @@
+/**
+ * The first screen of the app: a wallet, a number and the link between them, in three steps of
+ * which the person does one. Everything that is not that one press is quiet and underneath.
+ *
+ * Where the browser cannot keep a wallet, the same press makes a test wallet instead, and the
+ * first step says so before anything happens.
+ */
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { m } from "motion/react";
+import { passkeySupport } from "@mergenpay/passkey/support";
+import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/i18n";
+import { enter } from "@/lib/motion";
+import { useMergen } from "@/state/store";
+import type { WalletKind } from "@/state/wallets/types";
+import { clockText, useNow } from "../shared/clock";
+import { primaryClass, quietClass } from "../shared/parts";
+import { OwnWalletTray } from "../wallets/own-wallet-tray";
+import { askTelegram } from "./telegram";
+import { SetupPicture } from "./setup-picture";
+import { SetupSteps } from "./setup-steps";
+
+const fade = {
+  initial: { opacity: 0, y: 6 },
+  animate: { opacity: 1, y: 0, transition: enter },
+};
+
+/** The kind of wallet "Start" makes: one that stays, unless this browser cannot keep it. */
+function useUsualWallet(): WalletKind {
+  const [kind, setKind] = useState<WalletKind>("passkey");
+  useEffect(() => {
+    let left = false;
+    void passkeySupport({ orSmart: true }).then((support) => {
+      if (!left && support === "no") setKind("test");
+    });
+    return () => {
+      left = true;
+    };
+  }, []);
+  return kind;
+}
+
+export function SetupScreen() {
+  const { t } = useTranslation();
+  const { state, actions } = useMergen();
+  const usual = useUsualWallet();
+  const [choosing, setChoosing] = useState(false);
+  const { mine } = state;
+  const how = mine.kind === "setup" ? mine.how : usual;
+  // The person's wallet agreed and linking has started: the steps take over from the tray.
+  if (choosing && mine.kind === "setup") setChoosing(false);
+
+  return (
+    <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:items-center lg:gap-16">
+      <div className="lg:order-last">
+        <SetupPicture mine={mine} />
+      </div>
+      <div className="flex flex-col gap-7 lg:gap-9">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-[30px] leading-9 font-semibold tracking-[-0.018em] text-balance lg:text-[44px] lg:leading-[50px]">
+            {t("setup.title")}
+          </h1>
+          <p className="text-[17px] leading-6 text-pretty text-muted-foreground lg:text-[19px] lg:leading-7">
+            {t("setup.lead")}
+          </p>
+        </div>
+        <SetupSteps mine={mine} how={how} />
+        {mine.kind === "setup" ? (
+          <m.div key="working" {...fade} className="lg:max-w-[420px]">
+            <Working />
+          </m.div>
+        ) : (
+          <Start usual={usual} onOwnWallet={() => setChoosing(true)} />
+        )}
+      </div>
+      <OwnWalletTray
+        purpose="link"
+        open={choosing}
+        onClose={() => setChoosing(false)}
+        onUseOurs={() => {
+          setChoosing(false);
+          actions.start(usual);
+        }}
+      />
+    </div>
+  );
+}
+
+function Start({ usual, onOwnWallet }: { usual: WalletKind; onOwnWallet: () => void }) {
+  const { t } = useTranslation();
+  const { state, actions } = useMergen();
+  return (
+    <>
+      {/* On a phone it stays at the bottom edge until its own place comes into view. */}
+      <div className="setup-action z-10 max-lg:sticky lg:max-w-[420px]">
+        <Button className={primaryClass} onClick={() => actions.start(usual)}>
+          {t("setup.start")}
+        </Button>
+      </div>
+      <div className="-mt-4 flex flex-col gap-3 lg:-mt-6 lg:max-w-[420px]">
+        <div className="flex flex-col">
+          <Button
+            variant="ghost"
+            aria-haspopup="dialog"
+            className={quietClass}
+            onClick={() => {
+              onOwnWallet();
+              actions.findWallets();
+            }}
+          >
+            {t("setup.own")}
+          </Button>
+          {state.ownNumbers && (
+            <Button
+              variant="ghost"
+              className={quietClass}
+              onClick={() => actions.start(usual, "telegram")}
+            >
+              {t("setup.ownNumber")}
+            </Button>
+          )}
+          <Button variant="ghost" className={quietClass} onClick={() => actions.changeTab("pay")}>
+            {t("setup.payOnly")}
+          </Button>
+          {/* On another device, or where the browser has forgotten: the passkey is still there. */}
+          <Button variant="ghost" className={quietClass} onClick={actions.findWallet}>
+            {t("setup.before")}
+          </Button>
+        </div>
+        <p className="text-center text-[13px] leading-[18px] text-muted-foreground">
+          {t("setup.note")}
+        </p>
+      </div>
+    </>
+  );
+}
+
+/** What can be pressed while the steps run: usually nothing. */
+function Working() {
+  const { t } = useTranslation();
+  const { state, actions } = useMergen();
+  const { mine } = state;
+  if (mine.kind !== "setup") return null;
+  if (mine.error) return <Problem />;
+  if (mine.proof) return <Proof clientId={mine.proof.clientId} nonce={mine.proof.nonce} />;
+  if (mine.stage === "approve" && mine.wallet?.kind === "own") {
+    return (
+      <Button variant="ghost" className={quietClass} onClick={actions.stopChange}>
+        {t("setup.stop")}
+      </Button>
+    );
+  }
+  // Keeps the page as tall as it was, so nothing jumps while the steps tick off.
+  return <div aria-hidden className="h-12" />;
+}
+
+/** The one thing a person does to use their own number: say yes in Telegram. */
+function Proof(question: { clientId: string; nonce: string }) {
+  const { t } = useTranslation();
+  const { actions } = useMergen();
+  const language = useLanguage();
+  const [problem, setProblem] = useState<"blocked" | "inside_telegram" | "refused" | null>(null);
+
+  const ask = async () => {
+    setProblem(null);
+    // The window has to open inside the press itself, or the browser blocks it.
+    const answer = await askTelegram({ begin: () => Promise.resolve(question), language });
+    if (answer.ok) return actions.answerProof(answer.idToken);
+    // Somebody who closed the window knows that they did.
+    const { reason } = answer;
+    if (reason !== "closed" && reason !== "unavailable") setProblem(reason);
+  };
+
+  return (
+    <div className="flex flex-col gap-1">
+      {problem && (
+        <p role="alert" className="pb-2 text-[15px] leading-[22px] text-pretty">
+          {t(`setup.telegramErrors.${problem}`)}
+        </p>
+      )}
+      <Button className={primaryClass} onClick={() => void ask()}>
+        {t("setup.telegram")}
+      </Button>
+      <Button variant="ghost" className={quietClass} onClick={() => actions.answerProof(null)}>
+        {t("setup.madeUp")}
+      </Button>
+    </div>
+  );
+}
+
+function Problem() {
+  const { t } = useTranslation();
+  const { state, actions } = useMergen();
+  const now = useNow(1000);
+  const { mine } = state;
+  if (mine.kind !== "setup" || !mine.error) return null;
+  const { reason, retryUntil } = mine.error;
+  const waiting = retryUntil !== null && retryUntil > now;
+  const remaining = retryUntil ? clockText(t, retryUntil, now) : "";
+  /** Asking again cannot help here, and a test wallet can. */
+  const hopeless = reason === "passkey_unsupported";
+  return (
+    <div className="flex flex-col gap-3" role="alert">
+      <p className="text-[15px] leading-[22px] text-pretty">
+        {t(`setup.errors.${reason}`, { remaining })}
+      </p>
+      <div className="flex flex-col gap-1">
+        <Button
+          className={primaryClass}
+          disabled={waiting}
+          onClick={() => {
+            if (!hopeless) return actions.retrySetup();
+            actions.leaveSetup();
+            actions.start("test", mine.source);
+          }}
+        >
+          {t(hopeless ? "setup.quick" : "setup.retry")}
+        </Button>
+        {mine.how === "passkey" && !hopeless && mine.wallet === null && (
+          <Button
+            variant="ghost"
+            className={quietClass}
+            onClick={() => {
+              actions.leaveSetup();
+              actions.start("test", mine.source);
+            }}
+          >
+            {t("setup.quick")}
+          </Button>
+        )}
+        <Button variant="ghost" className={quietClass} onClick={actions.leaveSetup}>
+          {t("setup.back")}
+        </Button>
+      </div>
+    </div>
+  );
+}

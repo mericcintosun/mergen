@@ -9,7 +9,9 @@ export interface SectionProps {
   spacing?: "default" | "tight";
   className?: string;
   children?: ReactNode;
+  /** The section's title. A section without one on the page names itself with aria-label. */
   "aria-labelledby"?: string;
+  "aria-label"?: string;
 }
 
 /**
@@ -24,11 +26,13 @@ export function Section({
   className,
   children,
   "aria-labelledby": labelledBy,
+  "aria-label": label,
 }: SectionProps) {
   return (
     <section
       id={id}
       aria-labelledby={labelledBy}
+      aria-label={label}
       data-slot="section"
       data-tone={tone}
       className={cn(

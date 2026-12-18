@@ -1,7 +1,7 @@
-import { Link } from "react-router";
-import { LogoMark } from "@/components/mergen/logo-mark";
+import { LogoMark } from "@/components/brand/logo-mark";
 import { Button } from "@/components/ui/button";
-import { site } from "@/content/site";
+import { useSite } from "@/i18n";
+import { LocalLink } from "@/i18n/local-link";
 import { Container } from "./container";
 import { PageMeta } from "./page-meta";
 import { textLinkClass } from "./text-link";
@@ -17,7 +17,7 @@ export interface RouteErrorProps {
  * The error itself is not shown or logged here: it may hold user input.
  */
 export function RouteError({ scope }: RouteErrorProps) {
-  const copy = site.error;
+  const copy = useSite().shell.error;
   const body = (
     <div className="flex max-w-[56ch] flex-col items-start gap-4">
       <h1 className="text-[30px] leading-9 font-semibold tracking-[-0.015em] text-balance md:text-[40px] md:leading-[46px]">
@@ -32,9 +32,9 @@ export function RouteError({ scope }: RouteErrorProps) {
         >
           {copy.reload}
         </Button>
-        <Link to="/" className={`${textLinkClass} text-[15px]`}>
+        <LocalLink to="/" className={`${textLinkClass} text-[15px]`}>
           {copy.home}
-        </Link>
+        </LocalLink>
       </div>
     </div>
   );
