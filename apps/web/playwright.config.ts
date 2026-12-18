@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * End-to-end trail on Stellar testnet, through the app routes /app (My
+ * End-to-end tests on Stellar testnet, through the app routes /app (My
  * number), /app/pay (Pay) and /app/activity (Activity). The root `pnpm dev`
  * starts the web app on 5173 and the local Workers on 8791-8793 (never 8787).
  * Each test makes throwaway test keys, funds them with Friendbot and sends
@@ -11,7 +11,7 @@ import { defineConfig, devices } from "@playwright/test";
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 
 /**
- * Set E2E_BASE_URL to walk the same trail against a deployment instead of the
+ * Set E2E_BASE_URL to take the same journey against a deployment instead of the
  * local stack, for example E2E_BASE_URL=https://<site> pnpm e2e. Nothing is
  * started locally in that case.
  */

@@ -13,9 +13,12 @@ const PAGES = [
   { path: "/", title: /^Mergen: pay a phone number/, shows: "Pay a phone number from the" },
   { path: "/how-it-works", title: "How it works \u00b7 Mergen", shows: "How Mergen works" },
   { path: "/privacy", title: "Privacy \u00b7 Mergen", shows: "Privacy, in plain words" },
-  { path: "/app", title: "Mergen", shows: "Get a demo number" },
-  { path: "/app/pay", title: "Mergen", shows: "Review" },
+  { path: "/app", title: "Mergen", shows: "Get paid by phone number" },
+  { path: "/app/pay", title: "Mergen", shows: "Continue" },
   { path: "/app/activity", title: "Mergen", shows: "Activity" },
+  { path: "/tr", title: /^Mergen: Stellar cüzdanından/, shows: "Stellar cüzdanından" },
+  { path: "/tr/how-it-works", title: "Nasıl çalışır \u00b7 Mergen", shows: "Mergen nasıl çalışır" },
+  { path: "/tr/privacy", title: "Gizlilik \u00b7 Mergen", shows: "Sade sözlerle gizlilik" },
   {
     path: "/no-such-page",
     title: "Page not found \u00b7 Mergen",
@@ -32,6 +35,8 @@ for (const { path, title, shows } of PAGES) {
       if (/content security policy/i.test(message.text())) crashes.push(message.text());
     });
     await page.goto(path);
+    // The text is in the HTML already, so it says nothing about the scripts: wait for the app.
+    await expect(page.locator("#root:not([data-still]) > *").first()).toBeAttached();
     await expect(page.locator("#root").getByText(shows).first()).toBeVisible();
     await expect(page).toHaveTitle(title);
     expect(crashes, "errors thrown while the page opened").toEqual([]);

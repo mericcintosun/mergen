@@ -31,7 +31,8 @@ async function press(page: Page, target: Locator) {
   await page.mouse.click(x, y);
 }
 
-async function openApp(page: Page, path = "/app") {
+/** Pay is the app page that always has the tabs: the first screen of My number has none. */
+async function openApp(page: Page, path = "/app/pay") {
   await page.goto(path);
   await expect(lookSwitch(page)).toBeVisible();
   await expect(tab(page, "My number")).toBeVisible();
@@ -153,7 +154,7 @@ test("a press counts while one page is still giving way to the next", async ({ p
 });
 
 test("an open menu does not take a press meant for something else", async ({ page }) => {
-  await openApp(page, "/app/pay");
+  await openApp(page);
   await page.getByRole("button", { name: "More" }).click();
   await expect(page.getByRole("menu")).toBeVisible();
   await page.waitForTimeout(300);
@@ -166,7 +167,7 @@ test("an open menu does not take a press meant for something else", async ({ pag
 test("a dialog on its way out gives the next press to the page", async ({ page }) => {
   await openApp(page);
   // Measured first: while the dialog is open, the page behind it is hidden from roles.
-  const target = await centre(tab(page, "Pay"));
+  const target = await centre(tab(page, "Activity"));
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "About this demo" }).click();
   const gotIt = page.getByRole("button", { name: "Got it" });
@@ -176,16 +177,16 @@ test("a dialog on its way out gives the next press to the page", async ({ page }
   // As soon as a hand can get there: the dialog is still fading.
   await page.waitForTimeout(60);
   await page.mouse.click(target.x, target.y);
-  await expect(page).toHaveURL(/\/app\/pay$/);
+  await expect(page).toHaveURL(/\/app\/activity$/);
 });
 
 test("the payment tray on its way out gives the next press to the page", async ({ page }) => {
-  await openApp(page, "/app/pay");
-  // The sample number is linked, so Review opens the confirm step. Nothing is sent here.
-  await expect(page.getByText("Linked to a wallet").first()).toBeVisible({ timeout: 30_000 });
+  await openApp(page);
+  // The sample number is linked, so Continue opens the confirm step. Nothing is sent here.
+  await expect(page.locator('main [data-slot="pictures"]')).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => window.scrollTo(0, 0));
   const target = await centre(tab(page, "My number"));
-  await page.getByRole("button", { name: "Review" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: /Hold to send/ })).toBeVisible();
   await page.waitForTimeout(600);
@@ -195,6 +196,25 @@ test("the payment tray on its way out gives the next press to the page", async (
   await page.waitForTimeout(120);
   await page.mouse.click(target.x, target.y);
   await expect(page).toHaveURL(/\/app$/);
+});
+
+test("a tray that is opened again while the last one slides away stays open", async ({ page }) => {
+  await openApp(page);
+  await expect(page.locator('main [data-slot="pictures"]')).toBeVisible({ timeout: 30_000 });
+  const again = page.getByRole("button", { name: "Continue" });
+  await again.scrollIntoViewIfNeeded();
+  const target = await centre(again);
+  const dialog = page.getByRole("dialog");
+  await page.mouse.click(target.x, target.y);
+  await expect(dialog.getByRole("button", { name: /Hold to send/ })).toBeVisible();
+  await page.waitForTimeout(700);
+  await press(page, dialog.getByRole("button", { name: "Cancel" }));
+  // On a phone the drawer takes half a second to leave. On a large screen the tray shrinks back
+  // into the button, which is there to press after a fifth of a second.
+  await page.waitForTimeout(260);
+  await page.mouse.click(target.x, target.y);
+  await page.waitForTimeout(900);
+  await expect(dialog.getByRole("button", { name: /Hold to send/ })).toBeVisible();
 });
 
 test("on a phone, the menu on its way out gives the next press to the page", async ({
