@@ -1,22 +1,44 @@
 {
-  "name": "@mergen/cli",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@mergenpay/cli",
+  "version": "0.2.0",
+  "description": "Find the person behind a phone number on Stellar from a terminal, and pay the number on the test network.",
+  "keywords": [
+    "stellar",
+    "soroban",
+    "payments",
+    "phone-number",
+    "cli"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/mericcintosun/mergen/blob/main/docs/INTEGRATE.md",
+  "bugs": "https://github.com/mericcintosun/mergen/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mericcintosun/mergen.git",
+    "directory": "packages/cli"
+  },
   "type": "module",
-  "description": "mergen resolve: find the wallet linked to a phone number from a terminal",
   "bin": {
     "mergen": "./dist/cli.mjs"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
-    "@mergen/sdk": "workspace:*"
+    "@mergenpay/sdk": "workspace:^",
+    "@stellar/stellar-sdk": "^17.5.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -1,76 +1,52 @@
-# @mergen/cli
+# @mergenpay/cli
 
-`mergen resolve <number>`: the Mergen lookup from a terminal. It wraps `resolvePhone` from [`@mergen/sdk`](../sdk/README.md) and never prints the number it was given.
-
-It is a workspace package and is not published to npm.
-
-## Use
-
-Start `pnpm dev` first, then from the repository root:
+Find the person behind a phone number on Stellar, and pay the number, from a terminal. Everything uses the **test network**: made-up numbers and test money.
 
 ```sh
-pnpm --filter @mergen/cli build
-node packages/cli/dist/cli.mjs resolve +447700900100 --pepper http://localhost:8793
+npx @mergenpay/cli find +447700900100
 ```
 
-For the sample number this prints (the address and the times are those of your own sample record):
+That is the sample number, which is always linked. There is nothing to install or to set up. Node 22.12 or newer.
 
 ```text
-Found: G…
-Lookup path: blind (the number was not sent)
-Identifier: c50d6d5b11641d167c57a3626292628f5e37207e435ed033a44b56bc394aac2e (published test key)
-Claimed: 2026-…  Expires: 2027-…
-Record store: the directory contract on Stellar testnet
+Linked to a wallet.
+  Pictures  🐢 🎈 🍀  turtle, balloon, clover
+  Person    has had this number since 18 December 2026
+  Wallet    G…
+            behind this number since 18 December 2026
+  Ends      18 March 2027, unless its owner renews it
+
+The person sees the same three pictures. They change if anybody else gets the number.
+Nobody was told which number you looked up: only a blinded point left this machine.
 ```
 
-The last line says where the number service keeps its records. It reads `Record store: local stand-in (not on Stellar)` when the service was started without a contract.
-
-| Option             | Meaning                                                                           |
-| ------------------ | --------------------------------------------------------------------------------- |
-| `--attester <url>` | The number service. Default `http://localhost:8792`, the one `pnpm dev` starts.   |
-| `--pepper <url>`   | The blind lookup service. When set, only a blinded point is sent, not the number. |
-| `--json`           | Print the result as JSON. The number itself (`e164`) is left out of the output.   |
-| `-h`, `--help`     | Print the usage text.                                                             |
-
-| Exit code | Meaning                                                                    |
-| --------- | -------------------------------------------------------------------------- |
-| 0         | A record was found. Also the exit code of `--help`.                        |
-| 1         | Nobody has linked the number, its record has expired, or records disagree. |
-| 2         | The input is not a possible phone number, or the command line is wrong.    |
-| 3         | Too many lookups, or the service cannot be reached.                        |
-
-With `--json` a found record looks like this:
-
-```json
-{
-  "status": "found",
-  "path": "blind",
-  "record": {
-    "identifier": "c50d6d5b11641d167c57a3626292628f5e37207e435ed033a44b56bc394aac2e",
-    "owner": "G…",
-    "source": "demo",
-    "claimedAt": "2026-…",
-    "ownerSince": "2026-…",
-    "expiresAt": "2027-…",
-    "store": "stellar",
-    "identifierMode": "bls-test-key"
-  },
-  "destination": "G…"
-}
-```
-
-## What it asks, and whom
-
-The command asks the number service on both paths; it does not read the contract itself.
-
-- With `--pepper`: one blinded point goes to the blind lookup service (`POST /v1/evaluate`), the answer is checked against the public test key, and the record is fetched by identifier (`GET /v1/records/:identifier`). The number never leaves the machine.
-- Without `--pepper`: the number goes to the number service in a POST body (`POST /v1/lookup`).
-
-## Test
+## Pay
 
 ```sh
-pnpm --filter @mergen/cli test       # 4 tests
-pnpm --filter @mergen/cli typecheck
+npx @mergenpay/cli pay +447700900100 1 --test-wallet
 ```
 
-The tests cover the output for both record stores, the exit codes, the usage text, and that neither the plain output nor the JSON contains the number.
+`--test-wallet` makes a new wallet with free test money, pays from it and forgets it. You see who you are paying and answer yes or no. The payment goes through the pay contract, so Stellar checks inside the payment that the number still leads to the wallet you were shown.
+
+To pay from a test wallet of your own, put its secret key into the environment variable `MERGEN_SECRET`. Never type a key into a command: your shell remembers it.
+
+| Option             | What it does                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| `--asset XLM`      | Pays in XLM and not in dollars (USDC)                                                       |
+| `--dollars`        | The amount is in dollars, whatever the asset. Stellar then checks the exchange rate as well |
+| `--note "Invoice"` | Up to 64 bytes. Everybody can read it                                                       |
+| `--yes`            | Does not ask before paying                                                                  |
+| `--json`           | Prints the result as JSON. Everything else goes to standard error                           |
+| `--local`          | Asks the services that `pnpm dev` starts in a checkout (`find` only)                        |
+| `--attester <url>` | Asks another number service; `--pepper <url>` is its blind lookup service (`find` only)     |
+
+| Exit code | Meaning                                                          |
+| --------- | ---------------------------------------------------------------- |
+| 0         | It worked                                                        |
+| 1         | Nobody to pay, or nothing was sent                               |
+| 2         | The command line is wrong, the number is impossible, or no payer |
+| 3         | Nobody could be asked, or it is not known how the payment ended  |
+
+`find` never prints the number it was given, also not with `--json`: terminals keep their history.
+
+To use the same calls in an app, see [`@mergenpay/sdk`](../sdk/README.md) and [the integration guide](../../docs/INTEGRATE.md).

@@ -1,98 +1,217 @@
-import { describe, expect, it } from "vitest";
-import { run } from "./run";
+import { Keypair } from "@stellar/stellar-sdk";
+import type { PayPhoneNumberOptions, PaymentPreview } from "@mergenpay/sdk";
+import * as sdk from "@mergenpay/sdk";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { run, type RunDeps } from "./run";
+
+vi.mock("@mergenpay/sdk", async (original) => ({
+  ...(await original<typeof sdk>()),
+  payPhoneNumber: vi.fn(),
+  createGuestKeys: vi.fn(),
+}));
+const payPhoneNumber = vi.mocked(sdk.payPhoneNumber);
+const createGuestKeys = vi.mocked(sdk.createGuestKeys);
 
 // Fictional numbers only (+44 7700 900 000-999).
+const NUMBER = "+447700900214";
 const OWNER = "GAS676ZCZ4GRG66PQ55KTC4OVLUJH6ARWUXSJWFSMBFZMNKFLWRJHP3B";
-const ID = "e8baaf34180ede36eeb19971fa603826cb4773ca2868a5057560fc05f6c339d7";
+const RECORD = {
+  identifier: "e8baaf34180ede36eeb19971fa603826cb4773ca2868a5057560fc05f6c339d7",
+  owner: OWNER,
+  source: "demo" as const,
+  claimedAt: "2026-12-14T10:00:00.000Z",
+  ownerSince: "2026-12-16T10:00:00.000Z",
+  expiresAt: "2027-03-14T10:00:00.000Z",
+  mark: 46 * 128 + 61 * 128 * 128,
+  markSince: "2026-12-14T10:00:00.000Z",
+  store: "stellar" as const,
+  identifierMode: "bls" as const,
+};
 
-function fakeFetch(body: unknown, status = 200) {
+function service(body: unknown) {
   const urls: string[] = [];
-  const f = (async (input: string | URL | Request) => {
+  const fetchImpl = (async (input: string | URL | Request) => {
     urls.push(String(input));
-    return new Response(JSON.stringify(body), { status });
+    return Response.json(body);
   }) as typeof fetch;
-  return { f, urls };
+  return { fetchImpl, urls };
 }
 
-async function runWith(argv: string[], fetchImpl?: typeof fetch) {
-  const lines: string[] = [];
+async function runWith(argv: string[], over: Partial<RunDeps> = {}) {
+  const out: string[] = [];
+  const notes: string[] = [];
   const code = await run(argv, {
-    out: (l) => lines.push(l),
-    ...(fetchImpl ? { fetch: fetchImpl } : {}),
+    out: (line) => out.push(line),
+    note: (line) => notes.push(line),
+    ask: async () => "no",
+    env: {},
+    ...over,
   });
-  return { code, text: lines.join("\n") };
+  return { code, text: out.join("\n"), notes: notes.join("\n") };
 }
 
-describe("mergen resolve", () => {
-  it("prints the wallet for a found record without echoing the number", async () => {
-    const now = new Date().toISOString();
-    const { f, urls } = fakeFetch({
-      status: "found",
-      record: {
-        identifier: ID,
-        owner: OWNER,
-        source: "demo",
-        claimedAt: now,
-        ownerSince: now,
-        expiresAt: now,
-        store: "stand-in",
-        identifierMode: "bls-test-key",
-      },
-    });
-    const { code, text } = await runWith(
-      ["resolve", "+447700900214", "--attester", "http://a.test"],
-      f,
-    );
+describe("mergen find", () => {
+  const at = ["--attester", "http://a.test"];
+
+  it("shows the pictures and since when, and never echoes the number", async () => {
+    const { fetchImpl, urls } = service({ status: "found", record: RECORD });
+    const { code, text } = await runWith(["find", NUMBER, ...at], { fetch: fetchImpl });
     expect(code).toBe(0);
     expect(urls).toEqual(["http://a.test/v1/lookup"]);
-    expect(text).toContain(`Found: ${OWNER}`);
-    expect(text).toContain("Record store: local stand-in (not on Stellar)");
+    expect(text).toContain("🦊 🌙 🍋  fox, moon, lemon");
+    expect(text).toContain("has had this number since 14 December 2026");
+    expect(text).toContain("behind this number since 16 December 2026");
+    expect(text).toContain(OWNER);
+    // This service was sent the number, and the output says so.
+    expect(text).toContain("The number was sent to the lookup service.");
     expect(text).not.toContain("7700900214");
+  });
 
-    const onStellar = fakeFetch({
+  it("prints JSON for scripts, without the number", async () => {
+    const { fetchImpl } = service({ status: "found", record: RECORD });
+    const { text } = await runWith(["find", NUMBER, ...at, "--json"], { fetch: fetchImpl });
+    expect(JSON.parse(text)).toMatchObject({
       status: "found",
-      record: {
-        identifier: ID,
-        owner: OWNER,
-        source: "demo",
-        claimedAt: now,
-        ownerSince: now,
-        expiresAt: now,
-        store: "stellar",
-        identifierMode: "bls-test-key",
-      },
+      destination: OWNER,
+      pictures: ["fox", "moon", "lemon"],
     });
-    const stellar = await runWith(
-      ["resolve", "+447700900214", "--attester", "http://a.test"],
-      onStellar.f,
-    );
-    expect(stellar.text).toContain("Record store: the directory contract on Stellar testnet");
-
-    const json = await runWith(
-      ["resolve", "+447700900214", "--attester", "http://a.test", "--json"],
-      f,
-    );
-    expect(JSON.parse(json.text)).toMatchObject({ status: "found", destination: OWNER });
-    expect(json.text).not.toContain("7700900214");
+    expect(text).not.toContain("7700900214");
   });
 
-  it("exits 1 when no one has claimed the number", async () => {
-    const { f } = fakeFetch({ status: "none" });
-    const { code, text } = await runWith(["resolve", "+447700900999"], f);
-    expect(code).toBe(1);
-    expect(text).toBe("No one has claimed this number.");
+  it("says when there is nobody, and refuses an impossible number without a request", async () => {
+    const { fetchImpl, urls } = service({ status: "none" });
+    const none = await runWith(["find", NUMBER, ...at], { fetch: fetchImpl });
+    expect(none).toMatchObject({ code: 1, text: "Nobody has linked this number." });
+    const short = await runWith(["find", "+4477009", ...at], { fetch: fetchImpl });
+    expect(short.code).toBe(2);
+    expect(urls).toHaveLength(1);
+  });
+});
+
+describe("mergen pay", () => {
+  const key = Keypair.random();
+  const env = { MERGEN_SECRET: key.secret() };
+  const preview: PaymentPreview = {
+    number: NUMBER,
+    record: RECORD,
+    person: "first_time",
+    newWallet: true,
+    amount: "5",
+    asset: "USDC",
+  };
+  const paid = {
+    status: "paid" as const,
+    hash: "ab",
+    explorerUrl: "https://explorer.example/tx/ab",
+    record: RECORD,
+    amount: "5",
+  };
+  /** Stands in for the SDK: asks the question it was given, and pays on a yes. */
+  const sdkThatAsks = async (opts: PayPhoneNumberOptions) =>
+    (await opts.confirm!(preview))
+      ? paid
+      : { status: "not_paid" as const, reason: "declined" as const, message: "Said no." };
+
+  beforeEach(() => {
+    payPhoneNumber.mockReset().mockImplementation(sdkThatAsks);
+    createGuestKeys.mockReset();
   });
 
-  it("prints usage for a wrong command", async () => {
-    expect((await runWith(["find", "+447700900214"])).code).toBe(2);
-    expect((await runWith(["resolve"])).code).toBe(2);
+  it("shows who it is and pays only after a yes", async () => {
+    const no = await runWith(["pay", NUMBER, "5"], { env });
+    expect(no).toMatchObject({ code: 1, text: "Nothing was sent. Said no." });
+    expect(no.notes).toContain("5 USDC to 🦊 🌙 🍋  fox, moon, lemon");
+    expect(no.notes).toContain("less than 7 days ago");
+
+    const yes = await runWith(["pay", NUMBER, "5"], { env, ask: async () => " Yes " });
+    expect(yes.code).toBe(0);
+    expect(yes.text).toContain("https://explorer.example/tx/ab");
+    expect(payPhoneNumber.mock.lastCall![0]).toMatchObject({ from: key.publicKey(), amount: "5" });
+    expect(`${yes.text}${yes.notes}`).not.toContain(key.secret());
+  });
+
+  it("does not ask with --yes, and passes on the rest", async () => {
+    const line = ["pay", NUMBER, "5", "--yes", "--dollars", "--asset", "xlm", "--note", "Hi"];
+    expect((await runWith(line, { env })).code).toBe(0);
+    expect(payPhoneNumber.mock.lastCall![0]).toMatchObject({
+      dollars: "5",
+      asset: "XLM",
+      note: "Hi",
+    });
+    expect(payPhoneNumber.mock.lastCall![0].amount).toBeUndefined();
+  });
+
+  it("can pay from a new test wallet, and says so when there is no payer", async () => {
+    createGuestKeys.mockResolvedValue({ payer: key } as never);
+    expect((await runWith(["pay", NUMBER, "1", "--test-wallet", "-y"])).code).toBe(0);
+    expect(payPhoneNumber.mock.lastCall![0].from).toBe(key.publicKey());
+
+    payPhoneNumber.mockClear();
+    const nobody = await runWith(["pay", NUMBER, "1", "-y"]);
+    expect(nobody.code).toBe(2);
+    expect(nobody.text).toContain("MERGEN_SECRET");
+    createGuestKeys.mockRejectedValue(new Error("down"));
+    expect((await runWith(["pay", NUMBER, "1", "--test-wallet", "-y"])).code).toBe(2);
+    expect(payPhoneNumber).not.toHaveBeenCalled();
+  });
+
+  it("has the exit codes of find when the line cannot work or nobody could be asked", async () => {
+    for (const [reason, code] of [
+      ["invalid_number", 2],
+      ["invalid_amount", 2],
+      ["note_too_long", 2],
+      ["unknown_asset", 2],
+      ["unavailable", 3],
+      ["rate_limited", 3],
+      ["not_found", 1],
+      ["declined", 1],
+      ["failed", 1],
+    ] as const) {
+      payPhoneNumber.mockResolvedValue({ status: "not_paid", reason, message: "Why." });
+      const { code: got, text } = await runWith(["pay", NUMBER, "1", "-y"], { env });
+      expect(got, reason).toBe(code);
+      expect(text).toBe("Nothing was sent. Why.");
+    }
+  });
+
+  it("keeps standard output JSON with --json, also when it stops before the lookup", async () => {
+    const nobody = await runWith(["pay", NUMBER, "1", "-y", "--json"]);
+    expect(nobody.code).toBe(2);
+    expect(JSON.parse(nobody.text)).toMatchObject({ status: "not_paid", reason: "no_payer" });
+
+    const local = await runWith(["pay", NUMBER, "1", "-y", "--json", "--local"], { env });
+    expect(local.code).toBe(2);
+    expect(JSON.parse(local.text)).toMatchObject({ status: "not_paid", reason: "find_only" });
+
+    createGuestKeys.mockRejectedValue(new Error("down"));
+    const dry = await runWith(["pay", NUMBER, "1", "-y", "--json", "--test-wallet"]);
+    expect(JSON.parse(dry.text)).toMatchObject({ status: "not_paid", reason: "no_test_money" });
+    expect(payPhoneNumber).not.toHaveBeenCalled();
+  });
+
+  it("has its own exit code for an outcome nobody knows", async () => {
+    payPhoneNumber.mockResolvedValue({ ...paid, status: "unknown", message: "…" });
+    const { code, text } = await runWith(["pay", NUMBER, "1", "-y"], { env });
+    expect(code).toBe(3);
+    expect(text).toContain("not known how it ended");
+  });
+});
+
+describe("the command line", () => {
+  it("explains itself when it makes no sense", async () => {
+    for (const argv of [
+      [],
+      ["find"],
+      ["find", NUMBER, "5"],
+      ["pay", NUMBER],
+      ["send", NUMBER, "5"],
+      ["find", NUMBER, "--nonsense"],
+      ["find", NUMBER, "--pepper", "http://p.test"],
+    ]) {
+      const { code, text } = await runWith(argv);
+      expect(code, argv.join(" ")).toBe(2);
+      expect(text).toContain("mergen find <number>");
+    }
     expect((await runWith(["--help"])).code).toBe(0);
-  });
-
-  it("refuses an impossible number without a request", async () => {
-    const { f, urls } = fakeFetch({});
-    const { code } = await runWith(["resolve", "+4477009"], f);
-    expect(code).toBe(2);
-    expect(urls).toHaveLength(0);
   });
 });
