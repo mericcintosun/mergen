@@ -530,6 +530,22 @@ fn a_renewal_does_not_make_the_owner_new_again() {
 }
 
 #[test]
+fn an_owner_back_after_the_link_ran_out_is_new_again() {
+    // Nobody could see who had the number in between.
+    let c = Ctx::new();
+    c.set_time(T0 + 30 * DAY);
+    assert_eq!(c.try_pay(&c.to_owner(), false), Err(Error::Expired));
+    c.register(&c.owner, None);
+    assert_eq!(
+        c.try_pay(&c.to_owner(), false),
+        Err(Error::NewOwnerNotAccepted)
+    );
+    c.assert_nothing_moved();
+    c.set_time(c.now() + NEW_OWNER_SECS);
+    c.try_pay(&c.to_owner(), false).unwrap();
+}
+
+#[test]
 fn an_owner_back_after_the_attesters_revoke_is_not_new() {
     let c = Ctx::new();
     c.set_time(T0 + 8 * DAY);

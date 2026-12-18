@@ -171,6 +171,11 @@ impl Pay {
         issued_at: u64,
         lines: Vec<Address>,
     ) -> Result<(), Error> {
+        // The directory takes the word of a contract that calls it. Named as the
+        // attester, this contract would vouch for whoever asks.
+        if attester == env.current_contract_address() {
+            return Err(Error::SelfAttestation);
+        }
         owner.require_auth();
         Self::directory_client(&env).register(
             &attester,

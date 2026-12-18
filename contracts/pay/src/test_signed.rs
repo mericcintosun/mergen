@@ -138,6 +138,51 @@ fn a_line_opens_only_with_the_owners_approval_of_that_line() {
     }
 }
 
+#[test]
+fn the_pay_contract_vouches_for_nobody() {
+    // `link` calls the directory itself, and the directory takes the word of a
+    // contract that calls it. Named as the attester, the pay contract would vouch
+    // for whoever asks: here the thief, who is the only one to sign.
+    let w = World::new();
+    let l = w.link_of(&w.thief);
+    let register = (
+        w.pay.clone(),
+        l.identifier.clone(),
+        l.owner.clone(),
+        l.muxed_id,
+        l.discoverable,
+        l.expires_at,
+        l.issued_at,
+    );
+    let none = Vec::<Address>::new(&w.env);
+    let link = (
+        w.pay.clone(),
+        l.identifier.clone(),
+        l.owner.clone(),
+        l.muxed_id,
+        l.discoverable,
+        l.expires_at,
+        l.issued_at,
+        none.clone(),
+    );
+    let nested = w.call(&w.dir, "register", register, std::vec![]);
+    let call = w.call(&w.pay, "link", link, std::vec![nested]);
+    w.env.set_auths(&[w.sign(&w.thief, call)]);
+    let r = PayClient::new(&w.env, &w.pay).try_link(
+        &w.pay,
+        &l.identifier,
+        &l.owner,
+        &l.muxed_id,
+        &l.discoverable,
+        &l.expires_at,
+        &l.issued_at,
+        &none,
+    );
+    assert_eq!(r, Err(Ok(Error::SelfAttestation)));
+    let dir = mergen_directory::DirectoryClient::new(&w.env, &w.dir);
+    assert_eq!(dir.get(&l.identifier, &w.pay), None);
+}
+
 /// Both sign `link` for `who` with these lines, and it is sent.
 fn link_with_lines(w: &World, who: &Person, lines: &[Address]) -> Outcome<(), Error> {
     let link = w.link_of(who);
