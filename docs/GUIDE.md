@@ -1,0 +1,113 @@
+# Mergen in plain words
+
+[Türkçe](GUIDE.tr.md)
+
+**Your phone number, as a way to get paid.**
+
+Mergen joins your phone number to your wallet. Somebody who wants to pay you types your number, and the money arrives in the wallet you use today. There is no long address to copy. When you change wallets, your number stays, and the people who pay you have nothing to do.
+
+You can try all of it at **https://mergen-pi.vercel.app**. It is a demo: the money is test money without any value, and the numbers are made up. There is no sign-up.
+
+## Who it helps
+
+Dani edits videos for clients in three countries, and they pay in digital dollars. In spring Dani changed wallets. One client still had the old address saved and paid that one.
+
+With Mergen the client has Dani's phone number. When Dani changes wallets, the number moves along. The client pays the same number as always, and sees that it is still Dani.
+
+(Dani is made up.)
+
+## Step by step
+
+### 1. Get your number
+
+1. Open the app and press **Start**.
+2. Your phone asks for your fingerprint or your face, maybe twice. That makes your wallet. There is no password, and nothing to write down.
+3. The rest happens by itself: some free test money, a number, and the link between the two. It is ready when you read "Anyone can now pay this number."
+
+Other ways to begin are under the button:
+
+- **I already have a Stellar wallet**, if you use one in this browser.
+- **I made a wallet here before**, if you come back on a new phone.
+- **I only want to pay someone.** You do not need a number for that.
+- **Use my own phone number** is there where it has been switched on. Telegram then confirms that the number is yours, and Mergen does not keep it.
+
+### 2. Get paid
+
+Give somebody your number. **Share** has a text ready that you can send them.
+
+To see it work without anybody's help, press **Receive $1 from our test wallet**. The money shows up under "Received" a few seconds later, with the note that came with it.
+
+### 3. Pay somebody
+
+1. Open **Pay** and type their number.
+2. Mergen shows who it is, as [three small pictures](#the-three-pictures).
+3. Choose how much. Add a note if you like. Anybody can read a note, so keep private things out.
+4. Press **Continue**, look once more, and confirm with your fingerprint, or by holding the button.
+
+**Activity** lists what you sent and received on this visit.
+
+## The three pictures
+
+Everybody who has a number also has three small pictures, for example 🦊 🌙 🍋. You see yours on your own screen. Whoever pays you sees the same three.
+
+**The first time**, ask: "Which pictures do you see?" If they say fox, moon, lemon, and you see fox, moon, lemon, it is the right person. A typing mistake shows at once.
+
+**After that**, Mergen compares for you:
+
+| Mergen says                              | What it means                                                             |
+| ---------------------------------------- | ------------------------------------------------------------------------- |
+| The same person as last time.            | Everything is as it was.                                                  |
+| The same person, with a new wallet.      | They changed wallets. You have nothing to do.                             |
+| This number belongs to someone else now. | Stop. Ask the person you want to pay for their number and their pictures. |
+
+Nobody chooses the pictures, not even us. They are drawn at random, and they change when a number goes to somebody else.
+
+## Change wallets, keep your number
+
+Press **Change wallet** and pick the new one. You say yes in both. Your number and your pictures stay, and new money goes to the new wallet. What is in the old wallet stays there: it is still yours.
+
+## The same amount every month
+
+After a payment from the wallet you made here, the receipt has a button: **Repeat every month**. Mergen then sends the same amount five more times, a month apart.
+
+- The money stays in your own wallet until each payment.
+- If the person changes wallets, the payment goes to the new one. If they turn their number off, it stops.
+- You can stop it in **Activity** whenever you like.
+- In this demo a payment goes out when your wallet is open in Mergen, on that day or later.
+
+## Turn it off
+
+Press **Turn off** and slide. Your number leads to no wallet from that moment, even for a payment that somebody has on their screen right then. Money you already have stays yours.
+
+## If you lose your phone
+
+- **Somebody who finds it** cannot use your wallet while the phone is locked. It opens with your fingerprint, your face or the code of your phone.
+- **On your new phone**, your wallet is often there already. Many phones copy it along when you sign in with the same Apple or Google account. Open Mergen, press **I made a wallet here before**, and type your number once.
+- **If it was not copied, the wallet is gone.** Nobody can bring it back, and we cannot either. Your number stops leading to it by itself: after 7 days in the demo, or 30 if it is your own number. Then it can be linked to another wallet.
+
+This is a demo, so nothing of value is lost. With real money you would want a second wallet to move to.
+
+## Questions
+
+**Does Mergen hold my money?**
+No. It goes straight from one wallet to the other.
+
+**Who can see my number?**
+Mergen lists numbers nowhere, and the public record of Stellar does not show them. Somebody who knows your number can find your wallet, because that is what it is for.
+
+**What can others see?**
+Stellar is public. Anybody can see which wallet paid which, how much, and the note.
+
+**Can somebody take my number?**
+Not while it leads to your wallet. When a link has ended, the number can go to somebody else. They get other pictures, and people who have paid you with Mergen before are warned.
+
+**Can people pay me who do not know Mergen?**
+Yes, from many Stellar wallets. The text behind **Share** tells them what to type. They see no pictures there, and no warning. A few phones and computers make a wallet that only people with Mergen can pay. The text then has your number and nothing else.
+
+**How is this different from a payment link, or a username in an app?**
+A link is for one payment. A username works for people who have the same app. A number works from the wallets people already have, again and again, and it stays when you change yours.
+
+**What is not finished?**
+It runs on Stellar's test network. Nobody from outside has examined it yet. Until that has happened, it is for trying out and not for real money.
+
+More detail, for people who like it: [how it is built](ARCHITECTURE.md), and [what is protected and what is not](../SECURITY.md).

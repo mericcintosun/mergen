@@ -1,164 +1,688 @@
 # Architecture
 
-Mergen links a phone number to a Stellar wallet with a public record, so that someone who knows the number can find the wallet and pay it. This document describes how the prototype in this repository is built: its parts, what travels between them, where each piece of state lives, and what is not finished.
+With Mergen, people on Stellar pay a phone number. The number leads to the wallet its owner has today. The owner can move it to another wallet or turn it off, and a payer can tell whether it still belongs to the same person.
 
-The demo runs on **Stellar testnet**, with test money, throwaway keys and made-up demo numbers. [On the main network](#on-the-main-network) says what is different there. For what the product does and how to check it, start with the [README](../README.md). It also lists [what is real, simulated and planned](../README.md#what-is-real-simulated-and-planned).
+This document says how that is built: the parts, what travels between them, where each piece of state lives, and what is weak. What the product does and how to check it is in the [README](../README.md). How to use it from your own app is in [INTEGRATE.md](INTEGRATE.md).
+
+Everything here runs on **Stellar's test network**, with test money. [On the main network](#on-the-main-network) says what is different there. Where this document gives a number, it comes from the code, or it was measured on 2026-12-17.
 
 ## Contents
 
 - [The parts](#the-parts)
-- [What each part sees](#what-each-part-sees)
-- [The flows, call by call](#the-flows-call-by-call)
+- [The directory](#the-directory)
+- [The person behind a number](#the-person-behind-a-number)
+- [The pay contract](#the-pay-contract)
+- [The mandate contract](#the-mandate-contract)
+- [An example: one gift for each number](#an-example-one-gift-for-each-number)
+- [Finding a number without showing it](#finding-a-number-without-showing-it)
+- [The flows](#the-flows)
+- [Live rates](#live-rates)
+- [Proving a real number](#proving-a-real-number)
+- [The passkey wallet](#the-passkey-wallet)
+- [Web app](#web-app)
+- [HTTP interfaces](#http-interfaces)
+- [Packages](#packages)
 - [Run it](#run-it)
 - [Configuration](#configuration)
-- [HTTP interfaces](#http-interfaces)
-- [Identifiers, vouchers and signed requests](#identifiers-vouchers-and-signed-requests)
-- [SDK](#sdk)
-- [Contracts](#contracts)
-- [Web app](#web-app)
-- [Privacy rules the code follows](#privacy-rules-the-code-follows)
-- [Known limits](#known-limits)
 - [Hosting](#hosting)
+- [On the main network](#on-the-main-network)
+- [Limits and known weaknesses](#limits-and-known-weaknesses)
 
 ## The parts
 
-This is what `pnpm dev` runs on one machine, and what it talks to.
-
 ```mermaid
 flowchart TB
-  subgraph tab["Browser tab"]
-    web["apps/web: the site and the app"]
+  subgraph clients["What people use"]
+    wallet["Any Stellar wallet"]
+    apps["Our web app, or any app with the SDK"]
   end
 
-  subgraph local["Started by pnpm dev"]
-    vite["Vite dev server, port 5173"]
-    bridge["services/bridge, port 8791: wallet address service"]
-    attester["services/attester, port 8792: number service"]
-    pepper["services/pepper, port 8793: blind lookup service"]
+  subgraph services["Three small services"]
+    addresses["Wallet address service"]
+    numbers["Number service"]
+    blind["Blind lookup service"]
   end
 
-  subgraph testnet["Stellar testnet"]
-    rpc["Soroban RPC"]
-    horizon["Horizon"]
-    friendbot["Friendbot"]
-    directory["Directory contract"]
-    pay["Pay contract"]
+  subgraph stellar["Contracts on Stellar"]
+    mandate["Mandate: pays later"]
+    pay["Pay: pays now"]
+    directory["Directory: whose number is it"]
+    prices["Reflector: prices"]
   end
 
-  web -- "same-origin paths under /svc" --> vite
-  vite --> bridge
-  vite --> attester
-  vite --> pepper
-  bridge -- "asks for a record" --> attester
-  attester -- "simulated reads" --> rpc
-  web -- "register, revoke, simulated reads" --> rpc
-  web -- "payments, incoming payments" --> horizon
-  web -- "test money" --> friendbot
-  rpc --> directory
-  rpc --> pay
-  pay -- "resolve, inside a payment" --> directory
+  wallet -- "+number*domain" --> addresses
+  apps -- "a voucher, rates" --> numbers
+  apps -- "a blinded point" --> blind
+  addresses -- "who has it?" --> numbers
+  numbers -- "reads" --> directory
+  apps -- "link, move, pay, turn off" --> stellar
+  mandate -- "reads the number again" --> directory
+  pay -- "reads the number again" --> directory
+  pay -- "reads the price" --> prices
 ```
 
-| Path                                   | What it is                                                                                                | Where it runs                                      |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `apps/web`                             | The site and the app: Vite, React 19, React Router 8, Tailwind CSS 4, shadcn/ui, Motion                   | The browser                                        |
-| `packages/core`                        | Phone numbers and the demo range, the blind evaluation on BLS12-381, identifier derivation, message types | The browser, the services, the scripts             |
-| `packages/sdk`                         | Lookup, link and unlink, the directory client, payments, testnet helpers                                  | The browser, the services, the scripts             |
-| `packages/cli`                         | `mergen resolve`: a lookup from a terminal                                                                | Node                                               |
-| `services/attester`                    | The number service: demo numbers, vouchers, lookups by number                                             | A Cloudflare Worker, run locally by `wrangler dev` |
-| `services/pepper`                      | The blind lookup service                                                                                  | A Cloudflare Worker, run locally by `wrangler dev` |
-| `services/bridge`                      | The wallet address service: a SEP-0002 federation server                                                  | A Cloudflare Worker, run locally by `wrangler dev` |
-| `services/hosted`                      | The same three services behind one request handler, for a deployment on one origin                        | One Node function (see [Hosting](#hosting))        |
-| `contracts/directory`, `contracts/pay` | Two Soroban contracts (Rust, `soroban-sdk` 30.0.0)                                                        | Stellar testnet                                    |
-| `scripts/`                             | The scripts below                                                                                         | Node                                               |
+| Path                                               | What it is                                                                                 | Where it runs                  |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------ |
+| [contracts/directory](../contracts)                | Which wallet a number leads to, and who holds it                                           | Stellar                        |
+| [contracts/pay](../contracts)                      | Pays a number, and checks it again inside the payment                                      | Stellar                        |
+| [contracts/mandate](../contracts)                  | Payments later: standing orders, and a budget for an assistant                             | Stellar                        |
+| [contracts/interface](../contracts)                | The types, errors and clients that another contract needs                                  | Any contract                   |
+| [services/attester](../services/attester)          | The number service: vouches for numbers, answers lookups, keeps rates, triggers orders     | A Cloudflare Worker, or hosted |
+| [services/pepper](../services/pepper)              | The blind lookup service: helps to find a number without learning it                       | A Cloudflare Worker, or hosted |
+| [services/bridge](../services/bridge)              | The wallet address service: Stellar's standard address lookup (SEP-0002)                   | A Cloudflare Worker, or hosted |
+| [services/hosted](../services/hosted)              | The same three behind one handler, for a deployment on one origin                          | One Node function              |
+| [services/limits](../services/limits/src/index.ts) | How often a caller may ask, for two of the services                                        | Wherever they run              |
+| [packages/core](../packages/core)                  | Phone numbers, the blind evaluation, identifiers, pictures. No network code                | Browser, services, scripts     |
+| [packages/sdk](../packages/sdk)                    | Everything an app needs: pay, look up, link, move, unlink, orders, budgets, rates          | Browser, services, scripts     |
+| [packages/passkey](../packages/passkey)            | A Stellar account that opens with a fingerprint, a face or a screen lock                   | Browser                        |
+| [packages/cli](../packages/cli)                    | `mergen find` and `mergen pay`, from a terminal                                            | Node                           |
+| [packages/mcp](../packages/mcp)                    | A server that lets an AI assistant pay people, within a budget that Stellar enforces       | Node                           |
+| [apps/web](../apps/web)                            | The site and the app                                                                       | Browser                        |
+| [examples](../examples)                            | Eight small programs that use the packages as an outsider would                            | Wherever you copy them         |
+| [scripts](../scripts)                              | Set-up, deployment, the proof, the check of the deployed code, and the main-network launch | Node                           |
 
-Each workspace has a README of its own with its interface and its tests.
+Almost every folder has a README with its interface and its tests. This document does not repeat them.
 
-| Script                        | Command                                  | What it does                                                                                                                                                                   | Sends transactions                                        |
-| ----------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
-| `scripts/chain-setup.mjs`     | `pnpm chain:setup`, and every `pnpm dev` | First run: makes an attester key for this machine, registers the sample number in the directory contract and writes the two local settings files                               | On the first run, and to renew the sample                 |
-| `scripts/chain-proof.mjs`     | `pnpm chain:proof`                       | Links a demo number, pays it through the pay contract, unlinks it, and shows that a payment signed before the unlink fails after it                                            | Yes, with throwaway keys                                  |
-| `scripts/chain-verify.mjs`    | `pnpm chain:verify`                      | Builds both contracts from this checkout and compares their SHA-256 with the code on testnet. It needs Rust and the Stellar CLI; without them it compares the last local build | No. It only reads                                         |
-| `scripts/chain-keepalive.mjs` | `pnpm chain:keepalive`                   | Calls `keepalive()` on both contracts, which extends how long testnet stores them. It needs no key of this project                                                             | Yes, from a throwaway account                             |
-| `scripts/chain-deploy.mjs`    | `pnpm chain:deploy`                      | Deploys a directory and a pay contract of your own and rewrites `contracts/testnet.json`. Needed only when the contracts change                                                | Yes, with throwaway keys                                  |
-| `scripts/mainnet/run.mjs`     | `pnpm mainnet`, `pnpm mainnet:rehearse`  | Puts both contracts and one made-up number on the main network, one step at a time, by hand. The rehearsal does the same on testnet                                            | Yes, on the main network only with a person at a terminal |
-| `scripts/copy-flags.mjs`      | `node scripts/copy-flags.mjs`            | Copies the country flags of the number field from the `country-flag-icons` package into `apps/web/public/flags`. `--check` only compares                                       | No                                                        |
+### What each part sees
 
-## What each part sees
+The phone number is kept out of every place that does not need it.
 
-The design keeps the phone number out of every place that does not need it. This table says what each part handles in the running code.
+| Part                   | The phone number                                                                                             | Keys it holds                                                                                                                                              | Money                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| The browser            | Yes, in memory. One copy outlives the tab, sealed so that only the person's passkey opens it                 | The test wallets' keys, in memory. The passkey wallet's key, for a moment; that of a smart wallet never leaves the passkey. A browser wallet keeps its own | Signs for its own wallets                         |
+| Number service         | The demo numbers it hands out, a number sent to `POST /v1/lookup`, and a real one in a proof. It stores none | The attester key, which signs vouchers, and two keys made from it: one for nonces, one that pays order fees. The lookup key                                | Pays the fee of orders it triggers, in test money |
+| Blind lookup service   | No. It gets a random-looking point                                                                           | The lookup key                                                                                                                                             | None                                              |
+| Wallet address service | Yes, in every question. It keeps nothing                                                                     | None                                                                                                                                                       | None                                              |
+| The contracts          | No. They see an identifier, 32 bytes that do not show the number                                             | None                                                                                                                                                       | They move it and never hold it                    |
 
-| Part                   | The phone number                                                                                                | The identifier | Keys it holds                                                          | Money                                                                           |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| The browser tab        | Yes, in memory only                                                                                             | Yes            | Two demo keys, in memory only. A person's own wallet keeps its own key | Signs for the demo wallets. A person's own wallet signs for itself              |
-| Number service         | The demo numbers it hands out, and any number sent to `POST /v1/lookup`. It stores nothing about either         | Yes            | The attester key, which signs vouchers and nothing else                | None. It sends no transaction                                                   |
-| Blind lookup service   | No. It receives a blinded curve point                                                                           | No             | The lookup key. In this prototype that is a published test key         | None                                                                            |
-| Wallet address service | Yes, in every question it is asked. It keeps nothing and passes the number to the number service in a POST body | No             | None                                                                   | None                                                                            |
-| Directory contract     | No                                                                                                              | Yes            | None                                                                   | None. It holds no balance                                                       |
-| Pay contract           | No                                                                                                              | Yes            | None                                                                   | Moves XLM or USDC from the payer straight to the recipient. It holds no balance |
+Soroban RPC, Horizon, Friendbot and Reflector are public services and not part of this project. Nothing here sends them a phone number.
 
-Soroban RPC, Horizon and Friendbot are public testnet services, not part of this project. They see transactions, addresses and identifiers, all of which are public, and no request of this project sends them a phone number.
+## The directory
 
-Two honest notes on this table. The lookup key is published in `packages/core/src/test-key.ts`, so anyone can compute the identifier of any number: the identifier hides nothing in this prototype. And a note that a payer adds to a payment is part of the payment, so whatever the payer types there is public.
+The directory ([contracts/directory](../contracts/README.md#the-directory-contract)) has one record for each pair of **identifier** and **attester**. A record says: _according to this attester, the number behind this identifier belongs to this wallet_.
 
-## The flows, call by call
+| Field          | What it says                                                                                            |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| `owner`        | The wallet that is paid                                                                                 |
+| `muxed_id`     | One customer inside a shared account, such as an exchange's, or nothing. Mergen's own records have none |
+| `owner_since`  | Since when the number leads to this wallet                                                              |
+| `mark`         | A number that Stellar drew for the **person** who holds it                                              |
+| `mark_since`   | Since when that person has it, whatever wallet was behind it                                            |
+| `verified_at`  | When the attester last vouched for it                                                                   |
+| `expires_at`   | When it stops counting, at most 180 days after it was vouched for                                       |
+| `discoverable` | The owner agreed to be found by name lookups                                                            |
+| `key_version`  | Which lookup key made the identifier                                                                    |
 
-The [README](../README.md#how-it-works) shows these as diagrams. Here they are as the calls the code makes.
+**Attesters.** An attester is whoever vouches that a number belongs to a wallet. Anybody can be one, and the contract keeps no list of them. A reader names the attesters it trusts, one to eight, each time it calls `resolve`. Records of attesters that are not on the list do not exist for that reader. When two that are on it name different wallets for a number, the answer is `Conflict`, and nothing is paid.
+
+**Who can change a record:**
+
+| Call       | Who has to approve         | What stays                                                                                           |
+| ---------- | -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `register` | The attester and the owner | For the same wallet, `owner_since`, `mark` and `mark_since`. For anybody else, all three start again |
+| `move_to`  | The old and the new wallet | `mark`, `mark_since` and `expires_at`. `owner` and `owner_since` are new                             |
+| `revoke`   | The owner, or the attester | Nothing. After the attester's, the number is reserved for its owner for a while                      |
+
+- **A live number has one owner.** `register` for somebody else fails with `RecordTaken`, whoever signs.
+- **A move does not involve the attester.** It can neither refuse nor delay it. A link that has ended cannot be moved.
+- **Whoever controls the old wallet can move the number**, a thief included. So an app may say "moved by the wallet it had before" and never "safe". `owner_since` starts again, so a payer who does not know the mark is still warned about a new wallet.
+- **Unlinking does not involve the attester either.** The owner's `revoke` deletes the record, and nothing is left behind.
+- **When the attester deletes a live record**, the number stays reserved for the owner it had: as long as they had held it, and at most 7 days. If they come back in that time, they are the same person, with the same mark. This slows down somebody who has stolen the attester's key.
+- **Nobody can change the code.** The directory was created without an admin, so `upgrade` fails with `NoAdmin`.
+
+The contract has no function that lists records, or that finds a number from a wallet. Every function, event and error code is in [contracts/README.md](../contracts/README.md).
+
+## The person behind a number
+
+An address can only say which wallet is being paid. It cannot say whether a new wallet means "she changed wallets" or "somebody else has her number now". The **mark** tells the two apart.
+
+### When the mark stays, and when it changes
+
+| What happens                                                                        | The mark |
+| ----------------------------------------------------------------------------------- | -------- |
+| The same wallet renews the link, in time, or later if nobody else had it in between | Stays    |
+| The owner moves the number to another wallet, and both wallets approve              | Stays    |
+| The attester deletes the record, and the owner comes back during the reservation    | Stays    |
+| Anybody else gets the number                                                        | Is new   |
+| The owner unlinks the number and links it again later                               | Is new   |
+
+Each number has its own mark. Somebody with two numbers has two marks that say nothing about each other.
+
+### How it is drawn
+
+The ledger draws it when a person first gets the number: the directory takes 256 KiB from the network's random source, hashes them with SHA-256 and keeps the first 32 bits ([`draw_mark`](../contracts/directory/src/lib.rs)). Neither the person nor the attester picks it. It is public, and it does not have to be secret.
+
+It is not worked out from the wallet's address. If it were, a thief could try addresses at home until one gives the same mark.
+
+### The three pictures
+
+People cannot compare 32 bits. So an app shows 21 of them as three pictures, out of a list of 128 ([pictures.ts](../packages/core/src/pictures.ts)). The owner sees them on their own screen, and the payer sees the same three before they pay.
+
+- **The first time**, the payer can ask: "Which pictures do you see?" A typing mistake, or a number that has changed hands, shows at once.
+- **After that**, the app remembers the mark and the wallet of everybody who was paid, and says which it is: the same person, the same person with a new wallet, or somebody else.
+
+The list is frozen. Another order or another picture would change what people see for numbers that are linked already. Code never compares pictures. It compares the whole mark.
+
+### What a dishonest attester can do
+
+An attester can vouch for the wrong wallet when **nobody has linked the number**. That is what "trusting an attester" means, and no contract can take it away.
+
+With a number that is linked it can do less:
+
+1. It can delete the record. Then the number is reserved for its owner for up to 7 days.
+2. After that it can link the number to somebody else, who gets **another mark**. A payer who knows the old mark sees that it is another person. Standing orders and budgets pay nobody.
+3. It can try to get the old pictures back by drawing again and again, and it can do that many times in one transaction. That is why a draw is slow on purpose: it takes about 15 million instructions, and a whole ledger has room for fewer than 40 of them. Copying three pictures takes about two million draws, which is days of everything Stellar can do. Copying the whole mark, which is what code compares, takes about two thousand times as many.
+
+## The pay contract
+
+`pay` ([contracts/pay](../contracts/README.md#the-pay-contract)) moves money from the payer to the owner of a number. The payer signs once, and the signature covers everything: which number, whose word about it, which wallet, how much, the note, and what it is worth.
+
+**What it checks, when the payment runs and not when it was signed:**
+
+| Check                                                                             | What it stops                                                             |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| The token is one of those the contract was made for, and the amount is above zero | A payment in something else                                               |
+| The number is linked now, according to an attester the payer named                | A payment after an unlink, or after the link has ended                    |
+| It leads to the wallet the payer was shown (`to`)                                 | A payment that was signed before the number moved or changed hands        |
+| That wallet has had the number for 7 days, or the payer said yes (`accept_new`)   | Paying a wallet that is new to the number without having been told        |
+| The amount is worth what the payer was told (`worth`, when it is given)           | Paying five dollars' worth of XLM that is not worth five dollars any more |
+
+Then the money goes straight from the payer's account to the recipient's. The contract never has a balance. If a check fails, nothing moves and the payer has lost a fee of about 0.001 XLM.
+
+**`worth` and the live rate.** In XLM, the payer is shown dollars. `worth` says how many, and how far off they may be, at most 5%. The contract asks Reflector for the price inside the payment. A price that is more than 15 minutes old does not count (`StalePrice`), and neither does a missing one (`NoPrice`). If the amount is worth too little or too much, the payment is refused (`UnfairRate`). The payer signs a fixed amount, so a price can stop a payment and can never make it cost more. A dollar token needs no price: a dollar is a dollar.
+
+**`link` and `move_link`** call the directory's `register` and `move_to`, and open the wallet's line for dollars in the same approval. Without a line, a Stellar account can receive XLM but no dollars.
+
+The directory, the tokens (at most four) and the price feed are fixed when the contract is created. There is no admin.
+
+## The mandate contract
+
+`mandate` ([contracts/mandate](../contracts/README.md)) is for payments that happen later. A payer approves a **rule** once, and the rule allows exactly the payments it describes.
+
+|                    | Standing order                                                     | Budget for an assistant                                                         |
+| ------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| In words           | "Send Dad 50 dollars every month, five times"                      | "This assistant may pay these two people, at most 20 dollars in any seven days" |
+| Made with          | `order`                                                            | `allow`                                                                         |
+| Paid with          | `run`. **Anybody** may call it when a payment is due               | `spend`. Only the assistant's key may call it                                   |
+| What it fixes      | The person, the token, the amount, the rhythm, how often, the note | The people (at most ten), the token, the limit, the window, the end             |
+| Ended by the payer | `stop`, at any moment                                              | `stop`, at any moment                                                           |
+
+**The money stays in the payer's wallet.** The contract only has an allowance on the payer's tokens. Each time the payer approves something, that allowance is _set_ to the sum of what all their rules in this token can still take, and never added to: the amount times the payments left for an order, and the total minus what was spent for a budget.
+
+**A rule names a person, not an address.** An address is a wallet, and people change wallets: an order to an address would go on paying the old one. A rule has the identifier of a number and the mark of the person who holds it. Every payment reads the directory again.
+
+- The same mark: the money goes to the wallet that person has on that day.
+- The number was unlinked: nothing is paid.
+- Another mark: somebody else has the number now, and nothing is paid (`PersonChanged`).
+
+**The limit of a budget slides.** The contract keeps the payments of the last window as a list of at most 32, adds them up, and refuses one that would go over the limit. A single number that shrinks with time would be cheaper, and would let almost twice the limit through. There is a limit on the whole as well: the limit times the number of windows that fit before the end.
+
+**Nothing runs by itself.** There is no clock on Stellar, so somebody has to call `run` when a payment is due. The web app does it for the orders of the wallet that is open in it, through the number service. A payment that comes late is made once. Payments that were missed are skipped and not made up for: after a pause, nobody wants three months at once.
+
+**Bounds:** a period of 60 seconds to 160 days, in which an order pays at most once (a payment that was triggered late can be followed directly by the next one), the last payment due at most 160 days ahead (the network keeps an allowance for 180 days), at most ten rules for each payer, notes of at most 64 bytes. Stellar charges for keeping a rule until its last payment, and in advance: an order of three monthly payments cost 0.64 XLM, and running it 0.0012 XLM.
+
+A number inside a shared account cannot be paid from here (`SharedAccount`): a token's `transfer_from` cannot name the customer.
+
+## An example: one gift for each number
+
+[contracts/examples/one-per-number](../contracts/examples/one-per-number/src/lib.rs) is a contract that uses the directory and nothing else of Mergen, as an app of yours would. It gives a fixed amount to whoever shows that a number leads to their wallet, once for each number. It never sees a number.
+
+It counts numbers and not people, and only as well as the attester checks them. That is why the attester is fixed when the contract is created and not named by the caller: anybody can vouch for themselves. It is on the test network, and [examples/contract-claim](../examples/contract-claim) claims from it.
+
+## Finding a number without showing it
+
+### How an identifier is made
+
+The directory stores identifiers, not numbers. An app works one out with the help of the blind lookup service, which does not learn the number.
+
+1. The app hashes the number to a point on BLS12-381 and multiplies it with a random value. Only that blinded point leaves the device.
+2. The service multiplies the point with its secret key and sends it back.
+3. The app checks the answer against the service's **public** key, removes its random value, and derives the identifier from what is left.
+
+An answer that fails the check is never used, and the app never falls back to sending the number. The exact steps, constants and test vectors are in [packages/core](../packages/core/README.md#how-an-identifier-is-derived). An app that already sends numbers somewhere can use `POST /v1/lookup` instead: then the number service sees the number, and keeps nothing.
+
+### Two deployments, two keys
+
+The version of the lookup key is part of every identifier, and the directory writes it on every record. A directory is made for one key. With another one, every number would be looked for in the wrong place.
+
+|                    | `sandbox`                                                                 | `demo`                                                                                |
+| ------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Who uses it        | `pnpm dev`, the tests, contributors                                       | The public site, and the packages when they are given no address                      |
+| Lookup key         | The **published test key**, version 0. Anybody can compute any identifier | A secret key, version 1. Its public half is in the file                               |
+| What it hides      | Nothing                                                                   | The numbers, from everybody who only reads the public record                          |
+| What can be linked | Made-up numbers                                                           | Made-up numbers, and real ones where [a proof](#proving-a-real-number) is switched on |
+| Addresses          | [sandbox.json](../contracts/deployments/sandbox.json)                     | [demo.json](../contracts/deployments/demo.json)                                       |
+
+Both run the same code: `pnpm chain:verify` builds the contracts from this checkout and compares them with what the network has, byte for byte. Both use the same price feed and the same tokens: XLM, and Circle's test dollar.
+
+### What this hides, and from whom
+
+- **From the public record:** with a secret key, nobody can turn a list of numbers into identifiers without asking one of our services for each one, and [they answer only so often](#limits-on-callers).
+- **From the blind lookup service:** it sees a point that looks random, the address of the caller and the time. It sees no number, no identifier and no result.
+- **Not from somebody who knows the number.** They can find the wallet. That is what the product is for.
+
+## The flows
 
 ### Link a number
 
-1. The owner is a demo wallet or the person's own.
-   - **A demo wallet:** `createGuestKeys` (`packages/sdk/src/testnet.ts`) makes two random keys in the tab. Friendbot funds the payer. In one transaction through Horizon, the payer creates the owner account with 5 XLM and buys some test dollars (USDC) on testnet's own market; when nobody is selling any, it goes without. If the browser cannot reach Friendbot, the request goes through `POST /v1/dev/fund` on the number service. The app starts this as soon as it is open and visible (`src/screens/shell/use-warm-up.ts`), because it is most of the first wait.
-   - **The person's own wallet:** the app asks the wallet extension for access, checks that it is on the test network and can pay the fee, and gives it free test money when its account does not exist there yet (`fundAccount`).
-2. `claimDemoNumber` sends `POST /v1/demo/voucher` with the owner's address.
-3. The number service picks a demo number at random, derives its identifier, reads the directory contract to see that the number has no live record, and signs a voucher for one exact `register` call. It answers 201 with the number and the voucher.
-4. The SDK checks the voucher before using it. The number must be in the demo range. Then the SDK builds the one `register` call the owner expects (this contract, this attester, this owner, the identifier of that number, the voucher's two times, no muxed id, no nested call) and requires the signed call to equal it byte for byte, signed by the attester for its own address.
-5. `linkInDirectory` builds a call to `link` on the pay contract with the voucher attached. `link` calls `register` on the directory and then opens the owner's line for USDC, and the owner approves the whole call once. A demo key signs it in the tab; a wallet extension is asked, and has 4 minutes. Soroban RPC submits it, and the owner pays the fee. If any part fails, nothing is kept. (`registerInDirectory` sends `register` alone, without a line for dollars.)
-6. The SDK reads the record back from the contract and returns it as Stellar holds it. If someone else took the number in between, it asks for another, up to 3 times.
-7. If the connection drops after the transaction was sent, the SDK keeps asking for as long as a ledger could still take it. If it still cannot tell, it says so (`timeout`) and returns the number and the identifier. The app then says that it could not check, and the next try looks that number up before it asks for another one.
+```mermaid
+sequenceDiagram
+  autonumber
+  participant W as Owner's wallet
+  participant A as App
+  participant N as Number service
+  participant B as Blind lookup service
+  participant S as Stellar
 
-### Look a number up
+  A->>N: a number for this wallet, please
+  N->>S: is this one free?
+  N-->>A: the number, and a voucher
+  A->>B: the blinded number
+  B-->>A: the blind answer
+  Note over A: Works the identifier out itself and checks the voucher
+  A->>W: approve the link
+  W-->>A: signed
+  A->>S: link
+  Note over S: Draws the mark, writes the record, opens the line for dollars
+  A->>S: read the record back
+```
 
-1. `resolvePhone` normalises the input to E.164 (`+447700900100`).
-2. It blinds the number: `B = r·H`, where `H` is the number hashed to a curve point and `r` is random. It sends `POST /v1/evaluate` with `B` to the blind lookup service, which answers `Z = k·B`.
-3. It checks `Z` against the lookup service's public key, which is compiled into `@mergen/core`, removes `r`, and derives the identifier. An answer that fails the check ends the lookup as `unavailable`. The blind path never falls back to sending the number.
-4. `readDirectory` simulates `resolve(identifier, [attester], 0)` on the directory contract through Soroban RPC. A simulated call needs no key and no fee, and writes nothing.
-5. The result is `found` with the owner's address, or `none`, `expired` or `conflict`. A record whose owner asked not to be found, or that names one customer inside a shared account (`muxed_id`), reads as `none`: a plain payment to the address would not do what the record says.
+1. `POST /v1/demo/voucher` picks a free made-up number. For a real one, see [Proving a real number](#proving-a-real-number).
+2. A **voucher** is the attester's signature under one exact `register` call: this contract, this identifier, this owner, these two times. It is good for about 5 minutes, and useless to anybody who cannot also sign as the owner.
+3. The SDK builds the call it expects and requires the signed one to be the same, byte for byte. It also works out the identifier by its own means, so a voucher for another number is never used. (With the sandbox it uses the published test key for that and asks nobody.)
+4. `link` on the pay contract registers the number and opens the line for dollars. The owner approves both once and pays the fee: about 0.03 XLM for a link of 7 days. If any part fails, nothing is kept.
+5. The record is read back and never described from memory: only the ledger knows the mark.
 
-The app does this 250 ms after the last key press, and only for a number that passes the field's checks.
+When the connection drops after the transaction was sent, the SDK keeps asking for as long as a ledger could still take it. If nobody can say how it ended, the answer is `timeout`, with the number and the transaction. The app then looks that number up before it asks for another.
+
+A wallet that is new to the test network gets free test money first, from Friendbot. A demo number stays linked for 7 days, a real one for 30.
 
 ### Pay
 
-Every payment in the app is a call to `pay` on the pay contract, in USDC or XLM. `src/state/effects/rails.ts` builds and submits it, and `src/state/effects/pay.ts` decides who pays and how they approve.
+```mermaid
+sequenceDiagram
+  autonumber
+  participant P as Payer
+  participant A as App
+  participant B as Blind lookup service
+  participant D as Directory
+  participant C as Pay contract
+  participant R as Reflector
+  participant W as Owner's wallet
 
-1. `prepareCheckedPayment` builds the call: the identifier, the attester, the asset, the amount, the recipient the person confirmed, whether the confirm step warned that the number is new, and the note. Soroban RPC simulates it, so a refusal shows up here, before anybody signs.
-2. The payer approves it. The demo payer's key signs in the tab. For a person's own wallet, `checkPayerFunds` first reads whether it has the money, and then the wallet extension is asked; `acceptWalletSignature` accepts the answer only when it is the same transaction, for the test network, signed by the connected account.
-3. `submitSigned` sends it and follows it until the network has decided.
-4. When the transaction runs, the contract resolves the record again, requires that the recipient is still the owner, asks for an explicit yes when the owner changed less than 7 days ago, and only then moves the money. So a payment signed before an unlink fails after it, however long the approval took.
+  P->>A: types the number
+  A->>B: a blinded point
+  B-->>A: the blind answer
+  A->>D: who has this identifier?
+  D-->>A: the wallet, the mark, the dates
+  A->>P: three pictures, and whether it is the person from last time
+  P->>A: approves one transaction
+  A->>C: pay
+  C->>D: who has it now?
+  C->>R: the price, for a payment in XLM
+  C->>W: the money, straight from the payer
+```
 
-A refusal becomes one plain sentence. When the number is not linked any more, or was linked again, the app looks it up once more and shows what it is now. When the recipient cannot receive dollars, or our test wallet has none, the app offers the same payment in XLM. Nothing is sent without a new hold.
+1. A read is a simulated call: no key, no fee, nothing written.
+2. The contract runs once as a simulation before anybody signs, so most refusals show up before the payer is asked.
+3. From a wallet's answer, only the signature is used, and only if it is good for exactly the transaction that was built, by the right account, on the right network.
+4. The transaction is followed until the network has decided. A payment is never sent again without a new yes from the person. When nobody can say how it ended, the app says so, and does not say "Nothing was sent".
 
-A payment is never retried without a new action from the person. When the answer to a submitted payment never arrives, the app says that it could not confirm the payment, and does not say "Nothing was sent".
+In the app, a payment is always typed in dollars, from 1 to 100. It is made in test dollars, or in XLM at the live rate with a margin of 1%. When the number has changed hands since the last payment, the payer has to say that the pictures are right before they can send.
 
-**Without the pay contract**, which is the case with the local stand-in store, the app sends a plain XLM payment through Horizon (`buildPayment`, `submitPayment`) with the note as a text memo. It looks the number up again right before that.
+### Move to another wallet
 
-### Money that arrives
+```mermaid
+sequenceDiagram
+  autonumber
+  participant O as Old wallet
+  participant A as App
+  participant N as New wallet
+  participant S as Stellar
 
-`watchPayments` listens to Horizon's stream for the owner's account, and `recentIncomingPayments` asks every 4 seconds beside it. Both report XLM and USDC, whether the money was sent plainly or through a contract. The note of a checked payment is read from the call itself, and the note of a plain one from its memo.
+  A->>S: the number leads to the old wallet?
+  A->>O: approve: this number, to this wallet
+  O-->>A: a signed approval
+  A->>N: approve the same, and the line for dollars
+  N-->>A: a signed transaction
+  A->>S: move_link, with both approvals
+  Note over S: Same number, same mark, same end date. Another wallet
+```
 
-### Unlink
+One side signs and sends the transaction. The other signs only an approval of one call, which is good for 120 ledgers, about 10 minutes. The new wallet sends it when the old one can sign such an approval, and the old one sends it otherwise. A key in memory and a passkey wallet can. The app does not ask that of a browser wallet, so it offers no move from one browser wallet to another.
 
-1. `revokeDemoNumber` builds `revoke(owner, attester, identifier)`, the owner signs it, and Soroban RPC submits it. No service takes part.
-2. The contract deletes the record. Once that transaction is in a ledger, `resolve` answers `NotFound`. If the answer was lost on the way, the app reads the directory before it says anything about the unlink.
-3. The app then asks two readers whether they still find the number: the number service (`POST /v1/lookup`) and the wallet address service (`POST /address`). Both send the number in a POST body.
+Whatever was signed for the old wallet fails from then on: `to` is not the owner any more. Standing orders and budgets follow the person. The move cost 0.0017 XLM.
 
-### A wallet that knows nothing about Mergen
+### A standing order
 
-1. The wallet reads `/.well-known/stellar.toml` on the domain after the `*` and finds `FEDERATION_SERVER`.
-2. It sends `GET /address?q=+447700900100*<domain>&type=name`, as SEP-0002 defines.
-3. The wallet address service passes the number to the number service in a POST body. The number service derives the identifier and reads the contract.
-4. The wallet gets `account_id`, or a 404 that is the same for every kind of miss.
-5. The wallet sends a plain payment to that address. Stellar does not check the link inside it, so a wallet that looked the address up before an unlink can still pay it.
+```mermaid
+sequenceDiagram
+  autonumber
+  participant P as Payer's wallet
+  participant M as Mandate contract
+  participant X as Anybody
+  participant D as Directory
+  participant W as The person's wallet that day
+
+  P->>M: this person, this amount, every month, five times
+  M->>D: does the mark fit?
+  M->>P: an allowance for exactly that
+  Note over P: The money stays here
+  X->>M: run, when a payment is due
+  M->>D: who has the number now?
+  alt the same mark
+    M->>W: the money, from the payer's wallet
+  else unlinked, or somebody else's number
+    M-->>X: refused, and nothing moves
+  end
+```
+
+In the app, "Repeat every month" on a receipt sets up five payments, 30 days apart, from the wallet the person made there. While that wallet is open, the app reads its orders once a minute and asks the number service to run the ones that are due (`POST /v1/orders/run`). The service sends the transaction and pays the fee, from an account that is used for nothing else. It cannot change who is paid or how much, and an order pays at most once in each period: the service picks only the moment inside it.
+
+### Turn it off
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant O as Owner's wallet
+  participant D as Directory
+  participant C as Pay contract
+  participant P as A payment signed earlier
+
+  O->>D: revoke
+  Note over D: The record is gone. No service took part
+  P->>C: runs now
+  C->>D: who has the number?
+  D-->>C: nobody
+  C-->>P: refused, and nothing moves
+```
+
+After an unlink, the app asks two readers whether they still find the number: the number service (`POST /v1/lookup`) and the wallet address service (`POST /address`). It says "Checked just now" when both find nothing.
+
+`pnpm chain:proof` runs all of this against the test network and prints a link to every transaction: a link, a payment, a standing order, a move, a payment signed before the move that fails, the order paying the new wallet, an unlink, and a payment signed before the unlink that fails. "Fails" means that a ledger took the transaction and the call in it failed there.
+
+### A wallet that has never heard of Mergen
+
+1. The payer enters `+447700900100*<domain>` as the recipient.
+2. The wallet reads `/.well-known/stellar.toml` on that domain and finds the address lookup.
+3. It sends `GET /address?q=+447700900100*<domain>&type=name`, as SEP-0002 defines.
+4. The wallet address service asks the number service, and answers with the wallet. Every kind of miss gets the same 404.
+5. The wallet sends a **plain** payment. Stellar does not look the number up again, so a payment that was prepared before an unlink or a move still goes to the old wallet. Nobody is shown the pictures either.
+
+## Live rates
+
+Prices come from [Reflector](https://reflector.network), a price feed in contracts on Stellar that sets new prices every five minutes.
+
+| What for                                               | Which feed                                                                                 | Who reads it, and when                                                        |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| Is this XLM payment worth the dollars that were shown? | XLM on the **test** network, `CCYO…RN63` (`oracle.prices` in the deployment files)         | The pay contract, inside the payment. Not older than 15 minutes               |
+| How much XLM is this many dollars?                     | The same feed                                                                              | The number service, for `GET /v1/rates`, or an app with the SDK's `readPrice` |
+| What is that in pesos, lira or euros?                  | Currencies on the **main** network, because the test network's feed has only a few of them | The number service. Only ever shown, as "about". Not older than an hour       |
+
+The number service reads each feed at most every five minutes and shares the answer, because public servers limit how often they can be asked. A price that is missing or too old is left out, and none is made up. Without a rate for XLM, the app does not offer to pay in XLM.
+
+Nothing is sent to the main network for this. Reading is a simulated call.
+
+## Proving a real number
+
+On the test network a person can link their own phone number. They prove it with [Log in with Telegram](https://core.telegram.org/bots/telegram-login), and the number service vouches for it.
+
+1. The app calls `POST /v1/numbers/telegram/start` with the wallet's address. It gets the bot's public Client ID and a **nonce**: an HMAC over that address and an end time ten minutes away. The service stores nothing.
+2. The app opens Telegram's own window. The person sees what is asked for, and agrees. Telegram hands the page a signed answer that has the number and the nonce in it. No script of Telegram's runs in the app.
+3. The app sends the answer to `POST /v1/numbers/telegram`. The service checks it and signs a voucher for 30 days. The wallet links the number with it.
+
+**What is checked:** that Telegram signed it (RS256, with a key from Telegram's own list, of 2048 bits or more), that it was made for our bot, for this wallet and for this try, that it is at most ten minutes old and was not used before, and that it has a phone number which Telegram does not call unverified. Anonymous Telegram numbers (+888) are refused. Then the app checks in turn that the voucher is for exactly the number in the answer.
+
+**What is stored: nothing.** The service sees the number, the wallet's address and Telegram's id for the person while it answers one request. It writes none of them to a store, a log or an error.
+
+**When it is there at all:** only on the test network, only with a bot (`TELEGRAM_CLIENT_ID`), and only with a secret lookup key. With the published test key, anybody could try every number there is and read the public record like a phone book.
+
+It proves that a Telegram account is bound to the number. It does not prove who holds the SIM card today.
+
+## The passkey wallet
+
+"Make your wallet" in the app makes a **classic Stellar account** that opens with the person's passkey: Face ID, a fingerprint, or the screen lock. [packages/passkey](../packages/passkey/README.md) does it, and has the details, the list of devices and the security notes.
+
+**How the key comes about.** The browser asks the passkey one fixed question (the `prf` extension of WebAuthn). The passkey answers with 32 secret bytes that only it can make, the same ones every time. HKDF turns them into two unrelated keys: the seed of the account, and a key that seals what the app keeps on the device.
+
+**Why a classic account, and not a contract wallet.** The standard address lookup (SEP-0002) can only name an account (`G…`). So only a classic account can be paid by number from every Stellar wallet. It also needs no service of ours to send its transactions. A contract wallet is made only where this one cannot be ([below](#a-wallet-for-passkeys-that-give-no-secret)).
+
+| Question                | Answer                                                                                                                                                                                                                                                                                                                              |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What is stored          | In `localStorage`, under `wallet`: the name of the passkey, which is not a secret, and one sealed note. No key, in any form                                                                                                                                                                                                         |
+| What is in the note     | The number that is linked, its identifier, where it came from, and the mark and wallet of everybody this wallet has paid. AES-256-GCM, bound to the wallet's address                                                                                                                                                                |
+| How long the key exists | For one signature. After making or opening the wallet, the app keeps it for up to 90 seconds, so that the steps right after it ask for no second fingerprint                                                                                                                                                                        |
+| Why it asks twice       | Some apps make a passkey and then refuse to use it. The wallet is handed over only after the passkey has answered once more, so nobody puts money into an account that is lost already                                                                                                                                              |
+| What ends with it       | **Deleting the passkey deletes the wallet.** Nobody can bring it back. The link to the number then ends by itself                                                                                                                                                                                                                   |
+| Another device          | Apple's, Google's and other managers copy passkeys to a person's other devices. "I made a wallet here before" on the first screen asks the browser for the ones it has and opens the wallet. The note is not copied, so the person types their number once, and the app takes it only if the record on Stellar leads to this wallet |
+| Another address         | A passkey belongs to the web address it was made on, for good. Wallets made on one domain do not open on another                                                                                                                                                                                                                    |
+
+A passkey that gives no secret cannot open such an account. It gets the wallet of the next section, and the person sees no difference. Only where no passkey works at all does the app make a test wallet for the visit: it says so before anything happens when the browser admits it, and after the prompt otherwise.
+
+### A wallet for passkeys that give no secret
+
+Some passkeys can sign and give no secret: those of Windows 10, of Chrome's own profile on a Mac, and most of those in Bitwarden. A contract on Stellar can check their signature. So the same passkey gets a **smart wallet**: a contract (`C…`) that holds the money and obeys this passkey and nothing else. `createPasskeyWallet` ends in `no_prf`, the app loads `@mergenpay/passkey/smart`, and goes on with the passkey that was just made.
+
+The contract's code is OpenZeppelin's smart account, and [smart-account-kit](https://github.com/stellar/smart-account-kit) puts its approvals together. **Nobody outside has audited the kit, and the contract's code is newer than its audit.** [packages/passkey](../packages/passkey/README.md#a-smart-wallet-for-the-other-passkeys) says what is audited and when an app should choose which wallet.
+
+| Question                     | Answer                                                                                                                                                                                                                                 |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| How it is made               | With one call that a test wallet of ours sends and pays for, about 0.06 XLM. The other one puts test money in it at the same time                                                                                                      |
+| Where it is                  | The address follows from the passkey's id. So nothing has to be stored, and another device finds it too. It is looked for first, because the same passkey can give a secret there and would then open an empty account                 |
+| What is checked before use   | The published code, one single rule, this passkey as its only signer, and a signature that the passkey has just made                                                                                                                   |
+| Who sends and pays the fees  | Our test wallet. The smart wallet only signs an approval of one call, which is good for 120 ledgers, about 10 minutes                                                                                                                  |
+| How often it asks            | For every approval. There are no 90 seconds, because the key never leaves the passkey                                                                                                                                                  |
+| Who can pay it               | Everybody who uses Mergen. A wallet that takes `name*domain` cannot: the standard has no form for a contract, and the wallet address service answers 404. "Share" therefore gives the number alone                                     |
+| Its balance and its payments | Horizon does not know contracts. The balance is asked of the token contracts, and the payments are read from the events of the pay and the mandate contract. Money sent straight to the address is in the balance, and not in the list |
+| What seals its note          | The random name the passkey was made with. The passkey hands it only to this site, after it has asked for the person. The app that keeps the passkey could open the note as well                                                       |
+
+Every call is simulated twice. The first time says what the wallet has to approve. The second has the approval in it, because the contract's own check of it is part of the cost.
+
+## Web app
+
+`apps/web` is one single-page app: a small public site and the product. It is built with Vite, React 19, React Router 8, Tailwind CSS 4, shadcn/ui and Motion. [apps/web/README.md](../apps/web/README.md) is the map for somebody who changes it.
+
+### A screen never calls the SDK
+
+```mermaid
+flowchart LR
+  screen["Screens, in features/"] -- "a press" --> actions["actions.ts"]
+  actions -- "an event" --> machine["machine/: a pure reducer"]
+  actions -- "starts" --> effects["effects/: one file per flow"]
+  effects -- "an event with a real result" --> machine
+  machine -- "the new state" --> screen
+  effects -- "asks to sign" --> wallets["wallets/: the keys"]
+  effects -- "asks" --> sdk["@mergenpay/sdk"]
+```
+
+- **The machine** (`src/state/machine`) decides. It is a pure function of the state and an event, in four parts: the person's number, paying, the wallets, and what is read from the network. It never waits, never asks the network and never makes progress up.
+- **The effects** (`src/state/effects`) do. Each one calls the SDK and reports what really happened as an event.
+- **The wallets** (`src/state/wallets`) hold keys. Nothing secret ever enters the state.
+- **The screens** (`src/features`) read the state and call actions, through `useMergen()`.
+
+### Three kinds of wallet
+
+| Kind      | What it is                                                                                                | Where its key is                                                 | After the page is closed |
+| --------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------ |
+| `passkey` | Made here, opens with the person's passkey                                                                | Worked out again each time, or in the passkey for a smart wallet | Still there              |
+| `own`     | A Stellar wallet the person already has in this browser: Varial (formerly Freighter), Rabet, Hana, OneKey | In that wallet                                                   | Still there              |
+| `test`    | Two accounts with free test money, made as soon as the app is open. One pays, one can hold a number       | In memory                                                        | Gone                     |
+
+### The life of a number in the app
+
+```mermaid
+stateDiagram-v2
+  [*] --> start
+  [*] --> locked: a wallet was made on this device
+  start --> setup: Start
+  start --> locked: I made a wallet here before
+  setup --> linked: wallet, number and link are done
+  setup --> start: Back, after something failed
+  locked --> linked: opened, and the number is still linked
+  locked --> recall: opened, and this device knows of no number
+  recall --> linked: the number typed leads to this wallet
+  recall --> setup: I do not remember it
+  locked --> start: opened without a number, or started again without it
+  linked --> moving: Change wallet
+  moving --> linked: moved, or not
+  linked --> unlinking: Slide to turn off
+  unlinking --> unlinked: turned off
+  unlinking --> linked: it did not work
+  unlinked --> setup: Get a new number
+```
+
+`recall` is a wallet that was opened on a device without its note. The person types their number once, and it counts only when the record on Stellar names this wallet.
+
+The three steps on the screen while it is set up (wallet, number, link) tick themselves off when a real result comes back, and never on a timer.
+
+### The life of a payment in the app
+
+```mermaid
+stateDiagram-v2
+  [*] --> confirm: Continue
+  [*] --> outcome: Continue
+  confirm --> sending: yes
+  sending --> receipt
+  sending --> failed
+  sending --> outcome
+  failed --> confirm: another way
+  failed --> sending: Try again
+```
+
+- `confirm`: the last look, with the pictures. "Yes" is a press that is held, or the passkey. After the number has changed hands, the payer first has to say that the pictures are right.
+- `outcome`: there is nobody to pay. The number is not linked, its link has ended, or it changed while the payment was on its way.
+- `failed`: refused, stopped, or no answer. "Another way" is our test wallet, or XLM in the place of dollars.
+- Closing the tray ends it from everywhere but `sending`.
+
+### What stays on the device
+
+| Where            | Name            | What                                                                                              |
+| ---------------- | --------------- | ------------------------------------------------------------------------------------------------- |
+| `localStorage`   | `wallet`        | The passkey's name and the sealed note, once a wallet was made (see [above](#the-passkey-wallet)) |
+| `localStorage`   | `language`      | `en` or `tr`, once somebody chose one by hand                                                     |
+| `localStorage`   | `theme`         | The look, once somebody chose one by hand                                                         |
+| `sessionStorage` | `mergen-scroll` | The router's scroll positions                                                                     |
+
+Everything else is in memory. The phone number is never in a URL of the site or the app, a page title, a cookie or a log, and the only copy that outlives the tab is the sealed one. The end-to-end tests look in all of these places.
+
+### Pages and languages
+
+| Path                                     | Page                              | Listed by search engines |
+| ---------------------------------------- | --------------------------------- | ------------------------ |
+| `/`, `/how-it-works`, `/privacy`         | The site, in English              | Yes                      |
+| `/tr`, `/tr/how-it-works`, `/tr/privacy` | The site, in Turkish              | Yes                      |
+| `/app`, `/app/pay`, `/app/activity`      | The app: My number, Pay, Activity | No                       |
+| Anything else                            | Not found, with status 404        | No                       |
+
+- **One address for each language on the site, one for all in the app.** A link keeps its language. A visit without one follows the person's own choice, then the browser's languages, then English.
+- **Every word is in `src/i18n`**, one folder for each language. The English words decide which entries there are, and a missing one in another language is a compile error. One test ([copy.test.ts](../apps/web/src/i18n/copy.test.ts)) checks both languages against the words the interface never uses.
+- **English is part of the first script.** The Turkish words are a file of their own that only Turkish readers load.
+
+### What the server sends
+
+The build writes one HTML file for each page and language ([vite.seo.ts](../apps/web/vite.seo.ts)), and the page is already in it:
+
+- **Its first screen, as text.** The build draws the same routes with the same words ([prerender.tsx](../apps/web/src/prerender.tsx)). So a page can be read before any script has run, on a slow phone, and by a reader that runs none: link previews, search engines, assistants.
+- **Its head:** title, description, canonical link, links to the other language, robots rule and preview tags. They come from one table ([seo.ts](../apps/web/src/lib/seo.ts)), and so do `robots.txt` and `sitemap.xml`.
+- **Hints for what it needs next:** the font of its text, and the scripts of that page. Without them the browser finds out about those scripts only when the first one has run. They come after the text, so a slow line brings the page first and the code later.
+
+The app's pages and the not-found page are one file for everybody. They carry their first screen in both languages, and the app also the one for somebody who made a wallet here before. A small script at the top of the page picks one before anything is painted. The same script sets the light or dark look, and on the site it sends a Turkish reader on to the Turkish address.
+
+When the words, the code of the page and the code that moves things are there, React draws the page in one step in the place of that text. It draws it anew and does not take it over (no hydration), so nothing in the text has to survive.
+
+### Loading
+
+Every page is a chunk of its own, and the site's pages carry neither the Stellar SDK nor the app's state. The code that talks to browser wallets, the passkey package and the second language load when they are needed.
+
+## HTTP interfaces
+
+All three services send `Access-Control-Allow-Origin: *`, so a page on any site can call them, and `Cache-Control: no-store` on everything but the rates. None of them writes a URL, a body, a number or an identifier to a log.
+
+### Number service
+
+[services/attester](../services/attester/README.md), port 8792 on your machine, `/svc/attester` on the host. Requests, answers and errors in full are in [its README](../services/attester/README.md#endpoints).
+
+| Route                                                          | What it does                                                                 |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `GET /health`                                                  | Which network, key version, contract and attester this host works with       |
+| `GET /v1/options`                                              | Which kinds of number it offers: `{ demo, telegram }`                        |
+| `POST /v1/demo/voucher`                                        | A voucher for a made-up number: a free one, or the one that is asked for     |
+| `POST /v1/numbers/telegram/start`, `POST /v1/numbers/telegram` | [A real number](#proving-a-real-number)                                      |
+| `POST /v1/lookup`                                              | Who a number leads to. The number goes in the body, and this service sees it |
+| `GET /v1/records/:identifier`                                  | The same, by identifier                                                      |
+| `GET /v1/rates`                                                | [Live rates](#live-rates)                                                    |
+| `POST /v1/orders/run`                                          | Triggers a standing order that is due                                        |
+| `POST /v1/dev/fund`                                            | Free test money, for browsers that cannot reach Friendbot                    |
+| `POST /v1/demo/claim`, `POST /v1/demo/revoke`                  | Only with the local stand-in store, on a machine without a contract          |
+
+A lookup answers `{ status, record }`. `status` is `found`, `none`, `expired` or `conflict`:
+
+```ts
+type RecordView = {
+  identifier: string; // 64 hex characters, never the number
+  owner: string; // the wallet to pay (G…, or C… for a smart wallet)
+  ownerSince: string; // since when the number leads to this wallet
+  mark: number; // the person; picturesOf(mark) gives the three pictures
+  markSince: string; // since when this person has the number
+  claimedAt: string; // when the attester last vouched for it
+  expiresAt: string; // when the link ends
+  store: "stellar" | "stand-in"; // where it was read
+  identifierMode: "bls" | "bls-test-key" | "hmac-dev"; // "bls-test-key" hides nothing
+  source: "demo"; // always this; it does not say how the number was checked
+};
+```
+
+### Blind lookup service
+
+[services/pepper](../services/pepper/README.md), port 8793, `/svc/pepper`.
+
+| Route                                         | What it does                                                            |
+| --------------------------------------------- | ----------------------------------------------------------------------- |
+| `GET /v1/key`, `GET /health`                  | The public half of the key, its version, and whether it is the test key |
+| `POST /v1/evaluate` `{ keyVersion, blinded }` | `{ evaluated }`: the same point, multiplied with the secret key         |
+
+It refuses a point that is off the curve, outside the subgroup or the identity.
+
+### Wallet address service
+
+[services/bridge](../services/bridge/README.md), port 8791, `/svc/wallets`, and on the host also at the two paths that wallets ask.
+
+| Route                           | What it does                                                                                                                                        |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /.well-known/stellar.toml` | Where the address lookup is, and for which network                                                                                                  |
+| `GET /address?q=…&type=name`    | SEP-0002. On the test network the answer has the memo `TESTNET`, as a warning. For a customer of a shared account it has their number as an id memo |
+| `POST /address` `{ q, type }`   | The same question without a number in a URL, for our own app                                                                                        |
+
+It only names accounts (`G…`), because wallets take nothing else from this standard. Every miss is the same 404, byte for byte, so nobody can tell an unknown number from an unlinked one.
+
+### Limits on callers
+
+Every answer about a number says which wallet it leads to. So the number of answers is what keeps somebody from working through all the phone numbers there are. However a number is asked for, it counts against one allowance: a blind lookup, `POST /v1/lookup` and `GET /v1/records/:identifier`, and `GET /address`, which asks the number service.
+
+| What is asked for           | One client                                | Everybody together |
+| --------------------------- | ----------------------------------------- | ------------------ |
+| Who a number leads to       | 60 a minute and 2,000 a day               | 6,000 a minute     |
+| Live rates                  | 60 a minute                               | No limit           |
+| A made-up number            | 30 an hour, and 10 an hour for one wallet | 120 an hour        |
+| A real number               | 10 an hour, and 10 an hour for one wallet | 240 an hour        |
+| Triggering a standing order | 12 a minute, and 3 a minute for one order | 60 a minute        |
+| Test money                  | 10 an hour                                | No limit           |
+
+The addresses of one IPv6 /64 count as one client ([services/limits](../services/limits/src/index.ts)). A refusal is a 429 with `retryAfter` in seconds; a wallet that asks `GET /address` gets a 503 instead.
+
+The counters are in the memory of each running copy: they start again when it does, and copies do not share them. On the host all three services are one copy. As Workers on your machine they are three, and each has an allowance of its own.
+
+## Packages
+
+| Package                                               | For                                                                  |
+| ----------------------------------------------------- | -------------------------------------------------------------------- |
+| [`@mergenpay/sdk`](../packages/sdk/README.md)         | Apps. `payPhoneNumber` is the one call most of them need             |
+| [`@mergenpay/passkey`](../packages/passkey/README.md) | Apps that want to give people a wallet that opens with a fingerprint |
+| [`@mergenpay/cli`](../packages/cli/README.md)         | Terminals: `find` and `pay`                                          |
+| [`@mergenpay/mcp`](../packages/mcp/README.md)         | AI assistants, within a budget on Stellar                            |
+| [`@mergenpay/core`](../packages/core/README.md)       | The shared rules, without network code                               |
+
+Without an address, the SDK works with the public demo on the test network. Every transaction is for the test network unless the caller names another one. [examples](../examples/README.md) has a small program for each way to use them, and CI installs those from the packed packages for every pull request.
 
 ## Run it
 
@@ -167,562 +691,162 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` builds `@mergen/core` and `@mergen/sdk`, runs `scripts/chain-setup.mjs`, and then starts four processes.
+`pnpm dev` builds the packages that the app needs, prepares this machine, and starts four processes:
 
-| Process                                              | Port | Started by                               |
-| ---------------------------------------------------- | ---- | ---------------------------------------- |
-| Web app (Vite)                                       | 5173 | `apps/web` `dev`                         |
-| `services/bridge`: wallet address service (SEP-0002) | 8791 | `services/bridge` `dev` (`wrangler dev`) |
-| `services/attester`: number service                  | 8792 | `services/attester` `dev`                |
-| `services/pepper`: blind lookup service              | 8793 | `services/pepper` `dev`                  |
+| Process                                       | Port |
+| --------------------------------------------- | ---- |
+| The web app (Vite)                            | 5173 |
+| `services/bridge`, the wallet address service | 8791 |
+| `services/attester`, the number service       | 8792 |
+| `services/pepper`, the blind lookup service   | 8793 |
 
-Port 8787 is not used.
+- **The browser only calls its own origin.** Vite passes `/svc/wallets`, `/svc/attester` and `/svc/pepper` on to the services. Its proxy logs nothing when one of them is down, because a path can carry a phone number.
+- **What the preparation does** ([chain-setup.mjs](../scripts/chain-setup.mjs)): the first time, it makes an attester key for this machine and links the sample number, +44 7700 900 100, under it in the sandbox. It writes `services/attester/.dev.vars` and `apps/web/.env.local`, which git ignores. A key that is there is always kept. Later it only checks that the sample is still linked.
+- **Without the test network**, the app still starts. Numbers cannot be linked until `pnpm chain:setup` works. On a machine that has never been prepared, the number service keeps records in a local store that stands in for the contract ([stand-in.ts](../services/attester/src/stand-in.ts)), which the app does not use.
 
-- **The browser calls same-origin paths.** The Vite dev server passes `/svc/wallets`, `/svc/attester` and `/svc/pepper` on to the three services (`apps/web/vite.config.ts`). Its proxy answers 502 without writing a log line when a service is down, because a request path can carry a phone number.
-- **The services find each other locally.** The wallet address service reaches the number service through a service binding (`ATTESTER`) in Wrangler's local dev registry, with `ATTESTER_ORIGIN` as the HTTP fallback.
-- **What the setup does.** On the first run it makes an attester key for this machine and a sample payee key, asks Friendbot for test money for both, registers the sample number +44 7700 900 100 under this machine's attester for 90 days, and writes `services/attester/.dev.vars` and `apps/web/.env.local`. On later runs it only checks that the sample record is still there, and registers a new one when it has ended.
-- **When testnet cannot be reached.** On the first run nothing is written, the script prints `Links stay in the local stand-in store: …`, and links are kept by a local store instead of the contract. There is no such fallback after a machine is set up: the script prints `Stellar testnet did not answer. The app starts, but links and lookups answer "unavailable" until it does.`
+| Command                                 | What it does                                                                                   | Sends transactions                                   |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `pnpm chain:setup`                      | Prepares this machine, as `pnpm dev` does                                                      | Once, and again when the sample has ended            |
+| `pnpm chain:proof`                      | [Shows what the contracts promise](#turn-it-off), with links                                   | Yes, with throwaway keys                             |
+| `pnpm chain:verify`                     | Compares the code on Stellar with this checkout                                                | No                                                   |
+| `pnpm chain:keepalive`                  | Extends how long the test network stores the contracts. Needs no key of this project           | Yes, from a throwaway account                        |
+| `pnpm chain:deploy`                     | Puts new contracts on the test network and rewrites a deployment file                          | Yes, with throwaway keys                             |
+| `pnpm mainnet`, `pnpm mainnet:rehearse` | [The main-network launch](../scripts/mainnet/README.md), and its rehearsal on the test network | On the main network only with a person at a terminal |
 
 ## Configuration
 
-Nothing has to be set by hand to run the project. `pnpm dev` writes the two local files it needs, and git ignores both.
+Nothing has to be set to run the project. The tables below are for somebody who hosts it, or who points it somewhere else.
 
-### Web app (`apps/web`, read at build time in `src/lib/config.ts`)
+### The web app
 
-| Name                         | Default                                                                 | Purpose                                                                                                 |
-| ---------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `VITE_ATTESTER_URL`          | `/svc/attester`                                                         | The number service                                                                                      |
-| `VITE_PEPPER_URL`            | `/svc/pepper`                                                           | The blind lookup service. An empty value turns the blind path off                                       |
-| `VITE_BRIDGE_URL`            | `/svc/wallets`                                                          | The wallet address service                                                                              |
-| `VITE_DIRECTORY_CONTRACT_ID` | written to `.env.local` by `pnpm dev`                                   | The directory contract. Without this and the next one, the app uses the local stand-in store            |
-| `VITE_DIRECTORY_ATTESTER`    | written to `.env.local` by `pnpm dev`                                   | The attester whose records the app reads                                                                |
-| `VITE_RPC_URL`               | `https://soroban-testnet.stellar.org`                                   | Soroban RPC                                                                                             |
-| `VITE_HORIZON_URL`           | `https://horizon-testnet.stellar.org`                                   | Horizon                                                                                                 |
-| `VITE_FRIENDBOT_URL`         | `https://friendbot.stellar.org`                                         | Friendbot                                                                                               |
-| `VITE_EXPLORER_URL`          | `https://stellar.expert/explorer/testnet`                               | The explorer behind "View on Stellar"                                                                   |
-| `VITE_FEDERATION_DOMAIN`     | `sandbox.localhost` on a local host, otherwise the page's own domain    | The domain in the wallet address the app asks about after an unlink                                     |
-| `VITE_SOURCE_URL`            | empty                                                                   | Reserved for a link to the source repository. No page shows it yet                                      |
-| `VITE_SITE_URL`              | `https://mergen-pi.vercel.app` (`DEFAULT_SITE_URL` in `src/lib/seo.ts`) | The site's public address, for canonical links, the sitemap and link previews. Read in `vite.config.ts` |
+Read when the site is built ([config.ts](../apps/web/src/lib/config.ts)). The directory and the pay and mandate contracts come from the deployment file and cannot be set one by one, because they belong together.
 
-### Number service (`services/attester`)
+| Name                      | Default                                                        | What it does                                                                         |
+| ------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `VITE_MERGEN_DEPLOYMENT`  | `sandbox`                                                      | `demo` builds for the public site's contracts. Anything else builds for the sandbox  |
+| `VITE_DIRECTORY_ATTESTER` | The attester in the deployment file; `pnpm dev` writes its own | Whose records count                                                                  |
+| `VITE_ATTESTER_URL`       | `/svc/attester`                                                | The number service                                                                   |
+| `VITE_PEPPER_URL`         | `/svc/pepper`                                                  | The blind lookup service. An empty value sends numbers to the number service instead |
+| `VITE_BRIDGE_URL`         | `/svc/wallets`                                                 | The wallet address service                                                           |
+| `VITE_FEDERATION_DOMAIN`  | The page's own domain; `sandbox.localhost` on a local one      | The domain after the `*` in an address                                               |
+| `VITE_RPC_URL`            | `rpcUrl` in the deployment file                                | Soroban RPC                                                                          |
+| `VITE_HORIZON_URL`        | `https://horizon-testnet.stellar.org`                          | Horizon                                                                              |
+| `VITE_FRIENDBOT_URL`      | `https://friendbot.stellar.org`                                | Free test money                                                                      |
+| `VITE_EXPLORER_URL`       | `https://stellar.expert/explorer/testnet`                      | The explorer behind "View on Stellar"                                                |
+| `VITE_SITE_URL`           | `https://mergen-pi.vercel.app`                                 | The site's public address, for canonical links, the sitemap and link previews        |
 
-| Name                    | Where it is set                    | Default                               | Purpose                                                                      |
-| ----------------------- | ---------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------- |
-| `ATTESTER_SECRET`       | `.dev.vars`, written by `pnpm dev` | empty                                 | The attester's secret key, which signs vouchers. The only secret of the demo |
-| `DIRECTORY_CONTRACT_ID` | `.dev.vars`, written by `pnpm dev` | empty                                 | The directory contract                                                       |
-| `RPC_URL`               | `wrangler.jsonc`                   | `https://soroban-testnet.stellar.org` | Soroban RPC                                                                  |
-| `DEMO_TTL_HOURS`        | `wrangler.jsonc`                   | `24`                                  | How long a demo link lasts                                                   |
-| `FRIENDBOT_URL`         | `wrangler.jsonc`                   | `https://friendbot.stellar.org`       | Where `/v1/dev/fund` sends its request                                       |
-| `IDENTIFIER_MODE`       | `wrangler.jsonc`                   | `bls-test-key`                        | How identifiers are derived. `hmac-dev` is a labelled fallback               |
-| `AUTH_V2`               | `wrangler.jsonc`                   | `true`                                | Signs vouchers in the address-bound form. `false` selects the older form     |
-| `SEED_OWNER`, `SEED_AT` | `.dev.vars`, written by `pnpm dev` | empty                                 | The sample payee of the stand-in store, and when its 90 days began           |
+The content security policy in [vercel.json](../vercel.json) names the three Stellar servers the app may call. A build that is pointed at others needs them added there.
 
-With both `ATTESTER_SECRET` and `DIRECTORY_CONTRACT_ID` set, records are on Stellar. With either one missing, the service uses its local stand-in store.
+### The number service
 
-A host of its own takes a few more: `MERGEN_NETWORK`, `ATTESTER_ADDRESS` (the public address, for a host that only answers lookups), `LOOKUP_SECRET` with `LOOKUP_KEY_VERSION` (a lookup key of its own) and `RPC_URL_FALLBACK`. They are in [services/hosted/README.md](../services/hosted/README.md); the local services need none of them.
+On a developer's machine they are in [wrangler.jsonc](../services/attester/wrangler.jsonc) and `.dev.vars`. A host gives them to all three services at once ([below](#a-host)).
+
+| Name                                  | Default                                                    | What it does                                                                                                       |
+| ------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `ATTESTER_SECRET`                     | empty; `pnpm dev` writes one                               | **Secret.** The attester's key. Signs vouchers, and two more keys are made from it. Never read on the main network |
+| `ATTESTER_ADDRESS`                    | empty                                                      | The attester's public address, for a host that only answers lookups                                                |
+| `DIRECTORY_CONTRACT_ID`               | empty; `pnpm dev` writes the sandbox's                     | The directory                                                                                                      |
+| `MANDATE_CONTRACT_ID`                 | empty                                                      | With it, the service can trigger standing orders                                                                   |
+| `LOOKUP_SECRET`, `LOOKUP_KEY_VERSION` | empty: the published test key                              | **Secret.** A lookup key of the host's own, 64 hex characters, and its version from 1                              |
+| `TELEGRAM_CLIENT_ID`                  | empty                                                      | The public Client ID of a Telegram bot. With it and a lookup key of its own, people can link a real number         |
+| `DEMO_TTL_HOURS`                      | `168`                                                      | How long a made-up number stays linked                                                                             |
+| `RPC_URL`                             | `https://soroban-testnet.stellar.org`                      | Soroban RPC                                                                                                        |
+| `RPC_URL_FALLBACK`                    | empty; `https://rpc.lightsail.network` on the main network | Asked once when the first one cannot answer within 2.5 seconds                                                     |
+| `FRIENDBOT_URL`                       | `https://friendbot.stellar.org`                            | Where `POST /v1/dev/fund` and the account that runs orders get test money                                          |
+| `MERGEN_NETWORK`                      | empty: the test network                                    | `mainnet` for the main network                                                                                     |
+| `NETWORK_PASSPHRASE`                  | Stellar testnet's                                          | For another test network                                                                                           |
+| `AUTH_V2`                             | `true`                                                     | Signs vouchers in the form that names the attester's address. `false` is the form before protocol 30               |
+| `IDENTIFIER_MODE`                     | `bls-test-key`                                             | `hmac-dev` is a labelled fallback of the stand-in store                                                            |
+| `SEED_OWNER`, `SEED_AT`               | empty; `pnpm dev` writes them                              | The sample number of the stand-in store                                                                            |
 
 ### The other two services
 
-| Name                | Service                | Default                 | Purpose                                                               |
-| ------------------- | ---------------------- | ----------------------- | --------------------------------------------------------------------- |
-| `IDENTIFIER_MODE`   | Blind lookup service   | `bls-test-key`          | `hmac-dev` turns the blind evaluation off: `/v1/key` then answers 503 |
-| `FEDERATION_DOMAIN` | Wallet address service | `sandbox.localhost`     | The domain after the `*` in the addresses it answers for              |
-| `PUBLIC_ORIGIN`     | Wallet address service | `http://localhost:8791` | Its own origin, written into `stellar.toml`                           |
-| `ATTESTER_ORIGIN`   | Wallet address service | `http://localhost:8792` | The number service, used when the service binding is missing          |
-
-The settings of a hosted deployment are in [Hosting](#hosting).
-
-### The one secret of the demo
-
-The attester key is the only secret of the demo. It is a throwaway testnet key that signs vouchers and nothing else. On a developer's machine it lives in `services/attester/.dev.vars`; on a hosted deployment it lives in the host's secret settings. It is never printed, committed or put on a command line.
-
-The lookup key of the demo is not a secret: it is a published test key in `packages/core/src/test-key.ts`, and the code says so. A deployment on the main network has a secret one of its own: see [On the main network](#on-the-main-network).
-
-## HTTP interfaces
-
-Every service sends `Access-Control-Allow-Origin: *` and `Cache-Control: no-store` on every answer, errors included, and answers `OPTIONS` with 204. No service writes a request URL, a body, a phone number or an identifier to a log. Error bodies are `{ "error": "<code>" }`, except where SEP-0002 says otherwise.
-
-### Number service (`services/attester`, port 8792)
-
-| Method and path               | Request                          | Answer                                         | Errors                                                                             |
-| ----------------------------- | -------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `GET /health`                 |                                  | 200, see below                                 |                                                                                    |
-| `POST /v1/demo/voucher`       | `{ "owner": "G…" }`              | 201 `{ number, voucher }`                      | 400 `invalid_request`, 409 `pool_exhausted`, 429 `rate_limited`, 503 `unavailable` |
-| `POST /v1/lookup`             | `{ "number": "+44…" }`           | 200 `LookupResponse`                           | 400 `invalid_number`, 429 `rate_limited`, 503 `unavailable`                        |
-| `GET /v1/records/:identifier` | 64 hex characters                | 200 `LookupResponse`                           | 400 `invalid_identifier`, 429 `rate_limited`, 503 `unavailable`                    |
-| `POST /v1/dev/fund`           | `{ "address": "G…" }`            | 200 `{ funded: true, hash }`                   | 400 `invalid_request`, 429 `rate_limited`, 502 `friendbot_failed`                  |
-| `POST /v1/demo/claim`         | `{ owner, ts, sig }`             | 201 `{ number, record }`                       | 400, 401 `bad_signature`, 409 `pool_exhausted`, 429 `rate_limited`                 |
-| `POST /v1/demo/revoke`        | `{ identifier, owner, ts, sig }` | 200 `{ revoked: true, identifier, revokedAt }` | 400, 401 `bad_signature`, 403 `not_owner`, 404 `not_found`                         |
-
-`GET /health` says where records are kept:
-
-```json
-{
-  "ok": true,
-  "service": "attester",
-  "network": "testnet",
-  "keyVersion": 0,
-  "store": "stellar",
-  "contractId": "C…",
-  "attester": "G…"
-}
-```
-
-With the stand-in store there is `"store": "stand-in"` and no contract or attester. No key is ever part of an answer.
-
-- **With records on Stellar** (the mode `pnpm dev` sets up), linking is `POST /v1/demo/voucher` followed by the owner's own `register` transaction, and unlinking is the owner's own `revoke` transaction. `POST /v1/demo/claim` and `POST /v1/demo/revoke` answer 404.
-- **With the stand-in store**, linking and unlinking are the two signed requests `POST /v1/demo/claim` and `POST /v1/demo/revoke`, and `POST /v1/demo/voucher` answers 404.
-- A lookup by number means that this service sees the number. It derives the identifier, reads the record and stores nothing.
-- `POST /v1/dev/fund` passes a request on to Friendbot. The app uses it only when the browser cannot reach Friendbot itself.
-- Limits are counted in memory. Per client address (one IPv6 /64 is one client): 30 vouchers or claims an hour, 120 lookups a minute, 10 funding requests an hour. Vouchers also have a limit of 10 an hour per owner and 240 an hour in all. A 429 carries `retryAfter` in seconds.
-
-```ts
-type RecordView = {
-  identifier: string; // 64 lowercase hex characters
-  owner: string; // the G address that receives payments
-  source: "demo"; // the only source in this prototype
-  claimedAt: string; // ISO time of the latest register
-  ownerSince: string; // ISO time since this owner has held the record
-  expiresAt: string; // ISO time the record stops resolving
-  store: "stand-in" | "stellar"; // "stellar": read from the directory contract
-  identifierMode: "bls-test-key" | "hmac-dev";
-};
-
-type LookupResponse =
-  | { status: "found"; record: RecordView }
-  | { status: "none" }
-  | { status: "expired"; expiredAt: string }
-  | { status: "conflict" } // only the contract can answer this
-  | { status: "rate_limited"; retryAfter: number };
-```
-
-A record view never includes the number. The voucher's fields and lifetime are in [services/attester/README.md](../services/attester/README.md#a-voucher).
-
-**The stand-in store** is a SQLite-backed Durable Object (`src/record-store.ts`), one instance, keyed by identifier. It never holds a phone number. A record that has ended keeps answering `expired` until the number is claimed again, and a claim replaces it. Nothing in it is on Stellar.
-
-### Blind lookup service (`services/pepper`, port 8793)
-
-| Method and path     | Request                                                        | Answer                                                                              | Errors                                                                                                            |
-| ------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `GET /health`       |                                                                | `{ ok: true, service: "pepper", keyVersion: 0, publicKey: "<hex>", testKey: true }` |                                                                                                                   |
-| `GET /v1/key`       |                                                                | `{ keyVersion: 0, publicKey: "<hex, G2 compressed, 96 bytes>", testKey: true }`     |                                                                                                                   |
-| `POST /v1/evaluate` | `{ keyVersion: 0, blinded: "<hex, G1 compressed, 48 bytes>" }` | `{ evaluated: "<hex, 48 bytes>" }`                                                  | 400 `bad_point` (off the curve, outside the subgroup, or the identity), 400 `bad_key_version`, 429 `rate_limited` |
-
-The limit is 120 evaluations a minute per client address, counted in memory.
-
-### Wallet address service (`services/bridge`, port 8791)
-
-| Method and path                                                      | Answer                                                                                                        |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `GET /.well-known/stellar.toml`                                      | 200, `text/plain`: `FEDERATION_SERVER="<PUBLIC_ORIGIN>/address"` and the passphrase of the host's network     |
-| `GET /address?q=+<number>*<domain>&type=name`                        | 200 `{ stellar_address, account_id, memo_type: "text", memo: "TESTNET" }`. On the main network without a memo |
-| `POST /address` with `{ "q": "+<number>*<domain>", "type": "name" }` | The same answer as the GET                                                                                    |
-| `GET /health`                                                        | 200 `{ "ok": true, "service": "bridge" }`                                                                     |
-| Any miss                                                             | 404 `{"detail":"not found"}`                                                                                  |
-| The number service cannot be reached                                 | 503 `{"detail":"unavailable"}`                                                                                |
-
-Wallets use the GET, which puts the number in the query string. The POST is for a caller that must keep the number out of a URL; the app uses it after an unlink.
-
-Serving rules, each pinned by a test:
-
-- There is never a redirect: `/address/` is a 404.
-- The name must be `+` followed by 8 to 15 digits. The domain must equal `FEDERATION_DOMAIN`, in any letter case.
-- In a query string a leading space in `q` is read as `+`, because a literal `+` arrives as a space.
-- Every miss gets the same 404, byte for byte: an unknown, unlinked or expired number, a short name, another domain, `type=id` or any other type, a missing `q`, an unknown path, any other method.
-- Only a record owned by a `G…` address is served.
-- A POST reads its body only, at most 1024 bytes, and ignores any query string.
-- The number service must answer within 2.5 seconds (6 on the main network, where it may have to ask a second server), or the answer is the 503.
-
-Example, with `pnpm dev` running:
-
-```sh
-curl -s 'http://localhost:8791/address?q=%2B447700900100*sandbox.localhost&type=name'
-```
-
-## Identifiers, vouchers and signed requests
-
-### How an identifier is derived
-
-The code is in `packages/core` (`blind.ts`, `identifier.ts`), on BLS12-381 with `@noble/curves`.
-
-1. The input is an E.164 number that matches `^\+[1-9][0-9]{6,14}$`.
-2. `H = hash_to_G1("tel:" + number)`, with the suite `BLS12381G1_XMD:SHA-256_SSWU_RO_` and the domain separation tag `"MERGEN-V01-CS01-with-" + suite`.
-3. The client picks a random `r` and sends `B = r·H`. The service checks `B` and returns `Z = k·B`. The client checks `Z`, requires `e(Z, g2) = e(B, PK)`, and computes `S = r⁻¹·Z`, which equals `k·H`.
-4. `pepper = HKDF-SHA-256(S, salt = empty, info = "mergen/v1/pepper" ‖ u32be(keyVersion))`, 32 bytes.
-5. `identifier = SHA-256("mergen/v1/id" ‖ u32be(keyVersion) ‖ pepper)`, written as 64 hex characters.
-
-The number service computes the same identifier directly as `S = k·H`, because it already sees the numbers it handles. The sample number +44 7700 900 100 has the identifier `c50d6d5b11641d167c57a3626292628f5e37207e435ed033a44b56bc394aac2e` under the published test key.
-
-### A voucher
-
-A voucher is a Soroban authorization entry that the attester signs for one exact `register` call: this contract, this identifier, this owner, this expiry and this issue time. `signRegisterVoucher` in `packages/sdk/src/directory.ts` makes it, and `openVoucher` checks it on the owner's side, for `register` and for `link` alike.
-
-It can be used for about 5 minutes: the entry is valid for 60 ledgers, and the contract rejects an issue time older than 5 minutes. A voucher is of no use to anyone who cannot also sign as the owner, because `register` requires both signatures.
-
-### Signed requests of the stand-in store
-
-Only the stand-in store uses these. The owner signs a short text with its ed25519 key, and the service accepts it when `ts` is within 120 seconds of its clock.
-
-- `claimMessage(owner, ts)` is `"mergen-proto/v1/claim\n" + owner + "\n" + ts`.
-- `revokeMessage(identifier, owner, ts)` is `"mergen-proto/v1/revoke\n" + identifier + "\n" + owner + "\n" + ts`.
-
-### Phone numbers
-
-`libphonenumber-js` reports the fiction range as possible but not valid. So `toE164` in `@mergen/core` accepts any possible number, and the app's number field accepts a number that is possible and either in the demo range or valid for its country.
-
-## SDK
-
-`@mergen/sdk` is what the app, the services and the scripts share. Its functions and types are listed in [packages/sdk/README.md](../packages/sdk/README.md).
-
-| Area                   | Functions                                                                                                                                              |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Lookup                 | `resolvePhone`, `toFederationAddress`                                                                                                                  |
-| Link and unlink        | `claimDemoNumber`, `revokeDemoNumber`                                                                                                                  |
-| The directory contract | `readDirectory`, `signRegisterVoucher`, `buildRegisterOperation`, `registerInDirectory`, `revokeInDirectory`, `submitSigned`                           |
-| The pay contract       | `prepareCheckedPayment`, `linkInDirectory`, `buildLinkOperation`, `noteFits`                                                                           |
-| Payments               | `buildPayment`, `keySigner`, `submitPayment`, `acceptWalletSignature`, `checkPayerFunds`, `watchPayments`, `recentIncomingPayments`, `readPaymentMemo` |
-| Testnet helpers        | `TESTNET`, `createGuestKeys`, `fundAccount`, `isAccountId`, `explorerUrl`                                                                              |
-
-```ts
-type ResolveResult =
-  | {
-      status: "found";
-      path: "blind" | "server";
-      e164: string;
-      record: RecordView;
-      destination: string;
-    }
-  | { status: "none" | "conflict" | "invalid"; path: "blind" | "server" }
-  | { status: "expired"; path: "blind" | "server"; expiredAt: string }
-  | { status: "rate_limited"; retryAfter: number }
-  | { status: "unavailable" };
-```
-
-`resolvePhone` takes the **blind path** when `pepperUrl` is set and the **server path** otherwise. On the blind path with `directory` set, it reads the record from the contract itself; without `directory` it asks the number service by identifier. It never throws for a network or service error.
-
-The command line tool in `packages/cli` wraps `resolvePhone`: `mergen resolve <number> [--attester <url>] [--pepper <url>] [--json]`. It never prints the number. Its exit codes are 0 for found, 1 for none, expired or conflict, 2 for invalid input, and 3 for rate limited or unavailable.
-
-## Contracts
-
-Both contracts are deployed on Stellar testnet. They are not audited. Their functions, rules, error codes and events are in [contracts/README.md](../contracts/README.md).
-
-| Contract  | Address                                                    | What it does                                                                                                                                                              |
-| --------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Directory | `CCGRXVOIROKMTYUKYB36DX4LJCLNAZWRT7PAONT3PS2DLUBM5QVK6UAT` | Stores one record per identifier and attester. `register` needs the attester and the owner; `revoke` needs the owner or the attester                                      |
-| Pay       | `CC4ZT63HEH2WRK4R4W5OEB3DVGDKUQZTTABGFNSUXAOMLJKABHODLBZE` | Pays the owner of a record in XLM or USDC, after resolving the record again inside the same transaction. Links a number and opens the owner's dollar line in one approval |
-
-- The addresses are in [contracts/testnet.json](../contracts/testnet.json), which `pnpm chain:deploy` wrote on 2026-12-14. The first version of both contracts, from 2026-12-11, is no longer used.
-- The directory was created without an admin, so its code cannot be replaced. The pay contract has no admin either.
-- When the attester, and not the owner, deletes a live record, the number stays reserved for its owner for as long as the owner had held it, at most 7 days. A stolen attester key cannot hand a linked number to somebody else at once.
-- Records are stored per attester, and the contract keeps no list of attesters. A reader names the attesters it trusts in `resolve`. Every clone of this repository registers under an attester of its own, in the same public contract.
-- Neither contract sees a phone number or holds money. The directory has no function that lists records or finds a number from an address.
-- `pnpm chain:verify` builds both contracts from this checkout and compares their SHA-256 with the code on testnet.
-- Testnet stores a contract only for a limited time. `pnpm chain:keepalive` calls `keepalive()` on both contracts to extend it. See [Storage lifetime](../contracts/README.md#storage-lifetime).
-
-## On the main network
-
-`scripts/mainnet` puts the same two contracts on Stellar's main network, with one made-up number linked. The code is the same bytes as on testnet. What is different:
-
-|                       | Testnet (the demo)                                          | Main network                                                                                                            |
-| --------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Who can link a number | Anyone, a demo number from the number service               | Only the maintainers, by hand, with `scripts/mainnet`                                                                   |
-| The vouching key      | On the host, in its secret settings                         | On a maintainer's machine, never on a server                                                                            |
-| The lookup key        | The published test key, version 0                           | A secret one made for this deployment, version 1. The host keeps it, and its public part is in `contracts/mainnet.json` |
-| The host              | The site, the app and the services, at mergen-pi.vercel.app | The lookups only, at mergenpay.vercel.app: no app, no faucet, no vouchers                                               |
-| The standard address  | Answers with the memo "TESTNET"                             | Answers without a memo                                                                                                  |
-| RPC                   | SDF's public testnet server                                 | Two public servers of other companies, one after the other                                                              |
-
-The host runs the same code as the demo's (`services/hosted`) with `MERGEN_NETWORK=mainnet`. In that mode it needs every setting named for it, never falls back to the test key or to testnet, and answers 503 when one is missing.
-
-## Web app
-
-`apps/web` is one Vite single-page app: a small public site and the product. The site and the app speak to an ordinary person in plain words. Every technical term in this document stays out of the interface (see [design/BRAND.md](../design/BRAND.md#site)).
-
-### Routes
-
-React Router 8, with `createBrowserRouter` in `src/router.tsx`.
-
-| Path            | Layout | Module                             | Page                                                                    |
-| --------------- | ------ | ---------------------------------- | ----------------------------------------------------------------------- |
-| `/`             | site   | `src/routes/landing/page.tsx`      | Landing: the promise, a hands-on illustration, the story in three steps |
-| `/how-it-works` | site   | `src/routes/how-it-works/page.tsx` | Illustrated steps and questions in plain words                          |
-| `/privacy`      | site   | `src/routes/privacy/page.tsx`      | What Mergen keeps and never keeps                                       |
-| `/app`          | app    | `src/routes/app/my-number.tsx`     | "My number": get a demo number, get paid, unlink                        |
-| `/app/pay`      | app    | `src/routes/app/pay.tsx`           | "Pay": number, amount, note, which wallet pays, review, hold to send    |
-| `/app/activity` | app    | `src/routes/app/activity.tsx`      | "Activity": what happened in this visit                                 |
-| `*`             | site   | `src/routes/not-found/page.tsx`    | Not found                                                               |
-
-No route carries a phone number in a path, a parameter or a query string. The site pages have fixed titles, and the app's title is always "Mergen".
-
-### Page heads and search
-
-The app is one script that draws every page, and link previews and many crawlers never run scripts. So the build writes one HTML file per page, and the files differ only in `<head>`.
-
-- **One table.** `src/lib/seo.ts` lists the pages (`PAGES`): the path, the file, whether search engines may list it, and the route modules that draw it. The words are in `src/content/seo.ts`, which the word test reads with the rest of the copy.
-- **The build.** `vite.seo.ts` is a Vite plugin. It writes `index.html`, `how-it-works.html`, `privacy.html`, `app.html`, `app/pay.html`, `app/activity.html` and `404.html`. Each carries its page's title, description, robots rule and Open Graph and Twitter card tags. The three public pages also carry a canonical link and a small block of structured data (`WebSite` on the landing page, `BreadcrumbList` on the other two), with no ratings, counts or prices. The plugin writes `robots.txt` and `sitemap.xml` from the same table.
-- **What search may list.** `/`, `/how-it-works` and `/privacy`. The three app paths and the not-found page say `noindex`. `robots.txt` lets crawlers read every page, so that they can see that tag; it keeps them away from `/svc/` and `/address`.
-- **Moves inside the app.** The root route calls `applyHead()` after every navigation, so the title, the description, the canonical link and the robots rule follow the page when no new HTML is loaded. Pages set none of this themselves; only an error screen names the tab.
-- **The site's address.** Canonical links, the sitemap and the preview tags need the public address. It comes from one place: `VITE_SITE_URL` at build time, or `DEFAULT_SITE_URL` in `src/lib/seo.ts`. A value that is not a web address fails the build.
-- **The dev server** fills the same tags in for the path it is asked for, and answers `/robots.txt` and `/sitemap.xml`.
-
-### Layouts
-
-- **Root** (in `src/router.tsx`): `ScrollRestoration`, and React's `<ViewTransition>` keyed by layout, so moving between the site and the app crossfades the whole page. Error boundaries at the root, the site and the app keep the surrounding layout when a page fails.
-- **Site layout** (`src/layouts/site-layout.tsx`): the header, the content and the footer. The header button steps back to an outline while a page's own primary button is on screen, so a screen never shows two filled buttons.
-- **App layout** (`src/layouts/app-layout.tsx`): the header with the look switch and the ⋯ menu (How it works, Privacy, About this demo, Start over), the three tabs, the payment tray, the guide pill and the command menu (⌘K or Ctrl K). It holds the state provider, so state survives a change of tab.
-- On first load the route decides which tab is open, so `/app/pay` can be opened directly and reloaded. After that the tab and the route follow each other, and the tab cannot change while a payment is being sent.
-
-### Code splitting
-
-Every route is lazy, so each page is its own chunk. The site pages carry neither `@stellar/stellar-sdk` nor the app state: those load with `/app`. The code that talks to wallet extensions (`src/state/wallet-kit.ts`) is loaded only when a person opens the wallet list. The figure in the landing hero is built from the product's components and makes no network calls.
-
-Four things keep the first load short. Each page's HTML file hints at that page's chunks (`modulepreload`, low priority, last in `<head>`), so the browser fetches them together with the first script instead of one round trip later, and still fetches the stylesheet and the first script ahead of them. `@mergen/core` is built as one file per source file and marked free of side effects, so a page that only needs a phone helper does not take the curve arithmetic of the blind lookup along. `apps/web/package.json` names its only files with side effects, so a page that uses one component of the `components/mergen` index does not take the others (the country picker, the command menu) along. The toaster, which only shows money arriving in the app, is fetched after the first paint.
-
-### State
-
-All state is in memory. The reducer (`src/state/machine.ts`) is pure and unit-tested; the flows that talk to the network are in `src/state/effects`, one small file each (`guest`, `lookup`, `wallets`, `link`, `pay` with `rails`, and `incoming`), put together in `src/state/effects.ts`; `src/state/store.tsx` joins the two sides.
-
-- **Keys** sit in a module-level vault (`src/state/key-vault.ts`), outside React state. Only public keys leave it.
-- **A connected wallet** is its name and address in memory. The address is used to build transactions and is never shown or stored.
-- **What payments can do** follows from the settings (`payTerms` in `src/state/money.ts`): with the pay contract, dollars and XLM and a note of 64 bytes; without it, XLM and a note of 28 bytes.
-- **Nothing personal is stored.** The phone number, the keys and the activity list never enter a URL, a page title, `localStorage`, `sessionStorage`, IndexedDB or a cookie. Reloading starts a clean session on the same tab.
-- **Two things are stored**, neither of them personal: the router's scroll positions (`sessionStorage`, under `mergen-scroll`) and, only after a visitor picks a look, that choice (`theme` in `localStorage`).
-
-The life of a link, as the `Mine` state:
-
-```mermaid
-stateDiagram-v2
-  [*] --> take
-  take --> claiming: Get a demo number, or Use my own wallet
-  claiming --> claimed: the link is saved
-  claiming --> claiming: a step failed, then Try again
-  claiming --> take: Back, after an own wallet did not approve
-  claimed --> revoking: Slide to unlink
-  revoking --> revoked: the unlink is saved
-  revoking --> claimed: the unlink failed
-  claimed --> take: Start over
-  revoked --> take: Start over
-```
-
-The life of a payment, as the `Tray` state:
-
-```mermaid
-stateDiagram-v2
-  [*] --> closed
-  closed --> confirm: Review, and the number is linked
-  closed --> outcome: Review, and the number cannot be paid
-  confirm --> sending: Hold to send
-  sending --> receipt: the payment went through
-  sending --> failed: refused, stopped or no answer
-  failed --> sending: Try again
-  failed --> confirm: Pay from our test wallet, or Send XLM instead
-  confirm --> closed: Cancel
-  receipt --> closed: Done
-  failed --> closed: Close
-  outcome --> closed: Done
-```
-
-```ts
-type Tab = "mine" | "pay" | "activity";
-
-type Mine =
-  | { kind: "take" }
-  | {
-      kind: "claiming";
-      wallet: ConnectedWallet | null; // the person's own, or null for the demo wallet
-      stage: "money" | "approve" | "writing"; // where that wallet is
-      writing: StepState;
-      error: ClaimError | null;
-    }
-  | { kind: "claimed"; claim: Claim; revokeError: RevokeFailure | null }
-  | { kind: "revoking"; claim: Claim; stage: "money" | "approve" | "writing" }
-  | { kind: "revoked"; claim: Claim; revokedAt: string; readers: Reader[] };
-
-type Lookup =
-  | { status: "incomplete" }
-  | { status: "looking"; e164: string; seq: number }
-  | { status: "done"; e164: string; seq: number; result: LookupResult; retryUntil: number | null };
-
-// Payment: recipient, amount, currency, note, whether the number is new, and the wallet that pays.
-type Tray =
-  | { kind: "closed" }
-  | ({ kind: "confirm" } & Payment)
-  | ({ kind: "sending"; stage: "wallet" | "approve" | "signing" } & Payment)
-  | ({ kind: "receipt"; hash: string; href: string } & Payment)
-  | ({
-      kind: "failed";
-      code: string;
-      reason: SendFailure;
-      unknown: boolean;
-      href: string | null;
-    } & Payment)
-  | {
-      kind: "outcome";
-      outcome: "none" | "expired" | "conflict" | "rate_limited" | "unavailable" | "moved";
-      e164: string;
-      expiredAt: string | null;
-      retryUntil: number | null;
-      afterRevoke: boolean;
-      nothingSent: true;
-    };
-
-interface State {
-  terms: PayTerms; // the currencies and the note length of this build
-  tab: Tab;
-  guest: Guest; // the two demo wallets: public keys, funding progress and whether they have dollars
-  mine: Mine;
-  pay: Pay; // country, digits, amount, currency, note, lookup and tray
-  wallets: Wallets; // which wallet pays, and the search for wallet extensions
-  trail: Trail; // the four steps of the guide
-  incoming: Incoming; // payments that arrived at the linked wallet
-  activity: ActivityItem[]; // newest first, at most 50
-  nextId: number;
-}
-```
-
-A failed payment with `unknown: true` is one whose answer never arrived. The app then says that it could not confirm the payment, lists it under Activity, and does not say "Nothing was sent".
-
-### The app, in plain words
-
-| Moment               | What the person sees                                                                                                                                                 | Primary button                |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| My number: before    | An empty number card, "Use my own wallet", and "Demo numbers are made up and last 24 hours."                                                                         | "Get a demo number"           |
-| My number: linking   | One changing line: "Creating your demo wallet…", "Adding test money…", "Linking your number…", and for an own wallet "Approve it in Rabet…" with "Cancel"            | none                          |
-| My number: linked    | The number card, the arc to "Your demo wallet" or the name of the person's own, "Received" with a total in dollars and in XLM, when the link ends, "Slide to unlink" | "Pay it from our test wallet" |
-| My number: unlinked  | The card greyed out, "Unlinked. This number no longer leads to your wallet." and "Checked just now"                                                                  | "Try paying it again"         |
-| Pay                  | The country picker and number field, the keypad, the amount in dollars or XLM, a note, which wallet pays, and "Linked to a wallet"                                   | "Review"                      |
-| Tray: confirm        | "Send $1 to +44 7700 900 215", and an amber line when the number was linked under 7 days ago                                                                         | "Hold to send"                |
-| Tray: sent           | "Sent", the amount and the number, and "View on Stellar"                                                                                                             | "Done"                        |
-| Tray: other outcomes | One plain sentence, "Nothing was sent." where that is true, and one next step                                                                                        | one per outcome               |
-| Activity             | Money sent and received, numbers linked and unlinked. Each row opens its page with "View on Stellar"                                                                 | none                          |
-
-The interface shows no address, hash, QR code or code. The one place the app says what is not real is "About this demo" in the ⋯ menu. Its wording follows the build (`src/lib/link-store.ts`): "saved on the Stellar test network" when the directory contract is configured, and "kept by the Mergen demo service on this computer" when the stand-in store is in use.
-
-"Checked just now" after an unlink comes from the two lookups described in [Unlink](#unlink). The interface does not name the services behind them.
-
-### Design system
-
-The theme is the set of shadcn CSS variables in `apps/web/src/index.css` (`:root` and `.dark`). There are two looks, paper and graphite. A first visit opens with paper whatever the device setting; the switch in every header changes the look, and the command menu also offers "Match my device". Clay means a phone number, pine means a wallet, and amber is for caution only. The type is Schibsted Grotesk Variable, with IBM Plex Mono for phone numbers and amounts. Motion comes from `motion/react` with the presets in `src/lib/motion.ts`, inside `MotionConfig reducedMotion="user"`.
-
-The values, the type scale, the grid, the motion rules and the list of things this design never does are in [design/BRAND.md](../design/BRAND.md). No image is needed for a page to look complete: each image slot has a figure drawn in code behind it. The prompts for the generated images are in [design/ASSET-PROMPTS.md](../design/ASSET-PROMPTS.md).
-
-### Language
-
-English only, with no language switch. All of the app's words are in `src/i18n/locales/en.ts` and the site's are in `src/content/`. A unit test (`src/i18n/copy.test.ts`) reads both against the list of words the interface never uses, and the end-to-end test carries the same list.
-
-## Privacy rules the code follows
-
-- The phone number is never in a URL of the site or the app, a page title, browser storage or a cookie.
-- A lookup in the app sends a blinded point and then reads the contract by identifier. The number does not leave the tab.
-- The number is sent to a service in two cases. The number service names the demo number it hands out. And the check after an unlink sends the number in two POST bodies, to the number service and to the wallet address service.
-- An outside wallet's lookup is the one request that carries a number in a URL, because SEP-0002 defines it as a GET with the number in the query string. The app never makes that request.
-- No service of this project writes a URL, a body, a number or an identifier to a log. Request logging is off in each service's `wrangler.jsonc`. What a hosting platform logs by itself is a separate matter: see [Known limits](#known-limits).
-- Keys made in the browser stay in memory, are never logged, and are gone when the tab closes.
-- A wallet extension only signs. The app builds the transaction, a link, an unlink or a payment, and accepts only a signature by the connected account over that exact transaction, for the test network.
-- Demo numbers are made up. No real person's number appears anywhere in the repository.
-
-## Known limits
-
-- **The lookup key is published.** Anyone can compute the identifier of any number, and records are public, so anyone can find out which demo numbers are linked. The blind step shows the mechanism and protects nothing here.
-- **Anyone who knows a number can find the wallet linked to it.** That is what the product is for, and it stays true in any later version.
-- **Nothing proves that a number is yours.** The number service gives a voucher for a free demo number to any address that asks. That is why only made-up numbers exist here.
-- **Another wallet can still pay an address it looked up before an unlink.** Stellar checks the link inside a payment only when the payment goes through the pay contract, as every payment in this app does.
-- **A stolen attester key is slowed down, not stopped.** It cannot give a linked number to somebody else for up to 7 days. It can take numbers offline, and it can link numbers that nobody has linked.
-- **Linking and paying with a person's own wallet** was checked with a stand-in for the wallet extension, not with an installed extension.
-- **Test dollars come from testnet's own market.** When nobody is selling any, the demo wallets have none and pay in XLM.
-- **Limits are kept in memory.** Each instance of a service counts on its own. The counts reset when the instance restarts, including a cold start on a host, and they are not shared between instances.
-- **A host keeps its own request log.** On a hosted deployment the platform logs requests to the function. An outside wallet's `GET /address` carries the number in the query string, so the host's log can hold it. The app's own check uses a POST with the number in the body.
-- **Contract storage has a lifetime.** A record is stored for up to 180 days. The contracts themselves stay on testnet only while someone extends them, which `pnpm chain:keepalive` does.
-- **The directory cannot be upgraded.** It has no admin, so a fix means a new deployment and a new address.
-- **The contracts are not audited.**
-- **A link is forgotten with its tab.** If the tab closes before an unlink, the app cannot unlink that number any more, and the link ends by itself after 24 hours. A demo wallet's key is gone with the tab. A person's own wallet still has its key, and the directory accepts its `revoke` at any time, but the app has no screen for that yet.
-- **A wallet can use the standard address only on a public HTTPS domain.** On `localhost` the wallet address service answers curl and the Stellar SDK, not a wallet.
+| Name                                  | Service                | Default                       | What it does                                                               |
+| ------------------------------------- | ---------------------- | ----------------------------- | -------------------------------------------------------------------------- |
+| `LOOKUP_SECRET`, `LOOKUP_KEY_VERSION` | Blind lookup service   | empty: the published test key | The same two as above. Both services must have the same key                |
+| `IDENTIFIER_MODE`                     | Blind lookup service   | `bls-test-key`                | `hmac-dev` switches the blind path off                                     |
+| `MERGEN_NETWORK`                      | Both                   | empty: the test network       | `mainnet` needs a lookup key of its own, and leaves the `TESTNET` memo out |
+| `FEDERATION_DOMAIN`                   | Wallet address service | `sandbox.localhost`           | The domain it answers for                                                  |
+| `PUBLIC_ORIGIN`                       | Wallet address service | `http://localhost:8791`       | Its own address, written into `stellar.toml`                               |
+| `ATTESTER_ORIGIN`                     | Wallet address service | `http://localhost:8792`       | The number service, when the service binding is missing                    |
+
+### A host
+
+`MERGEN_DEPLOYMENT` (`sandbox` when it is not set, `demo` on the public site) names a deployment file. The site is built for it, and the services take their contracts from it. If `LOOKUP_SECRET` does not fit the key that the file's directory was made with, every service answers 503. The settings of a host, for both networks, are in [services/hosted/README.md](../services/hosted/README.md#settings).
+
+### The secrets
+
+The demo has two. Neither is ever printed, committed or put on a command line.
+
+| Secret                                 | Where it is                                                   | What somebody could do with it                                                                  |
+| -------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| The attester's key (`ATTESTER_SECRET`) | `services/attester/.dev.vars`, and the host's secret settings | See [What a dishonest attester can do](#what-a-dishonest-attester-can-do)                       |
+| The lookup key (`LOOKUP_SECRET`)       | `services/hosted/.demo.vars`, and the host's secret settings  | Work out which numbers are linked, by trying them. If it is lost, no link can be found any more |
 
 ## Hosting
 
-The site and the three services can be served from one origin. The files that describe this are at the repository root: [vercel.json](../vercel.json), [api/svc.js](../api/svc.js) and [.vercelignore](../.vercelignore). The handler is [services/hosted](../services/hosted/README.md).
+The site and the three services run on one origin. [vercel.json](../vercel.json) describes it, [api/svc.js](../api/svc.js) is the function, and [services/hosted](../services/hosted/README.md) is the code behind it.
 
-```mermaid
-flowchart LR
-  browser["Browser"]
-  wallet["Another Stellar wallet"]
+1. The build ([build-all.mjs](../services/hosted/scripts/build-all.mjs)) makes the packages, then the site for the contracts that `MERGEN_DEPLOYMENT` names, then one file with the three services in it. The two secrets are kept out of the site's build.
+2. The host serves the site's files. Five paths go to the function: `/svc/attester`, `/svc/pepper`, `/svc/wallets`, `/address` and `/.well-known/stellar.toml`.
+3. Every page has a file of its own, so there is no catch-all: an address that is no page gets a real 404.
+4. Every answer has a content security policy. Scripts come from the site itself, apart from one inline script that is named by its hash. `vite preview` sends the same headers, and a test keeps the policy and the code in step.
 
-  subgraph origin["One origin"]
-    files["Static files: the site and the app"]
-    fn["One function: api/svc.js"]
-  end
+**How it differs from your machine:**
 
-  subgraph handler["services/hosted, inside the function"]
-    numbers["Number service"]
-    blind["Blind lookup service"]
-    addresses["Wallet address service"]
-  end
+- Records are always on Stellar. There is no stand-in store, and without the attester's key the number service answers 503.
+- The wallet address service answers for the domain the request came to.
+- The limits on callers are counted in each running copy, and start again with it.
+- This code logs nothing, and the platform keeps its own request log. A wallet's `GET /address` has the number in it, because the standard says so, so that log can hold it.
 
-  rpc["Soroban RPC on Stellar testnet"]
-
-  browser --> files
-  browser -- "paths under /svc" --> fn
-  wallet -- "stellar.toml and /address" --> fn
-  fn --> numbers
-  fn --> blind
-  fn --> addresses
-  addresses -- "in the same process" --> numbers
-  numbers -- "simulated reads" --> rpc
-  browser -- "register, revoke, simulated reads" --> rpc
-```
-
-### How it is built
-
-1. `vercel.json` installs with `pnpm install --frozen-lockfile` and builds with `pnpm --filter @mergen/hosted run build:all`.
-2. `services/hosted/scripts/build-all.mjs` builds `@mergen/core` and `@mergen/sdk`, then the site into `apps/web/dist`, then the handler into one file, `services/hosted/dist/vercel.mjs`.
-3. The same script gives the site its three public settings. `VITE_DIRECTORY_CONTRACT_ID` and `VITE_RPC_URL` come from `contracts/testnet.json`. `VITE_DIRECTORY_ATTESTER` is the address of `ATTESTER_SECRET` when the build can read that variable, and the attester in `contracts/testnet.json` otherwise. A variable that is already set wins.
-4. `api/svc.js` is the function. It imports `dist/vercel.mjs` and passes every request to it.
-
-### How requests are routed
-
-| Public path                                            | Goes to                                                                                                                  |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `/svc/attester/...`                                    | The function, then the number service                                                                                    |
-| `/svc/pepper/...`                                      | The function, then the blind lookup service                                                                              |
-| `/svc/wallets/...`                                     | The function, then the wallet address service                                                                            |
-| `/address`, `/.well-known/stellar.toml`                | The function, then the wallet address service                                                                            |
-| A file of the built site                               | That file                                                                                                                |
-| A page (`/`, `/how-it-works`, `/app/pay` and the rest) | That page's own HTML file, served without the `.html` (`cleanUrls`). The same path with a trailing slash redirects to it |
-| Any other path                                         | `404.html` with status 404. It loads the same app, which shows the not-found page                                        |
-
-There is no catch-all rewrite to `index.html`: the build writes a file for every page the router knows (see [Page heads and search](#page-heads-and-search)), and a path that is not one of them is a real 404.
-
-`vercel.json` sets a `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` on every answer. The policy allows scripts from the site itself and the one inline script of `index.html` (by its hash), and requests to the site itself and the three testnet addresses the app uses; a build that is pointed at other network addresses needs them added there. `vite preview` sends the same headers, and a test keeps the hash and the addresses right. The file also sets `Cache-Control: no-store` on the services, a long cache lifetime on the hashed files under `/assets`, one day (and a week of serving a stale copy while it is refreshed) on the flags and icons, and `X-Robots-Tag: noindex` on the app's pages and on the services.
-
-### Settings
-
-| Name                                 | Default                                 | Purpose                                                        |
-| ------------------------------------ | --------------------------------------- | -------------------------------------------------------------- |
-| `ATTESTER_SECRET`                    | none                                    | The attester key. A secret, kept in the host's secret settings |
-| `DIRECTORY_CONTRACT_ID`              | `directory` in `contracts/testnet.json` | The directory contract                                         |
-| `RPC_URL`                            | `rpcUrl` in `contracts/testnet.json`    | Soroban RPC                                                    |
-| `DEMO_TTL_HOURS`                     | `24`                                    | How long a demo link lasts                                     |
-| `FRIENDBOT_URL`                      | `https://friendbot.stellar.org`         | Where the funding proxy sends its request                      |
-| `AUTH_V2`                            | `true`                                  | The form of the voucher's signature                            |
-| `FEDERATION_DOMAIN`, `PUBLIC_ORIGIN` | The host and origin of each request     | Pin the wallet address service to one domain                   |
-
-`.vercelignore` keeps `.dev.vars*` and `.env*` out of the upload, so the key reaches the host only through its secret settings.
-
-### How it differs from local development
-
-- **Records are always on Stellar testnet.** There is no stand-in store on a host. Without the attester key the number service answers 503 on every path, and the other two services still answer.
-- **The services share one process.** The wallet address service asks the number service without a network hop.
-- **Wallet addresses belong to the domain of the request.** `stellar.toml` and the address lookup answer for the host the request came to, so every domain of a deployment works.
-- **Limits are per instance.** They are counted in the memory of each function instance, reset on a cold start, and are not shared between instances.
-- **The handler logs nothing, and the host logs requests.** Any failure inside the handler becomes 503 `{ "error": "unavailable" }` without a log line. The platform's own request log is outside this code: it can hold the query string of an outside wallet's `GET /address`, which carries a phone number.
-
-### Check a deployment
-
-Replace `<site>` with the deployment's domain.
+Check a deployment:
 
 ```sh
-curl -s https://<site>/svc/attester/health          # "store":"stellar", the contract and the attester
-curl -s https://<site>/.well-known/stellar.toml     # FEDERATION_SERVER on the same domain
-MERGEN_ORIGIN=https://<site> pnpm chain:proof       # the unlink proof, run against the deployment
-E2E_BASE_URL=https://<site> pnpm --filter @mergen/web e2e   # the browser trail, run against the deployment
+curl -s https://<site>/svc/attester/health                  # the contract, the attester and the key version
+MERGEN_ORIGIN=https://<site> pnpm chain:proof               # the proof, against it
+E2E_BASE_URL=https://<site> pnpm --filter @mergenpay/web e2e   # the browser tests, against it
 ```
+
+## On the main network
+
+[scripts/mainnet](../scripts/mainnet/README.md) puts Mergen and one made-up number on Stellar's main network, one step at a time. A maintainer runs it by hand. Until that has happened, there is no `contracts/deployments/mainnet.json`.
+
+About 35 XLM are spent for good, nearly all of it on storing the code: 18.01 for the directory and 16.44 for the pay contract. The main network itself named this price on 2026-12-17, in a simulation that signs and sends nothing. The tool asks for 46 XLM and gives back what is left when the deployment is closed.
+
+What is different there:
+
+|                       | Test network                        | Main network                                                                       |
+| --------------------- | ----------------------------------- | ---------------------------------------------------------------------------------- |
+| Who can link a number | Anybody                             | Only the maintainers, by hand                                                      |
+| The attester's key    | On the host, in its secret settings | On a maintainer's machine, never on a server                                       |
+| The host              | The site, the app and the services  | Lookups only. No app, no test money, no vouchers                                   |
+| The address lookup    | Answers with the memo `TESTNET`     | Answers without a memo                                                             |
+| A missing setting     | Some parts answer 503               | Everything answers 503. It never falls back to the test network or to the test key |
+
+Only made-up numbers are linked there. The public history keeps every link for good, so a real person's number does not belong in it.
+
+## Limits and known weaknesses
+
+**What the design does not do:**
+
+- **Anybody who knows a number can find the wallet behind it.** That is the purpose, and it stays true.
+- **Payments are public.** Stellar shows which wallet paid which, how much, and the note. Somebody who knows a number can see what its wallet receives.
+- **An attester is trusted for numbers that nobody has linked.** It can vouch for the wrong wallet. There is one attester in this deployment, and it is ours. The contracts allow several, and readers choose.
+- **A proof is about a moment.** A number can get a new owner at the phone company while its old link is still live. That is why links end: a real number after 30 days.
+- **A thief with an open wallet can move the number, and the pictures stay.** The payer sees only that the wallet is new.
+- **A plain payment is not checked.** A wallet that uses the standard address lookup can still pay an address it looked up before an unlink, and shows no pictures.
+- **Three pictures are not a signature.** Two people have the same three with a chance of one in about two million. Code compares the whole mark.
+
+**What this prototype does not do yet:**
+
+- **Nothing here is audited**, neither the contracts nor the cryptography around them.
+- **One server holds the lookup key.** Whoever gets it can work out which numbers are linked, by trying them. Somebody without it can only ask our services about one number after the other. [The limits](#limits-on-callers) make that slow, and not impossible for somebody with many networks.
+- **The lookup key cannot be changed.** A new key means a new directory, and every number has to be linked again.
+- **Limits on callers are kept in memory**, in each copy of a service. They start again when it restarts.
+- **The passkey wallet has one key.** Deleting the passkey deletes the wallet, and there is no second way in.
+- **A smart wallet cannot send anything by itself.** Our test wallet does it and pays the fees. With real money an app needs a service for that.
+- **Notes about the people a person has paid live on one device.** On another one, everybody is "the first time" again.
+- **A standing order waits for somebody to trigger it.** There is no service that watches for due payments.
+- **Browser wallets were tested with a stand-in**, and passkeys with Chromium's virtual device. Real extensions and phones have to be tried by hand.
+- **Contracts are stored for a limited time.** Somebody has to extend it, which `pnpm chain:keepalive` does. The test network is also reset from time to time, and then everything has to be deployed again.
+- **The contracts cannot be changed.** A fix means new contracts, new addresses, and linking again.
