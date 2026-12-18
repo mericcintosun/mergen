@@ -13,23 +13,109 @@
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/icons/icon-180.png" />
     <link rel="manifest" href="/site.webmanifest" />
+    <!-- The build writes the page into #root as it first looks (vite.prerender.ts). Until the app
+         takes over (src/main.tsx), #root is marked data-still. -->
+    <style>
+      /* The app and 404.html are one file for everybody, so they have the first screen once for
+         every language, and /app also the one for somebody who made a wallet here before. The
+         script below names this visitor's on <html>. */
+      #root > [data-first] {
+        display: none;
+      }
+      html[data-first="en"] #root > [data-first~="en"],
+      html[data-first="en-back"] #root > [data-first~="en-back"],
+      html[data-first="tr"] #root > [data-first~="tr"],
+      html[data-first="tr-back"] #root > [data-first~="tr-back"] {
+        display: contents;
+      }
+      /* What only the app can draw in the right look: the keypad beside the headline on a large
+         screen, and the sun or the moon. Their places are kept. */
+      @media (min-width: 1024px) {
+        #root[data-still] .landing-hero-demo {
+          visibility: hidden;
+        }
+      }
+      .dark #root[data-still] [data-slot="look-icon"] {
+        visibility: hidden;
+      }
+    </style>
+    <noscript>
+      <style>
+        /* Nothing is drawn in or opened without scripts, so everything is shown as it ends up. */
+        #root [style*="opacity:0"] {
+          opacity: 1 !important;
+          transform: none !important;
+        }
+        #root [inert] {
+          height: auto !important;
+        }
+        #root .landing-hero-demo {
+          visibility: visible !important;
+        }
+      </style>
+    </noscript>
     <script>
-      // Theme class before first paint. Paper and ink is the look of a first visit; the dark
-      // look appears only as a saved choice: "dark" from the switch in the header, or "system"
-      // from the command menu.
+      // What has to be settled before the first paint, because the page is in this file already.
       (function () {
-        try {
-          var saved = localStorage.getItem("theme");
-          var dark =
-            saved === "dark" ||
-            (saved === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-          if (dark) {
-            document.documentElement.classList.add("dark");
-            var meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute("content", "#121314");
+        var html = document.documentElement;
+        var read = function (name) {
+          try {
+            return localStorage.getItem(name);
+          } catch (e) {
+            return null;
           }
-          document.documentElement.style.colorScheme = dark ? "dark" : "light";
-        } catch (e) {}
+        };
+
+        // The look. Paper and ink is the look of a first visit; the dark look appears only as a
+        // saved choice: "dark" from the switch in the header, or "system" from the command menu.
+        var look = read("theme");
+        var dark =
+          look === "dark" ||
+          (look === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        if (dark) {
+          html.classList.add("dark");
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", "#121314");
+        }
+        html.style.colorScheme = dark ? "dark" : "light";
+
+        // The language: the one the address names, else the one this person chose, else the first
+        // of the browser's that Mergen has. The same rule as firstLanguage() in
+        // src/i18n/languages.ts; src/first-paint.test.ts holds the two together.
+        var path = location.pathname;
+        var named = /^\/tr(\/|$)/.test(path);
+        var known = function (tag) {
+          var base = String(tag).toLowerCase().split("-")[0];
+          return base === "en" || base === "tr" ? base : "";
+        };
+        var language =
+          (named && "tr") ||
+          known(read("language")) ||
+          (navigator.languages || []).map(known).filter(Boolean)[0] ||
+          "en";
+        if (html.hasAttribute("data-first")) {
+          // This file has every first screen. The styles above show the one that is named here.
+          html.lang = language;
+          html.setAttribute("data-first", language + (read("wallet") ? "-back" : ""));
+        } else if (language !== "en" && !named) {
+          // The page in that language has an address of its own.
+          html.style.visibility = "hidden";
+          location.replace("/tr" + (path === "/" ? "" : path) + location.search + location.hash);
+        }
+
+        // A press on a button before the app can hear it: kept for src/lib/early-press.ts.
+        document.addEventListener(
+          "click",
+          function (event) {
+            if (window.mergenEarlyPress === null || !event.target.closest("button")) return;
+            window.mergenEarlyPress = {
+              x: event.clientX,
+              y: event.clientY,
+              at: performance.now(),
+            };
+          },
+          true,
+        );
       })();
     </script>
   </head>
