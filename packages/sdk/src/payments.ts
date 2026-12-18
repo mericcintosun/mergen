@@ -1,6 +1,5 @@
 import {
   Asset,
-  BASE_FEE,
   FeeBumpTransaction,
   Horizon,
   Keypair,
@@ -13,6 +12,7 @@ import {
   type Transaction,
 } from "@stellar/stellar-sdk";
 import type { PayAsset } from "./checked-payment";
+import { INCLUSION_FEE } from "./contract-call";
 
 /**
  * A plain XLM payment on testnet, built for Horizon. Nothing here goes through a contract, so
@@ -27,7 +27,7 @@ export async function buildPayment(opts: {
 }): Promise<Transaction> {
   const source = await opts.horizon.loadAccount(opts.from);
   let builder = new TransactionBuilder(source, {
-    fee: BASE_FEE,
+    fee: INCLUSION_FEE,
     networkPassphrase: Networks.TESTNET,
   }).addOperation(
     Operation.payment({ destination: opts.to, asset: Asset.native(), amount: opts.amountXlm }),
@@ -87,7 +87,7 @@ export function keySigner(kp: Keypair): (tx: Transaction) => Transaction {
 
 /**
  * What a wallet's answer to "approve this payment" turned out to be:
- * - "approved": the same payment, signed by the wallet's account for testnet;
+ * - "approved": the same payment, signed by the wallet's account for the same network;
  * - "changed": not the payment it was asked to approve;
  * - "other_network": the wallet's account signed it, but for another network;
  * - "other_account": it was signed, but not by the account that was asked;
@@ -105,10 +105,10 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
  * its signature.
  *
  * The answer counts only when it is the very transaction that was built: the same
- * hash on testnet, which covers the destination, the amount, the note and the fee.
+ * hash on its network, which covers the destination, the amount, the note and the fee.
  * Anything else is "changed". From a matching answer only a signature that `signer`
- * made over that testnet hash is added to `tx`. Nothing else from the wallet is used,
- * so the transaction that gets submitted is always the one built here, for testnet.
+ * made over that hash is added to `tx`. Nothing else from the wallet is used, so the
+ * transaction that gets submitted is always the one built here, for the network it names.
  *
  * When no signature counts, the reason is read from the signatures' hints (the last
  * bytes of the key that made each one): one from `signer` that does not fit this hash
@@ -121,7 +121,7 @@ export function acceptWalletSignature(
 ): WalletApproval {
   let answer: ReturnType<typeof TransactionBuilder.fromXdr>;
   try {
-    answer = TransactionBuilder.fromXdr(signedXdr, Networks.TESTNET);
+    answer = TransactionBuilder.fromXdr(signedXdr, tx.networkPassphrase);
   } catch {
     return "changed";
   }
@@ -182,7 +182,7 @@ export async function checkPayerFunds(opts: {
   }
   const native = account.balances.find((line) => line.asset_type === "native");
   if (!native) return "not_enough";
-  const fee = opts.feeStroops ?? BigInt(BASE_FEE);
+  const fee = opts.feeStroops ?? BigInt(INCLUSION_FEE);
   const amount = toUnits(opts.amount);
   const entries = 2 + account.subentry_count + account.num_sponsoring - account.num_sponsored;
   const heldBack = BigInt(Math.max(0, entries)) * BASE_RESERVE_STROOPS;
@@ -271,7 +271,10 @@ function noteOf(
   }
 }
 
-/** The successful payments into account that a Horizon record describes. Most describe none. */
+/**
+ * The successful payments into account that a Horizon record describes. Most describe none.
+ * Money that comes from the account itself, as when it trades one asset for another, is not one.
+ */
 function incomingOf(
   rec: Horizon.ServerApi.OperationRecord,
   account: string,
@@ -288,7 +291,7 @@ function incomingOf(
   ) {
     const p = rec as Horizon.ServerApi.PaymentOperationRecord;
     const asset = assetCodeOf(p, opts);
-    if (p.to !== account || asset === null) return [];
+    if (p.to !== account || p.from === account || asset === null) return [];
     return [{ id: p.id, ...common, from: p.from, amount: p.amount, asset }];
   }
 
@@ -298,7 +301,8 @@ function incomingOf(
     const memo = noteOf(call.parameters, opts.payContractId);
     return (call.asset_balance_changes ?? []).flatMap((change, i) => {
       const asset = assetCodeOf(change, opts);
-      if (change.type !== "transfer" || change.to !== account || asset === null) return [];
+      if (change.type !== "transfer" || change.to !== account || change.from === account) return [];
+      if (asset === null) return [];
       const id = i === 0 ? call.id : `${call.id}-${i}`;
       return [{ id, ...common, from: change.from, amount: change.amount, asset, memo }];
     });

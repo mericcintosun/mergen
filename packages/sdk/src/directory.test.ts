@@ -12,14 +12,10 @@ import {
   nativeToScVal,
   xdr,
 } from "@stellar/stellar-sdk";
-import { bytesToHex } from "@mergen/core";
+import { bytesToHex } from "@mergenpay/core";
 import { describe, expect, it } from "vitest";
-import {
-  DirectoryError,
-  contractErrorCode,
-  submitSigned,
-  type TransactionGateway,
-} from "./contract-call";
+import { submitSigned, type TransactionGateway } from "./contract-call";
+import { MergenError, contractErrorCode } from "./errors";
 import {
   buildRegisterOperation,
   latestLedger,
@@ -76,12 +72,14 @@ const u64 = (n: number) => xdr.ScVal.scvU64(BigInt(n));
 function recordVal(
   recordOwner: string,
   expiresAt = 1_800_000_000,
-  over: { discoverable?: boolean; muxedId?: number } = {},
+  over: { discoverable?: boolean; muxedId?: number; mark?: xdr.ScVal } = {},
 ): xdr.ScVal {
   return xdr.ScVal.scvMap([
     symbolEntry("discoverable", xdr.ScVal.scvBool(over.discoverable ?? true)),
     symbolEntry("expires_at", u64(expiresAt)),
     symbolEntry("key_version", xdr.ScVal.scvU32(0)),
+    symbolEntry("mark", over.mark ?? xdr.ScVal.scvU32(4_000_000_000)),
+    symbolEntry("mark_since", u64(1_798_000_000)),
     symbolEntry("muxed_id", over.muxedId === undefined ? xdr.ScVal.scvVoid() : u64(over.muxedId)),
     symbolEntry("owner", new Address(recordOwner).toScVal()),
     symbolEntry("owner_since", u64(1_799_000_000)),
@@ -142,6 +140,8 @@ describe("readDirectory", () => {
         owner: owner.publicKey(),
         ownerSince: 1_799_000_000,
         verifiedAt: 1_799_500_000,
+        mark: 4_000_000_000,
+        markSince: 1_798_000_000,
         expiresAt: 1_800_000_000,
         keyVersion: 0,
         discoverable: true,
@@ -216,9 +216,12 @@ describe("readDirectory", () => {
     }
   });
 
-  it("does not return a record whose owner a wallet cannot pay directly", async () => {
+  it("returns a record whose owner is a contract account, such as a smart wallet", async () => {
     const { fetchImpl } = fakeRpc({ results: [{ xdr: resolvedXdr(CONTRACT) }] });
-    expect(await readDirectory(IDENTIFIER, cfg(fetchImpl))).toEqual({ status: "none" });
+    expect(await readDirectory(IDENTIFIER, cfg(fetchImpl))).toMatchObject({
+      status: "found",
+      record: { owner: CONTRACT },
+    });
   });
 });
 
@@ -248,7 +251,7 @@ describe("buildRegisterOperation", () => {
       { ...(await voucherFor()), authEntry: "AAAA" },
     ];
     for (const voucher of cases) {
-      expect(() => buildRegisterOperation(voucher, expectation)).toThrow(DirectoryError);
+      expect(() => buildRegisterOperation(voucher, expectation)).toThrow(MergenError);
     }
   });
 
@@ -350,7 +353,7 @@ describe("buildRegisterOperation", () => {
       networkPassphrase: Networks.TESTNET,
     });
     const voucher = { ...fields, authEntry: entry.toXdr("base64") };
-    expect(() => buildRegisterOperation(voucher, expectation)).toThrow(DirectoryError);
+    expect(() => buildRegisterOperation(voucher, expectation)).toThrow(MergenError);
   });
 });
 
@@ -393,7 +396,7 @@ describe("latestLedger", () => {
         headers: { "content-type": "application/json" },
       });
     await expect(latestLedger({ rpcUrl: RPC_URL, fetch: empty })).rejects.toBeInstanceOf(
-      DirectoryError,
+      MergenError,
     );
   });
 });
@@ -482,6 +485,16 @@ describe("submitSigned", () => {
     });
     await expect(net.submit()).rejects.toMatchObject({ reason: "not_included", hash });
     expect(net.asked.status).toBe(62);
+  });
+
+  it("hands a transaction over again while no ledger has it", async () => {
+    // The network forgets one that it could not place. Half a second between two looks.
+    const net = network({
+      send: ["PENDING", "lost", "ERROR"],
+      status: [...Array(60).fill(["NOT_FOUND", before]), ["SUCCESS", before]],
+    });
+    await expect(net.submit()).resolves.toEqual({ hash });
+    expect(net.asked).toEqual({ send: 3, status: 61 });
   });
 
   it("says it does not know when the network never answers", async () => {

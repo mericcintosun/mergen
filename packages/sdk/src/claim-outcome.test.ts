@@ -1,9 +1,10 @@
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
-import { identifierForNumber, TEST_KEY } from "@mergen/core";
+import { identifierForNumber, TEST_KEY } from "@mergenpay/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { claimDemoNumber, revokeDemoNumber } from "./claim";
+import { claimDemoNumber, revokeNumber } from "./claim";
+import * as ownerModule from "./contract-owner";
 import * as directoryModule from "./directory";
-import { DirectoryError } from "./contract-call";
+import { MergenError } from "./errors";
 import { signRegisterVoucher, type DirectoryRead } from "./directory";
 
 // What linking and unlinking report once a transaction exists. The network step is replaced:
@@ -13,11 +14,14 @@ import { signRegisterVoucher, type DirectoryRead } from "./directory";
 vi.mock("./directory", async (original) => ({
   ...(await original<typeof directoryModule>()),
   registerInDirectory: vi.fn(),
-  revokeInDirectory: vi.fn(),
   readDirectory: vi.fn(),
 }));
+vi.mock("./contract-owner", async (original) => ({
+  ...(await original<typeof ownerModule>()),
+  sendAs: vi.fn(),
+}));
 const register = vi.mocked(directoryModule.registerInDirectory);
-const revoke = vi.mocked(directoryModule.revokeInDirectory);
+const revoke = vi.mocked(ownerModule.sendAs);
 const read = vi.mocked(directoryModule.readDirectory);
 
 const CONTRACT = StrKey.encodeContract(new Uint8Array(32).fill(7));
@@ -51,11 +55,13 @@ const found = (recordOwner: string): DirectoryRead => ({
     keyVersion: 0,
     discoverable: true,
     muxedId: null,
+    mark: 46 << 7,
+    markSince: ISSUED + 5,
   },
 });
 
 /** A number service that always offers the same number, with an honest voucher. */
-async function claim() {
+async function claim(over: Partial<Parameters<typeof claimDemoNumber>[0]> = {}) {
   const voucher = await signRegisterVoucher({
     attesterSecret: attester.secret(),
     contractId: CONTRACT,
@@ -72,6 +78,7 @@ async function claim() {
     owner,
     directory,
     fetch: service,
+    ...over,
   });
   await vi.runAllTimersAsync();
   return result;
@@ -95,7 +102,12 @@ describe("a link that reached Stellar", () => {
       ok: true,
       number: NUMBER,
       hash: HASH,
-      record: { identifier: IDENTIFIER, claimedAt: "2027-01-15T05:13:25.000Z" },
+      record: {
+        identifier: IDENTIFIER,
+        claimedAt: "2027-01-15T05:13:25.000Z",
+        mark: 46 << 7,
+        markSince: "2027-01-15T05:13:25.000Z",
+      },
     });
     expect(read).toHaveBeenCalledTimes(1);
   });
@@ -107,26 +119,34 @@ describe("a link that reached Stellar", () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
-  it("is never reported as failed when it cannot be read back", async () => {
+  it("is never made up: without a reading there is no mark, so it says where to look", async () => {
     register.mockResolvedValue({ hash: HASH });
     read.mockResolvedValue({ status: "unavailable" });
-    expect(await claim()).toMatchObject({
-      ok: true,
+    expect(await claim()).toEqual({
+      ok: false,
+      error: "timeout",
       number: NUMBER,
+      identifier: IDENTIFIER,
       hash: HASH,
-      record: {
-        identifier: IDENTIFIER,
-        owner: owner.publicKey(),
-        expiresAt: new Date(EXPIRES * 1000).toISOString(),
-        store: "stellar",
-      },
     });
+    expect(read.mock.calls.length).toBeGreaterThan(5);
+  });
+
+  it("shows its number as soon as the voucher is checked, before the link is sent", async () => {
+    const order: string[] = [];
+    register.mockImplementation(async () => {
+      order.push("sent");
+      return { hash: HASH };
+    });
+    read.mockResolvedValue(found(owner.publicKey()));
+    await claim({ onNumber: (number) => order.push(number) });
+    expect(order).toEqual([NUMBER, "sent"]);
   });
 });
 
 describe("a link whose outcome is not known", () => {
   it("comes back with the number and the identifier, so it can be looked up", async () => {
-    register.mockRejectedValue(new DirectoryError("timeout", null, HASH));
+    register.mockRejectedValue(new MergenError("timeout", null, HASH));
     expect(await claim()).toEqual({
       ok: false,
       error: "timeout",
@@ -142,25 +162,33 @@ describe("a link whose outcome is not known", () => {
 describe("a link that did not happen", () => {
   it("says why, when the reason is not the network", async () => {
     for (const reason of ["declined", "bad_voucher"] as const) {
-      register.mockRejectedValue(new DirectoryError(reason));
+      register.mockRejectedValue(new MergenError(reason));
       expect(await claim()).toEqual({ ok: false, error: reason });
     }
     for (const reason of ["failed", "not_included", "unavailable"] as const) {
-      register.mockRejectedValue(new DirectoryError(reason));
+      register.mockRejectedValue(new MergenError(reason));
       expect(await claim()).toEqual({ ok: false, error: "unavailable" });
     }
   });
 
   it("asks for another number when somebody else linked the offered one first", async () => {
-    register.mockRejectedValue(new DirectoryError("taken", 108));
+    register.mockRejectedValue(new MergenError("taken", 108));
     expect(await claim()).toEqual({ ok: false, error: "pool_exhausted" });
     expect(register).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not try another number when one number was asked for", async () => {
+    register.mockRejectedValue(new MergenError("taken", 108));
+    expect(await claim({ number: NUMBER })).toEqual({ ok: false, error: "taken" });
+    expect(register).toHaveBeenCalledTimes(1);
+    // And a service that offers another one than the one that was asked for is not followed.
+    expect(await claim({ number: "+447700900215" })).toEqual({ ok: false, error: "bad_voucher" });
   });
 });
 
 describe("an unlink", () => {
   const unlink = () =>
-    revokeDemoNumber({
+    revokeNumber({
       attesterUrl: "https://numbers.example",
       owner,
       identifier: IDENTIFIER,
@@ -171,7 +199,7 @@ describe("an unlink", () => {
     revoke.mockResolvedValue({ hash: HASH });
     expect(await unlink()).toMatchObject({ ok: true, hash: HASH });
 
-    revoke.mockRejectedValue(new DirectoryError("timeout", null, HASH));
+    revoke.mockRejectedValue(new MergenError("timeout", null, HASH));
     expect(await unlink()).toEqual({ ok: false, error: "timeout", hash: HASH });
 
     for (const [reason, error] of [
@@ -180,7 +208,7 @@ describe("an unlink", () => {
       ["declined", "declined"],
       ["not_included", "unavailable"],
     ] as const) {
-      revoke.mockRejectedValue(new DirectoryError(reason));
+      revoke.mockRejectedValue(new MergenError(reason));
       expect(await unlink()).toEqual({ ok: false, error });
     }
   });

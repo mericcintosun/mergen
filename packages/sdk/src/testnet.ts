@@ -5,9 +5,9 @@ import {
   Networks,
   Operation,
   TransactionBuilder,
-  BASE_FEE,
   type xdr,
 } from "@stellar/stellar-sdk";
+import { INCLUSION_FEE } from "./contract-call";
 import { classicAsset, type PayAsset } from "./checked-payment";
 import { getFetch, isObject, joinUrl, requestJson } from "./http";
 import { PaymentError, submitPayment } from "./payments";
@@ -126,14 +126,14 @@ const DOLLARS_FROM_XLM = "250";
 const SLIPPAGE = 0.95;
 
 /**
- * The two operations that give `account` some of an issued test asset: a line for it, and a
- * trade on testnet's own market. Null when nobody is selling it right now.
+ * The trade on testnet's own market that gives `account` some of an issued test asset. The
+ * account needs a line for it first. Null when nobody is selling it right now.
  */
-async function buyOperations(
+export async function buyTestDollars(
   horizon: Horizon.Server,
   account: string,
   dollars: PayAsset,
-): Promise<xdr.Operation[] | null> {
+): Promise<xdr.Operation | null> {
   try {
     const asset = classicAsset(dollars);
     const found = await horizon.strictSendPaths(Asset.native(), DOLLARS_FROM_XLM, [asset]).call();
@@ -142,21 +142,18 @@ async function buyOperations(
     )[0];
     const least = best ? Number(best.destination_amount) * SLIPPAGE : 0;
     if (!best || least < 1) return null;
-    return [
-      Operation.changeTrust({ asset }),
-      Operation.pathPaymentStrictSend({
-        sendAsset: Asset.native(),
-        sendAmount: DOLLARS_FROM_XLM,
-        destination: account,
-        destAsset: asset,
-        destMin: least.toFixed(7),
-        path: best.path.map((step) =>
-          step.asset_type === "native"
-            ? Asset.native()
-            : new Asset(step.asset_code, step.asset_issuer),
-        ),
-      }),
-    ];
+    return Operation.pathPaymentStrictSend({
+      sendAsset: Asset.native(),
+      sendAmount: DOLLARS_FROM_XLM,
+      destination: account,
+      destAsset: asset,
+      destMin: least.toFixed(7),
+      path: best.path.map((step) =>
+        step.asset_type === "native"
+          ? Asset.native()
+          : new Asset(step.asset_code, step.asset_issuer),
+      ),
+    });
   } catch {
     return null;
   }
@@ -195,7 +192,7 @@ export async function createGuestKeys(
   const submit = async (operations: xdr.Operation[]): Promise<string> => {
     const source = await horizon.loadAccount(address);
     const builder = new TransactionBuilder(source, {
-      fee: BASE_FEE,
+      fee: INCLUSION_FEE,
       networkPassphrase: Networks.TESTNET,
     });
     for (const operation of operations) builder.addOperation(operation);
@@ -204,10 +201,12 @@ export async function createGuestKeys(
     return (await submitPayment(horizon, tx)).hash;
   };
 
-  const buy = opts.dollars ? await buyOperations(horizon, address, opts.dollars) : null;
-  if (buy) {
+  const { dollars } = opts;
+  const buy = dollars ? await buyTestDollars(horizon, address, dollars) : null;
+  if (dollars && buy) {
+    const line = Operation.changeTrust({ asset: classicAsset(dollars) });
     try {
-      const fundingHash = await submit([createOwner, ...buy]);
+      const fundingHash = await submit([createOwner, line, buy]);
       return { owner, payer, fundingHash, dollars: true };
     } catch (err) {
       // The network refused it, so nothing happened. The wallet can do without dollars.

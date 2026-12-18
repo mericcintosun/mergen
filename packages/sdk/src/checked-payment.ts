@@ -1,4 +1,4 @@
-import { utf8ToBytes } from "@mergen/core";
+import { utf8ToBytes } from "@mergenpay/core";
 import {
   Address,
   Asset,
@@ -10,7 +10,6 @@ import {
   type Transaction,
 } from "@stellar/stellar-sdk";
 import {
-  DirectoryError,
   addressScVal,
   approvedBySource,
   identifierScVal,
@@ -20,6 +19,7 @@ import {
   type TransactionSigner,
 } from "./contract-call";
 import { openVoucher, registerArgs, type RegisterVoucher } from "./directory";
+import { MergenError } from "./errors";
 
 /**
  * Client for the Mergen pay contract (contracts/pay) on Stellar testnet.
@@ -52,17 +52,55 @@ export function noteFits(note: string): boolean {
   return utf8ToBytes(note).length <= MAX_NOTE_BYTES;
 }
 
-/** "1.5" in the asset's smallest unit, which is 7 places down. Throws DirectoryError("rejected"). */
-function toUnits(amount: string): bigint {
+/** "1.5" in the asset's smallest unit, which is 7 places down. Throws MergenError("rejected"). */
+export function toUnits(amount: string): bigint {
   const match = /^(\d+)(?:\.(\d{1,7}))?$/.exec(amount.trim());
-  if (!match) throw new DirectoryError("rejected");
+  if (!match) throw new MergenError("rejected");
   const units = BigInt(match[1]!) * 10_000_000n + BigInt((match[2] ?? "").padEnd(7, "0"));
-  if (units <= 0n) throw new DirectoryError("rejected");
+  if (units <= 0n) throw new MergenError("rejected");
   return units;
 }
 
+/**
+ * What the payer was told a payment is worth. The pay contract works it out again from the
+ * price feed at the moment the payment runs, and refuses it when it is further off than this,
+ * in either direction: "rate_moved", or "no_rate" when the feed has no fresh price.
+ */
+export type Worth = {
+  /** Decimal, for example "5" or "4.99". */
+  dollars: string;
+  /** How far off it may be, in percent: 1 is one percent. At most 5. */
+  maxOffPercent: number;
+};
+
+const MAX_OFF_PERCENT = 5;
+
+function worthScVal(worth: Worth | undefined): xdr.ScVal {
+  if (!worth) return xdr.ScVal.scvVoid();
+  const { maxOffPercent } = worth;
+  if (!(maxOffPercent >= 0 && maxOffPercent <= MAX_OFF_PERCENT)) throw new MergenError("rejected");
+  return nativeToScVal(
+    { dollars: toUnits(worth.dollars), max_off_bps: Math.round(maxOffPercent * 100) },
+    { type: { dollars: ["symbol", "i128"], max_off_bps: ["symbol", "u32"] } },
+  );
+}
+
+/** Units as the contracts count them, as a decimal: 15000000n is "1.5". */
+export function fromUnits(units: bigint): string {
+  const text = units.toString().padStart(8, "0");
+  const rest = text.slice(-7).replace(/0+$/, "");
+  return `${text.slice(0, -7)}${rest ? `.${rest}` : ""}`;
+}
+
+/** A note as the contracts take it: none, or text of at most 64 bytes. */
+export function noteScVal(note: string | undefined): xdr.ScVal {
+  if (!note) return xdr.ScVal.scvVoid();
+  if (!noteFits(note)) throw new MergenError("rejected");
+  return nativeToScVal(note, { type: "string" });
+}
+
 /** One payment through the pay contract. */
-export type CheckedPayment = {
+export type CheckedPaymentOptions = {
   /** The pay contract (C...). */
   payContractId: string;
   attester: string;
@@ -76,13 +114,14 @@ export type CheckedPayment = {
   amount: string;
   /** Up to 64 bytes. It is part of the transaction, so it is public. */
   note?: string;
-  /** The payer accepts a number that changed hands less than 7 days ago. */
+  /** The payer accepts a number that came to this wallet less than 7 days ago. */
   acceptNewOwner: boolean;
+  /** Have Stellar check what the payment is worth as well. */
+  worth?: Worth;
 };
 
-/** The `pay` call for one payment. Throws DirectoryError("rejected") for a bad amount or note. */
-export function buildPayOperation(payment: CheckedPayment): xdr.Operation {
-  if (payment.note !== undefined && !noteFits(payment.note)) throw new DirectoryError("rejected");
+/** The `pay` call for one payment. Throws MergenError("rejected") for a bad amount or note. */
+export function buildPayOperation(payment: CheckedPaymentOptions): xdr.Operation {
   return new Contract(payment.payContractId).call(
     "pay",
     addressScVal(payment.from),
@@ -93,7 +132,8 @@ export function buildPayOperation(payment: CheckedPayment): xdr.Operation {
     nativeToScVal(toUnits(payment.amount), { type: "i128" }),
     addressScVal(payment.to),
     xdr.ScVal.scvBool(payment.acceptNewOwner),
-    payment.note ? nativeToScVal(payment.note, { type: "string" }) : xdr.ScVal.scvVoid(),
+    noteScVal(payment.note),
+    worthScVal(payment.worth),
   );
 }
 
@@ -101,23 +141,31 @@ export function buildPayOperation(payment: CheckedPayment): xdr.Operation {
  * Builds a payment that goes through the pay contract: Stellar checks the record again in the
  * same transaction and moves the money only if the number still points to `to`.
  *
- * Returns the transaction ready to sign; send it with `submitSigned`. Throws DirectoryError
+ * Returns the transaction ready to sign; send it with `submitSigned`. Throws MergenError
  * when the contract already refuses the payment, for example "not_found", "recipient_changed",
- * "new_owner", "no_line" (the recipient cannot receive this asset) or "not_enough".
+ * "new_owner", "rate_moved", "no_line" (the recipient cannot receive this asset) or "not_enough".
  */
 export async function prepareCheckedPayment(
-  opts: CheckedPayment & {
+  opts: CheckedPaymentOptions & {
     rpcUrl: string;
     /** The network the payment is for. The test network when left out. */
     networkPassphrase?: string;
     /** How long the signed payment stays valid, in seconds. */
     validForSeconds?: number;
+    /**
+     * The account that sends the payment and pays its fee: `from` itself when left out. A
+     * contract account cannot, so it needs somebody else here, and then `approveForContract`.
+     */
+    source?: string;
   },
 ): Promise<Transaction> {
-  return prepare(opts, opts.from, buildPayOperation(opts), opts.validForSeconds);
+  return prepare(opts, opts.source ?? opts.from, buildPayOperation(opts), {
+    timeoutSeconds: opts.validForSeconds,
+  });
 }
 
-function invocationOf(
+/** One call in an approval, with the calls it makes underneath. */
+export function invocationOf(
   contractId: string,
   functionName: string,
   args: xdr.ScVal[],
@@ -138,7 +186,7 @@ function invocationOf(
 /**
  * Turns a voucher into the pay contract's `link` operation: the directory's `register`, then
  * one `trust` for each asset in `lines`. The owner approves the whole tree at once, by signing
- * the transaction. Throws DirectoryError("bad_voucher").
+ * the transaction. Throws MergenError("bad_voucher").
  */
 export function buildLinkOperation(
   voucher: RegisterVoucher,
@@ -168,7 +216,7 @@ export function buildLinkOperation(
  * Links a number through the pay contract, so that the owner can be paid in every asset of
  * `assets` from then on. The owner's wallet sends the transaction and pays the fee, and the
  * network holds back 0.5 XLM of the owner's own for each line it opens. If any part fails,
- * nothing is kept: neither the link nor a line. Throws DirectoryError.
+ * nothing is kept: neither the link nor a line. Throws MergenError.
  */
 export async function linkInDirectory(opts: {
   rpcUrl: string;

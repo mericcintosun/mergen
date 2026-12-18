@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.2.0
+
+The first version on npm.
+
+- `payPhoneNumber`: the whole payment in one call, with any wallet that has the standard `signTransaction`.
+- `TESTNET_DEPLOYMENT`, the public demo, wherever no address is given.
+- People: marks, pictures and `checkPerson`, which tells a person who changed wallets from somebody else with their number.
+- `moveNumber`, `claimProvenNumber`, and `vouchForNumber` with `linkNumber` for the numbers of your own users.
+- Payments in dollars with the exchange rate checked by Stellar, standing orders, and budgets for assistants.
+- One error type, `MergenError`, with a reason for code, a hint for developers and the contract's number.
+- `@stellar/stellar-sdk` is a peer dependency. `CheckedPayment` is now `CheckedPaymentOptions`.
+
+What came before is in the [changelog of the project](https://github.com/mericcintosun/mergen/blob/main/CHANGELOG.md).

@@ -1,4 +1,4 @@
-import { bytesToHex, hexToBytes, isIdentifier } from "@mergen/core";
+import { bytesToHex, hexToBytes, isIdentifier } from "@mergenpay/core";
 import {
   Account,
   Address,
@@ -13,15 +13,16 @@ import {
   xdr,
   type Transaction,
 } from "@stellar/stellar-sdk";
+import { MergenError, contractErrorCode, errorFromRpc, type MergenErrorReason } from "./errors";
 import { getFetch, isObject, requestJson } from "./http";
 
 /**
  * Calls to a contract on Stellar, both ways: a simulated read, which needs no key and costs
  * nothing, and a signed transaction, which is followed until the network has decided.
  *
- * The directory client (directory.ts) and the pay contract client (checked-payment.ts) are
- * built on this file. Everything is for the test network unless `networkPassphrase` names
- * another one: nothing here reaches the main network by default.
+ * The clients of the contracts (directory.ts, checked-payment.ts, move.ts, orders.ts and
+ * assistant.ts) are built on this file. Everything is for the test network unless
+ * `networkPassphrase` names another one: nothing here reaches the main network by default.
  */
 
 /** Where to send a transaction, and the network it is signed for. */
@@ -32,9 +33,10 @@ export type NetworkTarget = {
   networkPassphrase?: string;
 };
 
-/** What a read needs: where to ask, which contract, and an address to ask as. */
-type ReadConfig = NetworkTarget & {
+/** What a read needs: where to ask, and which contract. */
+export type ReadConfig = NetworkTarget & {
   contractId: string;
+  /** An address to ask as. Any one does: a read is never signed or sent. */
   attester: string;
   fetch?: typeof fetch;
 };
@@ -47,75 +49,18 @@ export function passphraseOf(target: { networkPassphrase?: string }): string {
 /** Signs a transaction: a key held in memory, or a wallet that asks its owner. */
 export type TransactionSigner = (tx: Transaction) => Transaction | Promise<Transaction>;
 
-export type DirectoryErrorReason =
-  | "bad_voucher"
-  | "taken"
-  | "not_found"
-  | "expired"
-  | "not_authorized"
-  /** The record now points to someone other than the recipient the payer confirmed. */
-  | "recipient_changed"
-  /** The number changed hands less than 7 days ago and the payer has not accepted that. */
-  | "new_owner"
-  /** The recipient has not opened a line for this asset, so it cannot receive it. */
-  | "no_line"
-  /** The payer does not have this much of the asset. */
-  | "not_enough"
-  /** The owner does not have the half XLM that the network holds back for a new line. */
-  | "low_reserve"
-  /** The network asked for a fee far above what these calls cost. Nothing was signed. */
-  | "fee_too_high"
-  | "rejected"
-  /** The wallet, or the person holding it, did not sign. Nothing was sent. */
-  | "declined"
-  /** A ledger took the transaction and the call in it failed. The fee was paid. */
-  | "failed"
-  /** No ledger took the transaction, and none can any more: it was refused or ran out of time. */
-  | "not_included"
-  /** Sent, and the network could not be asked how it ended. `hash` says which transaction. */
-  | "timeout"
-  | "unavailable";
-
 /**
- * A call to the directory or the pay contract did not go through. `reason` is safe to branch on. Nothing was changed,
- * unless it is "timeout": then the outcome is not known yet, and `hash` is the transaction
- * to look up.
+ * What a transaction offers for its place in a ledger, in stroops: 0.001 XLM. The network takes
+ * the going rate and no more, usually 100. With an offer of 100, a transaction waits outside
+ * whenever ledgers are full, and a person watches a spinner for a minute and a half.
  */
-export class DirectoryError extends Error {
-  override readonly name = "DirectoryError";
-  readonly reason: DirectoryErrorReason;
-  /** The contract's own error code, when the contract refused the call. */
-  readonly code: number | null;
-  /** The transaction, once it has been handed to the network. */
-  readonly hash: string | null;
-  constructor(
-    reason: DirectoryErrorReason,
-    code: number | null = null,
-    hash: string | null = null,
-  ) {
-    super(`Directory call failed: ${reason}${code === null ? "" : ` (#${code})`}`);
-    this.reason = reason;
-    this.code = code;
-    this.hash = hash;
-  }
-}
+export const INCLUSION_FEE = "10000";
 
-/** The directory contract's error numbers (contracts/directory/src/lib.rs). */
-export const ERR_NOT_FOUND = 100;
-export const ERR_EXPIRED = 101;
-export const ERR_CONFLICT = 102;
-const ERR_NOT_AUTHORIZED = 107;
-const ERR_RECORD_TAKEN = 108;
-const ERR_ON_HOLD = 112;
-/** The pay contract's own error numbers (contracts/pay/src/lib.rs). */
-const ERR_RECIPIENT_MISMATCH = 122;
-const ERR_NEW_OWNER_NOT_ACCEPTED = 123;
-/** Numbers the asset's own contract answers with. They come through the pay contract as they are. */
-const ERR_ASSET_BALANCE = 10;
-const ERR_ASSET_NO_LINE = 13;
-const ERR_ASSET_LOW_RESERVE = 14;
-
-const POLL_INTERVAL_MS = 1000;
+/** A ledger closes about every 5 seconds, and a person is watching: ask often. */
+const POLL_INTERVAL_MS = 500;
+/** The network forgets a transaction that it could not place for some ledgers. */
+const HAND_OVER_AGAIN_SECONDS = 12;
+const RESEND_PAUSE_MS = 1000;
 const TX_TIMEOUT_SECONDS = 90;
 /** A person has to find and read a request in their wallet, so a wallet gets longer than a key. */
 const WALLET_TX_TIMEOUT_SECONDS = 240;
@@ -124,20 +69,15 @@ const SEND_ATTEMPTS = 4;
 /** How long to keep asking after a transaction's last valid second, for a ledger to close. */
 const GRACE_SECONDS = 15;
 /**
- * The most one call may cost, in stroops: 1 XLM. These calls cost about a hundredth of that.
- * The fee is proposed by the RPC server, so a wrong or a hostile answer must not be signed.
+ * The most one call may cost, in XLM. A payment costs about 0.002 and a link about 0.1. The fee
+ * is proposed by the RPC server, so a wrong or a hostile answer must not be signed.
  */
-const MAX_FEE_STROOPS = 10_000_000;
-
-/** The contract error number inside an RPC error text, for example "Error(Contract, #100)". */
-export function contractErrorCode(text: unknown): number | null {
-  if (typeof text !== "string") return null;
-  const match = /Error\(Contract, #(\d+)\)/.exec(text);
-  return match ? Number(match[1]) : null;
-}
+const MAX_FEE_XLM = 1;
+/** What a caller may know better than the defaults. */
+export type CallOptions = { timeoutSeconds?: number; maxFeeXlm?: number };
 
 export function identifierScVal(identifier: string): xdr.ScVal {
-  if (!isIdentifier(identifier)) throw new DirectoryError("bad_voucher");
+  if (!isIdentifier(identifier)) throw new MergenError("bad_voucher");
   return nativeToScVal(hexToBytes(identifier), { type: "bytes" });
 }
 
@@ -225,33 +165,6 @@ function asSigner(signer: Keypair | TransactionSigner): TransactionSigner {
   };
 }
 
-function reasonFor(code: number | null): DirectoryErrorReason {
-  switch (code) {
-    case ERR_NOT_FOUND:
-      return "not_found";
-    case ERR_EXPIRED:
-      return "expired";
-    case ERR_NOT_AUTHORIZED:
-      return "not_authorized";
-    // A number on hold is kept for the owner it was taken from: to anyone else it is taken.
-    case ERR_RECORD_TAKEN:
-    case ERR_ON_HOLD:
-      return "taken";
-    case ERR_RECIPIENT_MISMATCH:
-      return "recipient_changed";
-    case ERR_NEW_OWNER_NOT_ACCEPTED:
-      return "new_owner";
-    case ERR_ASSET_BALANCE:
-      return "not_enough";
-    case ERR_ASSET_NO_LINE:
-      return "no_line";
-    case ERR_ASSET_LOW_RESERVE:
-      return "low_reserve";
-    default:
-      return "rejected";
-  }
-}
-
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 function server(rpcUrl: string): rpc.Server {
@@ -259,40 +172,59 @@ function server(rpcUrl: string): rpc.Server {
 }
 
 /**
+ * The answers that a moment can change. Several RPC servers stand behind one address, and they
+ * can be a ledger apart: an account that was funded a second ago may not be there yet for the
+ * one that answers.
+ */
+const PASSING: ReadonlySet<MergenErrorReason> = new Set(["no_account", "rejected", "unavailable"]);
+const PREPARE_ATTEMPTS = 4;
+const PREPARE_PAUSE_MS = 800;
+
+/**
  * Simulates one contract call from `source` and returns the transaction, ready to sign.
- * A contract refusal shows up here, before anything is signed or sent.
+ * A contract refusal shows up here, before anything is signed or sent. Nothing is written, so
+ * after an answer that a moment can change it simply asks again.
  */
 export async function prepare(
   target: NetworkTarget,
   source: string,
   operation: xdr.Operation,
-  timeoutSeconds = TX_TIMEOUT_SECONDS,
+  { timeoutSeconds = TX_TIMEOUT_SECONDS, maxFeeXlm = MAX_FEE_XLM }: CallOptions = {},
 ): Promise<Transaction> {
-  let prepared: Transaction;
-  try {
-    const rpcServer = server(target.rpcUrl);
+  const rpcServer = server(target.rpcUrl);
+  const once = async (): Promise<Transaction> => {
     const account = await rpcServer.getAccount(source);
     const tx = new TransactionBuilder(account, {
-      fee: BASE_FEE,
+      fee: INCLUSION_FEE,
       networkPassphrase: passphraseOf(target),
     })
       .addOperation(operation)
       .setTimeout(timeoutSeconds)
       .build();
-    prepared = await rpcServer.prepareTransaction(tx);
-  } catch (err) {
-    const code = contractErrorCode(err instanceof Error ? err.message : String(err));
-    throw new DirectoryError(code === null ? "unavailable" : reasonFor(code), code);
+    return rpcServer.prepareTransaction(tx);
+  };
+
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const prepared = await once();
+      if (Number(prepared.fee) > maxFeeXlm * 1e7) throw new MergenError("fee_too_high");
+      return prepared;
+    } catch (err) {
+      const error = err instanceof MergenError ? err : errorFromRpc(err);
+      if (attempt === PREPARE_ATTEMPTS || !PASSING.has(error.reason)) throw error;
+      await sleep(PREPARE_PAUSE_MS);
+    }
   }
-  if (Number(prepared.fee) > MAX_FEE_STROOPS) throw new DirectoryError("fee_too_high");
-  return prepared;
 }
 
 /** The part of the RPC client `submitSigned` needs. Tests pass a stand-in. */
 export type TransactionGateway = {
   send(tx: Transaction): Promise<{ status: string }>;
-  /** `ledgerTime` is when the newest ledger closed, in unix seconds. */
-  status(hash: string): Promise<{ status: string; ledgerTime: number }>;
+  /**
+   * `ledgerTime` is when the newest ledger closed, in unix seconds. `returned` is what the
+   * call answered, once it has succeeded.
+   */
+  status(hash: string): Promise<{ status: string; ledgerTime: number; returned?: xdr.ScVal }>;
 };
 
 function gatewayOf(rpcUrl: string): TransactionGateway {
@@ -301,7 +233,11 @@ function gatewayOf(rpcUrl: string): TransactionGateway {
     send: (tx) => rpcServer.sendTransaction(tx),
     status: async (hash) => {
       const answer = await rpcServer.getTransaction(hash);
-      return { status: answer.status, ledgerTime: Number(answer.latestLedgerCloseTime) };
+      return {
+        status: answer.status,
+        ledgerTime: Number(answer.latestLedgerCloseTime),
+        returned: "returnValue" in answer ? answer.returnValue : undefined,
+      };
     },
   };
 }
@@ -317,12 +253,15 @@ function validUntil(tx: Transaction): number | null {
  *
  * A dropped connection is not an answer. The transaction may have arrived, so this keeps
  * asking for as long as a ledger could still take it, and says "not_included" only when a
- * ledger has closed after that. Sending the same signed transaction again is safe: it has the
- * same hash, and a ledger takes it once.
+ * ledger has closed after that. While no ledger has it, it is handed over again now and then.
+ * Sending the same signed transaction again is safe: it has the same hash, and a ledger takes
+ * it once.
  *
- * Throws DirectoryError: "failed" when a ledger took it and the call failed (the fee was paid
+ * Throws MergenError: "failed" when a ledger took it and the call failed (the fee was paid
  * and nothing else changed), "not_included" when no ledger took it and none can, "timeout"
  * when the network could not be asked until the end. All three carry the hash.
+ *
+ * `returned` is the value the contract's function returned, for callers that need it.
  */
 export async function submitSigned(
   rpcUrl: string,
@@ -332,7 +271,7 @@ export async function submitSigned(
     pause?: (ms: number) => Promise<void>;
     now?: () => number;
   } = {},
-): Promise<{ hash: string }> {
+): Promise<{ hash: string; returned?: xdr.ScVal }> {
   const gateway = deps.gateway ?? gatewayOf(rpcUrl);
   const pause = deps.pause ?? sleep;
   const now = deps.now ?? (() => Math.floor(Date.now() / 1000));
@@ -356,28 +295,34 @@ export async function submitSigned(
     if (status === "ERROR") {
       // Refused outright. After a lost answer the refusal can also mean "already taken", and
       // then the look-up below finds it.
-      if (!handedOver) throw new DirectoryError("not_included", null, hash);
+      if (!handedOver) throw new MergenError("not_included", null, hash);
       break;
     }
-    if (attempt < SEND_ATTEMPTS) await pause(POLL_INTERVAL_MS * attempt);
+    if (attempt < SEND_ATTEMPTS) await pause(RESEND_PAUSE_MS * attempt);
   }
   // Too busy to take it, every time: it never left this side.
-  if (!handedOver) throw new DirectoryError("unavailable");
+  if (!handedOver) throw new MergenError("unavailable");
 
+  let handedOverAt = now();
   for (;;) {
     await pause(POLL_INTERVAL_MS);
-    let seen: { status: string; ledgerTime: number } | null = null;
+    let seen: Awaited<ReturnType<TransactionGateway["status"]>> | null = null;
     try {
       seen = await gateway.status(hash);
     } catch {
       // Offline for a moment: ask again.
     }
-    if (seen?.status === "SUCCESS") return { hash };
-    if (seen?.status === "FAILED") throw new DirectoryError("failed", null, hash);
+    if (seen?.status === "SUCCESS") return { hash, returned: seen.returned };
+    if (seen?.status === "FAILED") throw new MergenError("failed", null, hash);
     if (seen?.status === "NOT_FOUND" && seen.ledgerTime > end) {
-      throw new DirectoryError("not_included", null, hash);
+      throw new MergenError("not_included", null, hash);
     }
-    if (now() > end + GRACE_SECONDS) throw new DirectoryError("timeout", null, hash);
+    if (now() > end + GRACE_SECONDS) throw new MergenError("timeout", null, hash);
+    if (seen?.status === "NOT_FOUND" && now() - handedOverAt >= HAND_OVER_AGAIN_SECONDS) {
+      handedOverAt = now();
+      // Whatever it answers, the next look says how things stand.
+      await gateway.send(signed).catch(() => undefined);
+    }
   }
 }
 
@@ -387,18 +332,20 @@ export async function send(
   source: string,
   operation: xdr.Operation,
   signer: Keypair | TransactionSigner,
-): Promise<{ hash: string }> {
-  const seconds = typeof signer === "function" ? WALLET_TX_TIMEOUT_SECONDS : TX_TIMEOUT_SECONDS;
-  const prepared = await prepare(target, source, operation, seconds);
+  options: CallOptions = {},
+): Promise<{ hash: string; returned?: xdr.ScVal }> {
+  const timeoutSeconds =
+    typeof signer === "function" ? WALLET_TX_TIMEOUT_SECONDS : TX_TIMEOUT_SECONDS;
+  const prepared = await prepare(target, source, operation, { timeoutSeconds, ...options });
   let signed: Transaction;
   try {
     signed = await asSigner(signer)(prepared);
-  } catch {
-    throw new DirectoryError("declined");
+  } catch (err) {
+    throw new MergenError("declined", null, null, { cause: err });
   }
   // The signer must return the transaction it was given, never another one.
   if (bytesToHex(signed.hash()) !== bytesToHex(prepared.hash())) {
-    throw new DirectoryError("declined");
+    throw new MergenError("declined");
   }
   return submitSigned(target.rpcUrl, signed);
 }

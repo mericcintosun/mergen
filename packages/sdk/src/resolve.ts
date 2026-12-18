@@ -1,30 +1,8 @@
-import {
-  BadPointError,
-  TEST_LOOKUP_KEY,
-  VerificationError,
-  blind,
-  bytesToHex,
-  deriveIdentifier,
-  derivePepper,
-  hexToBytes,
-  isIdentifier,
-  toE164,
-  unblindAndVerify,
-  type CountryCode,
-  type LookupPublicKey,
-  type RecordView,
-} from "@mergen/core";
-import { StrKey } from "@stellar/stellar-sdk";
-import { readDirectory, toRecordView, type DirectoryRead, type DirectoryTarget } from "./directory";
-import {
-  getFetch,
-  isObject,
-  joinUrl,
-  requestJson,
-  retryAfterOf,
-  type FetchLike,
-  type JsonResponse,
-} from "./http";
+import { isIdentifier, isMark, toE164, type CountryCode, type RecordView } from "@mergenpay/core";
+import { settlePlaces, type Places, type SettledPlaces } from "./deployment";
+import { isWalletAddress, readDirectory, toRecordView, type DirectoryRead } from "./directory";
+import { getFetch, isObject, joinUrl, requestJson, retryAfterOf, type JsonResponse } from "./http";
+import { blindIdentifier } from "./identify";
 
 /**
  * "blind": only a blinded point left the device (the number was not sent).
@@ -33,33 +11,29 @@ import {
 export type LookupPath = "blind" | "server";
 
 export type ResolveResult =
-  | { status: "found"; path: LookupPath; e164: string; record: RecordView; destination: string }
+  | {
+      status: "found";
+      path: LookupPath;
+      e164: string;
+      record: RecordView;
+      /**
+       * The wallet to pay: an account (G...), or a contract account (C...) for somebody with a
+       * smart wallet. The payments of this package reach both. `isAccountId` tells them apart
+       * for code that sends classic payment operations, which reach only the first.
+       */
+      destination: string;
+    }
   | { status: "none" | "conflict" | "invalid"; path: LookupPath }
   | { status: "expired"; path: LookupPath; expiredAt: string }
   | { status: "rate_limited"; retryAfter: number }
   | { status: "unavailable" };
 
-export type ResolveOptions = {
-  /** Base URL of the lookup service. */
-  attesterUrl: string;
-  /**
-   * Base URL of the blind evaluation service. When set (non-empty), the lookup takes the
-   * blind path and the number never leaves this device. When unset or "", the server path
-   * sends the number to attesterUrl. The blind path never falls back to the server path.
-   */
-  pepperUrl?: string;
-  /**
-   * The directory contract on Stellar. When set together with pepperUrl, the record is read
-   * straight from the contract: after the blind step, no service is asked who owns a number.
-   * Without pepperUrl it has no effect (the server path asks attesterUrl, which reads the
-   * same contract when it is configured for it).
-   */
-  directory?: DirectoryTarget;
-  /**
-   * The lookup service's public key, which every blind answer is checked against. The
-   * published test key when left out; a deployment with a secret key publishes its public part.
-   */
-  lookupKey?: LookupPublicKey;
+/** Where to look (see Places: the public demo when nothing is given) and how to read the input. */
+export type ResolveOptions = Pick<
+  Places,
+  "deployment" | "attesterUrl" | "pepperUrl" | "directory" | "lookupKey"
+> & {
+  /** The country of a number that is typed without its calling code, for example "GB". */
   defaultCountry?: CountryCode;
   fetch?: typeof fetch;
 };
@@ -68,30 +42,33 @@ export type ResolveOptions = {
  * Find the wallet linked to a phone number. Never throws for network or service errors:
  * those come back as { status: "unavailable" }.
  *
- * The blind path verifies the evaluation against the lookup service's public key (the
- * published test key unless `lookupKey` names another) and rejects a wrong answer. With the
- * test key the blind path keeps the number off the wire, but anyone can compute an identifier.
+ * With a blind lookup service (the public demo has one) the number never leaves this device.
+ * The record is then read straight from the directory contract, when there is one: no service
+ * is asked who owns a number. Otherwise the number goes to the number service in a POST body.
  */
-export async function resolvePhone(input: string, opts: ResolveOptions): Promise<ResolveResult> {
-  const path: LookupPath = opts.pepperUrl ? "blind" : "server";
+export async function resolvePhone(
+  input: string,
+  opts: ResolveOptions = {},
+): Promise<ResolveResult> {
+  const places = settlePlaces(opts);
+  const path: LookupPath = places.pepperUrl ? "blind" : "server";
   let e164: string;
   try {
     e164 = toE164(input, opts.defaultCountry);
   } catch {
     return { status: "invalid", path };
   }
-  const fetchImpl = getFetch(opts.fetch);
-  return opts.pepperUrl
-    ? resolveBlind(e164, opts.pepperUrl, opts.attesterUrl, fetchImpl, opts)
-    : resolveServer(e164, opts.attesterUrl, fetchImpl);
+  return path === "blind"
+    ? resolveBlind(e164, places, opts.fetch)
+    : resolveServer(e164, places.attesterUrl, opts.fetch);
 }
 
 async function resolveServer(
   e164: string,
   attesterUrl: string,
-  fetchImpl: FetchLike,
+  fetchImpl?: typeof fetch,
 ): Promise<ResolveResult> {
-  const res = await requestJson(fetchImpl, joinUrl(attesterUrl, "/v1/lookup"), {
+  const res = await requestJson(getFetch(fetchImpl), joinUrl(attesterUrl, "/v1/lookup"), {
     method: "POST",
     body: { number: e164 },
   });
@@ -101,48 +78,20 @@ async function resolveServer(
 
 async function resolveBlind(
   e164: string,
-  pepperUrl: string,
-  attesterUrl: string,
-  fetchImpl: FetchLike,
-  opts: Pick<ResolveOptions, "directory" | "fetch" | "lookupKey">,
+  places: SettledPlaces,
+  fetchImpl?: typeof fetch,
 ): Promise<ResolveResult> {
-  const key = opts.lookupKey ?? TEST_LOOKUP_KEY;
-  const { keyVersion } = key;
-  const { blinded, r } = blind(e164);
-  const evalRes = await requestJson(fetchImpl, joinUrl(pepperUrl, "/v1/evaluate"), {
-    method: "POST",
-    body: { keyVersion, blinded: bytesToHex(blinded) },
-  });
-  if (!evalRes) return { status: "unavailable" };
-  if (evalRes.status === 429) return { status: "rate_limited", retryAfter: retryAfterOf(evalRes) };
-  if (
-    evalRes.status !== 200 ||
-    !isObject(evalRes.body) ||
-    typeof evalRes.body.evaluated !== "string"
-  ) {
-    return { status: "unavailable" };
-  }
+  const { pepperUrl = "", lookupKey, directory } = places;
+  const own = await blindIdentifier(e164, { pepperUrl, lookupKey, fetch: fetchImpl });
+  if (own.status !== "ok") return own;
+  const { identifier } = own;
 
-  let identifier: string;
-  try {
-    const S = unblindAndVerify(hexToBytes(evalRes.body.evaluated), r, blinded, key.publicKey);
-    identifier = deriveIdentifier(derivePepper(S, keyVersion), keyVersion);
-  } catch (e) {
-    // A malformed or wrong answer: never use it.
-    if (e instanceof BadPointError || e instanceof VerificationError || e instanceof TypeError) {
-      return { status: "unavailable" };
-    }
-    throw e;
-  }
-
-  if (opts.directory) {
-    const read = await readDirectory(identifier, { ...opts.directory, fetch: opts.fetch });
+  if (directory) {
+    const read = await readDirectory(identifier, { ...directory, fetch: fetchImpl });
     return fromDirectory(read, e164, identifier);
   }
-
-  const res = await requestJson(fetchImpl, joinUrl(attesterUrl, `/v1/records/${identifier}`), {
-    method: "GET",
-  });
+  const url = joinUrl(places.attesterUrl, `/v1/records/${identifier}`);
+  const res = await requestJson(getFetch(fetchImpl), url, { method: "GET" });
   return toResult(res, "blind", e164, identifier);
 }
 
@@ -205,8 +154,9 @@ function toResult(
 function parseRecord(value: unknown): RecordView | null {
   if (!isObject(value)) return null;
   const { identifier, owner, claimedAt, ownerSince, expiresAt, identifierMode, store } = value;
+  const { mark, markSince } = value;
   if (typeof identifier !== "string" || !isIdentifier(identifier)) return null;
-  if (typeof owner !== "string" || !StrKey.isValidEd25519PublicKey(owner)) return null;
+  if (typeof owner !== "string" || !isWalletAddress(owner)) return null;
   if (
     typeof claimedAt !== "string" ||
     typeof ownerSince !== "string" ||
@@ -220,6 +170,7 @@ function parseRecord(value: unknown): RecordView | null {
     identifierMode !== "hmac-dev"
   )
     return null;
+  if (!isMark(mark) || typeof markSince !== "string") return null;
   return {
     identifier,
     owner,
@@ -227,6 +178,8 @@ function parseRecord(value: unknown): RecordView | null {
     claimedAt,
     ownerSince,
     expiresAt,
+    mark,
+    markSince,
     store: store === "stellar" ? "stellar" : "stand-in",
     identifierMode,
   };

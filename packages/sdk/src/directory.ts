@@ -1,4 +1,4 @@
-import { isIdentifier, type RecordView } from "@mergen/core";
+import { isIdentifier, isMark, type RecordView } from "@mergenpay/core";
 import {
   Address,
   Contract,
@@ -10,10 +10,6 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import {
-  DirectoryError,
-  ERR_CONFLICT,
-  ERR_EXPIRED,
-  ERR_NOT_FOUND,
   addressScVal,
   approvedBySource,
   identifierScVal,
@@ -23,6 +19,7 @@ import {
   u64ScVal,
   type TransactionSigner,
 } from "./contract-call";
+import { CODES, MergenError } from "./errors";
 import { getFetch, isObject, requestJson } from "./http";
 
 /**
@@ -60,6 +57,7 @@ export type DirectoryTarget = Pick<
 
 /** A record as the contract stores it. Times are unix seconds. */
 export type DirectoryRecord = {
+  /** An account (G...), or a contract account such as a smart wallet (C...). */
   owner: string;
   ownerSince: number;
   verifiedAt: number;
@@ -71,6 +69,14 @@ export type DirectoryRecord = {
    * Mergen writes none today. Another attester's record may carry one.
    */
   muxedId: string | null;
+  /**
+   * What Stellar drew for the person who holds this number: the pictures of a person come from
+   * it (`picturesOf` in @mergenpay/core). It stays when they change wallets themselves and is
+   * another one when anybody else gets the number.
+   */
+  mark: number;
+  /** Since when this person has held the number, whatever wallet was behind it. */
+  markSince: number;
 };
 
 export type DirectoryRead =
@@ -138,7 +144,7 @@ export function registerInvocation(v: {
   });
 }
 
-/** The number of the newest closed ledger. Throws DirectoryError("unavailable"). */
+/** The number of the newest closed ledger. Throws MergenError("unavailable"). */
 export async function latestLedger(cfg: {
   rpcUrl: string;
   fetch?: DirectoryConfig["fetch"];
@@ -150,7 +156,7 @@ export async function latestLedger(cfg: {
   const result = res && res.status === 200 && isObject(res.body) ? res.body.result : null;
   const sequence = isObject(result) ? result.sequence : null;
   if (typeof sequence !== "number" || !Number.isInteger(sequence) || sequence <= 0) {
-    throw new DirectoryError("unavailable");
+    throw new MergenError("unavailable");
   }
   return sequence;
 }
@@ -204,6 +210,8 @@ export function toRecordView(identifier: string, record: DirectoryRecord): Recor
     claimedAt: iso(record.verifiedAt),
     ownerSince: iso(record.ownerSince),
     expiresAt: iso(record.expiresAt),
+    mark: record.mark,
+    markSince: iso(record.markSince),
     store: "stellar",
     // Version 0 is the published test key; any other was made for one deployment and is secret.
     identifierMode: record.keyVersion === 0 ? "bls-test-key" : "bls",
@@ -223,8 +231,17 @@ function parseRecord(value: unknown): DirectoryRecord | null {
   const verifiedAt = toNumber(value.verified_at);
   const expiresAt = toNumber(value.expires_at);
   const keyVersion = toNumber(value.key_version);
-  if (typeof owner !== "string" || !StrKey.isValidEd25519PublicKey(owner)) return null;
-  if (ownerSince === null || verifiedAt === null || expiresAt === null || keyVersion === null) {
+  const mark = value.mark;
+  const markSince = toNumber(value.mark_since);
+  if (typeof owner !== "string" || !isWalletAddress(owner)) return null;
+  if (
+    ownerSince === null ||
+    verifiedAt === null ||
+    expiresAt === null ||
+    keyVersion === null ||
+    markSince === null ||
+    !isMark(mark)
+  ) {
     return null;
   }
   const muxed = value.muxed_id;
@@ -236,15 +253,22 @@ function parseRecord(value: unknown): DirectoryRecord | null {
     keyVersion,
     discoverable: value.discoverable === true,
     muxedId: typeof muxed === "bigint" || typeof muxed === "number" ? String(muxed) : null,
+    mark,
+    markSince,
   };
 }
 
+/** An account (G...) or a contract account (C...): the two that can hold a number. */
+export function isWalletAddress(address: string): boolean {
+  return StrKey.isValidEd25519PublicKey(address) || StrKey.isValidContract(address);
+}
+
 /**
- * Whether a plain payment to the owner's address does what the record says. Not when the
- * owner asked not to be found, and not when the money belongs to one customer of a shared
- * account: paid without that customer's number, it would reach the account and nobody in it.
+ * Whether money for the owner's address does what the record says. Not when the owner asked
+ * not to be found, and not when the money belongs to one customer of a shared account: paid
+ * without that customer's number, it would reach the account and nobody in it.
  */
-function canBePaidPlainly(record: DirectoryRecord): boolean {
+function canBePaid(record: DirectoryRecord): boolean {
   return record.discoverable && record.muxedId === null;
 }
 
@@ -252,9 +276,10 @@ function canBePaidPlainly(record: DirectoryRecord): boolean {
  * Reads the live record for an identifier. One simulated `resolve` call: no key, no fee, and
  * nothing is written. Never throws for network or service errors ("unavailable").
  *
- * Only records that a plain payment can serve are returned: the owner is a G address, the
- * record may be shown, and it names no customer inside a shared account. Every other record
- * reads as "none".
+ * Only records that a payment to the owner's address can serve are returned: the record may be
+ * shown, and it names no customer inside a shared account. Every other record reads as "none".
+ * The owner can be a contract account (C...). The pay contract reaches it like any other; a
+ * classic payment operation cannot.
  */
 export async function readDirectory(
   identifier: string,
@@ -270,11 +295,11 @@ export async function readDirectory(
 
   if (answer.kind === "refused") {
     switch (answer.code) {
-      case ERR_NOT_FOUND:
+      case CODES.NOT_FOUND:
         return { status: "none" };
-      case ERR_CONFLICT:
+      case CODES.CONFLICT:
         return { status: "conflict" };
-      case ERR_EXPIRED: {
+      case CODES.EXPIRED: {
         // `resolve` only says "expired". `get` returns the stored record with its end time.
         const stored = await simulate(cfg, "get", [
           identifierScVal(identifier),
@@ -293,7 +318,7 @@ export async function readDirectory(
   const native = answer.value;
   if (!isObject(native) || typeof native.attester !== "string") return { status: "unavailable" };
   const record = parseRecord(native.record);
-  if (!record || !canBePaidPlainly(record)) return { status: "none" };
+  if (!record || !canBePaid(record)) return { status: "none" };
   return { status: "found", attester: native.attester, record };
 }
 
@@ -309,7 +334,7 @@ const MAX_RECORD_SECONDS = 180 * 86_400;
  * The check builds the one call the owner expects (this contract, this attester, this owner,
  * the voucher's identifier and its two times, no muxed id, no nested call) and requires the
  * signed call to equal it byte for byte. So a voucher cannot say one thing and make the owner
- * sign another, in any argument. Throws DirectoryError("bad_voucher").
+ * sign another, in any argument. Throws MergenError("bad_voucher").
  *
  * Returns the `register` call and the attester's signed entry for it.
  */
@@ -325,7 +350,7 @@ export function openVoucher(
   try {
     entry = xdr.SorobanAuthorizationEntry.fromXDR(voucher.authEntry, "base64");
   } catch {
-    throw new DirectoryError("bad_voucher");
+    throw new MergenError("bad_voucher");
   }
   const { issuedAt, expiresAt } = voucher;
   if (
@@ -337,7 +362,7 @@ export function openVoucher(
     expiresAt <= issuedAt ||
     expiresAt - issuedAt > MAX_RECORD_SECONDS
   ) {
-    throw new DirectoryError("bad_voucher");
+    throw new MergenError("bad_voucher");
   }
   const invocation = entry.rootInvocation;
   const wanted = registerInvocation({
@@ -347,20 +372,19 @@ export function openVoucher(
     issuedAt,
   });
   if (invocation.toXdr("base64") !== wanted.toXdr("base64")) {
-    throw new DirectoryError("bad_voucher");
+    throw new MergenError("bad_voucher");
   }
   // The signature has to be the attester's own, on an authorization of its own address.
   const signed = inspectAuthEntry(entry);
   if (signed.address !== expect.attester || signed.signed !== true) {
-    throw new DirectoryError("bad_voucher");
+    throw new MergenError("bad_voucher");
   }
   const fn = invocation.function;
-  if (fn.type !== "sorobanAuthorizedFunctionTypeContractFn")
-    throw new DirectoryError("bad_voucher");
+  if (fn.type !== "sorobanAuthorizedFunctionTypeContractFn") throw new MergenError("bad_voucher");
   return { call: fn.contractFn, invocation, entry };
 }
 
-/** Turns a voucher into the `register` operation. Throws DirectoryError("bad_voucher"). */
+/** Turns a voucher into the `register` operation. Throws MergenError("bad_voucher"). */
 export function buildRegisterOperation(
   voucher: RegisterVoucher,
   expect: { contractId: string; attester: string; owner: string },
@@ -374,7 +398,7 @@ export function buildRegisterOperation(
 
 /**
  * Writes the owner's record to the directory. The owner's wallet sends the transaction and
- * pays the fee; the attester's part is the voucher. Throws DirectoryError.
+ * pays the fee; the attester's part is the voucher. Throws MergenError.
  */
 export async function registerInDirectory(opts: {
   rpcUrl: string;
@@ -396,7 +420,7 @@ export async function registerInDirectory(opts: {
 
 /**
  * Deletes the owner's record. Only the owner signs; no service takes part, so nobody can
- * stop an owner from unlinking. Throws DirectoryError.
+ * stop an owner from unlinking. Throws MergenError.
  */
 export async function revokeInDirectory(opts: {
   rpcUrl: string;
@@ -407,11 +431,20 @@ export async function revokeInDirectory(opts: {
   owner: string;
   signer: Keypair | TransactionSigner;
 }): Promise<{ hash: string }> {
-  const operation = new Contract(opts.contractId).call(
+  return send(opts, opts.owner, buildRevokeOperation(opts), opts.signer);
+}
+
+/** The call that deletes an owner's record. */
+export function buildRevokeOperation(record: {
+  contractId: string;
+  attester: string;
+  identifier: string;
+  owner: string;
+}): xdr.Operation {
+  return new Contract(record.contractId).call(
     "revoke",
-    addressScVal(opts.owner),
-    addressScVal(opts.attester),
-    identifierScVal(opts.identifier),
+    addressScVal(record.owner),
+    addressScVal(record.attester),
+    identifierScVal(record.identifier),
   );
-  return send(opts, opts.owner, operation, opts.signer);
 }

@@ -1,7 +1,7 @@
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
-import { identifierForNumber, TEST_KEY } from "@mergen/core";
+import { identifierForNumber, TEST_KEY } from "@mergenpay/core";
 import { describe, expect, it } from "vitest";
-import { claimDemoNumber, revokeDemoNumber } from "./claim";
+import { claimDemoNumber, revokeNumber } from "./claim";
 import { signRegisterVoucher, type RegisterVoucher } from "./directory";
 
 // Linking with records on Stellar: what the SDK refuses before anything is sent to the
@@ -140,10 +140,10 @@ describe("claimDemoNumber with records on Stellar", () => {
   });
 });
 
-describe("revokeDemoNumber", () => {
+describe("revokeNumber", () => {
   it("refuses anything that is not an identifier, before any request", async () => {
     const { calls, fetchImpl } = service(200, {});
-    const result = await revokeDemoNumber({
+    const result = await revokeNumber({
       attesterUrl: ATTESTER_URL,
       owner,
       identifier: "not-an-identifier",

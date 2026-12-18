@@ -8,7 +8,7 @@ import {
   randomScalar,
   revokeMessage,
   type RecordView,
-} from "@mergen/core";
+} from "@mergenpay/core";
 import { Account, Horizon, Keypair, StrKey, type Transaction } from "@stellar/stellar-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -58,6 +58,8 @@ function recordFor(identifier: string, owner = Keypair.random().publicKey()): Re
     claimedAt: now,
     ownerSince: now,
     expiresAt: now,
+    mark: 7,
+    markSince: now,
     store: "stand-in",
     identifierMode: "bls-test-key",
   };

@@ -1,29 +1,58 @@
 {
-  "name": "@mergen/sdk",
-  "version": "0.0.0",
-  "private": true,
+  "name": "@mergenpay/sdk",
+  "version": "0.2.0",
+  "description": "Pay a phone number on Stellar. Finds the person behind a number without telling anyone which number, and pays them only if the number still leads to the same wallet.",
+  "keywords": [
+    "stellar",
+    "soroban",
+    "payments",
+    "phone-number",
+    "wallet",
+    "usdc",
+    "directory"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/mericcintosun/mergen/blob/main/docs/INTEGRATE.md",
+  "bugs": "https://github.com/mericcintosun/mergen/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mericcintosun/mergen.git",
+    "directory": "packages/sdk"
+  },
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    }
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
-    "@mergen/core": "workspace:*",
+    "@mergenpay/core": "workspace:^"
+  },
+  "peerDependencies": {
     "@stellar/stellar-sdk": "^17.5.0"
   },
   "devDependencies": {
+    "@stellar/stellar-sdk": "^17.5.0",
     "@types/node": "^26.6.12",
     "tsdown": "^0.23.10"
   }

@@ -151,13 +151,29 @@ describe("a payment through the pay contract", () => {
       owner.publicKey(),
       true,
       "Lunch, thanks",
+      null,
     ]);
+  });
+
+  it("says what the payment is worth, when the payer wants Stellar to check that too", () => {
+    const worth = { dollars: "5", maxOffPercent: 1.5 };
+    const op = callOf(buildPayOperation({ ...PAYMENT, assetId: XLM, worth }));
+    expect(scValToNative(op.args.at(-1)!)).toEqual({ dollars: 50_000_000n, max_off_bps: 150 });
+    // The contract allows 5% and not more, and something has to be worth something.
+    for (const bad of [
+      { dollars: "5", maxOffPercent: 5.1 },
+      { dollars: "5", maxOffPercent: -1 },
+      { dollars: "5", maxOffPercent: Number.NaN },
+      { dollars: "0", maxOffPercent: 1 },
+    ]) {
+      expect(() => buildPayOperation({ ...PAYMENT, worth: bad })).toThrow(/rejected/);
+    }
   });
 
   it("sends no note at all when there is none", () => {
     for (const note of [undefined, ""]) {
       const op = callOf(buildPayOperation({ ...PAYMENT, assetId: XLM, note }));
-      expect(op.args.at(-1)!.toXdr("base64")).toBe(xdr.ScVal.scvVoid().toXdr("base64"));
+      expect(op.args.at(-2)!.toXdr("base64")).toBe(xdr.ScVal.scvVoid().toXdr("base64"));
     }
   });
 

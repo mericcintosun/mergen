@@ -1,5 +1,5 @@
 import { Account, Keypair, Networks, StrKey, rpc, type Transaction } from "@stellar/stellar-sdk";
-import { bytesToHex } from "@mergen/core";
+import { bytesToHex } from "@mergenpay/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as stellar from "@stellar/stellar-sdk";
 import { prepareCheckedPayment } from "./checked-payment";

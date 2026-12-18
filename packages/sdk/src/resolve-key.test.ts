@@ -6,7 +6,7 @@ import {
   identifierForNumber,
   lookupKeyFromHex,
   newLookupSecret,
-} from "@mergen/core";
+} from "@mergenpay/core";
 import { Keypair } from "@stellar/stellar-sdk";
 import { resolvePhone } from "./resolve";
 
@@ -41,6 +41,8 @@ function services(evaluatesWith: bigint) {
           claimedAt: now,
           ownerSince: now,
           expiresAt: now,
+          mark: 7,
+          markSince: now,
           store: "stellar",
           identifierMode: "bls",
         },

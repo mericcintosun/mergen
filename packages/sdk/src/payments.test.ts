@@ -400,6 +400,19 @@ describe("dollars, and payments made through a contract", () => {
     expect(got.map((p) => p.amount)).toEqual(["7.0000000", "7.0000000"]);
   });
 
+  it("leaves out what an account sends to itself, as when it trades one asset for another", async () => {
+    const own = { from: ME, to: ME };
+    const records = [
+      payment("1", { type: "path_payment_strict_send", ...usdc, ...own }),
+      payment("2", own),
+      contractCall("3", {
+        asset_balance_changes: [{ type: "transfer", ...own, amount: "1.0000000", ...usdc }],
+      }),
+      payment("4"),
+    ];
+    expect((await list(records, { assets: [DOLLARS] })).map((p) => p.id)).toEqual(["4"]);
+  });
+
   it("finds a payment made through the pay contract, with its note", async () => {
     const [got] = await list([contractCall("1", {}, { note: "Lunch, ğüş 🙂" })], {
       assets: [DOLLARS],
@@ -562,7 +575,7 @@ describe("a payment approved by a wallet", () => {
 
     const wrapped = TransactionBuilder.buildFeeBumpTransaction(
       stranger,
-      "1000",
+      "100000",
       TransactionBuilder.fromXdr(signedCopy(tx, wallet), Networks.TESTNET) as Transaction,
       Networks.TESTNET,
     );
@@ -626,17 +639,17 @@ describe("a payment approved by a wallet", () => {
     checkPayerFunds({ horizon, account: wallet.publicKey(), amount });
 
   it("says whether the wallet has the money, counting what the network holds back", async () => {
-    // 1 XLM is held back for the account itself; the fee is 0.00001 XLM.
+    // 1 XLM is held back for the account itself; the fee is at most 0.001 XLM.
     expect(await funds(horizonWith("10000.0000000"), "100")).toBe("ok");
-    expect(await funds(horizonWith("6.0000100"), "5")).toBe("ok");
-    expect(await funds(horizonWith("6.0000099"), "5")).toBe("not_enough");
+    expect(await funds(horizonWith("6.0010000"), "5")).toBe("ok");
+    expect(await funds(horizonWith("6.0009999"), "5")).toBe("not_enough");
     expect(await funds(horizonWith("5.0000000"), "5")).toBe("not_enough");
     // Each thing the account owns holds back another half XLM, and open offers tie money up.
-    expect(await funds(horizonWith("7.0000100", { subentries: 2 }), "5")).toBe("ok");
-    expect(await funds(horizonWith("7.0000099", { subentries: 2 }), "5")).toBe("not_enough");
-    expect(await funds(horizonWith("8.0000100", { selling: "2.0000000" }), "5")).toBe("ok");
+    expect(await funds(horizonWith("7.0010000", { subentries: 2 }), "5")).toBe("ok");
+    expect(await funds(horizonWith("7.0009999", { subentries: 2 }), "5")).toBe("not_enough");
+    expect(await funds(horizonWith("8.0010000", { selling: "2.0000000" }), "5")).toBe("ok");
     expect(await funds(horizonWith("8.0000000", { selling: "2.0000000" }), "5")).toBe("not_enough");
-    expect(await funds(horizonWith("6.5000100", { sponsoring: 2, sponsored: 1 }), "5")).toBe("ok");
+    expect(await funds(horizonWith("6.5010000", { sponsoring: 2, sponsored: 1 }), "5")).toBe("ok");
   });
 
   it("tells an account that does not exist from a network that cannot be reached", async () => {
