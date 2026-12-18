@@ -1,0 +1,135 @@
+/* The look of the film: the paper, the ink, the two material colours and the fonts of the app
+   (apps/web/src/index.css, design/BRAND.md). Nothing glows, nothing has a gradient. */
+
+@font-face {
+  font-family: "Schibsted Grotesk Variable";
+  font-weight: 400 900;
+  src: url("../../../apps/web/node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2")
+    format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+2000-206F, U+20AC, U+2122;
+}
+@font-face {
+  font-family: "Schibsted Grotesk Variable";
+  font-weight: 400 900;
+  src: url("../../../apps/web/node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-ext-wght-normal.woff2")
+    format("woff2");
+  unicode-range: U+0100-0130, U+0132-02BA, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-weight: 400;
+  src: url("../../../apps/web/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-weight: 500;
+  src: url("../../../apps/web/node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2")
+    format("woff2");
+}
+
+:root {
+  --paper: #f5f3ee;
+  --card: #fdfcf9;
+  --ink: #17181a;
+  --quiet: #5e5b55;
+  --muted: #ece9e2;
+  --line: #e2ded6;
+  --number: #a94a26;
+  --number-tint: #f6e4da;
+  --number-ink: #8a3a1c;
+  --wallet: #1e5a47;
+  --wallet-tint: #ddebe4;
+  --wallet-ink: #174a3a;
+  --caution-ink: #8a5a00;
+  --caution-tint: #fbefd5;
+  --danger: #b42318;
+  --lift:
+    0 0 0 1.5px rgb(23 24 26 / 0.06), 0 3px 9px rgb(23 24 26 / 0.06),
+    0 18px 48px -14px rgb(23 24 26 / 0.2);
+  --text: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+html,
+body {
+  overflow: hidden;
+  background: var(--paper);
+}
+#stage {
+  position: relative;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--text);
+  font-feature-settings: "kern";
+  -webkit-font-smoothing: antialiased;
+}
+
+/* A phone is only its screen: rounded corners and the soft shadow of the app's cards. */
+.phone {
+  position: absolute;
+  overflow: hidden;
+  background: var(--card);
+  box-shadow: var(--lift);
+  transform-origin: 50% 50%;
+}
+.phone .pictures {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+.phone img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  display: block;
+}
+/* Where the finger is. */
+.phone .touch {
+  position: absolute;
+  border-radius: 50%;
+  background: rgb(23 24 26 / 0.16);
+  box-shadow: inset 0 0 0 2px rgb(23 24 26 / 0.18);
+  opacity: 0;
+}
+
+.name {
+  position: absolute;
+  font-size: 26px;
+  line-height: 34px;
+  font-weight: 500;
+  color: var(--quiet);
+  text-align: center;
+}
+
+.caption {
+  position: absolute;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+
+.caption .more {
+  max-width: 19em;
+  margin-top: 0.75em;
+  font-size: 0.46em;
+  line-height: 1.42;
+  font-weight: 400;
+  letter-spacing: -0.005em;
+  color: var(--quiet);
+  text-wrap: pretty;
+}
+
+.thread {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}

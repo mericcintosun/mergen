@@ -1,0 +1,161 @@
+/* The drawn scenes of the long film: the problem, the code, the contracts and the last card. */
+
+.scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+/* A card of the app, as large as a film needs it. */
+.card {
+  position: absolute;
+  border-radius: 34px;
+  background: var(--card);
+  box-shadow: var(--lift);
+}
+.card h3 {
+  font-size: 34px;
+  line-height: 42px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+.card p {
+  font-size: 26px;
+  line-height: 37px;
+  color: var(--quiet);
+  text-wrap: pretty;
+}
+
+/* A wallet is always pine, and grey once nobody uses it. */
+.chip {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 15px;
+  height: 68px;
+  padding: 0 28px 0 12px;
+  border-radius: 999px;
+  background: var(--wallet-tint);
+  color: var(--wallet-ink);
+  font-size: 27px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.chip .sign {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: rgb(253 252 249 / 0.8);
+}
+.chip svg {
+  width: 26px;
+  height: 26px;
+}
+.mono {
+  font-family: var(--mono);
+  font-weight: 500;
+}
+.money {
+  position: absolute;
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 46px;
+  line-height: 56px;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+/* Code is ink on card stock. A phone number is clay in it and a wallet is pine, as everywhere. */
+.code {
+  position: absolute;
+  padding: 44px 50px;
+  border-radius: 34px;
+  background: var(--card);
+  box-shadow: var(--lift);
+  font-family: var(--mono);
+  font-size: 21.5px;
+  line-height: 35px;
+  color: var(--ink);
+}
+.code .row {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.code .number {
+  color: var(--number-ink);
+}
+.code .wallet {
+  color: var(--wallet-ink);
+}
+.code .quiet {
+  color: var(--quiet);
+}
+.code .command {
+  margin-bottom: 10px;
+  font-size: 1.35em;
+  line-height: 1.55;
+}
+.code .rule {
+  height: 1px;
+  margin: 24px 0;
+  background: var(--line);
+}
+
+.rows {
+  position: absolute;
+  display: grid;
+  gap: 22px;
+  font-size: 28px;
+  line-height: 40px;
+  color: var(--quiet);
+}
+.rows b {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.last {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+}
+.last .mark {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-size: 60px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.last .mark svg {
+  width: 96px;
+  height: 96px;
+}
+.last h2 {
+  max-width: 1180px;
+  margin-top: 56px;
+  font-size: 76px;
+  line-height: 86px;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+.last .links {
+  display: flex;
+  gap: 56px;
+  margin-top: 56px;
+  font-size: 32px;
+  line-height: 44px;
+  font-weight: 500;
+}
+.last .honest {
+  max-width: 1050px;
+  margin-top: 76px;
+  font-size: 25px;
+  line-height: 37px;
+  color: var(--quiet);
+  text-wrap: balance;
+}
