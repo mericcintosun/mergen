@@ -13,7 +13,14 @@ import {
   type Transaction,
 } from "@stellar/stellar-sdk";
 import { fromUnits, toUnits, type PayAsset } from "./checked-payment";
-import { addressScVal, passphraseOf, send, simulate, type NetworkTarget } from "./contract-call";
+import {
+  addressScVal,
+  passphraseOf,
+  RPC_TIMEOUT_MS,
+  send,
+  simulate,
+  type NetworkTarget,
+} from "./contract-call";
 import { MergenError } from "./errors";
 import { isObject } from "./http";
 import { addressOf, signerOf, type FeePayer } from "./owner";
@@ -95,7 +102,10 @@ type Asked = NetworkTarget & {
  */
 export async function readContractPayments(opts: Asked): Promise<ContractPayments> {
   const { rpcUrl, account, payContractId, mandateContractId } = opts;
-  const server = new rpc.Server(rpcUrl, { allowHttp: rpcUrl.startsWith("http://") });
+  const server = new rpc.Server(rpcUrl, {
+    allowHttp: rpcUrl.startsWith("http://"),
+    timeout: RPC_TIMEOUT_MS,
+  });
   const to = addressScVal(account).toXdr("base64");
   /** The events that end in the payee: the name, what it was for, the payer, the payee. */
   const paidBy = (contractId: string, ...names: string[]): rpc.Api.EventFilter => ({

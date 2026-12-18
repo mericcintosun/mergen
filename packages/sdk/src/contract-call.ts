@@ -167,8 +167,17 @@ function asSigner(signer: Keypair | TransactionSigner): TransactionSigner {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/**
+ * How long Stellar's server has for one question. Without an end, a question that is never
+ * answered would keep a payment waiting for good. An ordinary answer takes a second or two.
+ */
+export const RPC_TIMEOUT_MS = 15_000;
+
 function server(rpcUrl: string): rpc.Server {
-  return new rpc.Server(rpcUrl, { allowHttp: rpcUrl.startsWith("http://") });
+  return new rpc.Server(rpcUrl, {
+    allowHttp: rpcUrl.startsWith("http://"),
+    timeout: RPC_TIMEOUT_MS,
+  });
 }
 
 /**
