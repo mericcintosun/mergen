@@ -1,5 +1,5 @@
 {
-  "name": "@mergen/hosted",
+  "name": "@mergenpay/hosted",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,12 +12,12 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@mergen/attester": "workspace:*",
-    "@mergen/bridge": "workspace:*",
-    "@mergen/pepper": "workspace:*"
+    "@mergenpay/attester": "workspace:*",
+    "@mergenpay/bridge": "workspace:*",
+    "@mergenpay/pepper": "workspace:*"
   },
   "devDependencies": {
-    "@mergen/core": "workspace:*",
+    "@mergenpay/core": "workspace:*",
     "@stellar/stellar-sdk": "^17.5.0",
     "@types/node": "^26.6.12",
     "tsdown": "^0.23.10",

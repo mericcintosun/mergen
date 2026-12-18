@@ -1,0 +1,2 @@
+# The secret half of the demo's lookup key. It belongs in the host's secret settings, never here.
+.demo.vars*

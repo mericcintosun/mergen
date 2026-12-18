@@ -1,8 +1,9 @@
 # What `vercel deploy` leaves out of the upload. The deployment builds from source, so it
-# needs the workspace packages, the lockfile and contracts/testnet.json, and nothing else.
+# needs the workspace packages, the lockfile and contracts/deployments, and nothing else.
 
-# Secrets and local settings. Never uploaded: the attester key is set on Vercel itself.
+# Secrets and local settings. Never uploaded: the two secret keys are set on Vercel itself.
 .dev.vars*
+.demo.vars*
 .env*
 !.env.example
 
@@ -18,7 +19,7 @@ playwright-report
 
 # Not needed to build the site or the services.
 /contracts/*
-!/contracts/testnet.json
+!/contracts/deployments
 /design
 /docs
 /scripts

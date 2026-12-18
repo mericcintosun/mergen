@@ -1,8 +1,13 @@
 import { Address, Keypair, Networks, StrKey, xdr } from "@stellar/stellar-sdk";
-import { identifierForNumber, lookupKeyFromHex, newLookupSecret, publicKeyHex } from "@mergen/core";
+import {
+  identifierForNumber,
+  lookupKeyFromHex,
+  newLookupSecret,
+  publicKeyHex,
+} from "@mergenpay/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import testnet from "../../../contracts/testnet.json";
 import { createGateway, type HostedVars } from "./gateway";
+import { deploymentFiles, SANDBOX } from "./test-deployments";
 
 // The host on the main network. It only answers lookups. The network is faked here: a request
 // to any server that a test did not name fails. Fictional numbers only (+44 7700 900 xxx).
@@ -44,6 +49,8 @@ const RECORD = {
             entry("discoverable", xdr.ScVal.scvBool(true)),
             entry("expires_at", u64(1_800_000_000)),
             entry("key_version", xdr.ScVal.scvU32(1)),
+            entry("mark", xdr.ScVal.scvU32(2_864_434_397)),
+            entry("mark_since", u64(1_798_000_000)),
             entry("muxed_id", xdr.ScVal.scvVoid()),
             entry("owner", new Address(owner).toScVal()),
             entry("owner_since", u64(1_799_000_000)),
@@ -70,7 +77,7 @@ function servers(answers: Record<string, unknown>) {
 
 function ask(path: string, body?: unknown, settings = vars): Promise<Response> {
   const init = body === undefined ? undefined : { method: "POST", body: JSON.stringify(body) };
-  return createGateway(settings)(new Request(`${ORIGIN}${path}`, init));
+  return createGateway(settings, deploymentFiles)(new Request(`${ORIGIN}${path}`, init));
 }
 
 const question = `/address?q=${encodeURIComponent(`${NUMBER}*${DOMAIN}`)}&type=name`;
@@ -227,7 +234,7 @@ describe("the test network's host", () => {
       expect(await health.json()).toMatchObject({
         network: "testnet",
         keyVersion: 0,
-        contractId: testnet.directory,
+        contractId: SANDBOX.directory,
         attester: signer.publicKey(),
       });
       const toml = await ask("/.well-known/stellar.toml", undefined, settings);
@@ -237,8 +244,9 @@ describe("the test network's host", () => {
     }
   });
 
-  it("can have a lookup key of its own, the same one in both services that use it", async () => {
+  it("can work with a directory and a lookup key of its own, in every service", async () => {
     const settings = {
+      DIRECTORY_CONTRACT_ID: CONTRACT,
       ATTESTER_ADDRESS: attester,
       RPC_URL: FIRST,
       LOOKUP_SECRET: secret,

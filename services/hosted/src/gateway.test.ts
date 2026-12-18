@@ -1,7 +1,7 @@
 import { Address, Keypair, xdr } from "@stellar/stellar-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import testnet from "../../../contracts/testnet.json";
 import { createGateway, type HostedVars } from "./gateway";
+import { deploymentFiles, SANDBOX } from "./test-deployments";
 
 // The three services behind one handler, as the hosted deployment runs them. The Stellar
 // network is faked here; the deployment itself is checked against Stellar testnet.
@@ -19,7 +19,7 @@ const attester = Keypair.random();
 const owner = Keypair.random().publicKey();
 
 const vars: HostedVars = { ATTESTER_SECRET: attester.secret(), RPC_URL };
-const gateway = createGateway(vars);
+const gateway = createGateway(vars, deploymentFiles);
 
 /** A fake Stellar RPC. Every simulated call gets `simulated`; nothing else may be fetched. */
 function fakeRpc(simulated: unknown, opts: { down?: boolean } = {}) {
@@ -45,12 +45,14 @@ function symbolEntry(key: string, val: xdr.ScVal): xdr.ScMapEntry {
 const u64 = (n: number) => xdr.ScVal.scvU64(BigInt(n));
 
 /** A live record for `recordOwner`, as the directory contract's `resolve` returns it. */
-function found(recordOwner: string) {
+function found(recordOwner: string, customer?: bigint) {
   const record = xdr.ScVal.scvMap([
     symbolEntry("discoverable", xdr.ScVal.scvBool(true)),
     symbolEntry("expires_at", u64(1_800_000_000)),
     symbolEntry("key_version", xdr.ScVal.scvU32(0)),
-    symbolEntry("muxed_id", xdr.ScVal.scvVoid()),
+    symbolEntry("mark", xdr.ScVal.scvU32(2_864_434_397)),
+    symbolEntry("mark_since", u64(1_798_000_000)),
+    symbolEntry("muxed_id", customer ? xdr.ScVal.scvU64(customer) : xdr.ScVal.scvVoid()),
     symbolEntry("owner", new Address(recordOwner).toScVal()),
     symbolEntry("owner_since", u64(1_799_000_000)),
     symbolEntry("verified_at", u64(1_799_500_000)),
@@ -92,7 +94,7 @@ afterEach(() => {
 });
 
 describe("number service", () => {
-  it("reports the contract from contracts/testnet.json on /health, never the key", async () => {
+  it("reports the sandbox's contract on /health, never the key", async () => {
     const res = await get("/svc/attester/health");
     expect(res.status).toBe(200);
     expectOpenAndUncached(res);
@@ -103,7 +105,7 @@ describe("number service", () => {
       network: "testnet",
       keyVersion: 0,
       store: "stellar",
-      contractId: testnet.directory,
+      contractId: SANDBOX.directory,
       attester: attester.publicKey(),
     });
     expect(text).not.toContain(attester.secret());
@@ -119,7 +121,7 @@ describe("number service", () => {
     };
     expect(number).toMatch(/^\+447700900\d{3}$/);
     expect(voucher).toMatchObject({
-      contractId: testnet.directory,
+      contractId: SANDBOX.directory,
       attester: attester.publicKey(),
       owner,
     });
@@ -139,7 +141,7 @@ describe("number service", () => {
   });
 
   it("answers 503 on every path without the key, and the other services still answer", async () => {
-    const keyless = createGateway({ RPC_URL });
+    const keyless = createGateway({ RPC_URL }, deploymentFiles);
     for (const path of ["/svc/attester/health", "/svc/attester/v1/records/" + "0".repeat(64)]) {
       const res = await keyless(new Request(`${ORIGIN}${path}`));
       expect(res.status).toBe(503);
@@ -181,12 +183,12 @@ describe("blind lookup service", () => {
         { "x-real-ip": realIp, "cf-connecting-ip": `198.51.100.${n % 250}` },
       );
 
-    for (let n = 0; n < 120; n += 1) expect((await ask(n, "203.0.113.7")).status).toBe(200);
-    // The 121st call in a minute from the same IP, whatever CF-Connecting-IP claims.
-    const limited = await ask(120, "203.0.113.7");
+    for (let n = 0; n < 60; n += 1) expect((await ask(n, "203.0.113.7")).status).toBe(200);
+    // The 61st call in a minute from the same IP, whatever CF-Connecting-IP claims.
+    const limited = await ask(60, "203.0.113.7");
     expect(limited.status).toBe(429);
     // Another client is not affected.
-    expect((await ask(121, "203.0.113.8")).status).toBe(200);
+    expect((await ask(61, "203.0.113.8")).status).toBe(200);
   });
 });
 
@@ -211,11 +213,10 @@ describe("wallet address service", () => {
   });
 
   it("can be pinned to one domain", async () => {
-    const pinned = createGateway({
-      ...vars,
-      FEDERATION_DOMAIN: "pay.example",
-      PUBLIC_ORIGIN: "https://pay.example",
-    });
+    const pinned = createGateway(
+      { ...vars, FEDERATION_DOMAIN: "pay.example", PUBLIC_ORIGIN: "https://pay.example" },
+      deploymentFiles,
+    );
     fakeRpc(found(owner));
     const toml = await pinned(new Request(`${ORIGIN}/.well-known/stellar.toml`));
     expect(await toml.text()).toContain('FEDERATION_SERVER="https://pay.example/address"');
@@ -226,6 +227,23 @@ describe("wallet address service", () => {
     await expectUniform404(
       await pinned(new Request(`${ORIGIN}/address?q=%2B447700900100*${DOMAIN}&type=name`)),
     );
+  });
+
+  it("takes a pinned domain that arrives with a space or a line end around it", async () => {
+    const pinned = createGateway(
+      { ...vars, FEDERATION_DOMAIN: " pay.example\n", PUBLIC_ORIGIN: "https://pay.example\n" },
+      deploymentFiles,
+    );
+    fakeRpc(found(owner));
+    const toml = await pinned(new Request(`${ORIGIN}/.well-known/stellar.toml`));
+    expect((await toml.text()).split("\n")[0]).toBe(
+      'FEDERATION_SERVER="https://pay.example/address"',
+    );
+    const hit = await pinned(
+      new Request(`${ORIGIN}/address?q=%2B447700900100*pay.example&type=name`),
+    );
+    expect(hit.status).toBe(200);
+    expect(await hit.json()).toMatchObject({ stellar_address: `${NUMBER}*pay.example` });
   });
 
   it("answers a wallet's lookup (SEP-0002) from the contract, with no network hop between", async () => {
@@ -241,6 +259,20 @@ describe("wallet address service", () => {
     });
     // The fake refuses any URL but the RPC's, so the number service was asked in-process.
     expect(calls).toEqual(["simulateTransaction"]);
+  });
+
+  it("gives a wallet the customer's memo when a number leads into a shared account", async () => {
+    fakeRpc(found(owner, 4_150_000n));
+    const res = await get(`/address?q=%2B447700900100*${DOMAIN}&type=name`);
+    expect(await res.json()).toEqual({
+      stellar_address: `${NUMBER}*${DOMAIN}`,
+      account_id: owner,
+      memo_type: "id",
+      memo: "4150000",
+    });
+    // An app that asks the number service itself is told that there is nobody to pay plainly.
+    const app = await post("/svc/attester/v1/lookup", { number: NUMBER });
+    expect(await app.json()).toEqual({ status: "none" });
   });
 
   it("answers the same question in a POST body, at both paths", async () => {

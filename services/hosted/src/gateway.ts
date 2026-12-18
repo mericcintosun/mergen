@@ -1,9 +1,9 @@
-import attester from "@mergen/attester/app";
-import { chainOf } from "@mergen/attester/chain";
-import { lookupKeyOf, type Settings } from "@mergen/attester/settings";
-import { handle as wallets, type BridgeEnv } from "@mergen/bridge/app";
-import pepper, { type PepperEnv } from "@mergen/pepper/app";
-import testnet from "../../../contracts/testnet.json";
+import attester from "@mergenpay/attester/app";
+import { chainOf } from "@mergenpay/attester/chain";
+import { isLookupKey, lookupKeyOf, type Settings } from "@mergenpay/attester/settings";
+import { handle as wallets, type BridgeEnv } from "@mergenpay/bridge/app";
+import pepper, { type PepperEnv } from "@mergenpay/pepper/app";
+import { DEPLOYMENT_NAMES, deploymentFrom, type Deployment } from "./deployments";
 
 /**
  * The three Mergen services behind one handler, for a deployment that serves them from the
@@ -18,8 +18,10 @@ import testnet from "../../../contracts/testnet.json";
  * Two deployments run this file, and MERGEN_NETWORK says which one a host is:
  *
  * - The test network (the setting is missing or "testnet"): next to the site and its demo.
- *   The contract comes from contracts/testnet.json, ATTESTER_SECRET signs vouchers for demo
- *   numbers, and the lookup key is the published test key.
+ *   MERGEN_DEPLOYMENT says which of our contracts it works with (see deployments.ts), and
+ *   ATTESTER_SECRET signs vouchers. The lookup key has to be the one that the directory was
+ *   created with: with another one every number would be looked for in the wrong place, so
+ *   then every service answers 503.
  * - The main network ("mainnet"): a host of its own that only answers lookups. It has no
  *   defaults, holds no signing key and needs a lookup key of its own. While any setting is
  *   missing or malformed, every service on it answers 503. It never falls back to the test
@@ -39,6 +41,8 @@ import testnet from "../../../contracts/testnet.json";
  * read on the test network only, and LOOKUP_SECRET.
  */
 export type HostedVars = Readonly<Record<string, string | undefined>>;
+/** The contents of the deployment files by name, as the build found them. */
+export type DeploymentFiles = Readonly<Record<string, unknown>>;
 
 /** What the services are given on this host. */
 type Profile = {
@@ -131,21 +135,49 @@ async function forwarded(request: Request, url: URL, path: string): Promise<Requ
  */
 const hostedSettings = (settings: Omit<Settings, "RECORDS">) => settings as Settings;
 
-/** The test network. Everything but the attester's key is public and has a default. */
-function testnetProfile(vars: HostedVars): Profile {
-  const key = { LOOKUP_SECRET: vars.LOOKUP_SECRET, LOOKUP_KEY_VERSION: vars.LOOKUP_KEY_VERSION };
+/** Reads a setting. The host may hand it over with a space or a line end around it. */
+const reader = (vars: HostedVars) => (name: string) => vars[name]?.trim() ?? "";
+
+/** The deployment file that MERGEN_DEPLOYMENT names, or null when it names none of ours. */
+function deploymentOf(vars: HostedVars, files: DeploymentFiles): Deployment | null {
+  const asked = reader(vars)("MERGEN_DEPLOYMENT") || "sandbox";
+  const name = DEPLOYMENT_NAMES.find((known) => known === asked);
+  return name ? deploymentFrom(files[name]) : null;
+}
+
+/**
+ * The test network, or null while something does not fit together. Everything but the two
+ * secrets is public and comes from the deployment file. A host may name a directory of its own
+ * instead (DIRECTORY_CONTRACT_ID): then its lookup key is its own business as well.
+ */
+function testnetProfile(vars: HostedVars, files: DeploymentFiles): Profile | null {
+  const given = reader(vars);
+  const deployment = deploymentOf(vars, files);
+  const ownDirectory = given("DIRECTORY_CONTRACT_ID");
+  const key = {
+    LOOKUP_SECRET: given("LOOKUP_SECRET"),
+    LOOKUP_KEY_VERSION: given("LOOKUP_KEY_VERSION"),
+  };
+  if (!ownDirectory) {
+    if (!deployment) return null;
+    const { lookupKeyVersion, lookupPublicKey } = deployment;
+    if (!isLookupKey(lookupKeyOf(key), lookupKeyVersion, lookupPublicKey)) return null;
+  }
   return {
     attester: hostedSettings({
       ...key,
-      DEMO_TTL_HOURS: vars.DEMO_TTL_HOURS || "24",
+      DEMO_TTL_HOURS: given("DEMO_TTL_HOURS") || "168",
       IDENTIFIER_MODE: "bls-test-key",
-      FRIENDBOT_URL: vars.FRIENDBOT_URL || "https://friendbot.stellar.org",
-      RPC_URL: vars.RPC_URL || testnet.rpcUrl,
-      RPC_URL_FALLBACK: vars.RPC_URL_FALLBACK,
-      AUTH_V2: vars.AUTH_V2 || "true",
-      ATTESTER_SECRET: vars.ATTESTER_SECRET ?? "",
-      ATTESTER_ADDRESS: vars.ATTESTER_ADDRESS,
-      DIRECTORY_CONTRACT_ID: vars.DIRECTORY_CONTRACT_ID || testnet.directory,
+      FRIENDBOT_URL: given("FRIENDBOT_URL") || "https://friendbot.stellar.org",
+      RPC_URL: given("RPC_URL") || deployment?.rpcUrl || "",
+      RPC_URL_FALLBACK: given("RPC_URL_FALLBACK"),
+      AUTH_V2: given("AUTH_V2") || "true",
+      ATTESTER_SECRET: given("ATTESTER_SECRET"),
+      ATTESTER_ADDRESS: given("ATTESTER_ADDRESS"),
+      DIRECTORY_CONTRACT_ID: ownDirectory || deployment!.directory,
+      MANDATE_CONTRACT_ID:
+        given("MANDATE_CONTRACT_ID") || (ownDirectory ? "" : deployment!.mandate),
+      TELEGRAM_CLIENT_ID: given("TELEGRAM_CLIENT_ID"),
       SEED_OWNER: "",
       SEED_AT: "",
     }),
@@ -159,7 +191,7 @@ function testnetProfile(vars: HostedVars): Profile {
  * even read: a host that only answers lookups has no use for a key that signs.
  */
 function mainnetProfile(vars: HostedVars): Profile | null {
-  const given = (name: string) => vars[name]?.trim() ?? "";
+  const given = reader(vars);
   const key = {
     MERGEN_NETWORK: "mainnet",
     LOOKUP_SECRET: given("LOOKUP_SECRET"),
@@ -169,11 +201,12 @@ function mainnetProfile(vars: HostedVars): Profile | null {
     ...key,
     DIRECTORY_CONTRACT_ID: given("DIRECTORY_CONTRACT_ID"),
     ATTESTER_ADDRESS: given("ATTESTER_ADDRESS"),
-    // Empty means the main network's own defaults (MAINNET.rpcUrls in @mergen/sdk).
+    // Empty means the main network's own defaults (MAINNET.rpcUrls in @mergenpay/sdk).
     RPC_URL: given("RPC_URL"),
     RPC_URL_FALLBACK: given("RPC_URL_FALLBACK"),
-    // Nothing on this host signs, hands out demo numbers or gives money away.
+    // Nothing on this host signs, hands out demo numbers, runs orders or gives money away.
     ATTESTER_SECRET: "",
+    MANDATE_CONTRACT_ID: "",
     AUTH_V2: "",
     DEMO_TTL_HOURS: "",
     FRIENDBOT_URL: "",
@@ -186,10 +219,10 @@ function mainnetProfile(vars: HostedVars): Profile | null {
 }
 
 /** The profile MERGEN_NETWORK names. A name that is neither network is a mistake: no profile. */
-function profileOf(vars: HostedVars): Profile | null {
-  switch (vars.MERGEN_NETWORK?.trim() || "testnet") {
+function profileOf(vars: HostedVars, files: DeploymentFiles): Profile | null {
+  switch (reader(vars)("MERGEN_NETWORK") || "testnet") {
     case "testnet":
-      return testnetProfile(vars);
+      return testnetProfile(vars, files);
     case "mainnet":
       return mainnetProfile(vars);
     default:
@@ -205,8 +238,11 @@ function aborted(signal: AbortSignal): Promise<never> {
   });
 }
 
-export function createGateway(vars: HostedVars): (request: Request) => Promise<Response> {
-  const profile = profileOf(vars);
+export function createGateway(
+  vars: HostedVars,
+  files: DeploymentFiles = {},
+): (request: Request) => Promise<Response> {
+  const profile = profileOf(vars, files);
   return profile ? gatewayFor(profile, vars) : notReady;
 }
 
@@ -239,14 +275,16 @@ function gatewayFor(profile: Profile, vars: HostedVars): (request: Request) => P
     },
   };
 
+  const pinned = reader(vars);
+
   /** Wallet addresses belong to the domain the request came to, unless one is pinned. */
   function walletSettings(request: Request, url: URL): BridgeEnv {
     const host = (request.headers.get("x-forwarded-host") ?? url.host).toLowerCase();
     const scheme = request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
     return {
       ...profile.wallets,
-      FEDERATION_DOMAIN: vars.FEDERATION_DOMAIN || host,
-      PUBLIC_ORIGIN: vars.PUBLIC_ORIGIN || `${scheme}://${host}`,
+      FEDERATION_DOMAIN: pinned("FEDERATION_DOMAIN") || host,
+      PUBLIC_ORIGIN: pinned("PUBLIC_ORIGIN") || `${scheme}://${host}`,
       ATTESTER: numbers,
     };
   }

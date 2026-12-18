@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm --filter @mergen/hosted run build:mainnet",
+  "buildCommand": "pnpm --filter @mergenpay/hosted run build:mainnet",
   "outputDirectory": "services/hosted/mainnet-site",
   "cleanUrls": true,
   "functions": {
@@ -38,10 +38,7 @@
     },
     {
       "source": "/(api|svc)/(.*)",
-      "headers": [
-        { "key": "Cache-Control", "value": "no-store" },
-        { "key": "X-Robots-Tag", "value": "noindex" }
-      ]
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
     },
     {
       "source": "/address(.*)",

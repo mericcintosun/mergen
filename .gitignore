@@ -5,6 +5,7 @@ target
 .env*
 !.env.example
 .dev.vars*
+.demo.vars*
 .vercel
 test-results
 playwright-report
