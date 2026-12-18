@@ -43,10 +43,12 @@ mod test;
 #[cfg(test)]
 mod test_signed;
 
-// The network keeps an allowance for 180 days at 5 seconds per ledger. A rule
-// lives for at most 160, so it still works if ledgers close a little faster.
+// The network keeps an allowance for 180 days at 5 seconds per ledger. A budget
+// ends within 160 days and every payment of an order is due within 160, so they
+// still work if ledgers close a little faster. A period is no longer either.
 pub const MAX_LIFE_SECS: u64 = 160 * 86_400;
-// The shortest time between two payments of an order.
+// The shortest period of an order. An order pays once in each period, so a
+// payment that was triggered late can be followed directly by the next one.
 pub const MIN_EVERY_SECS: u64 = 60;
 // Most people one budget may name.
 pub const MAX_PEOPLE: u32 = 10;
@@ -78,7 +80,7 @@ pub enum Error {
     InvalidAmount = 143,
     /// The note is longer than 64 bytes.
     NoteTooLong = 144,
-    /// The times do not fit: too often, never, or more than 160 days ahead.
+    /// The times do not fit: too often, never, or more than 160 days apart or ahead.
     InvalidSchedule = 145,
     /// There is no such rule, or not of this kind.
     NoRule = 146,
@@ -175,11 +177,15 @@ pub struct Ordered {
     #[topic]
     pub from: Address,
     pub identifier: BytesN<32>,
+    pub attester: Address,
+    pub mark: u32,
     pub token: Address,
     pub amount: i128,
 }
 
 /// A standing order paid.
+// Like `Paid` of the pay contract, the events of a payment name the attester and
+// the mark: the same identifier can lead somewhere else under another attester.
 #[contractevent]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Ran {
@@ -190,6 +196,8 @@ pub struct Ran {
     #[topic]
     pub to: Address,
     pub identifier: BytesN<32>,
+    pub attester: Address,
+    pub mark: u32,
     pub token: Address,
     pub amount: i128,
     pub left: u32,
@@ -221,6 +229,8 @@ pub struct Spent {
     #[topic]
     pub to: Address,
     pub identifier: BytesN<32>,
+    pub attester: Address,
+    pub mark: u32,
     pub token: Address,
     pub amount: i128,
     pub note: Option<String>,
@@ -257,7 +267,7 @@ impl Mandate {
     // first payment still needs a `run`.
     //
     // The approval covers the token's `approve` as well: this contract may then
-    // take what all of the payer's rules can still use, and nothing more.
+    // take what the payer's rules in this token can still use, and nothing more.
     pub fn order(
         env: Env,
         from: Address,
@@ -294,6 +304,8 @@ impl Mandate {
             id,
             from: order.from,
             identifier: order.identifier,
+            attester: order.attester,
+            mark,
             token: order.token,
             amount,
         }
@@ -303,7 +315,9 @@ impl Mandate {
 
     /// Anyone: make the payment of an order that is due.
     // It pays once, whatever the delay. Payments that were missed are skipped and
-    // not made up for: after a pause nobody wants three months at once.
+    // not made up for: after a pause nobody wants three months at once. Whoever
+    // triggers it decides at which moment of a period it pays, and nothing else:
+    // the payment of one period, made late, can be followed by the next one.
     pub fn run(env: Env, id: u64) -> Result<(), Error> {
         let Some(Rule::Order(mut order)) = rules::load(&env, id) else {
             return Err(Error::NoRule);
@@ -316,7 +330,8 @@ impl Mandate {
         }
         let to = wallet_of(&env, &order.attester, &order.identifier, order.mark)?;
 
-        // `skipped` is below `left`, so neither line can overflow.
+        // `skipped` is below `left` and a period is at most 160 days, so neither
+        // line can overflow.
         order.left -= skipped as u32 + 1;
         order.next_at += order.every_secs * (skipped + 1);
         if order.left == 0 {
@@ -331,6 +346,8 @@ impl Mandate {
             from: order.from,
             to,
             identifier: order.identifier,
+            attester: order.attester,
+            mark: order.mark,
             token: order.token,
             amount: order.amount,
             left: order.left,
@@ -430,6 +447,8 @@ impl Mandate {
             from: rule.from,
             to,
             identifier,
+            attester: rule.attester,
+            mark: person.mark,
             token: rule.token,
             amount,
             note,
@@ -439,12 +458,13 @@ impl Mandate {
     }
 
     /// The payer ends an order or a budget, at any moment.
+    // The rule is gone when this returns. The allowance is lowered with it when
+    // the payer's approval covers that; see `rules::end`.
     pub fn stop(env: Env, id: u64) -> Result<(), Error> {
         let rule = rules::load(&env, id).ok_or(Error::NoRule)?;
         let from = rule.from().clone();
         from.require_auth();
-        rules::remove(&env, id, &from);
-        rules::approve(&env, &from, rule.token())?;
+        rules::end(&env, id, &rule);
         Stopped { id, from }.publish(&env);
         Ok(())
     }
@@ -507,12 +527,15 @@ fn check_payment(
     }
 }
 
-// The last payment has to fall inside the life of the allowance.
+// The last payment has to be due inside the life of the allowance. A period is
+// no longer than that either, also for one payment: it says for how long a
+// payment that is late can still be made.
 fn check_schedule(env: &Env, next_at: u64, every_secs: u64, times: u32) -> Result<(), Error> {
     let ahead = next_at - env.ledger().timestamp();
     let length = every_secs.checked_mul(u64::from(times).saturating_sub(1));
+    let period = (MIN_EVERY_SECS..=MAX_LIFE_SECS).contains(&every_secs);
     match length.and_then(|length| length.checked_add(ahead)) {
-        Some(life) if life <= MAX_LIFE_SECS && times > 0 && every_secs >= MIN_EVERY_SECS => Ok(()),
+        Some(life) if life <= MAX_LIFE_SECS && times > 0 && period => Ok(()),
         _ => Err(Error::InvalidSchedule),
     }
 }

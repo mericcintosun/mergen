@@ -11,6 +11,7 @@ use mergen_testkit::{
 use soroban_sdk::{testutils::Ledger as _, InvokeError};
 use std::slice::from_ref;
 
+const WEEK: u64 = 7 * DAY;
 const MONTH: u64 = 30 * DAY;
 
 struct World {
@@ -164,6 +165,12 @@ impl World {
 
     /// The assistant gets 20 dollars a week for eight weeks.
     fn make_budget(&self) -> u64 {
+        self.budget(self.approve_call(160 * ONE, 8 * WEEK))
+    }
+
+    /// The same budget, with what the payer signs under it: the sum of all their
+    /// rules, until the last of them ends.
+    fn budget(&self, approve: Invocation) -> u64 {
         let people = vec![
             &self.env,
             Person {
@@ -171,7 +178,7 @@ impl World {
                 mark: self.mark(),
             },
         ];
-        let (limit, week) = (i128::from(20 * ONE), 7 * DAY);
+        let (limit, week) = (i128::from(20 * ONE), WEEK);
         let until = self.now() + 8 * week;
         let args = (
             self.payer.address.clone(),
@@ -183,7 +190,6 @@ impl World {
             week,
             until,
         );
-        let approve = self.approve_call(160 * ONE, 8 * week);
         let call = self.call(&self.mandate, "allow", args, std::vec![approve]);
         let signed = self.sign(&self.payer, call);
         // Signed now, and in a ledger five seconds later.
@@ -224,6 +230,56 @@ impl World {
 
     fn dollars(&self, who: &Account) -> i64 {
         self.balance(&self.dollar, &who.address)
+    }
+
+    /// One dollar for Mum, once, with what the payer signs under it.
+    fn one_dollar(&self, approve: Invocation) -> Outcome<u64, Error> {
+        let args = (
+            self.payer.address.clone(),
+            self.attester.address.clone(),
+            self.number(),
+            self.mark(),
+            self.dollar.clone(),
+            i128::from(ONE),
+            DAY,
+            1u32,
+            0u64,
+            None::<String>,
+        );
+        let call = self.call(&self.mandate, "order", args.clone(), std::vec![approve]);
+        self.env.set_auths(&[self.sign(&self.payer, call)]);
+        let r = self.client().try_order(
+            &args.0, &args.1, &args.2, &args.3, &args.4, &args.5, &args.6, &args.7, &args.8,
+            &args.9,
+        );
+        r.map(|id| Ok(id.unwrap()))
+    }
+
+    /// The assistant takes `amount` from a budget, and signs for it.
+    fn take(&self, id: u64, amount: i64) -> Outcome<(), Error> {
+        let signed = self.sign(&self.assistant, self.spend_call(id, amount));
+        self.spend(id, amount, &[signed])
+    }
+
+    /// What the token lets the mandate contract take from the payer.
+    fn allowed(&self) -> i64 {
+        let dollar = token::TokenClient::new(&self.env, &self.dollar);
+        let allowed = dollar.allowance(&self.payer.address, &self.mandate);
+        allowed.try_into().unwrap()
+    }
+
+    /// The payer tells the token directly: nothing more for this contract.
+    fn take_back(&self) {
+        let args = (
+            self.payer.address.clone(),
+            self.mandate.clone(),
+            0i128,
+            0u32,
+        );
+        let call = self.call(&self.dollar, "approve", args, std::vec![]);
+        self.env.set_auths(&[self.sign(&self.payer, call)]);
+        let dollar = token::TokenClient::new(&self.env, &self.dollar);
+        dollar.approve(&self.payer.address, &self.mandate, &0, &0);
     }
 }
 
@@ -274,8 +330,10 @@ fn only_the_payer_stops_an_order() {
         let signed = w.sign(other, w.stop_call(id));
         assert_not_approved(w.stop(id, &[signed]));
     }
+    assert_eq!(w.allowed(), 250 * ONE);
     let signed = w.sign(&w.payer, w.stop_call(id));
     assert_eq!(w.stop(id, &[signed]), Ok(Ok(())));
+    assert_eq!(w.allowed(), 0);
     w.wait(MONTH);
     assert_eq!(w.run(id), Err(Ok(Error::NoRule)));
     assert_eq!(w.dollars(&w.mum), 50 * ONE);
@@ -345,13 +403,88 @@ fn an_allowance_taken_back_at_the_token_stops_every_rule() {
     // The payer can also do without this contract: the token is told directly.
     let w = World::new();
     let id = w.make_order();
-    let args = (w.payer.address.clone(), w.mandate.clone(), 0i128, 0u32);
-    let call = w.call(&w.dollar, "approve", args, std::vec![]);
-    w.env.set_auths(&[w.sign(&w.payer, call)]);
-    let dollar = token::TokenClient::new(&w.env, &w.dollar);
-    dollar.approve(&w.payer.address, &w.mandate, &0, &0);
+    w.take_back();
     assert_eq!(w.run(id), Err(Err(InvokeError::Contract(9))));
     assert_eq!(w.dollars(&w.mum), 0);
+}
+
+#[test]
+fn an_allowance_taken_back_at_the_token_does_not_come_back() {
+    let w = World::new();
+    let budget = w.make_budget();
+    w.take_back();
+    assert_eq!(w.take(budget, ONE), Err(Err(InvokeError::Contract(9))));
+
+    // Ten days later the payer sets up one dollar for Mum, and signs for that dollar.
+    // The budget is not in the sum, and it is gone.
+    w.wait(10 * DAY);
+    let id = w.one_dollar(w.approve_call(ONE, DAY)).unwrap().unwrap();
+    assert_eq!(w.allowed(), ONE);
+    assert_eq!(w.client().get_allowance(&budget), None);
+    assert_eq!(w.take(budget, ONE), Err(Ok(Error::NoRule)));
+    assert_eq!(w.run(id), Ok(Ok(())));
+    assert_eq!((w.dollars(&w.mum), w.allowed()), (ONE, 0));
+}
+
+#[test]
+fn a_stop_never_gives_an_allowance_back() {
+    // Two budgets. The payer takes the allowance back at the token, and tidies up later.
+    let w = World::new();
+    let large = w.make_budget();
+    let small = w.budget(w.approve_call(320 * ONE, 8 * WEEK));
+    w.take_back();
+    // There is nothing to lower, so the stop is all the payer signs.
+    let stop = w.call(&w.mandate, "stop", (small,), std::vec![]);
+    assert_eq!(w.stop(small, &[w.sign(&w.payer, stop)]), Ok(Ok(())));
+    assert_eq!(w.allowed(), 0);
+    assert_eq!(w.take(large, ONE), Err(Err(InvokeError::Contract(9))));
+    assert_eq!(w.dollars(&w.mum), 0);
+}
+
+#[test]
+fn a_stop_goes_through_whatever_the_assistant_pays_meanwhile() {
+    // The assistant has two budgets and wants to keep the first. Each time the payer
+    // signs its end, a ten-millionth of a dollar leaves the second before the
+    // signature arrives, and the sum under the signature is no longer what is left.
+    let w = World::new();
+    let first = w.make_budget();
+    let second = w.budget(w.approve_call(320 * ONE, 8 * WEEK));
+    let approve = w.approve_call(160 * ONE, 8 * WEEK);
+    let stop = w.call(&w.mandate, "stop", (first,), std::vec![approve]);
+    let signed = w.sign(&w.payer, stop);
+    w.wait(5);
+    assert_eq!(w.take(second, 1), Ok(Ok(())));
+
+    assert_eq!(w.stop(first, &[signed]), Ok(Ok(())));
+    assert_eq!(w.client().get_allowance(&first), None);
+    assert_eq!(w.take(first, ONE), Err(Ok(Error::NoRule)));
+    // The token was not told the new sum, because the payer did not sign it. What
+    // the second budget can take is its own limit, as before.
+    assert_eq!(w.allowed(), 320 * ONE - 1);
+    assert_eq!(w.take(second, 20 * ONE), Err(Ok(Error::OverLimit)));
+    assert_eq!(w.take(second, 20 * ONE - 1), Ok(Ok(())));
+    // The next thing the payer signs brings the allowance down to what is left.
+    let signed = w.sign(&w.payer, w.stop_call(second));
+    assert_eq!(w.stop(second, &[signed]), Ok(Ok(())));
+    assert_eq!(w.allowed(), 0);
+}
+
+#[test]
+fn nobody_keeps_a_rule_alive_by_triggering_another() {
+    // An order is due. The payer signs the end of a budget for the 300 dollars the
+    // order can still use, and before that arrives somebody triggers the order.
+    let w = World::new();
+    let order = w.make_order();
+    let budget = w.budget(w.approve_call(460 * ONE, 6 * MONTH));
+    let approve = w.approve_call(300 * ONE, 6 * MONTH);
+    let stop = w.call(&w.mandate, "stop", (budget,), std::vec![approve]);
+    let signed = w.sign(&w.payer, stop);
+    assert_eq!(w.run(order), Ok(Ok(())));
+
+    assert_eq!(w.stop(budget, &[signed]), Ok(Ok(())));
+    assert_eq!(w.client().get_allowance(&budget), None);
+    assert_eq!(w.take(budget, ONE), Err(Ok(Error::NoRule)));
+    assert_eq!((w.dollars(&w.mum), w.allowed()), (50 * ONE, 410 * ONE));
 }
 
 #[test]

@@ -289,6 +289,8 @@ fn what_an_order_is_and_does_can_be_read() {
         id,
         from: c.payer.clone(),
         identifier: identifier.clone(),
+        attester: c.attester.clone(),
+        mark,
         token: c.dollar.clone(),
         amount: 50 * UNIT,
     };
@@ -316,6 +318,8 @@ fn what_an_order_is_and_does_can_be_read() {
         from: c.payer.clone(),
         to: c.mum.clone(),
         identifier,
+        attester: c.attester.clone(),
+        mark,
         token: c.dollar.clone(),
         amount: 50 * UNIT,
         left: 5,
@@ -349,6 +353,22 @@ fn payments_that_were_missed_are_not_made_up_for() {
     assert_eq!(c.run(id), Ok(()));
     assert_eq!(c.run(id), Err(Error::NoRule));
     assert_eq!(c.balance(&c.mum), 100 * UNIT);
+}
+
+#[test]
+fn an_order_pays_once_in_each_period_and_not_a_period_apart() {
+    // Triggered in the last second of the first month, and again as the second begins.
+    let c = Ctx::new();
+    let id = c.order(&c.plan()).unwrap();
+    c.set_time(T0 + MONTH - 1);
+    assert_eq!(c.run(id), Ok(()));
+    assert_eq!(c.run(id), Err(Error::NotDue));
+    c.set_time(T0 + MONTH);
+    assert_eq!(c.run(id), Ok(()));
+    assert_eq!(c.run(id), Err(Error::NotDue));
+    assert_eq!(c.balance(&c.mum), 100 * UNIT);
+    let order = c.client().get_order(&id).unwrap();
+    assert_eq!((order.left, order.next_at), (4, T0 + 2 * MONTH));
 }
 
 #[test]
@@ -459,12 +479,34 @@ fn a_schedule_has_to_fit_into_160_days() {
     assert_eq!(plan(u64::MAX, 3, 0), bad);
     assert_eq!(plan(u64::MAX, 2, u64::MAX), bad);
     assert_eq!(plan(MONTH, u32::MAX, 0), bad);
+    // One payment has a period too: it says for how long a late one can be made.
+    assert_eq!(plan(MAX_LIFE_SECS + 1, 1, 0), bad);
+    assert_eq!(plan(u64::MAX, 1, 0), bad);
 
     assert_eq!(plan(MIN_EVERY_SECS, 1, 0), Ok(()));
     assert_eq!(plan(MAX_LIFE_SECS / 2, 3, 0), Ok(()));
     assert_eq!(plan(MONTH, 6, T0 + 10 * DAY), Ok(()));
-    // One payment has no "every", however long it says.
+    assert_eq!(plan(MAX_LIFE_SECS, 1, 0), Ok(()));
     assert_eq!(plan(MONTH, 1, T0 + MAX_LIFE_SECS), Ok(()));
+}
+
+#[test]
+fn the_longest_order_there_is_pays_to_its_last_second() {
+    // 160 days between two payments, and nobody triggers the second until the last
+    // second in which it can be made.
+    let c = Ctx::new();
+    let longest = Plan {
+        every: MAX_LIFE_SECS,
+        times: 2,
+        ..c.plan()
+    };
+    let id = c.order(&longest).unwrap();
+    assert_eq!(c.run(id), Ok(()));
+    c.set_time(T0 + 2 * MAX_LIFE_SECS - 1);
+    c.link(1, &c.mum, None, 180 * DAY);
+    assert_eq!(c.run(id), Ok(()));
+    assert_eq!(c.run(id), Err(Error::NoRule));
+    assert_eq!(c.balance(&c.mum), 100 * UNIT);
 }
 
 #[test]
@@ -520,12 +562,15 @@ fn an_assistant_pays_its_people_up_to_the_limit() {
     let mine = c.env.events().all().filter_by_contract(&c.mandate);
     assert!(mine.events().is_empty());
 
+    let mark = c.mark(1);
     assert_eq!(c.spend(id, 1, 12 * UNIT), Ok(()));
     let spent = Spent {
         id,
         from: c.payer.clone(),
         to: c.mum.clone(),
         identifier: c.number(1),
+        attester: c.attester.clone(),
+        mark,
         token: c.dollar.clone(),
         amount: 12 * UNIT,
         note: None,
@@ -689,6 +734,142 @@ fn the_contract_may_take_what_the_rules_can_use_and_no_more() {
     assert_eq!(c.allowance(&c.dollar), 0);
     assert_eq!(c.allowance(&c.xlm), 300 * UNIT);
     assert_eq!(c.run(order), Err(Error::NoRule));
+}
+
+#[test]
+fn nothing_stays_allowed_for_rules_that_ran_out() {
+    // A budget ran out, and the payer stops the order they still have.
+    let c = Ctx::new();
+    let budget = c.allow(&[1]).unwrap();
+    let order = c.order(&c.plan()).unwrap();
+    c.set_time(T0 + 8 * WEEK);
+    assert_eq!(c.spend(budget, 1, UNIT), Err(Error::Ended));
+    assert_eq!(c.allowance(&c.dollar), 460 * UNIT);
+    c.client().stop(&order);
+    assert_eq!(c.allowance(&c.dollar), 0);
+    assert_eq!(c.client().get_allowance(&budget), None);
+    assert!(c.client().allowances_of(&c.payer).is_empty());
+
+    // An order in XLM ran out, and a new one in dollars takes its place.
+    let c = Ctx::new();
+    let token = c.xlm.clone();
+    let weekly = Plan {
+        token,
+        every: WEEK,
+        times: 4,
+        ..c.plan()
+    };
+    let old = c.order(&weekly).unwrap();
+    c.set_time(T0 + 4 * WEEK);
+    assert_eq!(c.run(old), Err(Error::Ended));
+    assert_eq!(c.allowance(&c.xlm), 200 * UNIT);
+    let new = c.order(&c.plan()).unwrap();
+    assert_eq!(c.allowance(&c.xlm), 0);
+    assert_eq!(c.allowance(&c.dollar), 300 * UNIT);
+    assert_eq!(c.client().orders_of(&c.payer), vec![&c.env, new]);
+}
+
+#[test]
+fn what_skipped_payments_leave_allowed_goes_with_the_next_approval() {
+    // Nobody triggered the order for five months. Its last payment ends it, and the
+    // payer, who alone can lower an allowance, signs nothing when an order pays.
+    let c = Ctx::new();
+    let id = c.order(&c.plan()).unwrap();
+    c.set_time(T0 + 5 * MONTH);
+    assert_eq!(c.run(id), Ok(()));
+    assert_eq!(c.client().get_order(&id), None);
+    assert_eq!(c.allowance(&c.dollar), 250 * UNIT);
+    // No rule can use it, and the next thing the payer approves counts it out.
+    let small = Plan {
+        amount: UNIT,
+        every: DAY,
+        times: 1,
+        ..c.plan()
+    };
+    c.order(&small).unwrap();
+    assert_eq!(c.allowance(&c.dollar), UNIT);
+}
+
+#[test]
+fn an_allowance_the_payer_lowered_ends_the_rules_that_needed_it() {
+    // The payer tells the token directly that this contract gets less than its
+    // rules need. What they approve next is for that alone.
+    let c = Ctx::new();
+    let order = c.order(&c.plan()).unwrap();
+    let budget = c.allow(&[1]).unwrap();
+    let token = c.xlm.clone();
+    let other = c.order(&Plan { token, ..c.plan() }).unwrap();
+    let dollars = TokenClient::new(&c.env, &c.dollar).mock_all_auths();
+    dollars.approve(&c.payer, &c.mandate, &(460 * UNIT - 1), &1_000);
+    let small = Plan {
+        amount: UNIT,
+        every: DAY,
+        times: 1,
+        ..c.plan()
+    };
+    let id = c.order(&small).unwrap();
+    assert_eq!(c.allowance(&c.dollar), UNIT);
+    assert_eq!(c.client().orders_of(&c.payer), vec![&c.env, other, id]);
+    assert!(c.client().allowances_of(&c.payer).is_empty());
+    assert_eq!(c.run(order), Err(Error::NoRule));
+    assert_eq!(c.spend(budget, 1, UNIT), Err(Error::NoRule));
+    // Another token is another allowance, and its rules go on.
+    assert_eq!(c.allowance(&c.xlm), 300 * UNIT);
+    assert_eq!(c.run(other), Ok(()));
+}
+
+#[test]
+fn an_order_that_outlived_its_allowance_does_not_come_back() {
+    // Ledgers as the network has them: five seconds apart, and an allowance is kept
+    // for 180 days of them at most.
+    let c = Ctx::new();
+    let first = 6_289_504;
+    c.env.ledger().with_mut(|l| {
+        l.sequence_number = first;
+        l.max_entry_ttl = 3_110_400;
+        l.min_persistent_entry_ttl = 120_960;
+        l.min_temp_entry_ttl = 720;
+    });
+    let day = |n: u64| {
+        c.set_time(T0 + n * DAY);
+        let ledgers = u32::try_from(n * DAY / 5).unwrap();
+        c.env.ledger().set_sequence_number(first + ledgers);
+        // Somebody keeps the contracts stored, and Mum renews her link.
+        c.client().keepalive();
+        c.dir().keepalive();
+        c.link(1, &c.mum, None, 180 * DAY);
+    };
+    day(0);
+    // "50 dollars now, and 50 in 150 days." Both dates are inside the 160 days.
+    let twice = Plan {
+        every: 150 * DAY,
+        times: 2,
+        ..c.plan()
+    };
+    let id = c.order(&twice).unwrap();
+    assert_eq!(c.run(id), Ok(()));
+    // Nobody triggers the second payment in time. On day 190 it could still be
+    // made, but the network has let the allowance go.
+    day(150);
+    day(190);
+    assert_eq!(c.allowance(&c.dollar), 0);
+    let run = MandateClient::new(&c.env, &c.mandate).try_run(&id);
+    assert_eq!(run, Err(Err(InvokeError::Contract(9))));
+
+    // On day 250 the payer sets up one dollar for somebody else. The old order is
+    // not in what they sign, and it is gone.
+    day(250);
+    c.link(2, &Address::generate(&c.env), None, 30 * DAY);
+    let small = Plan {
+        amount: UNIT,
+        every: DAY,
+        times: 1,
+        ..c.plan()
+    };
+    c.order_for(&c.person(2), &small).unwrap();
+    assert_eq!(c.allowance(&c.dollar), UNIT);
+    assert_eq!(c.run(id), Err(Error::NoRule));
+    assert_eq!(c.balance(&c.mum), 50 * UNIT);
 }
 
 #[test]
