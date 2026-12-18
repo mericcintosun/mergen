@@ -7,11 +7,13 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm --filter @mergen/core --filter @mergen/sdk build && node scripts/chain-setup.mjs && pnpm -r --parallel --filter ./apps/web --filter './services/*' dev",
-    "dev:services": "pnpm --filter @mergen/core --filter @mergen/sdk build && node scripts/chain-setup.mjs && pnpm -r --parallel --filter './services/*' dev",
+    "dev": "pnpm build:packages && node scripts/chain-setup.mjs && pnpm -r --parallel --filter ./apps/web --filter './services/*' dev",
+    "dev:services": "pnpm build:packages && node scripts/chain-setup.mjs && pnpm -r --parallel --filter './services/*' dev",
+    "build:packages": "pnpm --filter @mergenpay/core --filter @mergenpay/sdk --filter @mergenpay/passkey build",
     "build": "pnpm -r --filter \"./packages/**\" --filter \"./apps/**\" build",
-    "test": "pnpm --filter @mergen/core --filter @mergen/sdk build && pnpm -r test",
-    "typecheck": "pnpm --filter @mergen/core --filter @mergen/sdk build && pnpm -r typecheck",
+    "test": "pnpm build:packages && pnpm -r test && pnpm test:scripts",
+    "test:scripts": "node --test \"scripts/**/*.test.mjs\"",
+    "typecheck": "pnpm build:packages && pnpm -r typecheck",
     "lint": "eslint .",
     "format": "prettier --write .",
     "contracts:build": "cd contracts && stellar contract build",

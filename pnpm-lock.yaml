@@ -44,10 +44,13 @@ importers:
       '@fontsource/ibm-plex-mono':
         specifier: ^5.3.2
         version: 5.3.2
-      '@mergen/core':
+      '@mergenpay/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@mergen/sdk':
+      '@mergenpay/passkey':
+        specifier: workspace:*
+        version: link:../../packages/passkey
+      '@mergenpay/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
       '@number-flow/react':
@@ -147,9 +150,12 @@ importers:
 
   packages/cli:
     dependencies:
-      '@mergen/sdk':
-        specifier: workspace:*
+      '@mergenpay/sdk':
+        specifier: workspace:^
         version: link:../sdk
+      '@stellar/stellar-sdk':
+        specifier: ^17.5.0
+        version: 17.5.0
     devDependencies:
       '@types/node':
         specifier: ^26.6.12
@@ -177,15 +183,62 @@ importers:
         specifier: ^0.23.10
         version: 0.23.10(typescript@6.0.3)
 
-  packages/sdk:
+  packages/mcp:
     dependencies:
-      '@mergen/core':
-        specifier: workspace:*
-        version: link:../core
+      '@mergenpay/sdk':
+        specifier: workspace:^
+        version: link:../sdk
+      '@modelcontextprotocol/server':
+        specifier: ^2.5.0
+        version: 2.5.0
       '@stellar/stellar-sdk':
         specifier: ^17.5.0
         version: 17.5.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
+      '@modelcontextprotocol/client':
+        specifier: ^2.5.0
+        version: 2.5.0
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      tsdown:
+        specifier: ^0.23.10
+        version: 0.23.10(typescript@6.0.3)
+
+  packages/passkey:
+    dependencies:
+      '@noble/curves':
+        specifier: ^2.5.0
+        version: 2.5.0
+    devDependencies:
+      '@mergenpay/sdk':
+        specifier: workspace:*
+        version: link:../sdk
+      '@stellar/stellar-sdk':
+        specifier: ^17.5.0
+        version: 17.5.0
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      smart-account-kit:
+        specifier: ^0.11.1
+        version: 0.11.1
+      tsdown:
+        specifier: ^0.23.10
+        version: 0.23.10(typescript@6.0.3)
+
+  packages/sdk:
+    dependencies:
+      '@mergenpay/core':
+        specifier: workspace:^
+        version: link:../core
+    devDependencies:
+      '@stellar/stellar-sdk':
+        specifier: ^17.5.0
+        version: 17.5.0
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -195,10 +248,13 @@ importers:
 
   services/attester:
     dependencies:
-      '@mergen/core':
+      '@mergenpay/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@mergen/sdk':
+      '@mergenpay/limits':
+        specifier: workspace:*
+        version: link:../limits
+      '@mergenpay/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
       '@stellar/stellar-sdk':
@@ -226,7 +282,7 @@ importers:
 
   services/bridge:
     dependencies:
-      '@mergen/core':
+      '@mergenpay/core':
         specifier: workspace:*
         version: link:../../packages/core
       '@stellar/stellar-sdk':
@@ -248,17 +304,17 @@ importers:
 
   services/hosted:
     dependencies:
-      '@mergen/attester':
+      '@mergenpay/attester':
         specifier: workspace:*
         version: link:../attester
-      '@mergen/bridge':
+      '@mergenpay/bridge':
         specifier: workspace:*
         version: link:../bridge
-      '@mergen/pepper':
+      '@mergenpay/pepper':
         specifier: workspace:*
         version: link:../pepper
     devDependencies:
-      '@mergen/core':
+      '@mergenpay/core':
         specifier: workspace:*
         version: link:../../packages/core
       '@stellar/stellar-sdk':
@@ -274,11 +330,23 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(happy-dom@21.0.4(bufferutil@4.2.0)(utf-8-validate@6.1.0))(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
 
+  services/limits:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(happy-dom@21.0.4(bufferutil@4.2.0)(utf-8-validate@6.1.0))(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0))
+
   services/pepper:
     dependencies:
-      '@mergen/core':
+      '@mergenpay/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@mergenpay/limits':
+        specifier: workspace:*
+        version: link:../limits
       '@stellar/stellar-sdk':
         specifier: ^17.5.0
         version: 17.5.0
@@ -1022,6 +1090,10 @@ packages:
   '@metamask/multichain-api-client@0.12.0':
     resolution: {integrity: sha512-5YxIcK93n9DMhjTY5nuPj4aN5Nvabnnu4njf8kzXB0DKDKvvowe4YaQNvnjw/ZrHiDwE1ScPCyLgsdmPYCQhCQ==}
     engines: {node: ^18.20 || ^20.17 || >=22}
+
+  '@modelcontextprotocol/client@2.5.0':
+    resolution: {integrity: sha512-timRBD/kfCcYsLoo8IVonaNJmMx5HHBe74gpdCqShZwykkW9XyhUXbvO6M6Fq1KYrs3bOnJ8VKw36hji8lSscQ==}
+    engines: {node: '>=20'}
 
   '@modelcontextprotocol/core@2.5.0':
     resolution: {integrity: sha512-rnEcZtyZm/TLb0jmeeHpq4vRGFqUWjwx/6Jrlp3Bd41xAIDD6V27h8E+551bI6NjRIBybN74dUA5rWdKlKeD4A==}
@@ -2131,6 +2203,9 @@ packages:
   '@shadcn/registry@0.3.1':
     resolution: {integrity: sha512-qxnhhXyx96qmxOmfyTThT26Cpk9HbHZPwpwKDPKG5NFVXXyTKmr07xNT42UYl2oRQa6eLNIo0978zyjAAY36rw==}
     engines: {node: '>=20.18.1'}
+
+  '@simplewebauthn/browser@13.3.0':
+    resolution: {integrity: sha512-BE/UWv6FOToAdVk0EokzkqQQDOWtNydYlY6+OrmiZ5SCNmb41VehttboTetUM3T/fr6EAFYVXjz4My2wg230rQ==}
 
   '@sinclair/typebox@0.34.52':
     resolution: {integrity: sha512-XiMQh7qqVlxZzcVD+kkGMNGMzcTrDMLWI7S4x7z1MkCkbDPrekpZXEUK0eZqZFMuHQg2a2DZOcDIh9o5v3Gonw==}
@@ -3670,6 +3745,10 @@ packages:
     resolution: {integrity: sha512-EKN1vKAMcZ8MlYMpaNuxN6R9yakzH6uajHcHVTqWJzvu5pWw9DyhbP35HH8MVBQ+dZjAfDxk+A8NiR9KWaXiyQ==}
     engines: {node: '>=18.0.0'}
 
+  eventsource@3.0.7:
+    resolution: {integrity: sha512-CRT1WTyuQoD771GW56XEZFQ/ZoSfWid1alKGDYMmkt2yl8UXrVR4pspqWNEcqKvVIzg6PAltWjxcSSPrboA4iA==}
+    engines: {node: '>=18.0.0'}
+
   eventsource@4.1.1:
     resolution: {integrity: sha512-D6bTRWh6KahHTK/m4WnjPQyEinNPf9eFLEZSEoj7d6fTibspnAVYfzHvirL7u/aoX5d9YYfIkBVAhmigUELk9w==}
     engines: {node: '>=20.0.0'}
@@ -4609,6 +4688,10 @@ packages:
     resolution: {integrity: sha512-eI9pKwWEix40kfvSzqEP6ldqOoBIN7dwD/o91TY5z8vQI12sAffpR/pOqAD1IVVwIVHDpHjkq0joBPdJD0rafA==}
     hasBin: true
 
+  pkce-challenge@5.0.2:
+    resolution: {integrity: sha512-vCc54+qyIfKC5e2UN28AZKElwqjLINgiIV3RKI8pDu93TjaAJoB3QrgMzEBouy8yOKsXVXdAinO1QArJf9x5WA==}
+    engines: {node: '>=16.20.0'}
+
   pkg-up@3.1.0:
     resolution: {integrity: sha512-nDywThFk1i4BQK4twPQ6TA4RT8bDY96yeuCVBWL3ePARCiEKDRSrNGbFIgUJpLp+XeIR65v8ra7WuJOFUBtkMA==}
     engines: {node: '>=8'}
@@ -4950,6 +5033,20 @@ packages:
 
   slow-redact@0.3.2:
     resolution: {integrity: sha512-MseHyi2+E/hBRqdOi5COy6wZ7j7DxXRz9NkseavNYSvvWC06D8a5cidVZX3tcG5eCW3NIyVU4zT63hw0Q486jw==}
+
+  smart-account-kit-bindings@0.6.0:
+    resolution: {integrity: sha512-xjlX58NNYLNK7OJnn3rwjs/NWuWE6+4b+pM6CaG6M7IVX8N7laQ2LTYXIaxe/rSzCjKXrJZGQ8k1eMrn0XOQ/A==}
+    peerDependencies:
+      '@stellar/stellar-sdk': ^17.4.0
+
+  smart-account-kit@0.11.1:
+    resolution: {integrity: sha512-R9lqv4u35cEmKgJFGF+9pXlf/A5Mx8zkopUfYfWpR1AmdIg7J6mqo9Qz44zOvYkAxXRP+cRYaTzAsC7929CSPA==}
+    engines: {node: '>=22.12.0', pnpm: '>=10.0.0'}
+    peerDependencies:
+      '@creit-tech/stellar-wallets-kit': '>=2.6.0 <3.0.0'
+    peerDependenciesMeta:
+      '@creit-tech/stellar-wallets-kit':
+        optional: true
 
   smart-buffer@4.2.0:
     resolution: {integrity: sha512-94hK0Hh8rPqQl2xXc3HsaBoOXKV20MToPkcXvwbISWLEs+64sBq5kFgn2kJDHb1Pry9yrP0dxrCI9RRci7RXKg==}
@@ -6402,6 +6499,17 @@ snapshots:
 
   '@metamask/multichain-api-client@0.12.0': {}
 
+  '@modelcontextprotocol/client@2.5.0':
+    dependencies:
+      '@modelcontextprotocol/core': 2.5.0
+      '@opentelemetry/api': 1.9.1
+      cross-spawn: 7.1.2
+      eventsource: 3.0.7
+      eventsource-parser: 3.1.1
+      jose: 6.3.1
+      pkce-challenge: 5.0.2
+      zod: 4.6.7
+
   '@modelcontextprotocol/core@2.5.0':
     dependencies:
       zod: 4.6.7
@@ -7822,13 +7930,13 @@ snapshots:
 
   '@scure/bip32@1.7.0':
     dependencies:
-      '@noble/curves': 1.9.1
-      '@noble/hashes': 1.8.0
+      '@noble/curves': 1.9.7
+      '@noble/hashes': 1.8.2
       '@scure/base': 1.2.6
 
   '@scure/bip39@1.6.0':
     dependencies:
-      '@noble/hashes': 1.8.0
+      '@noble/hashes': 1.8.2
       '@scure/base': 1.2.6
 
   '@sec-ant/readable-stream@0.4.1': {}
@@ -7860,6 +7968,8 @@ snapshots:
       zod: 4.6.7
     transitivePeerDependencies:
       - supports-color
+
+  '@simplewebauthn/browser@13.3.0': {}
 
   '@sinclair/typebox@0.34.52': {}
 
@@ -9932,6 +10042,10 @@ snapshots:
 
   eventsource-parser@3.1.1: {}
 
+  eventsource@3.0.7:
+    dependencies:
+      eventsource-parser: 3.1.1
+
   eventsource@4.1.1:
     dependencies:
       eventsource-parser: 3.1.1
@@ -10347,8 +10461,7 @@ snapshots:
 
   jiti@2.7.0: {}
 
-  jose@6.3.1:
-    optional: true
+  jose@6.3.1: {}
 
   js-sha256@0.11.1: {}
 
@@ -10706,7 +10819,7 @@ snapshots:
       '@adraffy/ens-normalize': 1.11.1
       '@noble/ciphers': 1.3.0
       '@noble/curves': 1.9.1
-      '@noble/hashes': 1.8.0
+      '@noble/hashes': 1.8.2
       '@noble/post-quantum': 0.4.1
       '@scure/bip32': 1.7.0
       '@scure/bip39': 1.6.0
@@ -10722,7 +10835,7 @@ snapshots:
       '@adraffy/ens-normalize': 1.11.1
       '@noble/ciphers': 1.3.0
       '@noble/curves': 1.9.1
-      '@noble/hashes': 1.8.0
+      '@noble/hashes': 1.8.2
       '@noble/post-quantum': 0.4.1
       '@scure/bip32': 1.7.0
       '@scure/bip39': 1.6.0
@@ -10753,7 +10866,7 @@ snapshots:
       '@adraffy/ens-normalize': 1.11.1
       '@noble/ciphers': 1.3.0
       '@noble/curves': 1.9.1
-      '@noble/hashes': 1.8.0
+      '@noble/hashes': 1.8.2
       '@scure/bip32': 1.7.0
       '@scure/bip39': 1.6.0
       abitype: 1.3.0(typescript@6.0.3)(zod@4.6.7)
@@ -10826,6 +10939,8 @@ snapshots:
       slow-redact: 0.3.2
       sonic-boom: 4.2.1
       thread-stream: 3.2.0
+
+  pkce-challenge@5.0.2: {}
 
   pkg-up@3.1.0:
     dependencies:
@@ -11240,6 +11355,19 @@ snapshots:
   sisteransi@1.0.5: {}
 
   slow-redact@0.3.2: {}
+
+  smart-account-kit-bindings@0.6.0(@stellar/stellar-sdk@17.5.0):
+    dependencies:
+      '@stellar/stellar-sdk': 17.5.0
+
+  smart-account-kit@0.11.1:
+    dependencies:
+      '@simplewebauthn/browser': 13.3.0
+      '@stellar/stellar-sdk': 17.5.0
+      smart-account-kit-bindings: 0.6.0(@stellar/stellar-sdk@17.5.0)
+    transitivePeerDependencies:
+      - debug
+      - supports-color
 
   smart-buffer@4.2.0: {}
 

@@ -1,11 +1,11 @@
-# @mergen/core
+# @mergenpay/core
 
 The rules every other part of Mergen shares, with no network code: phone number formats and the demo range, the blind evaluation on BLS12-381, how an identifier is derived from a number, and the request and response types that the services and the SDK agree on.
 
-It runs in a browser, in Node 22.12 or newer and in a Cloudflare Worker. Most apps want [`@mergen/sdk`](../sdk/README.md), which uses this package and exports what an app needs of it.
+It runs in a browser, in Node 22.12 or newer and in a Cloudflare Worker. Most apps want [`@mergenpay/sdk`](../sdk/README.md), which uses this package and exports what an app needs of it.
 
 ```sh
-npm install @mergen/core
+npm install @mergenpay/core
 ```
 
 ## What it exports
@@ -66,7 +66,7 @@ import {
   identifierForNumber,
   toE164,
   unblindAndVerify,
-} from "@mergen/core";
+} from "@mergenpay/core";
 
 const number = toE164("07700 900100", "GB"); // "+447700900100"
 
@@ -96,9 +96,9 @@ identifier === identifierForNumber(SAMPLE_NUMBER, TEST_KEY.secretKey, TEST_KEY.k
 ## Test
 
 ```sh
-pnpm --filter @mergen/core test
-pnpm --filter @mergen/core typecheck
-pnpm --filter @mergen/core build      # writes dist/, which the other workspaces import
+pnpm --filter @mergenpay/core test
+pnpm --filter @mergenpay/core typecheck
+pnpm --filter @mergenpay/core build      # writes dist/, which the other workspaces import
 ```
 
 The tests cover the phone formats and the demo range, the hash to the curve against the RFC 9380 known answer, the blind round trip and every answer it must reject, bad points, the identifier against fixed vectors and an independent WebCrypto computation, and the exact signed-request text.
