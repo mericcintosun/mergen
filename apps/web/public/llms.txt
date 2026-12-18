@@ -1,0 +1,70 @@
+# Mergen
+
+> Pay a phone number from a Stellar wallet. A directory contract on Stellar links a phone number, stored as a blinded identifier, to a wallet. The pay contract looks the number up again inside the payment, so money moves only if the number still leads to the wallet that the payer was shown.
+
+What to know before writing code with it:
+
+- Everything here runs on Stellar's test network, with test money and made-up numbers (+44 7700 900000 to +44 7700 900999). The number +447700900100 is always linked, so it can be paid at any time.
+- The npm packages are `@mergenpay/sdk`, `@mergenpay/core`, `@mergenpay/passkey`, `@mergenpay/cli` and `@mergenpay/mcp`, version 0.2.0: ES modules with types, for Node 22.12 or newer and for browsers. `@stellar/stellar-sdk` 17.5 is a peer dependency. The npm package named `mergen`, without a scope, belongs to somebody else.
+- No settings are needed. Without an address every function uses the public demo, `TESTNET_DEPLOYMENT`. For another deployment, pass `deployment` as a whole.
+- For a payment use `payPhoneNumber`. It does not throw when a payment goes wrong. Check `status`: "paid"; "not_paid", with a `reason`; or "unknown", which means it was sent and its outcome is not known yet. After "unknown", look `hash` up and do not simply pay again.
+- `signTransaction` is the standard function of Stellar wallets (SEP-43), for example the one of Stellar Wallets Kit. For a key on a server use `signWithKey(keypair)`.
+- Before the payer says yes, show them `picturesOf(record.mark)`: three pictures that stand for the person, who sees the same three. Afterwards keep `{ mark, owner }` with the contact and pass it as `known` the next time. Then "someone_else" means that the number belongs to another person now.
+- Amounts are decimal strings with at most 7 decimals, such as "1.5". Do not use floating point numbers.
+- Keep phone numbers out of addresses of pages, logs and statistics. A note that goes with a payment is public.
+- Other functions that send a transaction throw a `MergenError` with `reason`, `hint`, `code` and `hash`.
+- The contracts are not audited.
+
+```js
+import {
+  TESTNET,
+  createGuestKeys,
+  payPhoneNumber,
+  picturesInWords,
+  signWithKey,
+} from "@mergenpay/sdk";
+
+// A new wallet with free test money. In your app, this is the wallet of the person who pays.
+const { payer } = await createGuestKeys(TESTNET);
+
+const result = await payPhoneNumber({
+  number: "+447700900100",
+  dollars: "1",
+  asset: "XLM",
+  note: "Hello",
+  from: payer.publicKey(),
+  signTransaction: signWithKey(payer),
+  confirm: ({ amount, asset, record }) => {
+    console.log(`${amount} ${asset} to ${picturesInWords(record.mark)}`);
+    return true; // ask the person here
+  },
+});
+console.log(result.status, result.explorerUrl ?? result.message);
+```
+
+## Guides
+
+- [Integration guide](https://raw.githubusercontent.com/mericcintosun/mergen/main/docs/INTEGRATE.md): apps, web pages, other languages, contracts, assistants, errors, what to show people, trust and limits
+- [SDK](https://raw.githubusercontent.com/mericcintosun/mergen/main/packages/sdk/README.md): every function of `@mergenpay/sdk`, and every reason an error can have
+- [Assistant](https://raw.githubusercontent.com/mericcintosun/mergen/main/packages/mcp/README.md): the MCP server, its four tools and the budget that Stellar enforces
+- [Command line](https://raw.githubusercontent.com/mericcintosun/mergen/main/packages/cli/README.md): `npx @mergenpay/cli find +447700900100`
+- [Passkey account](https://raw.githubusercontent.com/mericcintosun/mergen/main/packages/passkey/README.md): a Stellar account that opens with a passkey
+- [Contracts](https://raw.githubusercontent.com/mericcintosun/mergen/main/contracts/README.md): functions, events and error codes of the directory, pay and mandate contracts
+- [Addresses](https://raw.githubusercontent.com/mericcintosun/mergen/main/contracts/deployments/demo.json): the contracts of the public demo
+
+## Examples
+
+- [All examples](https://github.com/mericcintosun/mergen/tree/main/examples): each is a small project of its own
+- [The shortest payment](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/quickstart/pay.mjs)
+- [A web page with any wallet](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/web-vanilla/main.js)
+- [A list of people](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/node-payout/payout.mjs)
+- [A standing order](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/standing-order/order.mjs)
+- [Linking your own users' numbers](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/own-numbers/vouch.mjs)
+- [Python, without any package of ours](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/python/pay.py)
+- [A contract that uses the directory](https://raw.githubusercontent.com/mericcintosun/mergen/main/contracts/examples/one-per-number/src/lib.rs)
+
+## Optional
+
+- [Architecture](https://raw.githubusercontent.com/mericcintosun/mergen/main/docs/ARCHITECTURE.md): the parts, what each of them sees, and the known limits
+- [Core](https://raw.githubusercontent.com/mericcintosun/mergen/main/packages/core/README.md): the blind lookup and how an identifier is derived, step by step
+- [Rules for contributors and coding agents](https://raw.githubusercontent.com/mericcintosun/mergen/main/AGENTS.md)

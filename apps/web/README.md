@@ -1,64 +1,91 @@
 # apps/web: the site and the app
 
-One single-page app that holds a small public site and the product. The site explains Mergen in plain words. The app lets a visitor link a demo number to a wallet, get paid by number, pay a number, and unlink, all on Stellar testnet with test money.
+One single-page app with a small public site and the product. The site explains Mergen in plain words. In the app a person makes a wallet, gets a number, is paid by it, pays others, changes wallets and turns the number off. Everything is on Stellar's test network, with test money, in English and Turkish.
 
-It is built with Vite, React 19, React Router, Tailwind CSS 4, shadcn/ui and Motion. It talks to Stellar through [`@mergen/sdk`](../../packages/sdk/README.md) and keeps everything a visitor does in memory.
+It is built with Vite, React 19, React Router 8, Tailwind CSS 4, shadcn/ui and Motion. It talks to Stellar through [`@mergenpay/sdk`](../../packages/sdk/README.md), and makes wallets with [`@mergenpay/passkey`](../../packages/passkey/README.md).
 
-## Routes
-
-| Path            | Page                                                                                          |
-| --------------- | --------------------------------------------------------------------------------------------- |
-| `/`             | The landing page                                                                              |
-| `/how-it-works` | The steps, drawn, and questions answered in plain words                                       |
-| `/privacy`      | What Mergen keeps and what it never keeps                                                     |
-| `/app`          | "My number": get a demo number, see money arrive, slide to unlink                             |
-| `/app/pay`      | "Pay": pick a country, type a number, set an amount and a note, choose a wallet, hold to send |
-| `/app/activity` | "Activity": what happened in this visit, each row with "View on Stellar"                      |
-
-Any other path shows the not-found page, and on the host it answers with status 404. Every route is loaded on demand ([src/router.tsx](src/router.tsx)), so the three site pages carry neither the Stellar SDK nor the app's state.
-
-The build writes one HTML file per page (`index.html`, `how-it-works.html`, `app/pay.html` and the rest, plus `404.html`). They differ only in `<head>`: each has its page's title, description, canonical link, robots rule and link preview tags, and preloads the scripts that page needs. The three site pages may be listed by search engines; the app's pages and the not-found page say `noindex`. The build also writes `robots.txt` and `sitemap.xml`. All of it comes from one table in [src/lib/seo.ts](src/lib/seo.ts), through the plugin in [vite.seo.ts](vite.seo.ts).
+This is the map for somebody who changes it. How it fits into the rest is in [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#web-app), the design rules are in [design/BRAND.md](../../design/BRAND.md), and the rules that reviews check are in [AGENTS.md](../../AGENTS.md).
 
 ## Where things live
 
-| Folder                                  | What is in it                                                                                                                                                                                     |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/state`                             | The app's logic. `machine.ts` is a pure reducer. `effects/` does the network work, one file per flow: the demo wallets, lookups, the person's own wallet, linking, paying and money that arrives. |
-| `src/screens`                           | The three app tabs (`mine`, `pay`, `activity`), the payment tray and the app shell.                                                                                                               |
-| `src/components/mergen`                 | The product's own components: number card, keypad, country picker, hold to send, slide to unlink, the arc.                                                                                        |
-| `src/components/ui`                     | The shadcn/ui base components, added with the shadcn CLI and themed through CSS variables.                                                                                                        |
-| `src/components/site`, `src/routes`     | The site's layout kit and the page of each route.                                                                                                                                                 |
-| `src/content`, `src/i18n/locales/en.ts` | Every word on screen: the site pages' copy and the app's copy.                                                                                                                                    |
-| `src/lib/config.ts`                     | Settings, read from `VITE_*` variables with defaults that work for `pnpm dev`.                                                                                                                    |
-| `src/lib/seo.ts`, `src/content/seo.ts`  | The table of pages and what each says in search results and link previews. `VITE_SITE_URL` sets the site's public address at build time.                                                          |
-| `vite.seo.ts`                           | The build step that writes one HTML file per page, `robots.txt` and `sitemap.xml` from that table.                                                                                                |
-| `src/index.css`                         | The theme: both looks (paper and graphite) as CSS variables.                                                                                                                                      |
-| `e2e`                                   | The end-to-end trail (Playwright).                                                                                                                                                                |
+| Folder              | What is in it                                                                                                                                                                                                        |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/app`           | `routes.tsx`, the table of all pages, and `router.tsx`, which runs it in the browser. The two layouts: one for the site, one for the app                                                                             |
+| `src/pages`         | The site: `landing`, `how-it-works`, `privacy`, `not-found`                                                                                                                                                          |
+| `src/features`      | The app's screens, one folder for each thing a person does: `onboarding`, `number`, `pay`, `activity`, `wallets`, `guide`. `shell` has the menu, the commands and the toasts, `shared` what several screens use      |
+| `src/components`    | `brand`: Mergen's own pieces, such as the number card, the pictures, the keypad, hold to send and slide to turn off. `site`: what the site's pages share. `ui`: shadcn/ui, added with its CLI and not edited by hand |
+| `src/state`         | What the app knows and does ([below](#how-the-state-works))                                                                                                                                                          |
+| `src/i18n`          | Every word that a person can read ([below](#words))                                                                                                                                                                  |
+| `src/lib`           | Settings (`config.ts`, `deployment.ts`), page heads (`seo.ts`), motion presets and small helpers                                                                                                                     |
+| `src/index.css`     | The theme, in both looks, as CSS variables                                                                                                                                                                           |
+| `vite.seo.ts`       | The build step that writes one HTML file for each page and language, `robots.txt` and `sitemap.xml`                                                                                                                  |
+| `src/prerender.tsx` | The first screen of a page as HTML. The build calls it (`vite.prerender.ts`), so that a page can be read before any script has run                                                                                   |
+| `e2e`               | The tests in a real browser (Playwright)                                                                                                                                                                             |
 
-The design rules are in [design/BRAND.md](../../design/BRAND.md), and the structure is described in [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#web-app).
+| Address                                  | Page                                                         |
+| ---------------------------------------- | ------------------------------------------------------------ |
+| `/`, `/how-it-works`, `/privacy`         | The site, in English                                         |
+| `/tr`, `/tr/how-it-works`, `/tr/privacy` | The site, in Turkish                                         |
+| `/app`                                   | My number: set it up, see what arrived, move it, turn it off |
+| `/app/pay`                               | Pay                                                          |
+| `/app/activity`                          | Activity: payments that repeat, and what happened            |
+
+## How the state works
+
+A screen reads `state` and calls `actions`, both from `useMergen()`. It never calls the SDK.
+
+| In `src/state` | What it does                                                                                                                                                                                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `actions.ts`   | Everything a screen can ask for. An action puts an event into the state and, where something has to happen outside, starts the effect that does it                                                                                                                                    |
+| `machine/`     | **Decides.** A pure reducer in four parts: `number` (set up, open, move, turn off), `pay`, `wallets` and `world` (money that arrives, orders, the guide). `types.ts` is the best place to start reading. It never waits, never fetches and never fakes progress                       |
+| `effects/`     | **Do.** One file for each flow: `number`, `pay`, `lookup`, `orders`, `incoming`, `wallets`, `guest` (the test wallets), `smart` (what only a smart wallet needs), `world` (rates and options). Each reports what really happened as an event                                          |
+| `wallets/`     | **Hold keys.** `passkey.ts` is the wallet made here, an account or a [smart wallet](../../docs/ARCHITECTURE.md#a-wallet-for-passkeys-that-give-no-secret), `kit.ts` talks to the wallets in this browser, `key-vault.ts` keeps the two test wallets. Only addresses leave this folder |
+| `device.ts`    | The one thing that outlives the tab: the passkey's name and a sealed note                                                                                                                                                                                                             |
+| `store.tsx`    | Joins the parts, and runs what goes on by itself: looking up what is typed, watching for money, reading rates and orders                                                                                                                                                              |
+
+To add something a person can do: an event in `machine/events.ts`, what it changes in one part of the machine, an effect if the network is needed, an action, and then the screen. The reducer and the effects are tested without a browser and without the network ([test-kit.ts](src/state/test-kit.ts) has the stand-ins).
+
+## Words
+
+Every word is in `src/i18n/en` and `src/i18n/tr`: `app.ts` for the app, `site/` for the pages, and `src/i18n/seo` for search results and link previews. Nothing a person can read is written in a component.
+
+- The English words decide which entries there are. A missing or a surplus one in Turkish is a type error.
+- [copy.test.ts](src/i18n/copy.test.ts) reads both languages. It fails on a technical word (contract, key, signature, testnet and the rest of the list), on an exclamation mark, on a phone number outside the made-up range, and on a payment that failed without saying that nothing was sent.
+- Names and amounts come in through `{{name}}`. No sentence may depend on the ending of what is filled in, because Turkish puts endings on words.
+
+To add a language: add it to [languages.ts](src/i18n/languages.ts), write its folder and its entry in `seo`, name the new addresses in [vercel.json](../../vercel.json), and add its banned words to the test. The compiler names what is missing.
 
 ## Commands
 
-From the repository root, `pnpm dev` starts this app on http://localhost:5173 together with the three services it calls. That is the normal way to run it.
-
-From this folder:
+From the repository root, `pnpm dev` starts this app on http://localhost:5173 together with the three services it calls. That is the normal way to run it. From this folder:
 
 ```sh
-pnpm dev         # Vite only. The app also needs the three services, which the root `pnpm dev` starts.
-pnpm test        # 351 unit tests (Vitest)
+pnpm dev         # only this app; it needs the services, which the root `pnpm dev` starts
+pnpm test        # unit tests (Vitest)
 pnpm typecheck
-pnpm build       # type-checks, then writes dist/
-pnpm e2e         # the end-to-end trail on Stellar testnet (Playwright)
+pnpm build       # checks the types, then writes dist/
+pnpm e2e         # the tests in a browser, on Stellar's test network
 ```
 
-`pnpm e2e` needs Chromium once: `pnpm exec playwright install chromium`. It starts the root `pnpm dev` itself when nothing is listening on port 5173. With `E2E_BASE_URL=https://<site>` it walks the same trail against a deployment and starts nothing locally. It has three projects, run one after another: `desktop` (1440 by 900), `phone` (390 by 844) and `reduced-motion`. There are four files. [e2e/trail.spec.ts](e2e/trail.spec.ts) walks the whole trail with throwaway keys and test money: get a number, pay it with a note, see the money arrive, unlink, pay again and read "Nothing was sent", then check Activity. A second test in that file gives each of two people a browser of their own: one has the confirm step open while the other unlinks, and the payment must stop. [e2e/own-wallet.spec.ts](e2e/own-wallet.spec.ts) links a number to a person's own wallet, gets paid in it and unlinks with it; the wallet is a stand-in for the Rabet extension, backed by a throwaway key. [e2e/presses.spec.ts](e2e/presses.spec.ts) needs no test money: it presses with raw input while something is still changing (the look, the page, a menu or a dialog on its way out) and checks that no press is lost. [e2e/pages.spec.ts](e2e/pages.spec.ts) opens every page; CI runs it against the production build (`E2E_TARGET=build pnpm exec playwright test pages`, after `pnpm build`).
+The dev server passes `/svc/attester`, `/svc/pepper` and `/svc/wallets` on to the local services, so the browser only calls its own origin. All settings are in [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#the-web-app).
 
-The dev server proxies `/svc/attester`, `/svc/pepper` and `/svc/wallets` to the local services ([vite.config.ts](vite.config.ts)), so the browser only calls paths on its own origin.
+### The tests in a browser
 
-## Two rules a contributor must keep
+`pnpm e2e` needs Chromium once: `pnpm exec playwright install chromium`. It starts the root `pnpm dev` itself when nothing is running. Every test runs three times: `desktop`, `phone` (390 by 844) and `reduced-motion`. They use throwaway wallets and test money.
 
-**No protocol words in the interface.** A visitor never meets a technical word, an address or a transaction ID. [src/i18n/copy.test.ts](src/i18n/copy.test.ts) reads every string in `src/content` and in `src/i18n/locales/en.ts` and fails on a word from the list (contract, key, signature, testnet and the rest). The end-to-end trail checks the same list against the text that is on screen. Put new copy in those two places, nowhere else, and keep technical depth in the repository's documents.
+| File                                         | What it walks through                                                                                                                                                                            |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [journey.spec.ts](e2e/journey.spec.ts)       | One person from the first press to the last: a wallet with a fingerprint, a number, a payment with a note, another wallet, off, and "Nothing was sent"                                           |
+| [return.spec.ts](e2e/return.spec.ts)         | Closing the page and coming back, with both kinds of passkey: the wallet opens with its number, pays, repeats a payment and stops it. The same on another device, and a browser without passkeys |
+| [two-people.spec.ts](e2e/two-people.spec.ts) | Two browsers. One person turns their number off, or moves it, while the other has a payment to it on the screen                                                                                  |
+| [own-wallet.spec.ts](e2e/own-wallet.spec.ts) | A person's own Stellar wallet: linked, paid into and turned off. The wallet is a stand-in for the Rabet extension, with a throwaway key                                                          |
+| [looks.spec.ts](e2e/looks.spec.ts)           | Addresses, both looks and both languages                                                                                                                                                         |
+| [presses.spec.ts](e2e/presses.spec.ts)       | Presses that come while something is still changing. None may be lost                                                                                                                            |
+| [pages.spec.ts](e2e/pages.spec.ts)           | Every page opens. CI runs it against the production build                                                                                                                                        |
 
-**The phone number stays in memory.** It never goes into a URL, a page title, `localStorage`, `sessionStorage`, IndexedDB, a cookie or the console, and no route carries one. Keys made in the browser live in `src/state/key-vault.ts`, outside React state, and are gone when the tab closes. The end-to-end trail checks each of these places as it goes.
+[kit.ts](e2e/kit.ts) has what they share: a device with a fingerprint reader, and the rules of the house. On the way they check that no technical word is on a screen, that there is one primary button, and that the number and the wallet's key are in no address, title, console line or storage.
 
-The full list of rules is in [AGENTS.md](../../AGENTS.md).
+```sh
+E2E_BASE_URL=https://<site> pnpm e2e                             # against a deployment
+E2E_TARGET=build pnpm exec playwright test pages                 # against the production build, after `pnpm build`
+```
