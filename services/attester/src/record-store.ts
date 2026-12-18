@@ -17,6 +17,9 @@ export interface StoredRecord {
   source: "demo";
   claimedAt: number; // unix ms
   ownerSince: number; // unix ms
+  /** Drawn at random for a new owner and kept while the same one holds the number. */
+  mark: number;
+  markSince: number; // unix ms
   expiresAt: number; // unix ms
 }
 
@@ -35,6 +38,8 @@ interface Row extends Record<string, SqlStorageValue> {
   claimed_at: number;
   owner_since: number;
   expires_at: number;
+  mark: number;
+  mark_since: number;
 }
 
 function toRecord(row: Row): StoredRecord {
@@ -44,9 +49,14 @@ function toRecord(row: Row): StoredRecord {
     source: "demo",
     claimedAt: row.claimed_at,
     ownerSince: row.owner_since,
+    mark: row.mark,
+    markSince: row.mark_since,
     expiresAt: row.expires_at,
   };
 }
+
+/** In the contract the ledger draws this number. Here it is this machine's own random source. */
+const drawMark = (): number => crypto.getRandomValues(new Uint32Array(1))[0]!;
 
 export class RecordStore extends DurableObject<Env> {
   private readonly sql: SqlStorage;
@@ -60,14 +70,45 @@ export class RecordStore extends DurableObject<Env> {
       source TEXT NOT NULL,
       claimed_at INTEGER NOT NULL,
       owner_since INTEGER NOT NULL,
-      expires_at INTEGER NOT NULL
+      expires_at INTEGER NOT NULL,
+      mark INTEGER NOT NULL DEFAULT 0,
+      mark_since INTEGER NOT NULL DEFAULT 0
     )`);
+    this.addMissingColumns();
+  }
+
+  /** A table that an earlier version made on this machine gets the two newer columns. */
+  private addMissingColumns(): void {
+    const columns = this.sql.exec<{ name: string }>("PRAGMA table_info(records)").toArray();
+    for (const name of ["mark", "mark_since"]) {
+      if (columns.some((column) => column.name === name)) continue;
+      this.sql.exec(`ALTER TABLE records ADD COLUMN ${name} INTEGER NOT NULL DEFAULT 0`);
+    }
   }
 
   private row(identifier: string): Row | undefined {
     return this.sql
       .exec<Row>("SELECT * FROM records WHERE identifier = ?", identifier)
       .toArray()[0];
+  }
+
+  /** Writes a record as the contract would: the last owner coming back keeps their mark. */
+  private write(identifier: string, owner: string, now: number, ttlMs: number): Row {
+    const last = this.row(identifier);
+    const same = last?.owner === owner ? last : undefined;
+    this.sql.exec(
+      `INSERT OR REPLACE INTO records
+         (identifier, owner, source, claimed_at, owner_since, expires_at, mark, mark_since)
+       VALUES (?, ?, 'demo', ?, ?, ?, ?, ?)`,
+      identifier,
+      owner,
+      now,
+      same?.owner_since ?? now,
+      now + ttlMs,
+      same?.mark ?? drawMark(),
+      same?.mark_since ?? now,
+    );
+    return this.row(identifier)!;
   }
 
   /**
@@ -81,22 +122,9 @@ export class RecordStore extends DurableObject<Env> {
     now: number,
     ttlMs: number,
   ): { index: number; record: StoredRecord | null } {
-    for (let i = 0; i < candidates.length; i++) {
-      const identifier = candidates[i]!;
-      const existing = this.row(identifier);
-      if (existing && existing.expires_at > now) continue;
-      this.sql.exec(
-        `INSERT OR REPLACE INTO records (identifier, owner, source, claimed_at, owner_since, expires_at)
-         VALUES (?, ?, 'demo', ?, ?, ?)`,
-        identifier,
-        owner,
-        now,
-        now,
-        now + ttlMs,
-      );
-      return { index: i, record: toRecord(this.row(identifier)!) };
-    }
-    return { index: -1, record: null };
+    const index = candidates.findIndex((id) => (this.row(id)?.expires_at ?? 0) <= now);
+    if (index < 0) return { index, record: null };
+    return { index, record: toRecord(this.write(candidates[index]!, owner, now, ttlMs)) };
   }
 
   /**
@@ -104,17 +132,7 @@ export class RecordStore extends DurableObject<Env> {
    * Idempotent: only writes when the record is missing or points at a different owner.
    */
   ensureSeed(identifier: string, owner: string, seededAt: number, ttlMs: number): void {
-    const existing = this.row(identifier);
-    if (existing && existing.owner === owner) return;
-    this.sql.exec(
-      `INSERT OR REPLACE INTO records (identifier, owner, source, claimed_at, owner_since, expires_at)
-       VALUES (?, ?, 'demo', ?, ?, ?)`,
-      identifier,
-      owner,
-      seededAt,
-      seededAt,
-      seededAt + ttlMs,
-    );
+    if (this.row(identifier)?.owner !== owner) this.write(identifier, owner, seededAt, ttlMs);
   }
 
   get(identifier: string, now: number): GetResult {

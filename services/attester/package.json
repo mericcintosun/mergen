@@ -1,5 +1,5 @@
 {
-  "name": "@mergen/attester",
+  "name": "@mergenpay/attester",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -15,8 +15,9 @@
     "cf-typegen": "WRANGLER_HIDE_BANNER=true wrangler types --strict-vars=false"
   },
   "dependencies": {
-    "@mergen/core": "workspace:*",
-    "@mergen/sdk": "workspace:*",
+    "@mergenpay/core": "workspace:*",
+    "@mergenpay/limits": "workspace:*",
+    "@mergenpay/sdk": "workspace:*",
     "@stellar/stellar-sdk": "^17.5.0",
     "hono": "^5.0.1",
     "zod": "^4.6.7"

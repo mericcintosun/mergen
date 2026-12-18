@@ -1,4 +1,4 @@
-import { identifierForNumber, type IdentifierMode, type LookupKey } from "@mergen/core";
+import { identifierForNumber, type IdentifierMode, type LookupKey } from "@mergenpay/core";
 import type { Settings } from "./settings";
 
 export type { IdentifierMode };

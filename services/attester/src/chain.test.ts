@@ -1,10 +1,19 @@
 import { env } from "cloudflare:test";
 import { Keypair, StrKey, inspectAuthEntry, xdr } from "@stellar/stellar-sdk";
-import { identifierForNumber, TEST_KEY } from "@mergen/core";
+import { identifierForNumber, TEST_KEY } from "@mergenpay/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "./app";
 import { chainOf } from "./chain";
-import { EXPIRED, LEDGER, NOT_FOUND, fakeRpcs, found as foundBy, recordVal } from "./fake-rpc";
+import {
+  EXPIRED,
+  LEDGER,
+  MARK,
+  MARK_SINCE,
+  NOT_FOUND,
+  fakeRpcs,
+  found as foundBy,
+  recordVal,
+} from "./fake-rpc";
 
 // Records on Stellar: the service signs vouchers and reads the directory contract. The network
 // is faked here; scripts/chain-proof.mjs runs the same paths against Stellar testnet.
@@ -16,6 +25,8 @@ const CONTRACT = StrKey.encodeContract(new Uint8Array(32).fill(7));
 
 const attester = Keypair.random();
 const owner = Keypair.random();
+/** A wallet that is a contract of its own: it has an address (C...) and no key. */
+const smart = StrKey.encodeContract(new Uint8Array(32).fill(9));
 
 const onStellar: Env = {
   ...env,
@@ -114,7 +125,7 @@ describe("attester with records on Stellar", () => {
       ),
     });
     expect(voucher.issuedAt).toBeGreaterThanOrEqual(before);
-    expect(voucher.expiresAt - voucher.issuedAt).toBe(24 * 3600);
+    expect(voucher.expiresAt - voucher.issuedAt).toBe(7 * 24 * 3600);
 
     // The signature is the attester's, bound to its address, and stops working after 60 ledgers.
     const entry = inspectAuthEntry(
@@ -155,6 +166,42 @@ describe("attester with records on Stellar", () => {
     expect(rpc.simulated()).toBe(2);
   });
 
+  it("gives back the number somebody asks for by name, when it is free", async () => {
+    const number = "+447700900321";
+    const ask = (wanted: unknown) =>
+      call("/v1/demo/voucher", { owner: owner.publicKey(), number: wanted });
+
+    for (const free of [NOT_FOUND, EXPIRED]) {
+      const rpc = fakeRpc([
+        free,
+        { results: [{ xdr: recordVal(owner.publicKey(), 1_700_000_000).toXdr("base64") }] },
+      ]);
+      const res = await ask(number);
+      expect(res.status).toBe(201);
+      expect(((await res.json()) as { number: string }).number).toBe(number);
+      expect(rpc.calls.every((c) => !c.body.includes(number.slice(1)))).toBe(true);
+    }
+
+    // Somebody else has it: nothing is signed. Their own: the link is renewed.
+    const taken = fakeRpc([found(Keypair.random().publicKey())]);
+    const refused = await ask(number);
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({ error: "taken" });
+    expect(taken.calls.some((c) => c.method === "getLatestLedger")).toBe(false);
+    fakeRpc([found(owner.publicKey())]);
+    expect((await ask(number)).status).toBe(201);
+  });
+
+  it("gives back demo numbers only, and never the sample", async () => {
+    const rpc = fakeRpc([NOT_FOUND]);
+    for (const number of ["+447700900100", "+447700901000", "+12025550123", "447700900321", ""]) {
+      const res = await call("/v1/demo/voucher", { owner: owner.publicKey(), number });
+      expect(res.status, number).toBe(400);
+      expect(await res.json()).toEqual({ error: "not_a_demo_number" });
+    }
+    expect(rpc.calls).toHaveLength(0);
+  });
+
   it("answers 409 when every number it tried is taken", async () => {
     const rpc = fakeRpc([found(Keypair.random().publicKey())]);
     const res = await call("/v1/demo/voucher", { owner: owner.publicKey() });
@@ -191,6 +238,18 @@ describe("attester with records on Stellar", () => {
     expect((await call("/v1/demo/voucher", {})).status).toBe(400);
   });
 
+  it("vouches for a wallet that is a contract, which cannot be given test money here", async () => {
+    fakeRpc([NOT_FOUND]);
+    const res = await call("/v1/demo/voucher", { owner: smart });
+    expect(res.status).toBe(201);
+    const { voucher } = (await res.json()) as { voucher: Voucher };
+    expect(voucher.owner).toBe(smart);
+    // What the attester signed names the same wallet, not only the answer around it.
+    const signed = xdr.SorobanAuthorizationEntry.fromXDR(voucher.authEntry, "base64");
+    expect(JSON.stringify(signed.toJson())).toContain(smart);
+    expect((await call("/v1/dev/fund", { address: smart })).status).toBe(400);
+  });
+
   it("looks a number up in the contract", async () => {
     const rpc = fakeRpc([found(owner.publicKey())]);
     const number = "+447700900214";
@@ -209,6 +268,9 @@ describe("attester with records on Stellar", () => {
         source: "demo",
         claimedAt: new Date(1_799_500_000_000).toISOString(),
         ownerSince: new Date(1_799_000_000_000).toISOString(),
+        // What Stellar drew for this person, which apps show as three pictures.
+        mark: MARK,
+        markSince: new Date(MARK_SINCE * 1000).toISOString(),
         expiresAt: new Date(1_800_000_000_000).toISOString(),
         store: "stellar",
         identifierMode: "bls-test-key",
@@ -216,6 +278,29 @@ describe("attester with records on Stellar", () => {
     });
     expect(rpc.calls).toHaveLength(1);
     expect(rpc.calls[0]!.body).not.toContain(number.slice(1));
+  });
+
+  it("finds a customer inside a shared account only for who can pay one", async () => {
+    const exchange = Keypair.random().publicKey();
+    const inside = foundBy(attester.publicKey(), exchange, { customer: 2n ** 64n - 1n });
+    const number = "+447700900214";
+    const rpc = fakeRpc([inside]);
+    expect(await (await call("/v1/lookup", { number })).json()).toEqual({ status: "none" });
+    expect(rpc.simulated()).toBe(1);
+    expect(await (await call("/v1/lookup", { number, shared: true })).json()).toEqual({
+      status: "found",
+      record: { owner: exchange, muxedId: "18446744073709551615" },
+    });
+
+    // Everybody else is found at the first question, and a number that nobody has is nobody's.
+    const usual = fakeRpc([found(owner.publicKey())]);
+    const hit = await (await call("/v1/lookup", { number, shared: true })).json();
+    expect(hit).toMatchObject({ record: { owner: owner.publicKey() } });
+    expect(usual.simulated()).toBe(1);
+    fakeRpc([NOT_FOUND]);
+    expect(await (await call("/v1/lookup", { number, shared: true })).json()).toEqual({
+      status: "none",
+    });
   });
 
   it("answers none, expired and unavailable from the contract's answer", async () => {

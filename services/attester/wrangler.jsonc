@@ -11,18 +11,19 @@
   // in the order the setup scripts write them, so `wrangler types --check` gives the same
   // result with and without that file.
   "vars": {
-    "DEMO_TTL_HOURS": "24",
+    "DEMO_TTL_HOURS": "168",
     "IDENTIFIER_MODE": "bls-test-key",
     "FRIENDBOT_URL": "https://friendbot.stellar.org",
     "RPC_URL": "https://soroban-testnet.stellar.org",
     // "false" signs vouchers in the format used before protocol 30.
     "AUTH_V2": "true",
-    // The directory contract on Stellar testnet and the key that signs vouchers for it.
-    // `pnpm chain:setup` (run by `pnpm dev`) or `pnpm chain:deploy` sets both in .dev.vars.
-    // ATTESTER_SECRET is a key and never belongs in this file. Empty means the local record
-    // store stands in for the contract.
+    // The key that signs vouchers, the directory contract on Stellar testnet they are for, and
+    // the contract with the standing orders. `pnpm chain:setup` (run by `pnpm dev`) sets them in
+    // .dev.vars. ATTESTER_SECRET is a key and never belongs in this file. Without the first two
+    // the local record store stands in for the directory.
     "ATTESTER_SECRET": "",
     "DIRECTORY_CONTRACT_ID": "",
+    "MANDATE_CONTRACT_ID": "",
     // The sample payee for the stand-in store (optional). Empty means no sample payee.
     "SEED_OWNER": "",
     "SEED_AT": "",

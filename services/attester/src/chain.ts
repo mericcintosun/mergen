@@ -5,7 +5,7 @@ import {
   signRegisterVoucher,
   type DirectoryRead,
   type RegisterVoucher,
-} from "@mergen/sdk";
+} from "@mergenpay/sdk";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { networkOf, passphraseOf, type Network, type Settings } from "./settings";
 
@@ -102,7 +102,7 @@ export async function signVoucher(
   v: { identifier: string; owner: string; issuedAt: number; expiresAt: number },
 ): Promise<RegisterVoucher | null> {
   try {
-    const ledger = await latestLedger({ rpcUrl: chain.rpcUrl });
+    const ledger = await newestLedger(chain);
     return await signRegisterVoucher({
       ...v,
       attesterSecret: chain.secret,
@@ -124,6 +124,16 @@ export function canSign(chain: Chain | null): chain is Chain & { secret: string 
 /** The global fetch with a shorter limit of its own. */
 function hurried(ms: number): typeof fetch {
   return (input, init) => globalThis.fetch(input, { ...init, signal: AbortSignal.timeout(ms) });
+}
+
+/** The newest ledger, asked of the second RPC when there is one and the first cannot answer. */
+async function newestLedger({ rpcUrl, fallbackRpcUrl }: Chain): Promise<number> {
+  if (!fallbackRpcUrl) return latestLedger({ rpcUrl });
+  try {
+    return await latestLedger({ rpcUrl, fetch: hurried(FIRST_TRY_MS) });
+  } catch {
+    return latestLedger({ rpcUrl: fallbackRpcUrl });
+  }
 }
 
 /**

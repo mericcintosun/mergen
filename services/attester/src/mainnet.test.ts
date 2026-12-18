@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
-import { MAINNET } from "@mergen/sdk";
-import { identifierForNumber, lookupKeyFromHex, newLookupSecret } from "@mergen/core";
+import { MAINNET } from "@mergenpay/sdk";
+import { identifierForNumber, lookupKeyFromHex, newLookupSecret } from "@mergenpay/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "./app";
 import { chainOf } from "./chain";
@@ -216,6 +216,16 @@ describe("on the test network", () => {
       attester: signer.publicKey(),
       secret: signer.secret(),
     });
+  });
+
+  it("signs a voucher with the second server's help when the first one cannot answer", async () => {
+    const signer = Keypair.random();
+    const both = { ...testnet, ATTESTER_SECRET: signer.secret(), RPC_URL_FALLBACK: SECOND };
+    const rpc = fakeRpcs({ [FIRST]: { fails: "down" }, [SECOND]: { simulate: [NOT_FOUND] } });
+    const res = await call("/v1/demo/voucher", { owner }, both);
+    expect(res.status).toBe(201);
+    // The number is free according to the second server, and so is the newest ledger from it.
+    expect(rpc.calls.at(-1)).toMatchObject({ url: SECOND, method: "getLatestLedger" });
   });
 
   it("uses a lookup key of its own when it has one, and never a broken one", async () => {

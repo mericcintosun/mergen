@@ -1,5 +1,5 @@
-import { lookupKeyFromHex, TEST_LOOKUP_KEY, type LookupKey } from "@mergen/core";
-import { MAINNET, TESTNET } from "@mergen/sdk";
+import { lookupKeyFromHex, publicKeyHex, TEST_LOOKUP_KEY, type LookupKey } from "@mergenpay/core";
+import { MAINNET, TESTNET } from "@mergenpay/sdk";
 
 /**
  * What the number service reads from its host.
@@ -21,6 +21,19 @@ export type Settings = Env & {
   LOOKUP_SECRET?: string;
   /** The version of that key, a whole number from 1. */
   LOOKUP_KEY_VERSION?: string;
+  /**
+   * The mandate contract (C...): with it, this service can trigger a standing order that is
+   * due. Without it, /v1/orders/run is not there.
+   */
+  MANDATE_CONTRACT_ID?: string;
+  /**
+   * The Client ID of the site's own Telegram bot, a number that BotFather shows. It is public.
+   * With it, people can prove a real number (see routes/telegram.ts).
+   */
+  TELEGRAM_CLIENT_ID?: string;
+  /** For tests only: an issuer that takes Telegram's place, and where its keys are. */
+  TELEGRAM_ISSUER?: string;
+  TELEGRAM_KEYS_URL?: string;
 };
 
 export type Network = "testnet" | "mainnet";
@@ -63,4 +76,9 @@ export function lookupKeyOf(
     last = { secret, version, key: keyFrom(secret, version) };
   }
   return last.key;
+}
+
+/** Whether `key` is the one with this version and public half (hex), for a host that checks. */
+export function isLookupKey(key: LookupKey | null, version: number, publicHex: string): boolean {
+  return key !== null && key.keyVersion === version && publicKeyHex(key) === publicHex;
 }
