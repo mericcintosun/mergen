@@ -1,5 +1,5 @@
 import "i18next";
-import type { en } from "./locales/en";
+import type { en } from "./en/app";
 
 declare module "i18next" {
   interface CustomTypeOptions {

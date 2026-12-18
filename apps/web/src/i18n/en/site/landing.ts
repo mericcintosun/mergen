@@ -1,0 +1,174 @@
+/**
+ * The words of the landing page. Plain, short and warm, with no technical words
+ * (src/i18n/copy.test.ts checks them). At most about 14 words a sentence, and every
+ * sentence has to be true of the running demo.
+ */
+
+export const hero = {
+  title: "Pay a phone number from the Stellar wallet you already have.",
+  lead: "Give people your number, not an address. It stays the same when you change wallets.",
+  primary: "Try the demo",
+  secondary: "How it works",
+  note: "A free demo with test money. No sign-up.",
+} as const;
+
+export const heroDemo = {
+  label: "Illustration",
+  replay: "Replay",
+  region: "Illustration: a phone number reaching a Stellar wallet",
+  keypad: { group: "Keypad", backspace: "Delete digit", clear: "Clear" },
+  prompt: "Type the last three digits.",
+  linked: "Linked to a wallet",
+  wallet: "Stellar wallet",
+  walletShort: "Wallet",
+} as const;
+
+/** The short film of the app. It has no sound. */
+export const film = {
+  label: "A short film of the app in use",
+  play: "Play the film",
+  pause: "Pause the film",
+  caption: "The app in use, with a made-up number and test money.",
+} as const;
+
+export const wallets = {
+  title: "Change wallets. Keep your number.",
+  lead: "An address always leads to the same wallet. Your number can move to the next one.",
+  note: "People who pay you have nothing to update.",
+  figure: {
+    label: "Illustration",
+    first: "First wallet",
+    next: "New wallet",
+    received: "Received",
+    lastMonth: "last month",
+    justNow: "just now",
+    change: "Change wallet",
+    back: "Change back",
+    before: "Payments arrive in the first wallet.",
+    after: "Same number. Payments now arrive in the new wallet.",
+  },
+} as const;
+
+export const pictures = {
+  title: "Same person, same pictures.",
+  lead: "Three small pictures stand for you. The person paying you sees the same three.",
+  body: "Change wallets, and they stay. If someone else gets the number, they change.",
+  note: "Stellar draws them at random. Nobody picks them, not even us.",
+  figure: {
+    label: "Illustration",
+    /** The choice above the two phones, and its two answers. */
+    question: "Who has the number?",
+    you: "You have the number",
+    other: "Someone else gets the number",
+    payerPhone: "The payer’s phone",
+    yourPhone: "Your phone",
+    otherPhone: "Someone else’s phone",
+    to: "To",
+    lastTime: "Last time",
+    now: "Now",
+    same: "The same person",
+    different: "Not the same person",
+    sent: "Sent",
+    received: "Received",
+    nothingSent: "Nothing was sent.",
+    nothingArrived: "Nothing arrived.",
+  },
+} as const;
+
+export const monthly = {
+  title: "Set it once.",
+  lead: "Send the same amount every month. It follows the person to their new wallet.",
+  body: "If they turn the number off, it stops.",
+  note: "The money stays in your wallet until each payment.",
+  figure: {
+    title: "Every month",
+    month: "Month",
+    first: "First wallet",
+    next: "New wallet",
+    months: ["January", "February", "March", "April", "May"],
+    moved: "They change wallets",
+    off: "They turn the number off",
+    nothingSent: "Nothing is sent",
+  },
+} as const;
+
+export const compare = {
+  title: "How it is different.",
+  lead: "Every way to be paid is good at something.",
+  choose: "Compare with",
+  ways: [
+    { id: "address", name: "A wallet address" },
+    { id: "username", name: "A username in one app" },
+    { id: "link", name: "A payment link" },
+  ],
+  mergen: "A number with Mergen",
+  rows: [
+    {
+      id: "payer",
+      question: "Who can pay it",
+      address: "Any Stellar wallet",
+      username: "People in the same app",
+      link: "One sender, from the app that made it",
+      mergen: "Any Stellar wallet",
+    },
+    {
+      id: "change",
+      question: "After you change wallets",
+      address: "People may still pay the old one",
+      username: "It stays with that app",
+      link: "Each link is one payment",
+      mergen: "It stays the same",
+    },
+    {
+      id: "off",
+      question: "Can you turn it off?",
+      address: "No",
+      username: "It depends on the app",
+      link: "Only until it is opened",
+      mergen: "Yes, at any moment",
+    },
+    {
+      id: "needs",
+      question: "What you need to be paid",
+      address: "A wallet",
+      username: "The same app as the payer",
+      link: "Only a browser",
+      mergen: "A Stellar wallet",
+    },
+    {
+      id: "best",
+      question: "Best for",
+      address: "Moving your own money",
+      username: "Friends who all use one app",
+      link: "One payment to someone without a wallet",
+      mergen: "Being paid again and again",
+    },
+  ],
+} as const;
+
+export const privacy = {
+  title: "Private, and yours to turn off.",
+  points: [
+    "Stellar’s public record never shows your number.",
+    "You can turn the link off at any moment.",
+  ],
+  more: "See what Mergen keeps",
+  image: {
+    src: "/assets/landing/privacy.webp",
+    alt: "A blank number card, joined to a wallet by a thin thread.",
+  },
+} as const;
+
+export const developers = {
+  line: "Building an app? It can pay phone numbers too.",
+  link: "Read the guide",
+} as const;
+
+export const closing = {
+  title: "Get a number and get paid by it.",
+  primary: "Try the demo",
+  image: {
+    src: "/assets/landing/closing.webp",
+    alt: "A thin thread joining a phone number to a wallet.",
+  },
+} as const;

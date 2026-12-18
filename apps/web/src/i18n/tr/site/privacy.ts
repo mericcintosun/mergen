@@ -1,0 +1,63 @@
+/** The words of /tr/privacy. See ../../en/site/privacy.ts for the rules. */
+import type { SiteWords } from "../../words";
+
+export const privacy: SiteWords["privacy"] = {
+  title: "Sade sözlerle gizlilik",
+  lead: "Mergen neyi saklar, neyi asla saklamaz ve henüz gerçek olmayan ne.",
+
+  keeps: {
+    title: "Mergen neyi saklar",
+    body: "Numaranla cüzdanın arasındaki tek bir bağlantıyı. Numaran saklanmadan önce karıştırılır.",
+    card: {
+      label: "7 gün sürer",
+      number: "Numaran, karıştırılmış halde",
+      wallet: "Hangi cüzdana gittiği",
+    },
+  },
+
+  never: {
+    title: "Mergen neyi asla saklamaz",
+    body: "Mergen adını ya da rehberini sormaz. Numaran adres çubuğunda hiç görünmez.",
+    card: {
+      label: "Asla saklanmaz",
+      items: ["Adın", "Rehberin", "Numaranın kendisi"],
+    },
+  },
+
+  device: {
+    title: "Cihazında ne kalır",
+    body: "Burada oluşturduğun cüzdan parmak izin ya da yüzünle açılır. Sayfayı kapatınca kilitlenir, tekrar açınca geri gelir.",
+    note: "Az sayıda cihaz bunu henüz yapamıyor. Onlara tek ziyaretlik bir cüzdan verilir, sayfa kapanınca silinir.",
+    figure: {
+      tab: "Mergen",
+      wallet: "Cüzdanın",
+      closed: "Sekme kapandı",
+      close: "Bu sekmeyi kapat",
+      locked: "Kilitli, silinmedi.",
+      reopen: "Tekrar aç",
+      caption: "Dene: sekmeyi kapat.",
+    },
+  },
+
+  everyone: {
+    title: "Herkes neyi görebilir",
+    body: "Stellar’ın test ağı herkese açıktır. Hangi cüzdanın hangisine, ne kadar ve hangi notla gönderdiğini herkes görebilir. Telefon numaraları orada hiç görünmez.",
+    note: "Bu kayıt, bağlantı bittikten sonra da kalır.",
+  },
+
+  notReal: {
+    title: "Henüz gerçek olmayan ne",
+    items: [
+      "Para test parasıdır. Değeri yoktur.",
+      "Deneme numaraları uydurmadır.",
+      "Bağlantı Stellar’ın gerçek ağında değil, test ağında saklanır.",
+      "Numaranı gizleme yöntemi yeni. Dışarıdan bir uzman henüz incelemedi.",
+    ],
+  },
+
+  questions: {
+    title: "Sorular",
+    body: "Sık sorulanların cevabı Nasıl çalışır sayfasında.",
+    link: "Cevapları oku",
+  },
+};

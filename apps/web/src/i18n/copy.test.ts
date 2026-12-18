@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { en } from "./locales/en";
+import * as en from "./en";
+import { LANGUAGES, type Language } from "./languages";
+import { seo as seoEn } from "./seo/en";
+import { seo as seoTr } from "./seo/tr";
+import * as tr from "./tr";
 
 /**
- * The word test. Every string a visitor can read lives in the locale (the app)
- * or in src/content/** (the site pages), and every one of them is checked
- * here against the frontend word list: an ordinary person must never meet a
- * technical word. Technical depth belongs in the repository docs.
+ * The word test. Every string a visitor can read is in src/i18n, once per language, and every
+ * one of them is checked here: an ordinary person must never meet a technical word. Technical
+ * depth belongs in the repository docs.
  */
 
 /** Every string in a value, with its dotted path. Functions and numbers are skipped. */
@@ -18,121 +21,191 @@ function entries(node: unknown, prefix = ""): [string, string][] {
   return [];
 }
 
-const contentModules = import.meta.glob<Record<string, unknown>>(
-  ["../content/**/*.ts", "!../content/**/*.test.ts"],
-  { eager: true },
-);
+/** Modules are not plain objects to Object.entries in every runtime, so they are spread. */
+const WORDS: Record<Language, { app: [string, string][]; all: [string, string][] }> = {
+  en: gather({ ...en }, seoEn),
+  tr: gather({ ...tr }, seoTr),
+};
 
-const locale = entries(en);
-const content = Object.entries(contentModules).flatMap(([file, mod]) =>
-  entries(mod, file.replace("../content/", "content/")),
-);
-const all = [...locale, ...content.map(([k, v]) => [k, v] as [string, string])];
+function gather(words: { app: unknown; site: object }, seo: unknown) {
+  const app = entries(words.app);
+  const site = entries({ ...words.site }, "site");
+  return { app, all: [...app, ...site, ...entries(seo, "seo")] };
+}
 
-/** The frontend word list from the art direction: never in UI copy. */
-const FORBIDDEN: [string, RegExp][] = [
-  ["blockchain", /\bblock ?chains?\b/i],
-  ["on-chain", /\bon[- ]?chain\b/i],
-  ["ledger", /\bledgers?\b/i],
-  ["hash", /\bhash(es|ed)?\b/i],
-  ["transaction ID", /\btransaction ids?\b/i],
-  ["contract", /\bcontracts?\b/i],
-  ["Soroban", /\bsoroban\b/i],
-  ["SEP", /\bSEP(-?\d+)?\b/],
-  ["federation", /\bfederat(ion|ed)\b/i],
-  ["protocol", /\bprotocols?\b/i],
-  ["identifier", /\bidentifiers?\b/i],
-  ["blind", /\bblind(ed|ing)?\b/i],
-  ["BLS", /\bBLS\b/i],
-  ["key", /\bkeys?\b/i],
-  ["keypair", /\bkey ?pairs?\b/i],
-  ["secret", /\bsecrets?\b/i],
-  ["signature", /\bsignatures?\b/i],
-  ["attester or attested", /\battest(er|ers|ed|ation)?\b/i],
-  ["pepper", /\bpepper\b/i],
-  ["bridge", /\bbridges?\b/i],
-  ["record store", /\brecord stores?\b/i],
-  ["stand-in", /\bstand-?ins?\b/i],
-  ["Horizon", /\bhorizon\b/i],
-  ["Friendbot", /\bfriendbot\b/i],
-  ["testnet", /\btest-?net\b/i],
-  ["lookup service", /\blookup services?\b/i],
-  ["USDC", /\bUSDC\b/i],
-  ["API", /\bAPIs?\b/],
-  ["SDK", /\bSDKs?\b/i],
-  ["CLI", /\bCLI\b/i],
-];
+type WordList = readonly (readonly [string, RegExp])[];
+
+/** Never in the copy, in the words of the art direction. The same list guards the e2e trail. */
+const FORBIDDEN: Record<Language, WordList> = {
+  en: [
+    ["blockchain", /\bblock ?chains?\b/i],
+    ["on-chain", /\bon[- ]?chain\b/i],
+    ["ledger", /\bledgers?\b/i],
+    ["hash", /\bhash(es|ed)?\b/i],
+    ["transaction ID", /\btransaction ids?\b/i],
+    ["contract", /\bcontracts?\b/i],
+    ["Soroban", /\bsoroban\b/i],
+    ["SEP", /\bSEP(-?\d+)?\b/],
+    ["federation", /\bfederat(ion|ed)\b/i],
+    ["protocol", /\bprotocols?\b/i],
+    ["identifier", /\bidentifiers?\b/i],
+    ["blind", /\bblind(ed|ing)?\b/i],
+    ["BLS", /\bBLS\b/i],
+    ["key", /\bkeys?\b/i],
+    ["keypair", /\bkey ?pairs?\b/i],
+    ["seed phrase", /\bseed phrases?\b/i],
+    ["secret", /\bsecrets?\b/i],
+    ["signature", /\bsignatures?\b/i],
+    ["attester or attested", /\battest(er|ers|ed|ation)?\b/i],
+    ["pepper", /\bpepper\b/i],
+    ["bridge", /\bbridges?\b/i],
+    ["record store", /\brecord stores?\b/i],
+    ["stand-in", /\bstand-?ins?\b/i],
+    ["oracle", /\boracles?\b/i],
+    ["Horizon", /\bhorizon\b/i],
+    ["Friendbot", /\bfriendbot\b/i],
+    ["testnet", /\btest-?net\b/i],
+    ["lookup service", /\blookup services?\b/i],
+    ["USDC", /\bUSDC\b/i],
+    ["API", /\bAPIs?\b/],
+    ["SDK", /\bSDKs?\b/i],
+    ["CLI", /\bCLI\b/i],
+  ],
+  tr: [
+    ["blokzincir", /blok ?zincir|blockchain/i],
+    ["zincir üstü", /zincir ?üst/i],
+    ["defter", /(^|[^\p{L}])defter/iu],
+    ["hash", /\bhash\b/i],
+    ["işlem kimliği", /işlem (kimliği|no|numarası)/iu],
+    ["sözleşme", /sözleşme|kontrat/iu],
+    ["Soroban", /soroban/i],
+    ["SEP", /\bSEP(-?\d+)?\b/],
+    ["federasyon", /federasyon/iu],
+    ["protokol", /protokol/iu],
+    ["tanımlayıcı", /tanımlayıcı/iu],
+    ["kör", /(^|[^\p{L}])kör(le|\s)/iu],
+    ["BLS", /\bBLS\b/i],
+    ["anahtar", /anahtar/iu],
+    ["kurtarma kelimeleri", /kurtarma (kelime|ifade)/iu],
+    ["gizli anahtar", /gizli anahtar/iu],
+    ["imza", /(^|[^\p{L}])imza/iu],
+    ["onaylayıcı", /onaylayıcı|tasdik/iu],
+    ["köprü", /köprü/iu],
+    ["kâhin", /(^|[^\p{L}])(kâhin|kahin|oracle)/iu],
+    ["Horizon", /horizon/i],
+    ["Friendbot", /friendbot/i],
+    ["testnet", /test-?net/i],
+    ["USDC", /usdc/i],
+    ["API", /\bAPI\b/],
+    ["SDK", /\bSDK\b/i],
+    ["CLI", /\bCLI\b/i],
+  ],
+};
 
 /** Words that make copy read like a generated landing page. */
-const CLICHES: [string, RegExp][] = [
-  ["revolutionary", /\brevolutionary\b/i],
-  ["seamless", /\bseamless(ly)?\b/i],
-  ["unlock", /\bunlock(s|ed|ing)?\b/i],
-  ["empower", /\bempower(s|ed|ing)?\b/i],
-  ["supercharge", /\bsupercharge[sd]?\b/i],
-  ["next-gen", /\bnext[- ]gen\b/i],
-  ["web3", /\bweb ?3\b/i],
-  ["cutting-edge", /\bcutting[- ]edge\b/i],
-  ["effortless", /\beffortless(ly)?\b/i],
-  ["magic", /\bmagic(al)?\b/i],
-];
+const CLICHES: Record<Language, WordList> = {
+  en: [
+    ["revolutionary", /\brevolutionary\b/i],
+    ["seamless", /\bseamless(ly)?\b/i],
+    ["unlock", /\bunlock(s|ed|ing)?\b/i],
+    ["empower", /\bempower(s|ed|ing)?\b/i],
+    ["supercharge", /\bsupercharge[sd]?\b/i],
+    ["next-gen", /\bnext[- ]gen\b/i],
+    ["web3", /\bweb ?3\b/i],
+    ["cutting-edge", /\bcutting[- ]edge\b/i],
+    ["effortless", /\beffortless(ly)?\b/i],
+    ["magic", /\bmagic(al)?\b/i],
+  ],
+  tr: [
+    ["devrim", /devrim/iu],
+    ["kusursuz", /kusursuz/iu],
+    ["sorunsuz", /sorunsuz/iu],
+    ["yeni nesil", /yeni nesil/iu],
+    ["web3", /web ?3/i],
+    ["son teknoloji", /son teknoloji/iu],
+    ["zahmetsiz", /zahmetsiz/iu],
+    ["sihir", /sihir/iu],
+  ],
+};
 
-describe("UI copy", () => {
-  it("has strings in the locale", () => {
-    expect(locale.length).toBeGreaterThan(50);
+/** The sentence every refused payment says. */
+const NOTHING_SENT: Record<Language, string> = {
+  en: "Nothing was sent.",
+  tr: "Para gönderilmedi.",
+};
+
+it("finds the words of the app and of the site", () => {
+  for (const language of LANGUAGES) {
+    expect(WORDS[language].app.length).toBeGreaterThan(50);
+    expect(WORDS[language].all.some(([key]) => key.startsWith("site.landing."))).toBe(true);
+    expect(WORDS[language].all.some(([key]) => key.startsWith("seo.pages."))).toBe(true);
+  }
+});
+
+describe.each(LANGUAGES)("the copy in %s", (language) => {
+  const { app, all } = WORDS[language];
+  const hits = (pattern: RegExp) => all.filter(([, text]) => pattern.test(text));
+
+  it.each(FORBIDDEN[language])("never says '%s'", (_word, pattern) => {
+    expect(hits(pattern)).toEqual([]);
   });
 
-  it("finds the site content files", () => {
-    expect(Object.keys(contentModules)).toContain("../content/site.ts");
-  });
-
-  it.each(FORBIDDEN)("never says '%s'", (_word, pattern) => {
-    const hits = all.filter(([, v]) => pattern.test(v));
-    expect(hits).toEqual([]);
-  });
-
-  it("uses 'verified' only in 'verified by Telegram'", () => {
-    const hits = all.filter(([, v]) =>
-      /\bverified\b/i.test(v.replace(/verified by telegram/gi, "")),
-    );
-    expect(hits).toEqual([]);
-  });
-
-  it.each(CLICHES)("never says '%s'", (_word, pattern) => {
-    const hits = all.filter(([, v]) => pattern.test(v));
-    expect(hits).toEqual([]);
+  it.each(CLICHES[language])("never says '%s'", (_word, pattern) => {
+    expect(hits(pattern)).toEqual([]);
   });
 
   it("calls nothing open source", () => {
-    expect(all.filter(([, v]) => /\bopen[- ]source\b/i.test(v))).toEqual([]);
+    expect(hits(/\bopen[- ]source\b|açık kaynak/iu)).toEqual([]);
   });
 
-  it("says 'Nothing was sent' on every payment outcome", () => {
-    const bodies = locale.filter(([k]) => /^tray\.outcome\.\w+\.body$/.test(k));
+  it("says that nothing was sent on every payment outcome", () => {
+    const bodies = app.filter(([k]) => /^tray\.outcome\.\w+\.body$/.test(k));
     expect(bodies.length).toBeGreaterThan(0);
-    for (const [, v] of bodies) expect(v).toContain("Nothing was sent.");
+    for (const [, text] of bodies) expect(text).toContain(NOTHING_SENT[language]);
   });
 
   it("has no exclamation marks", () => {
-    expect(all.filter(([, v]) => v.includes("!"))).toEqual([]);
-  });
-
-  it("is English only: no language keys", () => {
-    expect(all.some(([k]) => /(^|\.)(language|lang|es|spanish|english|espanol)$/i.test(k))).toBe(
-      false,
-    );
-    expect(all.filter(([, v]) => /español|english/i.test(v))).toEqual([]);
+    expect(hits(/!/)).toEqual([]);
   });
 
   it("contains no phone number outside the fiction range", () => {
-    for (const [, v] of all) {
-      const digits = v.match(/\+?\d[\d ]{7,}\d/g) ?? [];
+    for (const [, text] of all) {
+      const digits = text.match(/\+?\d[\d ]{7,}\d/g) ?? [];
       for (const d of digits) expect(d.replace(/\D/g, "")).toMatch(/^447700900\d{0,3}$/);
     }
   });
 
   it("interpolates with {{name}} placeholders only", () => {
-    const bad = locale.filter(([, v]) => /\{[^{}]*\}/.test(v.replace(/\{\{\w+\}\}/g, "")));
-    expect(bad).toEqual([]);
+    expect(app.filter(([, v]) => /\{[^{}]*\}/.test(v.replace(/\{\{\w+\}\}/g, "")))).toEqual([]);
+  });
+});
+
+it("uses 'verified' only in 'verified by Telegram'", () => {
+  const bare = WORDS.en.all.filter(([, text]) =>
+    /\bverified\b/i.test(text.replace(/verified by telegram/gi, "")),
+  );
+  expect(bare).toEqual([]);
+});
+
+describe("the translation", () => {
+  const english = new Map(WORDS.en.all);
+  const names = (text: string) => [...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort();
+
+  it("has the same entries as English, with the same names to fill in", () => {
+    expect(WORDS.tr.all.map(([key]) => key).sort()).toEqual([...english.keys()].sort());
+    const different = WORDS.tr.all.filter(
+      ([key, text]) => names(text).join() !== names(english.get(key) ?? "").join(),
+    );
+    expect(different).toEqual([]);
+  });
+
+  it("leaves no sentence in English", () => {
+    // What the makers of the devices call their own buttons. The same word in every language.
+    const brands = ["Face ID", "Touch ID", "Windows Hello"];
+    const same = WORDS.tr.all.filter(
+      ([key, text]) =>
+        /\p{L}{2,} \p{L}{2,}/u.test(text) && english.get(key) === text && !brands.includes(text),
+    );
+    expect(same).toEqual([]);
   });
 });

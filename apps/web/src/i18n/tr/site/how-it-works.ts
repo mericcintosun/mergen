@@ -1,0 +1,100 @@
+/** The words of /tr/how-it-works. See ../../en/site/how-it-works.ts for the rules. */
+import type { SiteWords } from "../../words";
+
+export const howItWorks: SiteWords["howItWorks"] = {
+  title: "Mergen nasıl çalışır",
+  lead: "Telefon numaran, para almanın bir yoluna dönüşür. Dört adım, uzun adresler yok.",
+
+  steps: [
+    {
+      id: "wallet",
+      title: "Bir cüzdanla başla",
+      body: "Parmak izin ya da yüzünle burada bir tane oluştur. Ya da zaten kullandığın Stellar cüzdanını seç.",
+      note: "Bir yere yazman gereken bir şey yok. Cüzdanı cihazın açar.",
+    },
+    {
+      id: "number",
+      title: "Bir numara al",
+      body: "Mergen bir telefon numarasını cüzdanına bağlar.",
+      note: "Denemede numara uydurmadır ve bağlantı 7 gün sürer.",
+    },
+    {
+      id: "paid",
+      title: "Para al",
+      body: "İnsanlar numaraya zaten kullandıkları cüzdandan gönderir. Para senin cüzdanına gelir.",
+    },
+    {
+      id: "change",
+      title: "Cüzdan değiştir ya da kapat",
+      body: "Numaranı yeni bir cüzdana taşı, insanlar aynı numaraya göndermeye devam etsin. Ya da tek bir kaydırmayla kapat.",
+    },
+  ],
+
+  figures: {
+    replay: "Tekrar oynat",
+    yourWallet: "Cüzdanın",
+    firstWallet: "İlk cüzdan",
+    newWallet: "Yeni cüzdan",
+    makeWallet: "Cüzdan oluştur",
+    touch: "Parmak izi ya da yüz",
+    ready: "Cüzdanın hazır",
+    received: "Gelen",
+    justNow: "az önce",
+    choose: "Ne yapmak istersin?",
+    change: "Cüzdan değiştir",
+    off: "Kapat",
+    moved: "Numara aynı, cüzdan yeni.",
+    unlinked: "Kapatıldı. Bu numara artık hiçbir cüzdana gitmiyor.",
+  },
+
+  faqTitle: "Sorular",
+
+  faq: [
+    {
+      q: "Bu gerçek para mı?",
+      a: "Hayır. Denemede hiçbir değeri olmayan test parası kullanılır. Burada yaptığın hiçbir şey ücretli değil.",
+    },
+    {
+      q: "Yeni bir cüzdana ihtiyacım var mı?",
+      a: "Hayır. Zaten kullandığın Stellar cüzdanını bağlayabilirsin. Cüzdanın yoksa burada parmak izin ya da yüzünle bir tane oluştur.",
+    },
+    {
+      q: "Üç resim ne işe yarıyor?",
+      a: "Bir numaranın arkasındaki kişiyi temsil ederler. Sen de sana para gönderen kişi de aynı üçünü görürsünüz. Cüzdan değiştirince aynı kalırlar. Numara başkasına geçince değişirler.",
+    },
+    {
+      q: "Bunun para bağlantısından ya da kullanıcı adından farkı ne?",
+      a: "Bağlantı tek bir gönderim taşır, cüzdanı olmayan birine bile. Kullanıcı adı tek bir uygulamanın içinde çalışır. Numara ise insanların zaten kullandığı cüzdanlardan çalışır. Sen cüzdan değiştirince de aynı kalır.",
+    },
+    {
+      q: "Telefonumu kaybedersem ya da cüzdanı silersem ne olur?",
+      a: "Cüzdanını cihazın bir geçiş kaydı (passkey) olarak saklar. Çoğu cihaz bunları yeni telefonuna kendiliğinden taşır. Kaydı silersen cüzdan gider ve kimse geri getiremez. Numaranın bağlantısı da 7 gün sonra kendiliğinden biter.",
+    },
+    {
+      q: "Gerçek numaramı kullanabilir miyim?",
+      a: "Deneme sana uydurma bir numara verir. Açık olduğu yerlerde gerçek numaranı Telegram ile gösterebilirsin. Mergen numaranı kontrol eder, saklamaz.",
+    },
+    {
+      q: "Numaramı başkası alabilir mi?",
+      a: "Cüzdanına bağlı olduğu sürece hayır. Bağlantı bittikten sonra numara başkasına geçebilir. O zaman resimler değişir ve sana gönderilmek istenen para durur.",
+    },
+    {
+      q: "Numaramı kim görebilir?",
+      a: "Mergen numaraları hiçbir yerde listelemez, Stellar’ın herkese açık kaydı da göstermez. O kayıt cüzdanları, tutarları ve notları herkese gösterir.",
+    },
+    {
+      q: "Kapatınca ne olur?",
+      a: "Numara hiçbir cüzdana gitmez. Mergen ile göndermeye çalışan kişiye bu söylenir ve para gönderilmez. Sana gelmiş olan para cüzdanında kalır.",
+    },
+    {
+      q: "Bu denemede henüz gerçek olmayan ne var?",
+      a: "Para test parası, deneme numaraları uydurma. Bağlantın Stellar’ın gerçek ağında değil, test ağında saklanır.",
+    },
+  ],
+
+  closing: {
+    title: "Kendin gör",
+    body: "Bir numara al, para al, sonra cüzdan değiştir ya da kapat.",
+    cta: "Dene",
+  },
+};

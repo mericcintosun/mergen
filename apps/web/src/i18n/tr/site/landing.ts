@@ -1,0 +1,171 @@
+/** The words of the landing page, in Turkish. See ../../en/site/landing.ts for the rules. */
+import type { SiteWords } from "../../words";
+
+type Landing = SiteWords["landing"];
+
+export const hero: Landing["hero"] = {
+  title: "Stellar cüzdanından bir telefon numarasına para gönder.",
+  lead: "Adres değil, numaranı ver. Cüzdan değiştirsen de numaran aynı kalır.",
+  primary: "Dene",
+  secondary: "Nasıl çalışır",
+  note: "Test parasıyla ücretsiz bir deneme. Kayıt yok.",
+};
+
+export const heroDemo: Landing["heroDemo"] = {
+  label: "Örnek",
+  replay: "Tekrar oynat",
+  region: "Örnek: bir telefon numarası bir Stellar cüzdanına ulaşıyor",
+  keypad: { group: "Tuşlar", backspace: "Rakam sil", clear: "Temizle" },
+  prompt: "Son üç rakamı yaz.",
+  linked: "Bir cüzdana bağlı",
+  wallet: "Stellar cüzdanı",
+  walletShort: "Cüzdan",
+};
+
+export const film: Landing["film"] = {
+  label: "Uygulamanın kullanımını gösteren kısa bir film",
+  play: "Filmi oynat",
+  pause: "Filmi durdur",
+  caption: "Uygulama, uydurma bir numara ve test parasıyla kullanılırken.",
+};
+
+export const wallets: Landing["wallets"] = {
+  title: "Cüzdanını değiştir. Numaran kalsın.",
+  lead: "Bir adres hep aynı cüzdana gider. Numaran ise yeni cüzdanına taşınabilir.",
+  note: "Sana para gönderenlerin hiçbir şeyi güncellemesi gerekmez.",
+  figure: {
+    label: "Örnek",
+    first: "İlk cüzdan",
+    next: "Yeni cüzdan",
+    received: "Gelen",
+    lastMonth: "geçen ay",
+    justNow: "az önce",
+    change: "Cüzdanı değiştir",
+    back: "Geri al",
+    before: "Para ilk cüzdana geliyor.",
+    after: "Numara aynı. Para artık yeni cüzdana geliyor.",
+  },
+};
+
+export const pictures: Landing["pictures"] = {
+  title: "Aynı kişi, aynı resimler.",
+  lead: "Üç küçük resim seni temsil eder. Sana para gönderen kişi de aynı üçünü görür.",
+  body: "Cüzdan değiştirirsen aynı kalırlar. Numara başkasına geçerse değişirler.",
+  note: "Resimleri Stellar rastgele çeker. Kimse seçemez, biz bile.",
+  figure: {
+    label: "Örnek",
+    question: "Numara kimde?",
+    you: "Numara sende",
+    other: "Numara başkasına geçti",
+    payerPhone: "Gönderenin telefonu",
+    yourPhone: "Senin telefonun",
+    otherPhone: "Başkasının telefonu",
+    to: "Kime",
+    lastTime: "Geçen sefer",
+    now: "Şimdi",
+    same: "Aynı kişi",
+    different: "Aynı kişi değil",
+    sent: "Gönderildi",
+    received: "Geldi",
+    nothingSent: "Para gönderilmedi.",
+    nothingArrived: "Para gelmedi.",
+  },
+};
+
+export const monthly: Landing["monthly"] = {
+  title: "Bir kez ayarla.",
+  lead: "Her ay aynı tutarı gönder. Kişi cüzdan değiştirirse para onu takip eder.",
+  body: "Numarasını kapatırsa durur.",
+  note: "Para, her gönderime kadar senin cüzdanında kalır.",
+  figure: {
+    title: "Her ay",
+    month: "Ay",
+    first: "İlk cüzdan",
+    next: "Yeni cüzdan",
+    months: ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs"],
+    moved: "Cüzdanını değiştiriyor",
+    off: "Numarasını kapatıyor",
+    nothingSent: "Para gönderilmiyor",
+  },
+};
+
+export const compare: Landing["compare"] = {
+  title: "Farkı ne?",
+  lead: "Para almanın her yolu bir şeyde iyidir.",
+  choose: "Şununla karşılaştır",
+  ways: [
+    { id: "address", name: "Cüzdan adresi" },
+    { id: "username", name: "Tek uygulamada kullanıcı adı" },
+    { id: "link", name: "Para bağlantısı" },
+  ],
+  mergen: "Mergen ile numara",
+  rows: [
+    {
+      id: "payer",
+      question: "Kim gönderebilir",
+      address: "Her Stellar cüzdanı",
+      username: "Aynı uygulamayı kullananlar",
+      link: "Onu hazırlayan uygulamadan tek bir kişi",
+      mergen: "Her Stellar cüzdanı",
+    },
+    {
+      id: "change",
+      question: "Cüzdan değiştirince",
+      address: "İnsanlar eskisine göndermeye devam edebilir",
+      username: "O uygulamada kalır",
+      link: "Her bağlantı tek bir gönderimdir",
+      mergen: "Aynı kalır",
+    },
+    {
+      id: "off",
+      question: "Kapatabilir misin?",
+      address: "Hayır",
+      username: "Uygulamaya bağlı",
+      link: "Yalnızca açılana kadar",
+      mergen: "Evet, istediğin an",
+    },
+    {
+      id: "needs",
+      question: "Para almak için gereken",
+      address: "Bir cüzdan",
+      username: "Gönderenle aynı uygulama",
+      link: "Yalnızca bir tarayıcı",
+      mergen: "Bir Stellar cüzdanı",
+    },
+    {
+      id: "best",
+      question: "En iyi olduğu yer",
+      address: "Kendi paranı taşımak",
+      username: "Aynı uygulamadaki arkadaşlar",
+      link: "Cüzdanı olmayan birine tek bir gönderim",
+      mergen: "Tekrar tekrar para almak",
+    },
+  ],
+};
+
+export const privacy: Landing["privacy"] = {
+  title: "Gizli, ve kapatmak senin elinde.",
+  points: [
+    "Stellar’ın herkese açık kaydı numaranı hiç göstermez.",
+    "Bağlantıyı istediğin an kapatabilirsin.",
+  ],
+  more: "Mergen neyi saklıyor, gör",
+  image: {
+    src: "/assets/landing/privacy.webp",
+    alt: "İnce bir iple bir cüzdana bağlı, boş bir numara kartı.",
+  },
+};
+
+export const developers: Landing["developers"] = {
+  line: "Bir uygulama mı geliştiriyorsun? O da telefon numaralarına para gönderebilir.",
+  link: "Rehberi oku",
+};
+
+export const closing: Landing["closing"] = {
+  title: "Bir numara al, onunla para al.",
+  primary: "Dene",
+  image: {
+    src: "/assets/landing/closing.webp",
+    alt: "Bir telefon numarasını bir cüzdana bağlayan ince bir ip.",
+  },
+};

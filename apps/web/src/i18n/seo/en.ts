@@ -1,7 +1,7 @@
 /**
- * What search results, browser tabs and link previews say about each page. Plain words
- * only: the word test scans this file with the rest of src/content. Every sentence here
- * also has to be true of the running demo.
+ * What search results, browser tabs and link previews say about each page, in English.
+ * ./tr.ts has the same in Turkish. Plain words only (src/i18n/copy.test.ts checks them), and
+ * every sentence has to be true of the running demo.
  *
  * The tags themselves, the address of the site and the list of pages are built in
  * src/lib/seo.ts, which the build (vite.seo.ts) and the router both read.
@@ -19,12 +19,12 @@ export const seo = {
     home: {
       title: "Mergen: pay a phone number from your Stellar wallet",
       description:
-        "Pay a phone number from the Stellar wallet you already have. A free demo with test money, no sign-up.",
+        "Give people your number, not an address, and keep it when you change wallets. A free demo with test money, no sign-up.",
     },
     howItWorks: {
       title: "How it works · Mergen",
       description:
-        "How Mergen links a phone number to a Stellar wallet, so people can pay you by number. Four steps, no long addresses.",
+        "Make a wallet or use your own. Get a number and get paid by it. Keep it when you change wallets.",
     },
     privacy: {
       title: "Privacy · Mergen",
@@ -44,3 +44,11 @@ export const seo = {
 } as const;
 
 export type SeoPageKey = keyof typeof seo.pages;
+
+/** The shape another language has to fill in. */
+export interface SeoWords {
+  siteName: string;
+  tagline: string;
+  imageAlt: string;
+  pages: Record<SeoPageKey, { title: string; description: string }>;
+}
