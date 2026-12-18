@@ -196,17 +196,27 @@ export function ledgerOf(network) {
    */
   async function submit(tx) {
     const hash = Buffer.from(tx.hash()).toString("hex");
-    let sent = false;
-    for (let attempt = 1; attempt <= SEND_ATTEMPTS && !sent; attempt++) {
-      const { status, errorResult } = (await server.sendTransaction(tx).catch(() => null)) ?? {};
+    // True once an answer was lost on its way back: the transaction may have arrived all the same.
+    let maybeThere = false;
+    let refused = null;
+    for (let attempt = 1, sent = false; attempt <= SEND_ATTEMPTS && !sent; attempt++) {
+      const answer = await server.sendTransaction(tx).catch(() => {
+        maybeThere = true;
+        return null;
+      });
+      const { status, errorResult } = answer ?? {};
       if (status === "ERROR") {
-        const why = errorResult?.result?.type ?? "no reason given";
+        refused = errorResult?.result?.type ?? null;
+        // After a lost answer a refusal can also mean "taken already": its sequence number is
+        // used up by then. Only the ledger can tell, and it is asked below.
+        if (maybeThere) break;
+        const why = refused ?? "no reason given";
         throw new LedgerError(`the network did not take the transaction (${why}).`);
       }
-      // No answer may still mean that it arrived, so the ledger is asked below either way.
       sent = status === "PENDING" || status === "DUPLICATE";
       if (!sent) await pause(1_000 * attempt);
     }
+    const why = refused ? ` The network refused it when it was sent again (${refused}).` : "";
     const end = Number(tx.timeBounds.maxTime);
     for (;;) {
       await pause(700);
@@ -219,8 +229,15 @@ export function ledgerOf(network) {
         await settled(seen.ledger);
         throw new LedgerError("the call failed on the ledger.", hash);
       }
-      if (Number(seen?.latestLedgerCloseTime ?? 0) > end || Date.now() / 1000 > end + 30) {
-        throw new LedgerError(`no ledger took the transaction ${hash}.`);
+      // A ledger closed after the last moment the transaction could be taken, and it is not in.
+      if (seen && Number(seen.latestLedgerCloseTime ?? 0) > end) {
+        throw new LedgerError(`no ledger took the transaction ${hash}.${why}`);
+      }
+      if (Date.now() / 1000 > end + 30) {
+        throw new LedgerError(
+          `the network could not be asked whether a ledger took the transaction ${hash}. ` +
+            "Look it up before you run this again.",
+        );
       }
     }
   }

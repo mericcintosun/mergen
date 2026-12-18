@@ -32,7 +32,7 @@ async function askHere(session, number) {
   Object.assign(process.env, settingsOf(session));
   const file = at("services/hosted/dist/vercel.mjs");
   const { default: gateway } = await import(pathToFileURL(file).href).catch(() =>
-    stop("the host's code is not built. Run `pnpm --filter @mergen/hosted build` once."),
+    stop("the host's code is not built. Run `pnpm --filter @mergenpay/hosted build` once."),
   );
   const headers = { "x-forwarded-host": REHEARSAL_HOST, "x-forwarded-proto": "https" };
   const fetchAt = (url) => gateway.fetch(new Request(url, { headers }));
@@ -55,8 +55,11 @@ async function problemWith(session) {
   return other.status === 404 ? null : "it finds a number we did not link";
 }
 
-/** The last line of what a command said, for a message. */
-const lastLine = ({ stderr, stdout }) => (stderr || stdout || "").trim().split("\n").at(-1);
+/** The last line of what a command said, for a message. A command that is not there says nothing. */
+const lastLine = ({ error, stderr, stdout }) =>
+  error?.code === "ENOENT"
+    ? "the command is not on this machine. Install it (`npm install --global vercel`), log in with `vercel login`, and run this again"
+    : (stderr || stdout || "").trim().split("\n").at(-1);
 
 /**
  * Gives the Vercel project its settings and deploys the committed code to it, from a copy: the

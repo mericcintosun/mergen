@@ -65,7 +65,10 @@ if (((await stat(attesterVars)).mode & 0o077) !== 0) await chmod(attesterVars, 0
 
 /** Points the number service and the web app at the sandbox and at this machine's attester. */
 async function writeSettings() {
-  await writeVars(attesterVars, { DIRECTORY_CONTRACT_ID: deployment.directory });
+  await writeVars(attesterVars, {
+    DIRECTORY_CONTRACT_ID: deployment.directory,
+    MANDATE_CONTRACT_ID: deployment.mandate,
+  });
   await writeVars(webVars, {
     VITE_DIRECTORY_ATTESTER: attester.publicKey(),
     // An earlier version of this script named the contract here. Now the app reads the file.

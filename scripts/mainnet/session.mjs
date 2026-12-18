@@ -16,6 +16,29 @@ export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export const short = (address) => `${address.slice(0, 6)}…${address.slice(-4)}`;
 export const isoDate = (seconds) => new Date(seconds * 1000).toISOString();
 
+/** How long a question waits for what was typed before it, in milliseconds. */
+const TYPED_BEFORE_MS = 150;
+
+/**
+ * Asks at the terminal and returns the line that is typed after the question is on the screen.
+ * What was typed before it is thrown away: a "yes" for one step, typed twice or while that step
+ * was still working, must never answer the next step, which may be the one that spends.
+ */
+export async function question(text, input = process.stdin, output = process.stdout) {
+  const forget = () => {};
+  input.on("data", forget);
+  // The question before this one left the input paused, and a listener alone does not wake it.
+  input.resume();
+  await pause(TYPED_BEFORE_MS);
+  input.off("data", forget);
+  const rl = createInterface({ input, output });
+  try {
+    return (await rl.question(text)).trim();
+  } finally {
+    rl.close();
+  }
+}
+
 /** `assumeYes` answers every question with yes. run.mjs allows it in a rehearsal only. */
 export async function openSession(profile, { assumeYes = false } = {}) {
   const session = {
@@ -52,17 +75,12 @@ export async function openSession(profile, { assumeYes = false } = {}) {
     say(`  ${session.tx(hash)}`);
   }
 
-  async function ask(question) {
+  async function ask(text) {
     if (assumeYes) {
-      say(`${question}yes (rehearsal)`);
+      say(`${text}yes (rehearsal)`);
       return "yes";
     }
-    const rl = createInterface({ input: process.stdin, output: process.stdout });
-    try {
-      return (await rl.question(question)).trim();
-    } finally {
-      rl.close();
-    }
+    return question(text);
   }
 
   /** Says what is about to happen and what it costs, and stops unless the person types yes. */

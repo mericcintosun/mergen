@@ -8,8 +8,11 @@ import { isoDate, say, short, stop } from "../session.mjs";
 import { START } from "./money.mjs";
 
 const { Operation } = stellar;
-/** The most that one link may cost, in XLM. Most of it is the storage of the record. */
-const LINK_CAP = 0.5;
+/**
+ * The most that one link may cost, in XLM. Nearly all of it is the storage of the record, which
+ * is paid by the day: 90 days were 0.61 XLM on the test network on 19 December 2026.
+ */
+const LINK_CAP = 1;
 
 /** What stands for a number in the directory. Only who has the lookup secret can tell. */
 export function identifierOf({ core, vault }, number) {
@@ -63,7 +66,7 @@ export async function linkOurNumber(session) {
       `It leads to a wallet of this deployment, ${short(owner)}, for ${profile.linkDays} days.`,
       "The link is approved by our own vouching key, which stays on this machine.",
     ],
-    `${opening} XLM go into two new accounts of ours, and the link takes about 0.1 XLM of it`,
+    `${opening} XLM go into two new accounts of ours; the link takes about 0.1 XLM of it on the main network, and never more than ${LINK_CAP}`,
   );
   await openAccounts(session, ["attester", "owner"]);
 

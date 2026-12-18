@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Copies the country flags the phone field needs into apps/web/public/flags/.
 //
-// Source: the `country-flag-icons` package (MIT), a devDependency of @mergen/web. Its 3x2 SVG
+// Source: the `country-flag-icons` package (MIT), a devDependency of @mergenpay/web. Its 3x2 SVG
 // files are copied unchanged, one per country that libphonenumber-js knows a calling code for,
 // so the app serves every flag from its own origin and fetches nothing from anyone else.
 // The copied files are kept in the repository; run this again only after updating either

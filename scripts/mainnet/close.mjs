@@ -17,9 +17,21 @@ async function emptyInto(session, key, destination) {
   const operations = [];
   for (const { asset_type: type, asset_code: code, asset_issuer: issuer, balance } of balances) {
     if (type === "native") continue;
-    if (Number(balance) > 0)
-      stop(`${short(address)} still holds ${balance} ${code}: move it first.`);
-    operations.push(Operation.changeTrust({ asset: new Asset(code, issuer), limit: "0" }));
+    const asset = new Asset(code, issuer);
+    if (Number(balance) > 0) {
+      // Anybody can send dollars to the linked wallet, whose address is public, and step 6 can
+      // be paid in dollars too. They go where the XLM goes, if that wallet can hold them.
+      const there = await ledger.horizon.loadAccount(destination);
+      const line = there.balances.find((b) => b.asset_code === code && b.asset_issuer === issuer);
+      if (!line) {
+        stop(
+          `${short(address)} holds ${balance} ${code}, and ${short(destination)} cannot receive ${code} yet. ` +
+            `Add ${code} to that wallet (its issuer is ${issuer}), then run this again.`,
+        );
+      }
+      operations.push(Operation.payment({ destination, asset, amount: balance }));
+    }
+    operations.push(Operation.changeTrust({ asset, limit: "0" }));
   }
   operations.push(Operation.accountMerge({ destination }));
   const { hash } = await ledger.send(key, operations, 0.1);
@@ -35,6 +47,15 @@ export async function closeDown(session, destination) {
   if (Object.values(state.accounts).includes(destination)) stop("that is one of our own accounts.");
   if ((await ledger.balance(destination)) === null) {
     stop("that account does not exist on this network.");
+  }
+  // How an exchange marks the one account all its customers pay into (SEP-29). This sends no
+  // memo, so the money would arrive there and nobody would know that it is yours.
+  const { data_attr: data } = await ledger.horizon.loadAccount(destination);
+  if (data?.["config.memo_required"] === "MQ==") {
+    stop(
+      "that account asks for a memo with every payment, as the deposit address of an exchange " +
+        "does. This sends none, so the money would not reach you. Name a wallet of your own.",
+    );
   }
   const unlinks = state.sample ? [`Unlinks ${core.formatGrouped(state.sample.number)}.`] : [];
   await session.agree(

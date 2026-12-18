@@ -17,6 +17,11 @@ const BANK = 1.5;
 const PROOF = 2.1;
 const ONE_HOUR = 60 * 60_000;
 
+/** An amount of XLM to its last decimal, the seventh, without zeros at the end. */
+const exact = (xlm) => xlm.toFixed(7).replace(/\.?0+$/, "");
+/** What is still missing, counted in the seventh decimal so that nothing is lost in rounding. */
+const missing = (needed, have) => (Math.round(needed * 1e7) - Math.round(have * 1e7)) / 1e7;
+
 /** What the steps that are still to do need in the bank, in whole XLM. */
 async function moneyNeeded(session) {
   const { ledger, state, vault } = session;
@@ -43,9 +48,11 @@ export async function waitForMoney(session) {
     say("\nStep 2 of 7: money. Asking the test network's faucet…");
     return fund(bank);
   }
+  // The first time a round sum; after that exactly what is missing.
+  const toSend = have > 0 ? exact(missing(needed, have)) : String(needed);
   say(
     "\nStep 2 of 7: money",
-    `  Send ${Math.ceil(needed - have)} XLM to this address, from your own wallet:`,
+    `  Send ${toSend} XLM to this address, from your own wallet:`,
     "",
     `      ${bank}`,
     "",
@@ -53,13 +60,30 @@ export async function waitForMoney(session) {
     "  (`pnpm mainnet close G…`). Leave this open: it goes on as soon as the money is there.",
     "  (You can also stop it with Ctrl C and run `pnpm mainnet` again later.)",
   );
+  if (have > 0)
+    say(`  ${exact(have)} XLM is there already; a little over what is missing does no harm.`);
   const start = Date.now();
+  let seen = have;
   for (;;) {
     await pause(5_000);
-    const now = (await ledger.balance(bank).catch(() => null)) ?? 0;
+    // An answer that did not come says nothing about the money.
+    const now = (await ledger.balance(bank).catch(() => null)) ?? seen;
     if (now >= needed) return say(`  ${now.toFixed(2)} XLM arrived.`);
+    if (now !== seen) {
+      // Less than was asked for: an exchange takes its fee for sending out of the amount.
+      say(
+        `  ${exact(now)} XLM is there now. ${exact(missing(needed, now))} XLM is still missing:`,
+        "  send that much more, or a little over, to the same address.",
+      );
+      seen = now;
+    }
     if (Date.now() - start > ONE_HOUR) {
-      stop("no money arrived in an hour. Run `pnpm mainnet` again later.");
+      stop(
+        seen > 0
+          ? `${exact(seen)} XLM is there, and ${exact(missing(needed, seen))} XLM is still missing ` +
+              "after an hour. Send that much more to the same address; `pnpm mainnet` shows it again."
+          : "no money arrived in an hour. Run `pnpm mainnet` again later.",
+      );
     }
   }
 }

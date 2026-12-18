@@ -40,6 +40,8 @@ const argv = process.argv.slice(2);
 const assumeYes = argv.includes("--yes");
 const profile = profileFor(argv.includes("--rehearse"));
 const [command = "next", to] = argv.filter((a) => !a.startsWith("-"));
+/** Anything else that starts with a dash. Left alone, a mistyped --rehearse would mean the main network. */
+const unknownOption = argv.find((a) => a.startsWith("-") && a !== "--yes" && a !== "--rehearse");
 
 /** The main network needs a person at a terminal. Looking at it does not. */
 function needsAPerson() {
@@ -70,6 +72,9 @@ const commands = {
 };
 
 try {
+  if (unknownOption) {
+    stop(`there is no option "${unknownOption}". The two there are: --rehearse and --yes.`);
+  }
   needsAPerson();
   const run = commands[command];
   if (!run)

@@ -9,7 +9,7 @@ A small, honest proof that Mergen works with real money: the directory and the p
 
 ```sh
 pnpm install && pnpm build && pnpm contracts:build   # once
-pnpm --filter @mergen/hosted build                   # once, for the rehearsal: the host's code
+pnpm --filter @mergenpay/hosted build                   # once, for the rehearsal: the host's code
 pnpm mainnet:rehearse --yes                          # the same steps on the test network, with test money
 pnpm mainnet                                         # the real thing, one step at a time
 ```
@@ -34,14 +34,16 @@ About 35 XLM are spent for good, nearly all of it on storing the code. The price
 
 `pnpm mainnet:check` needs no key: it asks the directory who has the number, asks the host as a wallet would, and looks how long the contracts are still stored. GitHub runs it every six hours and reports when something is not as it should be. With `--rehearse` it looks at the last rehearsal instead, and always reports its contracts: the test network stores a new contract for about 7 days, the main network for about 120.
 
-`pnpm mainnet close G…` ends the deployment: it unlinks the number and sends everything left in the four accounts to your own address. Name a wallet of your own, not the deposit address of an exchange: this sends no memo. The contracts stay on the network, because nobody can delete them.
+`pnpm mainnet close G…` ends the deployment: it unlinks the number and sends everything left in the four accounts to your own address. Name a wallet of your own, not the deposit address of an exchange: this sends no memo. The contracts stay on the network, because nobody can delete them. The linked wallet can hold dollars (USDC), and anybody can send it some: they go to your address with the rest when your wallet can hold USDC too. When it cannot, `close` says so and sends nothing from that account until you have added USDC to your wallet.
+
+Every question waits for an answer that is typed after it is on the screen. What you typed while a step was still working does not count. If less arrives in step 2 than was asked for, because an exchange took its fee out of the amount, the tool says how much is there and exactly how much is still missing.
 
 ## What goes where
 
 - **Keys stay on your machine**, in `~/.mergen/mainnet/keys.json`, readable only by you. Keep a copy in a password manager. Without it the number can never be unlinked or moved by us again. Nothing here prints a key.
 - **The vouching key is never on a server.** It signs one approval per number, on this machine.
 - **The lookup secret is on the host**, in its secret settings, because the host turns a number into the record's identifier. It is made for this deployment; the published test key is never used on the main network.
-- **Public facts** go to `contracts/deployments/mainnet.json`, in the shape of the other two files there: addresses, transactions and dates. Commit it after the launch. `pnpm chain:verify` then checks the code there too. Do not lose it before that: the tool stops when the keys are there and this file is not.
+- **Public facts** go to `contracts/deployments/mainnet.json`, in the shape of the other two files there: addresses, transactions and dates. Commit it after the launch. `pnpm chain:verify` then checks the code there too. Do not lose it before that: the tool stops when the keys are there and this file is not, and also when this file is there and the keys are not. It never makes new keys for a launch that has some.
 
 ## How it is built
 

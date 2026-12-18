@@ -47,6 +47,15 @@ export async function uploadsToDo({ ledger }, code) {
     const operation = Operation.uploadContractWasm({ wasm });
     // A simulation needs an address, not an account with money: any will do.
     const cost = await ledger.cost(Keypair.random().publicKey(), operation, UPLOAD_MARGIN);
+    // Said here, before any money is asked for. Step 3 would stop at the same limit, and by
+    // then the money would be in the bank's account for nothing.
+    if (cost > UPLOAD_CAP) {
+      stop(
+        `putting the ${name} code on the ledger costs ${cost.toFixed(1)} XLM now, more than the ` +
+          `${UPLOAD_CAP} XLM that this tool allows for it. Nothing was spent. Storage has become ` +
+          "dearer since scripts/mainnet/README.md was written: have the limit looked at first.",
+      );
+    }
     todo.push({ name, wasm, cost });
   }
   return todo;
