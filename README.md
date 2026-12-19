@@ -6,7 +6,9 @@
 
 **Pay a phone number from the Stellar wallet you already have.**
 
-![Mergen: a phone number card joined by a thin arc to a Stellar wallet](apps/web/public/og.png)
+![Two phones on Stellar's test network: one pays the other's phone number; the other moves the number to a new wallet, and the next payment arrives there](docs/media/mergen-loop.webp)
+
+<sub>The app in use, filmed on the public site with test money and a made-up number.</sub>
 
 A wallet address belongs to a wallet. Change wallets, and everybody who saved the old address pays the wrong place. Mergen links a phone number to the **person**: they move it to another wallet whenever they like, and everybody who pays the number follows them.
 
