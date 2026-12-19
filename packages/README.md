@@ -30,6 +30,8 @@ npm knows that workflow ([trusted publishing](https://docs.npmjs.com/trusted-pub
 
 ### The first time
 
+Version 0.2.0 of every package went out this way on 20 December 2026; what is left from this list is step 4.
+
 npm can trust a workflow only for a package that exists. So the first version goes out by hand, from a clean checkout of `main`:
 
 1. Make an account on npmjs.com, turn on two-factor login, and create the free organisation `mergenpay` there (the packages are published under its name, `@mergenpay`).

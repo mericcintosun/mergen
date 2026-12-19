@@ -28,7 +28,7 @@ The person behind the number: one can change wallets and keep the number, and th
 - An amount in a currency that writes its sign like the dollar's (pesos, Canadian dollars) is written with its letters beside the dollars, as in "about MXN 92.59".
 - The code is in folders by what a person does (`features`), with the state apart (`state/machine`, `state/effects`, `state/wallets`).
 
-**Packages** (0.2.0, and now under `@mergenpay`: on npm, `@mergen` belongs to somebody else)
+**Packages** (0.2.0, on npm under [`@mergenpay`](https://www.npmjs.com/org/mergenpay) since 20 December; `@mergen` belongs to somebody else)
 
 - `@mergenpay/sdk`: `payPhoneNumber` does a whole payment in one call, and knows whether it is the same person as last time. Moves, standing orders, allowances, live rates, and numbers of an app's own users. Without any settings everything uses the public demo.
 - `@mergenpay/passkey`, new: a Stellar wallet that opens with a passkey, and in `@mergenpay/passkey/smart` a smart wallet for the passkeys that give no secret.

@@ -4,8 +4,7 @@ For developers of an app, a wallet, a contract or an assistant on Stellar. Your 
 
 Everything on this page is on the **test network**, with test money, against the public demo at https://mergen-pi.vercel.app. The number in the examples, **+44 7700 900 100**, is always linked, so you can pay it at any time. It is made up, from a range that is reserved for fiction.
 
-> [!NOTE]
-> The packages are ready and not on npm yet. Until they are, clone this repository, run `pnpm install`, and start any example with `node examples/run.mjs quickstart`: it packs the packages the way npm would and installs them into a copy of the example.
+The packages are on npm under [@mergenpay](https://www.npmjs.com/org/mergenpay). To try a change of your own, clone this repository and start any example with `node examples/run.mjs quickstart`: it packs the packages of the checkout the way npm would and installs them into a copy of the example.
 
 - [Try it in 10 seconds](#try-it-in-10-seconds)
 - [Pick your path](#pick-your-path)

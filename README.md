@@ -3,12 +3,13 @@
 [![CI](https://github.com/mericcintosun/mergen/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mericcintosun/mergen/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-1e5a47)](LICENSE)
 [![Network: Stellar testnet](https://img.shields.io/badge/network-Stellar%20testnet-17181a)](#on-stellars-test-network)
+[![npm: @mergenpay/sdk](https://img.shields.io/npm/v/%40mergenpay%2Fsdk?label=%40mergenpay%2Fsdk&color=1e5a47)](https://www.npmjs.com/package/@mergenpay/sdk)
 
 **Pay a phone number from the Stellar wallet you already have.**
 
 ![Two phones on Stellar's test network: one pays the other's phone number; the other moves the number to a new wallet, and the next payment arrives there](docs/media/mergen-loop.webp)
 
-<sub>The app in use, filmed on the public site with test money and a made-up number.</sub>
+<sub>The app in use, filmed on the public site with test money and a made-up number. The whole story in a [2:38 film](https://youtu.be/zUP_XEoZHAQ).</sub>
 
 A wallet address belongs to a wallet. Change wallets, and everybody who saved the old address pays the wrong place. Mergen links a phone number to the **person**: they move it to another wallet whenever they like, and everybody who pays the number follows them.
 
