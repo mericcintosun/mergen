@@ -110,6 +110,7 @@ export const en = {
     picture: "Your number and your wallet, being linked",
     errors: {
       passkey_cancelled: "It was not confirmed. Nothing was made.",
+      passkey_unfinished: "One more press finishes your wallet.",
       passkey_unsupported: "This browser cannot keep a wallet. A quick test wallet works here.",
       passkey_not_found: "That wallet is not on this device any more.",
       passkey_failed: "The wallet could not be made. Try again.",

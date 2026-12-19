@@ -310,3 +310,43 @@ it("hands an approval to the wallet as it came", async () => {
   const [entry] = vi.mocked(app.passkeys.signAuthEntry).mock.lastCall!;
   expect(entry.toXdr("base64")).toBe(approvalOf(SMART.address));
 });
+
+describe("the test money for a new one", () => {
+  const gift = { to: SMART.address, asset: XLM, amount: "1000" };
+
+  it("is not sent when the creation fails: the address may be somebody else's by then", async () => {
+    const app = setup({
+      passkeys: device({
+        make: async (create: Create) =>
+          create(CREATION, SMART.address).then(
+            () => ({ ok: true as const, value: { address: SMART.address } }),
+            () => ({ ok: false as const, reason: "failed" as const }),
+          ),
+      }),
+      sdk: { sendAs: () => Promise.reject(refusal("failed")) },
+    });
+    await start(app, "passkey");
+    expect(app.state().mine).toMatchObject({ kind: "setup", error: { reason: "passkey_failed" } });
+    expect(app.sdk.sendToContract).not.toHaveBeenCalled();
+  });
+
+  it("is sent after the creation, and not beside it", async () => {
+    const app = setup({ passkeys: device() });
+    await start(app, "passkey");
+    const created = vi.mocked(app.sdk.sendAs).mock.invocationCallOrder[0]!;
+    const given = vi.mocked(app.sdk.sendToContract).mock.invocationCallOrder[0]!;
+    expect(created).toBeLessThan(given);
+    expect(app.sdk.sendToContract).toHaveBeenNthCalledWith(1, config.directory, keys.owner, gift);
+  });
+
+  it("is sent as well when the wallet was there already, from a try whose answer was lost", async () => {
+    const app = setup({
+      // Nothing is created this time: the package found the wallet and opened it.
+      passkeys: device({ make: async () => ({ ok: true, value: { address: SMART.address } }) }),
+    });
+    await start(app, "passkey");
+    expect(app.state().mine.kind).toBe("linked");
+    expect(app.sdk.sendAs).not.toHaveBeenCalled();
+    expect(app.sdk.sendToContract).toHaveBeenNthCalledWith(1, config.directory, keys.owner, gift);
+  });
+});

@@ -104,6 +104,7 @@ export const app: AppWords = {
     picture: "Numaran ve cüzdanın birbirine bağlanıyor",
     errors: {
       passkey_cancelled: "Onaylanmadı. Hiçbir şey oluşturulmadı.",
+      passkey_unfinished: "Bir kez daha basman yeterli, cüzdanın hazır olacak.",
       passkey_unsupported:
         "Bu tarayıcı cüzdan saklayamıyor. Hızlı bir test cüzdanı burada da çalışır.",
       passkey_not_found: "O cüzdan artık bu cihazda değil.",

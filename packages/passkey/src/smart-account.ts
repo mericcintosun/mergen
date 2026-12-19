@@ -20,7 +20,7 @@ import {
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
-import { createWebAuthnSigner, signerToScVal } from "smart-account-kit";
+import { KNOWN_AUTH_DIGEST_SCHEMES, createWebAuthnSigner, signerToScVal } from "smart-account-kit";
 import { fromBase64Url, type Bytes } from "./bytes";
 import { PasskeyError } from "./errors";
 
@@ -45,10 +45,28 @@ export interface Place {
   parts: SmartParts;
 }
 
+/**
+ * The parts to use on a network. Throws TypeError for parts that would make a wallet which
+ * this package cannot sign for: money would go in and never come out.
+ */
 export function partsOn(networkPassphrase: string, given?: SmartParts): SmartParts {
-  if (given) return given;
-  if (networkPassphrase === Networks.TESTNET) return TESTNET;
-  throw new TypeError("Name the code and the verifier of smart wallets on this network (`parts`).");
+  if (!given) {
+    if (networkPassphrase === Networks.TESTNET) return TESTNET;
+    throw new TypeError(
+      "Name the code and the verifier of smart wallets on this network (`parts`).",
+    );
+  }
+  // Stellar writes a hash in small letters, and that is what it is compared with.
+  const accountCode = given.accountCode.toLowerCase();
+  if (!Object.hasOwn(KNOWN_AUTH_DIGEST_SCHEMES, accountCode)) {
+    throw new TypeError(
+      "No way is known to sign for a wallet with this code (`parts.accountCode`).",
+    );
+  }
+  if (!StrKey.isValidContract(given.verifier)) {
+    throw new TypeError("The verifier is not the address of a contract (`parts.verifier`).");
+  }
+  return { accountCode, verifier: given.verifier };
 }
 
 /**
@@ -127,11 +145,13 @@ const serverOf = ({ rpcUrl }: Place) =>
 
 /**
  * The public key of the one passkey that a smart wallet obeys, or null when there is no wallet
- * at this address, and the newest ledger. Throws PasskeyError: "offline", or "not_found" for a
- * wallet that is not the plain kind made here.
+ * at this address, and the newest ledger. Throws PasskeyError: "offline" when Stellar could not
+ * be asked, and "not_found" for a contract that is not the plain kind of wallet made here.
  *
  * Everybody can create something at an address before its owner does. So this insists on what
- * makes it theirs: the published code, a single rule, and in it this passkey and nothing else.
+ * makes it theirs: the published code, a single rule, and in it this passkey's id and nothing
+ * else. Whose key stands beside that id is for the caller to check: it is the answer. What the
+ * contract did before it looked like this is not checked here (see the README).
  */
 export async function ownerOf(
   address: string,
@@ -140,7 +160,11 @@ export async function ownerOf(
 ): Promise<{ publicKey: Bytes | null; ledger: number }> {
   const { networkPassphrase, parts } = place;
   const server = serverOf(place);
-  /** Asks the contract a question. Nothing is signed, sent or paid for. */
+  /**
+   * Asks the contract a question. Nothing is signed, sent or paid for. Undefined when the
+   * contract has no answer to it, which is an answer too: it is not a wallet of this kind.
+   * Throws only when the server could not be asked.
+   */
   const read = async (question: string, ...args: xdr.ScVal[]): Promise<unknown> => {
     const tx = new TransactionBuilder(new Account(creator.publicKey(), "0"), {
       fee: BASE_FEE,
@@ -150,17 +174,28 @@ export async function ownerOf(
       .setTimeout(30)
       .build();
     const answer = await server.simulateTransaction(tx);
-    if (rpc.Api.isSimulationError(answer) || !answer.result) throw new Error("no answer");
+    if (rpc.Api.isSimulationError(answer) || !answer.result) return undefined;
     return scValToNative(answer.result.retval);
+  };
+  const another = () => {
+    const cause = new Error("The contract at this address is not a wallet with this one passkey.");
+    return new PasskeyError("not_found", { cause });
   };
 
   let code: string | null;
   let ledger: number;
+  try {
+    ({ code, ledger } = await codeAt(server, address));
+  } catch (cause) {
+    throw new PasskeyError("offline", { cause });
+  }
+  if (code === null) return { publicKey: null, ledger };
+  // The code first: a contract with other code is asked nothing, whatever it would say.
+  if (code !== parts.accountCode) throw another();
+
   let rules: unknown;
   let rule: unknown;
   try {
-    ({ code, ledger } = await codeAt(server, address));
-    if (code === null) return { publicKey: null, ledger };
     [rules, rule] = await Promise.all([
       read("get_context_rules_count"),
       read("get_context_rule", nativeToScVal(0, { type: "u32" })),
@@ -169,10 +204,7 @@ export async function ownerOf(
     throw new PasskeyError("offline", { cause });
   }
   const publicKey = onlyPasskeyOf(rule, parts.verifier, fromBase64Url(credentialId));
-  if (code !== parts.accountCode || Number(rules) !== 1 || !publicKey) {
-    const cause = new Error("The contract at this address is not a wallet with this one passkey.");
-    throw new PasskeyError("not_found", { cause });
-  }
+  if (Number(rules) !== 1 || !publicKey) throw another();
   return { publicKey, ledger };
 }
 

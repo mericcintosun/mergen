@@ -23,7 +23,8 @@ afterEach(async () => {
 const steps = () =>
   [...document.querySelectorAll("li[data-step]")].map((step) => step.getAttribute("data-state"));
 
-const failed = (reason: "passkey_unsupported" | "passkey_cancelled" | "taken", made = false) =>
+type Failed = "passkey_unsupported" | "passkey_cancelled" | "passkey_unfinished" | "taken";
+const failed = (reason: Failed, made = false) =>
   run(
     createInitialState(),
     { type: "SETUP_STARTED", how: "passkey" },
@@ -133,6 +134,19 @@ describe("when it does not work", () => {
     expect(page.find("setup.retry")).toBeNull();
     await page.press("setup.quick");
     expect(page.state().mine).toMatchObject({ claim: { wallet: { kind: "test" } } });
+  });
+
+  it("says that one more press finishes a wallet whose passkey is made already", async () => {
+    const page = await show(<SetupScreen />, { state: failed("passkey_unfinished") });
+    expect(page.all('[role="alert"]')).toHaveLength(1);
+    expect(page.says("setup.errors.passkey_unfinished")).toBe(true);
+    // Something was made, so it never says that nothing was.
+    expect(page.says("setup.errors.passkey_cancelled")).toBe(false);
+    expect(page.says("setup.errors.passkey_unsupported")).toBe(false);
+    // The one press goes on with it.
+    await page.press("setup.retry");
+    expect(page.passkeys.make).toHaveBeenCalledTimes(1);
+    expect(page.state().mine).toMatchObject({ kind: "linked", claim: { wallet: PASSKEY } });
   });
 
   it("goes back to the first screen", async () => {

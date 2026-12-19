@@ -23,17 +23,26 @@ export function createSmartEffects(
   /** How far the payments into an account have been read. */
   const read = new Map<string, string>();
 
-  /** Creates one. Its test money comes at the same time, from another account of ours. */
-  async function create(creation: xdr.Operation, address: string): Promise<void> {
+  /** Creates one: our test wallet sends the call and pays for it. No money goes in here. */
+  async function create(creation: xdr.Operation): Promise<void> {
     const ready = await ensureGuestKeys();
-    const [payer, giver, asset] = [getPayerKey(), getOwnerKey(), assetOf("XLM")];
-    if (!ready || !payer || !giver || !asset) throw new Error("no test money");
-    const gift = sdk
-      .sendToContract(directory, giver, { to: address, asset, amount: START.XLM })
-      // It is there without money as well, and can be paid.
-      .catch(() => undefined);
+    const payer = getPayerKey();
+    if (!ready || !payer) throw new Error("no test money");
     await sdk.sendAs(directory, payer, creation);
-    await gift;
+  }
+
+  /**
+   * Test money for a new one, from the other account of ours. It is sent only when the wallet
+   * is there and is the person's: money that goes out beside the creation also arrives when the
+   * creation fails, and the address may be somebody else's by then. A wallet without it is
+   * there all the same, and can be paid, so this never fails.
+   */
+  async function giveMoney(address: string): Promise<void> {
+    if (!(await ensureGuestKeys())) return;
+    const [giver, asset] = [getOwnerKey(), assetOf("XLM")];
+    if (!giver || !asset) return;
+    const gift = { to: address, asset, amount: START.XLM };
+    await sdk.sendToContract(directory, giver, gift).catch(() => undefined);
   }
 
   /** Some test dollars, when our test wallet has any. */
@@ -64,7 +73,7 @@ export function createSmartEffects(
     return arrived;
   }
 
-  return { create, giveDollars, balance, payments };
+  return { create, giveMoney, giveDollars, balance, payments };
 }
 
 export type SmartEffects = ReturnType<typeof createSmartEffects>;

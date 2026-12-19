@@ -11,5 +11,7 @@ The first version on npm.
 - Payments in dollars with the exchange rate checked by Stellar, standing orders, and budgets for assistants.
 - One error type, `MergenError`, with a reason for code, a hint for developers and the contract's number.
 - `@stellar/stellar-sdk` is a peer dependency. `CheckedPayment` is now `CheckedPaymentOptions`.
+- `approveForContract` has a contract account approve only the call that is sent. A server that asks it to approve another call, or two, gets `rejected`, and nothing is signed.
+- A question to Stellar's server ends after 15 seconds.
 
 What came before is in the [changelog of the project](https://github.com/mericcintosun/mergen/blob/main/CHANGELOG.md).

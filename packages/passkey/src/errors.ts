@@ -16,7 +16,10 @@ export type PasskeyErrorReason =
    * Offer another kind of wallet: asking again will not help.
    */
   | "no_prf"
-  /** This site has no passkey here, or the one that was asked for is gone. */
+  /**
+   * This site has no passkey here, or the one that was asked for is gone. For a smart wallet:
+   * the passkey has no wallet on Stellar, or a contract that is not its wallet is in its place.
+   */
   | "not_found"
   /**
    * The browser refused without asking the person: the page was not in front, it is not on a

@@ -226,6 +226,76 @@ describe("a call that a contract account makes", () => {
     expect(signAuthEntry).toHaveBeenCalledTimes(1);
   });
 
+  /** The approval that a simulation asks the contract account for, if `operation` were sent. */
+  const approvalOf = (operation: xdr.Operation): xdr.SorobanAuthorizationEntry => {
+    const asked = needsApprovalOf(operation, [SMART]);
+    if (asked.body.type !== "invokeHostFunction") throw new Error("not a call");
+    return asked.body.invokeHostFunctionOp.auth[0]!;
+  };
+  /** A draft of `operation` in which a server has put these approvals. */
+  const draftAsking = (
+    source: string,
+    operation: xdr.Operation,
+    auth: xdr.SorobanAuthorizationEntry[],
+  ): Transaction => {
+    if (operation.body.type !== "invokeHostFunction") throw new Error("not a call");
+    const { hostFunction } = operation.body.invokeHostFunctionOp;
+    const body = xdr.OperationBody.invokeHostFunction(
+      new xdr.InvokeHostFunctionOp({ hostFunction, auth }),
+    );
+    return drafted(source, new xdr.Operation({ sourceAccount: null, body }));
+  };
+  const everything = new Contract(USDC).call(
+    "transfer",
+    new Address(SMART).toScVal(),
+    new Address(key.publicKey()).toScVal(),
+    nativeToScVal(1_000_000n, { type: "i128" }),
+  );
+
+  it("signs nothing when the simulation asks the contract for another call than the one sent", async () => {
+    vi.mocked(directoryModule.latestLedger).mockClear();
+    // A transfer of its money to somebody, and the right function with other arguments.
+    const otherArguments = new Contract(PAY).call("pay", nativeToScVal(2, { type: "u32" }));
+    for (const lie of [everything, otherArguments]) {
+      prepare.mockImplementationOnce(async (_target, source, operation) =>
+        draftAsking(source, operation, [approvalOf(lie)]),
+      );
+      await expect(sendAs(directory, smart, call)).rejects.toMatchObject({ reason: "rejected" });
+    }
+    // Nobody was asked, and nothing of the contract's went back to the server.
+    expect(signAuthEntry).not.toHaveBeenCalled();
+    expect(directoryModule.latestLedger).not.toHaveBeenCalled();
+    expect(prepare).toHaveBeenCalledTimes(2);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("signs nothing when it is asked for a second approval, also of the same call", async () => {
+    for (const second of [call, everything]) {
+      prepare.mockImplementationOnce(async (_target, source, operation) =>
+        draftAsking(source, operation, [approvalOf(operation), approvalOf(second)]),
+      );
+      await expect(sendAs(directory, smart, call)).rejects.toMatchObject({ reason: "rejected" });
+    }
+    expect(signAuthEntry).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("refuses a draft that somebody else made up as well", async () => {
+    const draft = draftAsking(feePayer.publicKey(), call, [approvalOf(everything)]);
+    await expect(approveForContract(directory, draft, smart)).rejects.toMatchObject({
+      reason: "rejected",
+    });
+    expect(signAuthEntry).not.toHaveBeenCalled();
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it("sends a call that asks nothing of the contract as it is", async () => {
+    prepare.mockImplementation(async (_target, source, operation) => drafted(source, operation));
+    await expect(sendAs(directory, smart, call)).resolves.toEqual({ hash: HASH });
+    expect(signAuthEntry).not.toHaveBeenCalled();
+    expect(approvalsIn(prepare.mock.lastCall![2])).toEqual([]);
+  });
+
   it("sends nothing when the owner says no, or when the wallet approves something else", async () => {
     signAuthEntry.mockRejectedValueOnce(new Error("no"));
     await expect(sendAs(directory, smart, call)).rejects.toMatchObject({ reason: "declined" });

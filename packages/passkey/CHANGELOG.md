@@ -8,3 +8,6 @@ The first version.
 - Sessions of up to five minutes, sealed texts for the device's storage, and adapters for `@mergenpay/sdk` and for wallet kits (SEP-43).
 - `@mergenpay/passkey/support`: whether passkeys work here and what the device calls them, in a file small enough for the first script of a page.
 - `@mergenpay/passkey/smart`: a smart wallet with the same passkey, for passkeys that give no secret.
+  - `createSmartWallet` takes over a contract that is already at the passkey's address only when it obeys this passkey's own key; otherwise it ends in `not_found`.
+  - `openSmartWallet` asks the passkey for a signature and not for its secret.
+  - Code with no known way to check a signature is refused before anybody is asked.

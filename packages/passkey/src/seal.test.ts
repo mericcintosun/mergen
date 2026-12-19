@@ -36,9 +36,10 @@ describe("sealed local data", () => {
   it("does not open when it was changed, cut or is something else", async () => {
     const key = await keyFrom(1);
     const blob = await seal(NUMBER, key, ADDRESS);
-    const last = blob.at(-1) === "A" ? "B" : "A";
+    // Another character than the one it takes the place of: the same one would change nothing.
+    const other = blob.at(-2) === "A" ? "B" : "A";
     const broken = [
-      blob.slice(0, -2) + last + blob.at(-1),
+      blob.slice(0, -2) + other + blob.at(-1),
       blob.slice(0, -6),
       blob.replace("mgs1", "mgs2"),
       `${blob}.x`,

@@ -2,9 +2,9 @@
 import type { PasskeyWallet } from "@mergenpay/passkey";
 import { xdr, type Transaction } from "@stellar/stellar-sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readSaved, writeSaved, type Note } from "../device";
+import { readSaved, readUnfinished, writeSaved, type Note } from "../device";
 import { FRIEND, OWN, SMART, addressOf, keys, transactionOf } from "../test-kit";
-import type { PasskeyKit } from "./passkey";
+import { passkeyName, type PasskeyKit } from "./passkey";
 
 const mergenPasskey = vi.hoisted(() => ({
   createPasskeyWallet: vi.fn(),
@@ -100,7 +100,14 @@ describe("making a wallet", () => {
     mergenPasskey.createPasskeyWallet.mockResolvedValue(await walletWith("passkey-1"));
     await kit.make(create);
     const [{ name }] = mergenPasskey.createPasskeyWallet.mock.calls[0] as [{ name: string }];
-    expect(name).not.toMatch(/[\d@+]/);
+    // The product and the day, so that two can be told apart in the device's own list.
+    expect(name).toBe(passkeyName());
+    expect(passkeyName(new Date(2026, 11, 19))).toBe("Mergen Dec 19");
+    // Nothing that looks like a phone number or an email.
+    expect(name).not.toMatch(/[@+]|\d{3}/);
+    document.documentElement.lang = "tr";
+    expect(passkeyName(new Date(2026, 11, 19))).toBe("Mergen 19 Ara");
+    document.documentElement.lang = "";
   });
 
   it("says why there is none, in the few words the screens have", async () => {
@@ -108,7 +115,8 @@ describe("making a wallet", () => {
       cancelled: "cancelled",
       unsupported: "unsupported",
       no_prf: "unsupported",
-      blocked: "unsupported",
+      // The browser did not ask at all. That is no reason to say that it never can.
+      blocked: "failed",
       not_found: "not_found",
       busy: "failed",
       exists: "failed",
@@ -127,7 +135,8 @@ describe("making a wallet", () => {
     mergenPasskey.createPasskeyWallet.mockRejectedValueOnce(
       refused("cancelled", passkeyNamed("passkey-1")),
     );
-    expect(await kit.make(create)).toEqual({ ok: false, reason: "cancelled" });
+    // Something was made, so it does not say "cancelled": one more press finishes it.
+    expect(await kit.make(create)).toEqual({ ok: false, reason: "unfinished" });
 
     mergenPasskey.openPasskeyWallet.mockResolvedValueOnce(await walletWith("passkey-1"));
     expect((await kit.make(create)).ok).toBe(true);
@@ -135,6 +144,20 @@ describe("making a wallet", () => {
     expect(mergenPasskey.openPasskeyWallet).toHaveBeenCalledWith(
       expect.objectContaining({ credentialId: "passkey-1" }),
     );
+  });
+
+  it("says that one more press finishes it, as long as the passkey is there and was not asked", async () => {
+    // The browser wanted another press before it asks again, or another prompt was open.
+    mergenPasskey.createPasskeyWallet.mockRejectedValueOnce(
+      refused("blocked", passkeyNamed("passkey-1")),
+    );
+    expect(await kit.make(create)).toEqual({ ok: false, reason: "unfinished" });
+    for (const reason of ["blocked", "cancelled", "busy"]) {
+      mergenPasskey.openPasskeyWallet.mockRejectedValueOnce(refused(reason));
+      expect(await kit.make(create), reason).toEqual({ ok: false, reason: "unfinished" });
+    }
+    expect(mergenPasskey.createPasskeyWallet).toHaveBeenCalledTimes(1);
+    expect(readSaved()).toBeNull();
   });
 
   it("makes a new one when the unfinished passkey is gone", async () => {
@@ -368,4 +391,122 @@ describe("a passkey that gives no secret", () => {
     await kit.signAuthEntry(entry, 120);
     expect(wallet.signAuthEntry).toHaveBeenCalledWith(entry, { validUntilLedger: 120 });
   });
+});
+
+describe("a passkey whose wallet is not there yet", () => {
+  /** A public key as a browser gives it: 65 bytes that begin with 4. */
+  const KEY = Uint8Array.from({ length: 65 }, (_, i) => (i === 0 ? 4 : i));
+  const made = passkeyNamed("passkey-1", KEY);
+  async function smartWith(credentialId: string) {
+    const { seal, unseal, signAuthEntry } = await walletWith(credentialId);
+    return { address: SMART.address, credentialId, canSeal: true, seal, unseal, signAuthEntry };
+  }
+  const kept = () => localStorage.getItem("unfinished");
+
+  it("is forgotten when somebody else has taken its place on Stellar, and the next try starts anew", async () => {
+    mergenPasskey.createPasskeyWallet.mockRejectedValueOnce(refused("no_prf", made));
+    smartPasskey.createSmartWallet.mockRejectedValueOnce(refused("not_found"));
+    // To the person it could not be made, and trying again helps: no wallet of theirs is gone.
+    expect(await kit.make(create)).toEqual({ ok: false, reason: "failed" });
+    expect(kept()).toBeNull();
+
+    mergenPasskey.createPasskeyWallet.mockResolvedValueOnce(await walletWith("passkey-2"));
+    expect((await kit.make(create)).ok).toBe(true);
+    expect(mergenPasskey.createPasskeyWallet).toHaveBeenCalledTimes(2);
+    expect(readSaved()?.passkey).toBe("passkey-2");
+  });
+
+  it("is kept on the device with its public key, and with nothing that it answered", async () => {
+    mergenPasskey.createPasskeyWallet.mockRejectedValueOnce(refused("no_prf", made));
+    smartPasskey.createSmartWallet.mockRejectedValueOnce(refused("offline"));
+    await kit.make(create);
+    expect(readUnfinished()).toEqual({ passkey: "passkey-1", key: KEY });
+    expect(Object.keys(JSON.parse(kept()!) as object).sort()).toEqual(["key", "passkey", "v"]);
+    // It is not a wallet yet: the first screen does not greet anybody back.
+    expect(readSaved()).toBeNull();
+  });
+
+  it("goes on after the page was loaded again, with the same passkey and its key", async () => {
+    mergenPasskey.createPasskeyWallet.mockRejectedValueOnce(refused("no_prf", made));
+    smartPasskey.createSmartWallet.mockRejectedValueOnce(new Error("no test money"));
+    expect(await kit.make(create)).toEqual({ ok: false, reason: "failed" });
+
+    const later = await freshPage();
+    // It is asked once, which brings back what only an answer has. The key comes from the device.
+    mergenPasskey.openPasskeyWallet.mockRejectedValueOnce(
+      refused("no_prf", passkeyNamed("passkey-1", null)),
+    );
+    smartPasskey.createSmartWallet.mockResolvedValue(await smartWith("passkey-1"));
+    expect(await later.make(create)).toEqual({ ok: true, value: { address: SMART.address } });
+    expect(mergenPasskey.createPasskeyWallet).toHaveBeenCalledTimes(1);
+    expect(mergenPasskey.openPasskeyWallet).toHaveBeenCalledWith(
+      expect.objectContaining({ credentialId: "passkey-1" }),
+    );
+    const [{ passkey: used }] = smartPasskey.createSmartWallet.mock.lastCall as [
+      { passkey: { credentialId: string; publicKey: Uint8Array } },
+    ];
+    expect(used.credentialId).toBe("passkey-1");
+    expect(used.publicKey).toEqual(KEY);
+    // The wallet is there: the device knows it as one, and no longer as unfinished.
+    expect(kept()).toBeNull();
+    expect(readSaved()).toMatchObject({ passkey: "passkey-1", smart: true });
+  });
+
+  it("opens the ordinary kind after a reload, when the passkey gives a secret after all", async () => {
+    mergenPasskey.createPasskeyWallet.mockRejectedValueOnce(refused("cancelled", made));
+    await kit.make(create);
+    const later = await freshPage();
+    mergenPasskey.openPasskeyWallet.mockResolvedValueOnce(await walletWith("passkey-1"));
+    expect((await later.make(create)).ok).toBe(true);
+    expect(mergenPasskey.createPasskeyWallet).toHaveBeenCalledTimes(1);
+    expect(kept()).toBeNull();
+  });
+
+  it("gets one try after a reload, and is forgotten when it does not answer", async () => {
+    mergenPasskey.createPasskeyWallet.mockRejectedValueOnce(refused("cancelled", made));
+    await kit.make(create);
+    const later = await freshPage();
+    // The browser does not say whether the passkey is still there. Nobody is asked for it twice.
+    mergenPasskey.openPasskeyWallet.mockRejectedValueOnce(refused("cancelled"));
+    expect(await later.make(create)).toEqual({ ok: false, reason: "cancelled" });
+    expect(kept()).toBeNull();
+    mergenPasskey.createPasskeyWallet.mockResolvedValueOnce(await walletWith("passkey-2"));
+    expect((await later.make(create)).ok).toBe(true);
+    expect(mergenPasskey.openPasskeyWallet).toHaveBeenCalledTimes(1);
+    expect(readSaved()?.passkey).toBe("passkey-2");
+  });
+
+  it("is forgotten when its wallet is made, and when Stellar cannot check it", async () => {
+    mergenPasskey.createPasskeyWallet.mockRejectedValueOnce(refused("cancelled", made));
+    await kit.make(create);
+    expect(kept()).not.toBeNull();
+    mergenPasskey.openPasskeyWallet.mockResolvedValueOnce(await walletWith("passkey-1"));
+    await kit.make(create);
+    expect(kept()).toBeNull();
+
+    const next = await freshPage();
+    mergenPasskey.createPasskeyWallet.mockRejectedValueOnce(
+      refused("no_prf", passkeyNamed("passkey-3", null)),
+    );
+    smartPasskey.createSmartWallet.mockRejectedValueOnce(refused("unsupported"));
+    expect(await next.make(create)).toEqual({ ok: false, reason: "unsupported" });
+    expect(kept()).toBeNull();
+  });
+});
+
+it("forgets an unfinished passkey whose wallet turns out to be there when it is opened", async () => {
+  const key = Uint8Array.from({ length: 65 }, (_, i) => (i === 0 ? 4 : i));
+  mergenPasskey.createPasskeyWallet.mockRejectedValueOnce(
+    refused("cancelled", passkeyNamed("passkey-1", key)),
+  );
+  await kit.make(create);
+  const later = await freshPage();
+  // Another passkey is opened: the unfinished one still waits for its try.
+  smartPasskey.openEitherWallet.mockResolvedValueOnce(await walletWith("passkey-9"));
+  await later.open({ pick: true });
+  expect(localStorage.getItem("unfinished")).not.toBeNull();
+  // The passkey itself is opened: it has a wallet, so nothing is left to finish.
+  smartPasskey.openEitherWallet.mockResolvedValueOnce(await walletWith("passkey-1"));
+  await later.open({ pick: true });
+  expect(localStorage.getItem("unfinished")).toBeNull();
 });

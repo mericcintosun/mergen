@@ -69,7 +69,7 @@ A payment in dollars can be made in XLM: give `dollars: "5", asset: "XLM"`. The 
 
 An owner is a `Keypair`, or `{ address, signTransaction, signAuthEntry? }` for a wallet.
 
-A **contract account** (`C…`), such as [a smart wallet](../passkey/README.md#a-smart-wallet-for-the-other-passkeys), can own a number and pay one as well. It only approves, so it comes with somebody who sends the transaction and pays the fee: `{ address, signAuthEntry, feePayer }`. To pay from one, name the fee payer as the `source` of `prepareCheckedPayment`, then use `approveForContract` and `submitSigned`.
+A **contract account** (`C…`), such as [a smart wallet](../passkey/README.md#a-smart-wallet-for-the-other-passkeys), can own a number and pay one as well. It only approves, so it comes with somebody who sends the transaction and pays the fee: `{ address, signAuthEntry, feePayer }`. To pay from one, name the fee payer as the `source` of `prepareCheckedPayment`, then use `approveForContract` and `submitSigned`. `approveForContract` has the contract account approve the call that is sent and nothing else: a draft that asks it for another call, or for more than one approval, is `rejected` before anybody is asked.
 
 ### Later, and again
 

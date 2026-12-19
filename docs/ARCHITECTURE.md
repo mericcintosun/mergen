@@ -467,9 +467,9 @@ The contract's code is OpenZeppelin's smart account, and [smart-account-kit](htt
 
 | Question                     | Answer                                                                                                                                                                                                                                 |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| How it is made               | With one call that a test wallet of ours sends and pays for, about 0.06 XLM. The other one puts test money in it at the same time                                                                                                      |
+| How it is made               | With one call that a test wallet of ours sends and pays for, about 0.06 XLM. The other one puts test money in it once it is there                                                                                                      |
 | Where it is                  | The address follows from the passkey's id. So nothing has to be stored, and another device finds it too. It is looked for first, because the same passkey can give a secret there and would then open an empty account                 |
-| What is checked before use   | The published code, one single rule, this passkey as its only signer, and a signature that the passkey has just made                                                                                                                   |
+| What is checked before use   | The published code, one single rule, and this passkey as its only signer with its own key: the key it was made with, or a signature it has just made. Not what the contract did before it looked like this                             |
 | Who sends and pays the fees  | Our test wallet. The smart wallet only signs an approval of one call, which is good for 120 ledgers, about 10 minutes                                                                                                                  |
 | How often it asks            | For every approval. There are no 90 seconds, because the key never leaves the passkey                                                                                                                                                  |
 | Who can pay it               | Everybody who uses Mergen. A wallet that takes `name*domain` cannot: the standard has no form for a contract, and the wallet address service answers 404. "Share" therefore gives the number alone                                     |
@@ -559,6 +559,7 @@ stateDiagram-v2
 | Where            | Name            | What                                                                                              |
 | ---------------- | --------------- | ------------------------------------------------------------------------------------------------- |
 | `localStorage`   | `wallet`        | The passkey's name and the sealed note, once a wallet was made (see [above](#the-passkey-wallet)) |
+| `localStorage`   | `unfinished`    | A passkey that has no wallet yet: its name and its public key, until the wallet is made           |
 | `localStorage`   | `language`      | `en` or `tr`, once somebody chose one by hand                                                     |
 | `localStorage`   | `theme`         | The look, once somebody chose one by hand                                                         |
 | `sessionStorage` | `mergen-scroll` | The router's scroll positions                                                                     |

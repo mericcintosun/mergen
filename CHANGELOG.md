@@ -52,6 +52,14 @@ The person behind the number: one can change wallets and keep the number, and th
 - `directory`: when the same wallet links a number again after the link had run out, its date starts again, so a payer is told about a wallet they have not seen for a while. The person keeps the mark.
 - `pay`: `link` refuses the pay contract itself as the party that vouches.
 
+**Wallets, after a review**
+
+- A smart wallet approves only the call that is sent. A Stellar server that asks it to approve another call is refused before anybody is asked.
+- Making a smart wallet: the test money goes out after the wallet exists, a contract at its address that obeys another key is refused, and after a reload the app goes on with the passkey that an unfinished try made, instead of making a second one.
+- When the device made the passkey but the try did not reach the end, the first screen says "One more press finishes your wallet." and no longer that nothing was made.
+- A passkey is named with the day it was made, so that two of them can be told apart.
+- Tests check that every secret is wiped after use.
+
 ### 2026-12-17
 
 **Contracts** (new deployments on testnet, a `demo` and a `sandbox`)

@@ -99,6 +99,8 @@ export type SetupFailure =
   /** The person stopped waiting before their wallet answered. */
   | "stopped"
   | `passkey_${PasskeyFailure}`
+  /** A passkey was made and its wallet is not there yet: one more try goes on with it. */
+  | "passkey_unfinished"
   | WalletRefusal;
 
 export interface SetupError {

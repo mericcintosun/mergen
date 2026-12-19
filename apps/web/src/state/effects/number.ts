@@ -108,15 +108,21 @@ export function createNumberEffects(
     if (how === "own") return { reason: "no_answer" };
     const known = getState().wallets.passkey;
     if (known) return { wallet: { kind: "passkey", ...known } };
-    const made = await passkeys.make((creation, address) => {
+    const made = await passkeys.make((creation) => {
       // The passkey has said its part. From here on the person only waits.
       onStage("money");
-      return smart.create(creation, address);
+      return smart.create(creation);
     });
     if (!made.ok) return { reason: `passkey_${made.reason}` };
     const wallet: Wallet = { kind: "passkey", address: made.value.address };
     fresh = wallet.address;
     dispatch({ type: "SETUP_WALLET", wallet });
+    // Test money for a smart wallet, now that it is there and known to be this person's: also
+    // when it was created by an earlier try whose answer was lost.
+    if (isSmartAddress(wallet.address)) {
+      onStage("money");
+      await smart.giveMoney(wallet.address);
+    }
     return { wallet };
   }
 
@@ -574,7 +580,9 @@ export function createNumberEffects(
 /** A move says less about a wallet that could not be made: it has one sentence for it. */
 function changeReason(reason: SetupFailure): ChangeFailure {
   if (reason === "no_money") return "no_money";
-  return reason === "passkey_cancelled" ? "cancelled" : "wallet_failed";
+  // The prompt was closed, before or after the passkey was made: nothing was moved either way.
+  const closed = reason === "passkey_cancelled" || reason === "passkey_unfinished";
+  return closed ? "cancelled" : "wallet_failed";
 }
 
 export type NumberEffects = ReturnType<typeof createNumberEffects>;

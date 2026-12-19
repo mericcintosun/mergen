@@ -158,6 +158,110 @@ describe("making a smart wallet", () => {
     ).rejects.toThrow(/`parts`/);
     expect(device.prompts).toEqual([]);
   });
+
+  it("makes no wallet with code that it could not sign for", async () => {
+    const parts = partsOf((await make()).address);
+    device.prompts.length = 0;
+    await expect(make({ parts: { ...parts, accountCode: "ab".repeat(32) } })).rejects.toThrow(
+      /accountCode/,
+    );
+    await expect(make({ parts: { ...parts, verifier: "nonsense" } })).rejects.toThrow(/verifier/);
+    expect(device.prompts).toEqual([]);
+
+    // The same hash in capitals is the same code, when it is made and when it is opened.
+    const capitals = { ...parts, accountCode: parts.accountCode.toUpperCase() };
+    const wallet = await make({ parts: capitals });
+    expect((await openSmartWallet({ parts: capitals })).address).toBe(wallet.address);
+  });
+});
+
+/** The code and the verifier of a wallet that was made on the stand-in chain. */
+function partsOf(address: string) {
+  const { code, signers } = chain.wallets.get(address)!;
+  return { accountCode: code, verifier: signers[0]![1] };
+}
+
+/** A key pair of somebody else, as the 65 bytes that a wallet stores. */
+async function strangersKey(): Promise<Uint8Array> {
+  const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+    "sign",
+    "verify",
+  ])) as CryptoKeyPair;
+  return new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
+}
+
+/** The stand-in chain, except that it answers `method` with `answer`, or not at all. */
+function exceptThat(method: string, answer: object | "nothing") {
+  const { fetch } = chain;
+  vi.stubGlobal("fetch", async (url: unknown, init?: RequestInit): Promise<Response> => {
+    const { id, method: asked } = JSON.parse(String(init?.body)) as { id: number; method: string };
+    if (asked !== method) return fetch(url, init);
+    if (answer === "nothing") throw new TypeError("no connection");
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id, result: answer }), {
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+}
+
+describe("an address that somebody else got to first", () => {
+  /** A passkey that was made and has no wallet yet, and the place where its wallet belongs. */
+  async function waiting() {
+    const model = partsOf((await make()).address);
+    const { passkey } = await failure(createPasskeyWallet({ name: NAME, orSmart: true }));
+    const address = addressOfPasskey(passkey!.credentialId, Networks.TESTNET);
+    return { passkey: passkey!, address, model, send: vi.fn() };
+  }
+
+  it("is not taken for the wallet when it names this passkey with another key", async () => {
+    const { passkey, address, model, send } = await waiting();
+    // Everything as the package makes it, but the key beside the passkey's id is a stranger's.
+    const theirs = keyData(await strangersKey(), passkey.credentialId);
+    chain.wallets.set(address, {
+      code: model.accountCode,
+      rules: 1,
+      signers: [["External", model.verifier, theirs]],
+      policies: [],
+    });
+    expect((await failure(make({ passkey, send }))).reason).toBe("not_found");
+    expect(send).not.toHaveBeenCalled();
+
+    // With its own key there, it is the wallet: only the answer of the creation was lost.
+    const own = keyData(passkey.publicKey!, passkey.credentialId);
+    chain.wallets.get(address)!.signers = [["External", model.verifier, own]];
+    expect((await make({ passkey, send })).address).toBe(address);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("is another contract and not a failed connection, when it runs other code", async () => {
+    const { passkey, address, send } = await waiting();
+    chain.wallets.set(address, { code: "ab".repeat(32), rules: 1, signers: [], policies: [] });
+    chain.asked.length = 0;
+    expect((await failure(make({ passkey, send }))).reason).toBe("not_found");
+    expect((await failure(openSmartWallet())).reason).toBe("not_found");
+    // A contract with other code is asked nothing.
+    expect(chain.asked).not.toContain("simulateTransaction");
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("is another contract when it has the code and no answer, and offline only without a line", async () => {
+    const { passkey, address, model, send } = await waiting();
+    const own = keyData(passkey.publicKey!, passkey.credentialId);
+    chain.wallets.set(address, {
+      code: model.accountCode,
+      rules: 1,
+      signers: [["External", model.verifier, own]],
+      policies: [],
+    });
+    exceptThat("simulateTransaction", { error: "HostError: Error(Storage, MissingValue)" });
+    expect((await failure(make({ passkey, send }))).reason).toBe("not_found");
+    expect((await failure(openSmartWallet())).reason).toBe("not_found");
+
+    exceptThat("simulateTransaction", "nothing");
+    expect((await failure(make({ passkey, send }))).reason).toBe("offline");
+    exceptThat("getLedgerEntries", "nothing");
+    expect((await failure(make({ passkey, send }))).reason).toBe("offline");
+    expect(send).not.toHaveBeenCalled();
+  });
 });
 
 describe("coming back", () => {
@@ -166,6 +270,14 @@ describe("coming back", () => {
     const after = await openSmartWallet();
     expect(after.address).toBe(before.address);
     expect(device.prompts).toEqual(["create", "get"]);
+  });
+
+  it("asks the passkey for no secret, also where it would give one", async () => {
+    await make();
+    device.behaviour = { ...device.behaviour, prfWhenAsked: true };
+    await openSmartWallet({ credentialId: device.passkeys[0]!.id });
+    expect(device.getRequests.at(-1)!.extensions).toBeUndefined();
+    expect(device.handedOut).toEqual([]);
   });
 
   it("goes on from a passkey that has just answered", async () => {
@@ -366,6 +478,16 @@ describe("approving", () => {
     const signed = await owner.signAuthEntry(entry.toXdr("base64"), { validUntilLedger: 77 });
     const back = xdr.SorobanAuthorizationEntry.fromXdr(signed, "base64");
     expect(back.rootInvocation.toXdr("base64")).toBe(entry.rootInvocation.toXdr("base64"));
+  });
+
+  it("approves nothing for an SDK that works on another network", async () => {
+    const owner = asContractOwner(wallet, Keypair.random());
+    const entry = approval(wallet.address).toXdr("base64");
+    const elsewhere = { validUntilLedger: 77, networkPassphrase: Networks.PUBLIC };
+    await expect(owner.signAuthEntry(entry, elsewhere)).rejects.toThrow(/another network/);
+    expect(device.prompts).toEqual(["create"]);
+    const here = { validUntilLedger: 77, networkPassphrase: Networks.TESTNET };
+    await expect(owner.signAuthEntry(entry, here)).resolves.toEqual(expect.any(String));
   });
 });
 

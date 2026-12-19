@@ -74,7 +74,7 @@ const { createPasskeyWallet } = await import("@mergenpay/passkey"); // on the pr
 
 ### What an app keeps
 
-Two things are worth keeping in `localStorage`, and neither is a secret: `credentialId`, so that the next visit opens the right passkey without a list, and sealed texts. Treat both as a convenience:
+Two things are worth keeping in `localStorage`, and neither is a secret: `credentialId`, so that the next visit opens the right passkey without a list, and sealed texts. For a smart wallet the id also says which wallet it is, because its address follows from the id: somebody who copies the browser's files can work it out. Treat both as a convenience:
 
 - Browsers clear this storage. Safari does it to a site that was not used in seven days of browsing, and a synced passkey arrives on a new device without it. So call `openPasskeyWallet()` without an id when there is none, and have a way to ask for what was sealed.
 - A remembered passkey may be gone. After `not_found` or `cancelled` with an id, offer "use another passkey" (no id).
@@ -137,13 +137,13 @@ One and the same passkey can give a secret on one device and none on another. So
 - **[smart-account-kit](https://github.com/stellar/smart-account-kit)** 0.11, which puts the approvals together, calls itself unaudited integration software.
 - **This package** is not audited.
 
-So a smart wallet made here is for test money or small amounts. On every network but the test network you have to name the contracts yourself (`parts`), so that nobody relies on them by accident.
+So a smart wallet made here is for test money or small amounts. On every network but the test network you have to name the contracts yourself (`parts`), so that nobody relies on them by accident. Code that this package has no way of signing for is refused before anything is made.
 
 ### How it finds the wallet, and what it checks
 
-The address follows from the passkey's id by the kit's public rule, so there is nothing to store and no directory to ask. Before a wallet is handed over, the package reads the contract from Stellar and insists on the published code, on one single rule with this passkey as its only signer, and on a signature that the passkey has just made. Anything else is `not_found`.
+The address follows from the passkey's id by the kit's public rule, so there is nothing to store and no directory to ask. Before a wallet is handed over, the package reads the contract from Stellar and insists on the published code, on one single rule with this passkey as its only signer, and on this passkey's own key: the key it was made with, or a signature that it has just made. Anything else is `not_found`, when a wallet is made and when it is opened. `offline` means only that Stellar could not be asked.
 
-Because the rule is public, somebody who sees the creation on its way could put a contract of their own at that address first. One that obeys anybody else is refused. What a contract did before it became this one is not checked; the kit's own `connectWallet` does check it, so use that for real money.
+Because the rule is public, somebody who sees the creation on its way could put a contract of their own at that address first. One that obeys anybody else is refused: other code, a second rule or signer, or another key beside this passkey's id. `createSmartWallet` then ends in `not_found`, and that passkey can never have a wallet, so make another one. What a contract did before it looked like this is not checked. Somebody who got there first with a key of their own could give themselves a right to the wallet's money, put this passkey's key in the place of theirs, and it would be taken for the wallet. The kit's own `connectWallet` checks how a wallet was created, so use that for real money, and send no money to a wallet before `createSmartWallet` has returned it.
 
 ## How it works
 

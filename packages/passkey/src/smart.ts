@@ -19,7 +19,7 @@ import {
   type Transaction,
 } from "@stellar/stellar-sdk";
 import { KNOWN_AUTH_DIGEST_SCHEMES, signAuthEntryWithSigners } from "smart-account-kit";
-import type { Bytes } from "./bytes";
+import { randomBytes, type Bytes } from "./bytes";
 import { askPasskey, makePasskey, type Assertion, type CeremonyOptions } from "./ceremony";
 import { sealKeyOfHandle } from "./derive";
 import { PasskeyError, type SigningPasskey } from "./errors";
@@ -78,7 +78,14 @@ export interface SmartWallet {
   readonly credentialId: string;
   /** The network this wallet signs for. */
   readonly networkPassphrase: string;
-  /** Approves one contract call in somebody else's transaction. Asks for the passkey. */
+  /**
+   * Approves one contract call in somebody else's transaction. Asks for the passkey.
+   *
+   * It approves the call tree exactly as it is given, and the prompt shows the person nothing of
+   * it. An approval is good for whoever holds it, in any transaction. So build the tree yourself,
+   * or compare one that a server handed you with the call you are sending, before you ask:
+   * `approveForContract` of @mergenpay/sdk does.
+   */
   signAuthEntry: (
     entry: xdr.SorobanAuthorizationEntry,
     options: {
@@ -112,8 +119,11 @@ function placeOf(options: SmartOptions): Place {
  * Makes the smart wallet of a passkey. Calling it again after something went wrong is safe: one
  * passkey has one wallet, and a wallet that is there already is opened.
  *
- * Throws PasskeyError: "unsupported" when Stellar cannot check this kind of passkey, "offline",
- * and what the prompt can end in. What `send` throws comes through as it is.
+ * Throws PasskeyError: "unsupported" when Stellar cannot check this kind of passkey, "offline"
+ * when Stellar could not be asked, and what the prompt can end in. "not_found" means that the
+ * address of this passkey holds a contract that is not its wallet: somebody else put it there,
+ * and this passkey can never have one. Make another passkey. What `send` throws comes through
+ * as it is.
  */
 export async function createSmartWallet(options: CreateSmartOptions): Promise<SmartWallet> {
   const place = placeOf(options);
@@ -126,8 +136,16 @@ export async function createSmartWallet(options: CreateSmartOptions): Promise<Sm
   if (!there.publicKey) {
     const creation = await creationOf({ credentialId, publicKey }, place, there.ledger);
     await options.send(creation, address);
+  } else if (!sameBytes(there.publicKey, publicKey)) {
+    // A contract that names this passkey's id with somebody else's key obeys that somebody.
+    const cause = new Error("The wallet at this address obeys another key than this passkey's.");
+    throw new PasskeyError("not_found", { cause });
   }
   return walletOf(address, { ...passkey, publicKey }, place, options);
+}
+
+function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
+  return a.length === b.length && a.every((byte, i) => byte === b[i]);
 }
 
 /**
@@ -137,7 +155,9 @@ export async function createSmartWallet(options: CreateSmartOptions): Promise<Sm
  */
 export async function openSmartWallet(options: OpenSmartOptions = {}): Promise<SmartWallet> {
   const place = placeOf(options);
-  const passkey = options.passkey ?? (await askPasskey(options));
+  // A smart wallet needs the passkey's signature and never its secret, so none is asked for:
+  // the passkey signs random bytes, and that shows that it is the one the wallet names.
+  const passkey = options.passkey ?? (await askPasskey({ ...options, sign: randomBytes(32) }));
   const { credentialId, assertion } = passkey;
   const address = addressOfPasskey(credentialId, place.networkPassphrase);
   const { publicKey } = await ownerOf(address, credentialId, place);
@@ -250,8 +270,15 @@ export function asContractOwner(wallet: SmartWallet, feePayer: FeePayer) {
   return {
     address: wallet.address,
     feePayer,
-    signAuthEntry: async (entryXdr: string, { validUntilLedger }: { validUntilLedger: number }) => {
+    signAuthEntry: async (
+      entryXdr: string,
+      how: { validUntilLedger: number; networkPassphrase?: string },
+    ) => {
+      // The SDK says which network it works on. An approval for another one is of no use to it.
+      if (how.networkPassphrase !== undefined && how.networkPassphrase !== wallet.networkPassphrase)
+        throw new TypeError("This wallet signs for another network. Nothing was signed.");
       const entry = xdr.SorobanAuthorizationEntry.fromXdr(entryXdr, "base64");
+      const { validUntilLedger } = how;
       return (await wallet.signAuthEntry(entry, { validUntilLedger })).toXdr("base64");
     },
   };

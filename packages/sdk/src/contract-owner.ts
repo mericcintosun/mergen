@@ -30,10 +30,29 @@ import {
 const APPROVAL_LEDGERS = 120;
 
 /**
+ * Whether an approval is for exactly the call that is being sent: the same contract, the same
+ * function and the same arguments, byte for byte. Every call a contract account makes through
+ * this file asks for its approval in that very function (`pay`, `revoke`, `order`, `allow`,
+ * `stop`, `spend`), so its approval never starts anywhere else.
+ */
+function approvesTheCall(entry: xdr.SorobanAuthorizationEntry, func: xdr.HostFunction): boolean {
+  const root = entry.rootInvocation.function;
+  if (func.type !== "hostFunctionTypeInvokeContract") return false;
+  if (root.type !== "sorobanAuthorizedFunctionTypeContractFn") return false;
+  return root.contractFn.toXdr("base64") === func.invokeContract.toXdr("base64");
+}
+
+/**
  * Takes a transaction that `prepareCheckedPayment` built with the fee payer as its `source`,
  * has the contract account approve its part, and returns the transaction signed by the fee payer
  * and ready for `submitSigned`. It is another transaction than the one given: the approval and
  * its cost are in it. Throws MergenError, "declined" when the contract's owner said no.
+ *
+ * What the contract account has to approve is in the draft, and a server wrote it there (the
+ * simulation). An account's signature on a transaction is good for that transaction alone; a
+ * contract account's approval is good for whoever holds it. So it is asked for one thing only,
+ * the call that is being sent. A draft that asks it for another call, or for more than one
+ * approval, is "rejected": nothing is signed and nobody is asked.
  */
 export async function approveForContract(
   target: NetworkTarget,
@@ -43,6 +62,12 @@ export async function approveForContract(
 ): Promise<Transaction> {
   const [operation] = draft.operations;
   if (draft.operations.length !== 1 || operation?.type !== "invokeHostFunction") {
+    throw new MergenError("rejected");
+  }
+  const asked = (operation.auth ?? []).filter(
+    (entry) => inspectAuthEntry(entry).address === owner.address,
+  );
+  if (asked.length > 1 || asked.some((entry) => !approvesTheCall(entry, operation.func))) {
     throw new MergenError("rejected");
   }
   const how = {
