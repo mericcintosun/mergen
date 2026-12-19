@@ -2,7 +2,7 @@
  * Time helpers for the copy. Relative times come from Intl.RelativeTimeFormat in the language
  * of the page; the result goes into the words as {{ago}}.
  */
-import { currentLocale } from "@/i18n/locale";
+import { formatLocale } from "@/i18n/locale";
 
 export const NEW_NUMBER_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const JUST_NOW_MS = 60 * 1000;
@@ -22,7 +22,7 @@ export function isJustNow(iso: string, now: number): boolean {
 
 /** "3 minutes ago", "2 days ago". */
 export function relativeAgo(iso: string, now: number): string {
-  const relative = new Intl.RelativeTimeFormat(currentLocale(), { numeric: "auto" });
+  const relative = new Intl.RelativeTimeFormat(formatLocale(), { numeric: "auto" });
   const at = Date.parse(iso);
   const diffSeconds = Math.round(((Number.isNaN(at) ? now : at) - now) / 1000);
   const abs = Math.abs(diffSeconds);

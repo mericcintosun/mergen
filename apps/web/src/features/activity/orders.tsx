@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { AnimatePresence, m } from "motion/react";
 import { Pictures } from "@/components/brand";
 import { Button } from "@/components/ui/button";
-import { useLanguage } from "@/i18n";
+import { useFormatLocale } from "@/i18n";
 import { formatPhone } from "@/lib/format";
 import { listEntry } from "@/lib/motion";
 import type { StandingOrder } from "@/state/machine";
@@ -16,9 +16,9 @@ import { useMergen } from "@/state/store";
 function Row({ order }: { order: StandingOrder }) {
   const { t } = useTranslation();
   const { actions } = useMergen();
-  const language = useLanguage();
+  const locale = useFormatLocale();
   const money = formatMoney(order.amount, order.currency);
-  const date = new Intl.DateTimeFormat(language, { day: "numeric", month: "long" }).format(
+  const date = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(
     new Date(order.nextAt),
   );
   return (

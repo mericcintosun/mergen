@@ -3,7 +3,7 @@
  * stay in memory and are never written anywhere.
  */
 import type { CountryCode } from "libphonenumber-js";
-import { currentLocale } from "@/i18n/locale";
+import { formatLocale } from "@/i18n/locale";
 
 const NBSP = "\u00a0";
 
@@ -116,7 +116,7 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 export function relativeTime(
   date: Date,
   now: Date = new Date(),
-  locale: string = currentLocale(),
+  locale: string = formatLocale(),
 ): string {
   const seconds = Math.round((date.getTime() - now.getTime()) / 1000);
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
@@ -131,7 +131,7 @@ export function relativeTime(
 }
 
 /** Remaining time as "23 h 59 min" / "4 min" / "12 s" (Intl unit formatting). */
-export function formatDuration(ms: number, locale: string = currentLocale()): string {
+export function formatDuration(ms: number, locale: string = formatLocale()): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);

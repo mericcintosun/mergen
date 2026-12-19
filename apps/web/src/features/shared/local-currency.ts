@@ -37,7 +37,9 @@ export function localCurrency(tags: readonly string[], language: string): string
     if (EURO.has(region)) return "EUR";
     return CURRENCY_OF[region] ?? null;
   }
-  // A browser that only says "tr" still says enough.
+  // No country was named. Turkish is the language of one, so a browser that only says "tr" still
+  // says enough. Spanish is read in twenty countries with money of their own: a bare "es" (or
+  // "es-419", Latin America as a whole) shows no second amount, because a guess would be wrong.
   return language === "tr" ? "TRY" : null;
 }
 

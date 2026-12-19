@@ -125,14 +125,18 @@ describe("the table of pages", () => {
 
 describe("the tags of a page", () => {
   it("gives every listed page its own title and description, at a length results show whole", () => {
-    const titles = listed.map((page) => titleOf(headTags(page, SITE)));
-    const descriptions = listed.map((page) => content(headTags(page, SITE), "description"));
-    expect(new Set(titles).size).toBe(listed.length);
-    expect(new Set(descriptions).size).toBe(listed.length);
-    for (const title of titles) expect(title?.length).toBeLessThanOrEqual(60);
-    for (const description of descriptions) {
-      expect(description?.length).toBeGreaterThanOrEqual(70);
-      expect(description?.length).toBeLessThanOrEqual(160);
+    for (const language of LANGUAGES) {
+      const titles = listed.map((page) => titleOf(headTags(page, SITE, language)));
+      const descriptions = listed.map((page) =>
+        content(headTags(page, SITE, language), "description"),
+      );
+      expect(new Set(titles).size, language).toBe(listed.length);
+      expect(new Set(descriptions).size, language).toBe(listed.length);
+      for (const title of titles) expect(title?.length, title).toBeLessThanOrEqual(60);
+      for (const description of descriptions) {
+        expect(description?.length, description).toBeGreaterThanOrEqual(70);
+        expect(description?.length, description).toBeLessThanOrEqual(160);
+      }
     }
   });
 
@@ -283,7 +287,7 @@ describe("keeping a live page's head in step", () => {
   });
 });
 
-describe("a page in two languages", () => {
+describe("a page in every language", () => {
   const alternates = (tags: HeadTag[]) =>
     Object.fromEntries(
       tags.filter((t) => t.attrs.rel === "alternate").map((t) => [t.attrs.hreflang, t.attrs.href]),
@@ -293,29 +297,48 @@ describe("a page in two languages", () => {
     const page = pageFor("/tr/privacy");
     expect(page).toBe(pageFor("/privacy"));
     expect(pageLanguage("/tr/privacy")).toBe("tr");
+    expect(pageFor("/es/privacy")).toBe(page);
+    expect(pageLanguage("/es/privacy")).toBe("es");
     expect(LANGUAGES.map((language) => fileOf(page, language))).toEqual([
       "privacy.html",
+      "es/privacy.html",
       "tr/privacy.html",
     ]);
     expect(fileOf(pageFor("/"), "tr")).toBe("tr.html");
-    expect(titleOf(headTags(page, SITE, "tr"))).not.toBe(titleOf(headTags(page, SITE, "en")));
+    expect(fileOf(pageFor("/"), "es")).toBe("es.html");
+    const titles = LANGUAGES.map((language) => titleOf(headTags(page, SITE, language)));
+    expect(new Set(titles).size).toBe(LANGUAGES.length);
+  });
+
+  it("tells link previews which language a page is in", () => {
+    const locales = LANGUAGES.map((language) =>
+      content(headTags(pageFor("/"), SITE, language), "og:locale"),
+    );
+    expect(locales).toEqual(["en_GB", "es_LA", "tr_TR"]);
   });
 
   it("names its address in every language, and English for everybody else", () => {
     for (const language of LANGUAGES) {
       expect(alternates(headTags(pageFor("/privacy"), SITE, language))).toEqual({
         en: `${SITE}/privacy`,
+        es: `${SITE}/es/privacy`,
         tr: `${SITE}/tr/privacy`,
         "x-default": `${SITE}/privacy`,
       });
     }
-    const canonical = headTags(pageFor("/"), SITE, "tr").find((t) => t.attrs.rel === "canonical");
-    expect(canonical?.attrs.href).toBe(`${SITE}/tr`);
+    for (const language of ["es", "tr"] as const) {
+      const canonical = headTags(pageFor("/"), SITE, language).find(
+        (t) => t.attrs.rel === "canonical",
+      );
+      expect(canonical?.attrs.href).toBe(`${SITE}/${language}`);
+    }
   });
 
   it("has no second address for the app or for a page that does not exist", () => {
     expect(pageFor("/tr/app")).toBe(NOT_FOUND_PAGE);
     expect(pageFor("/tr/nope")).toBe(NOT_FOUND_PAGE);
+    expect(pageFor("/es/app/pay")).toBe(NOT_FOUND_PAGE);
+    expect(pageFor("/es/tr")).toBe(NOT_FOUND_PAGE);
     expect(alternates(headTags(pageFor("/app"), SITE))).toEqual({});
   });
 
@@ -324,7 +347,10 @@ describe("a page in two languages", () => {
     applyHead(document, headTags(pageFor("/tr/privacy"), SITE, "tr"));
     const fresh = document.createElement("head");
     fresh.innerHTML = renderHead(headTags(pageFor("/tr/privacy"), SITE, "tr"));
-    expect(document.head.querySelectorAll('link[rel="alternate"]')).toHaveLength(3);
+    // One for each language, and one for everybody else.
+    expect(document.head.querySelectorAll('link[rel="alternate"]')).toHaveLength(
+      LANGUAGES.length + 1,
+    );
     expect(document.title).toBe(fresh.querySelector("title")?.textContent);
     expect(document.head.querySelector('meta[property="og:locale"]')?.outerHTML).toBe(
       fresh.querySelector('meta[property="og:locale"]')?.outerHTML,
@@ -338,14 +364,20 @@ describe("robots.txt, the sitemap and the web manifest", () => {
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
     expect(locs).toEqual([
       `${SITE}/`,
+      `${SITE}/es`,
       `${SITE}/tr`,
       `${SITE}/how-it-works`,
+      `${SITE}/es/how-it-works`,
       `${SITE}/tr/how-it-works`,
       `${SITE}/privacy`,
+      `${SITE}/es/privacy`,
       `${SITE}/tr/privacy`,
     ]);
     // Every address names all of its languages, itself included.
-    expect([...xml.matchAll(/hreflang="tr" href="([^"]+)"/g)]).toHaveLength(locs.length);
+    for (const language of LANGUAGES) {
+      const named = [...xml.matchAll(new RegExp(`hreflang="${language}" href="([^"]+)"`, "g"))];
+      expect(named, language).toHaveLength(locs.length);
+    }
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
   });
 

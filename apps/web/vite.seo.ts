@@ -4,8 +4,8 @@
  * The app is one script that draws every page, so on its own it would send the same empty HTML
  * for every address. Link previews and many crawlers never run that script: they read the
  * HTML and stop, and a slow phone shows nothing until it has run. So this plugin writes one HTML
- * file per page and language (dist/index.html, tr.html, how-it-works.html, tr/how-it-works.html
- * and so on; the app's pages and 404.html have one file each). In each file:
+ * file per page and language (dist/index.html, es.html, tr.html, how-it-works.html,
+ * es/how-it-works.html and so on; the app's pages and 404.html have one file each). In each file:
  *
  *   - the page itself, as it first looks (vite.prerender.ts), and its styles. The browser draws
  *     it again when the scripts are there (src/main.tsx);
@@ -57,12 +57,14 @@ const htmlTag = (page: SitePage, language: Language) =>
 const wordsOf = (language: Language) => `src/i18n/${language}/index.ts`;
 
 /**
- * The files of the text font that each language needs (the letters of "ışık" are in the second).
+ * The files of the text font that each language needs (the letters of "ışık" are in the second;
+ * those of "¿mañana?" are in the first).
  * The text is in the HTML, so the browser can ask for them at once and not only when it has read
  * the stylesheet.
  */
 const FONTS: Record<Language, readonly string[]> = {
   en: ["schibsted-grotesk-latin-wght-normal"],
+  es: ["schibsted-grotesk-latin-wght-normal"],
   tr: ["schibsted-grotesk-latin-wght-normal", "schibsted-grotesk-latin-ext-wght-normal"],
 };
 

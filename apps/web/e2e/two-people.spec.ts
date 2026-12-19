@@ -3,7 +3,15 @@
  * does with their number has to reach a payment that the other has already started.
  */
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
-import { expectOff, holdToSend, keyboardOff, picturesOn, start, withFingerprint } from "./kit";
+import {
+  appStarted,
+  expectOff,
+  holdToSend,
+  keyboardOff,
+  picturesOn,
+  start,
+  withFingerprint,
+} from "./kit";
 
 async function apart(
   browser: Browser,
@@ -26,6 +34,8 @@ async function apart(
 /** Types a number on Pay and stops at the confirm step. */
 async function review(payer: Page, number: string): Promise<void> {
   await payer.goto("/app/pay");
+  // The digits are typed for the app: the page that the HTML holds does not hear them.
+  await appStarted(payer);
   await payer.getByRole("button", { name: "Clear" }).click();
   await payer.keyboard.type(number.slice(3));
   await expect(payer.locator('main [data-slot="pictures"]')).toBeVisible({ timeout: 30_000 });

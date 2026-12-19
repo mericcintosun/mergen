@@ -3,11 +3,11 @@
  * a skip link, the header bar, the page, and a calm footer.
  *
  * The header (components/brand/header-bar.tsx) holds the logo, the page
- * links, the light and dark switch and the one call to action. At the top of
+ * links, the language, the light and dark switch and the one call to action. At the top of
  * a page it is part of the paper; once the page scrolls it gathers into a
  * floating strip of card stock. A soft highlight slides between the page
- * links and rests on the current page. On phones the links move into a sheet
- * behind a menu button.
+ * links and rests on the current page. On phones the links and the languages
+ * move into a sheet behind a menu button.
  *
  * One primary button per screen: while a page's own primary button is on
  * screen (the hero's "Try the demo", for example) the header's button is a

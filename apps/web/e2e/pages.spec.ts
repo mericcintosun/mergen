@@ -19,6 +19,13 @@ const PAGES = [
   { path: "/tr", title: /^Mergen: Stellar cüzdanından/, shows: "Stellar cüzdanından" },
   { path: "/tr/how-it-works", title: "Nasıl çalışır \u00b7 Mergen", shows: "Mergen nasıl çalışır" },
   { path: "/tr/privacy", title: "Gizlilik \u00b7 Mergen", shows: "Sade sözlerle gizlilik" },
+  { path: "/es", title: /^Mergen: paga a un número/, shows: "Paga a un número de teléfono" },
+  { path: "/es/how-it-works", title: "Cómo funciona \u00b7 Mergen", shows: "Cómo funciona Mergen" },
+  {
+    path: "/es/privacy",
+    title: "Privacidad \u00b7 Mergen",
+    shows: "Privacidad, en palabras simples",
+  },
   {
     path: "/no-such-page",
     title: "Page not found \u00b7 Mergen",

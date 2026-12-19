@@ -1,26 +1,31 @@
 /**
  * The languages of Mergen, and how one is chosen.
  *
- * - The site has an address per language: /privacy in English and /tr/privacy in Turkish, so
- *   a link keeps its language and search engines can list both.
+ * - The site has an address per language: /privacy in English, /es/privacy in Spanish and
+ *   /tr/privacy in Turkish, so a link keeps its language and search engines can list each.
  * - The app has one set of addresses (/app, /app/pay, /app/activity) and follows the person.
  *
  * The build reads this file too (vite.seo.ts), so it imports nothing and touches the browser
  * only inside the functions that say so.
  */
-export const LANGUAGES = ["en", "tr"] as const;
+/** In the order the switch lists them: A to Z by their own names. */
+export const LANGUAGES = ["en", "es", "tr"] as const;
 export type Language = (typeof LANGUAGES)[number];
 
 /** Its pages have no prefix, and it is what everybody else gets. */
 export const DEFAULT_LANGUAGE: Language = "en";
 
 /** Each language by its own name, as the switch writes it. */
-export const LANGUAGE_NAMES: Record<Language, string> = { en: "English", tr: "Türkçe" };
+export const LANGUAGE_NAMES: Record<Language, string> = {
+  en: "English",
+  es: "Español",
+  tr: "Türkçe",
+};
 
 export const isLanguage = (value: unknown): value is Language =>
   LANGUAGES.includes(value as Language);
 
-/** Where the person's own choice is kept on this device. It holds "en" or "tr", nothing else. */
+/** Where the person's own choice is kept on this device. It holds one of LANGUAGES, nothing else. */
 const STORE = "language";
 
 /** The language an address names, or null when it names none ("/" and the app's addresses). */

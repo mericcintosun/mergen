@@ -1,0 +1,63 @@
+/** The words of /es/privacy. See ../../en/site/privacy.ts for the rules. */
+import type { SiteWords } from "../../words";
+
+export const privacy: SiteWords["privacy"] = {
+  title: "Privacidad, en palabras simples",
+  lead: "Qué guarda Mergen, qué nunca guarda y qué no es real todavía.",
+
+  keeps: {
+    title: "Qué guarda Mergen",
+    body: "Un solo vínculo entre tu número y tu billetera. Tu número se vuelve ilegible antes de guardarse.",
+    card: {
+      label: "Dura 7 días",
+      number: "Tu número, ilegible",
+      wallet: "A qué billetera paga",
+    },
+  },
+
+  never: {
+    title: "Qué nunca guarda Mergen",
+    body: "Mergen no te pide tu nombre ni tus contactos. Tu número nunca aparece en la barra de direcciones.",
+    card: {
+      label: "Nunca se guarda",
+      items: ["Tu nombre", "Tus contactos", "El número en sí"],
+    },
+  },
+
+  device: {
+    title: "Qué se queda en tu dispositivo",
+    body: "Una billetera creada aquí se abre con tu huella o tu rostro. Al cerrar la página se bloquea, y al abrirla de nuevo vuelve.",
+    note: "Algunos dispositivos aún no pueden hacer esto. Reciben una billetera para una sola visita, que desaparece al cerrar la página.",
+    figure: {
+      tab: "Mergen",
+      wallet: "Tu billetera",
+      closed: "Pestaña cerrada",
+      close: "Cerrar esta pestaña",
+      locked: "Bloqueada, no perdida.",
+      reopen: "Abrirla de nuevo",
+      caption: "Pruébalo: cierra la pestaña.",
+    },
+  },
+
+  everyone: {
+    title: "Qué puede ver cualquiera",
+    body: "La red de prueba de Stellar es pública. Cualquiera puede ver qué billetera le pagó a cuál, cuánto y la nota. Los números de teléfono nunca se muestran ahí.",
+    note: "Ese historial queda para siempre, incluso después de que un vínculo termina.",
+  },
+
+  notReal: {
+    title: "Qué no es real todavía",
+    items: [
+      "El dinero es de prueba. No tiene valor.",
+      "Los números de la demo son inventados.",
+      "El vínculo se guarda en la red de prueba de Stellar, no en la real.",
+      "Ocultar tu número es un trabajo nuevo. Ningún experto externo lo ha revisado todavía.",
+    ],
+  },
+
+  questions: {
+    title: "Preguntas",
+    body: "Las más comunes están respondidas en la página Cómo funciona.",
+    link: "Lee las respuestas",
+  },
+};

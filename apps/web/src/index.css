@@ -592,6 +592,10 @@ html:not(.dark):has(.landing-hero) [data-slot="header-bar"]:not([data-condensed]
         translate: -50% 0;
         transition-delay: 300ms;
       }
+      /* A button whose menu is open has said what it does. */
+      &[aria-expanded="true"]::after {
+        display: none;
+      }
     }
   }
 

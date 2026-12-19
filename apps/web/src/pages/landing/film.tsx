@@ -1,6 +1,7 @@
 /**
  * The product film: a muted loop in a quiet frame, with no player around it. It is the running
- * app, recorded (scripts/film), in the language of the page, and in a tall cut for phones.
+ * app, recorded (scripts/film), in the language of the page where that has been filmed and in
+ * English where it has not, and in a tall cut for phones.
  *
  * - A picture stands in the frame first, the film's own first one. The film is fetched only when
  *   the frame comes near the screen, plays only while half of it is on screen, and fades in over
@@ -17,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { useLanguage, useSite } from "@/i18n";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
-import { KINDS, PICTURE, SHAPES, filmFile } from "./film-files";
+import { KINDS, PICTURE, SHAPES, filmFile, filmLanguage } from "./film-files";
 
 /** True when the browser was told to save data. Not every browser says. */
 function savesData(): boolean {
@@ -27,7 +28,7 @@ function savesData(): boolean {
 
 export function Film() {
   const copy = useSite().landing.film;
-  const language = useLanguage();
+  const language = filmLanguage(useLanguage());
   const shape = useIsDesktop() ? "wide" : "tall";
   const frame = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);

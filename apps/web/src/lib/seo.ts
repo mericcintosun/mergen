@@ -8,7 +8,7 @@
  *   - the router (src/app/router.tsx) applies the same tags when a visitor moves between pages;
  *   - robots.txt and sitemap.xml are written from it.
  *
- * Every page search engines may list has one address per language (/privacy, /tr/privacy),
+ * Every page search engines may list has one address per language (/privacy, /es/privacy),
  * and each names the others. The words come from src/i18n/seo/. The address of the site comes
  * from one place: VITE_SITE_URL at build time, or DEFAULT_SITE_URL.
  *
@@ -25,13 +25,14 @@ import {
   type Language,
 } from "../i18n/languages.ts";
 import { seo as en, type SeoPageKey, type SeoWords } from "../i18n/seo/en.ts";
+import { seo as es } from "../i18n/seo/es.ts";
 import { seo as tr } from "../i18n/seo/tr.ts";
 
 /** What each language says about the pages. */
-export const SEO: Record<Language, SeoWords> = { en, tr };
+export const SEO: Record<Language, SeoWords> = { en, es, tr };
 
-/** How link previews write a language. */
-const OG_LOCALE: Record<Language, string> = { en: "en_GB", tr: "tr_TR" };
+/** How link previews write a language. Their name for the Spanish of Latin America is es_LA. */
+const OG_LOCALE: Record<Language, string> = { en: "en_GB", es: "es_LA", tr: "tr_TR" };
 
 /** Where the site is published. Set VITE_SITE_URL at build time when the domain changes. */
 export const DEFAULT_SITE_URL = "https://mergen-pi.vercel.app";

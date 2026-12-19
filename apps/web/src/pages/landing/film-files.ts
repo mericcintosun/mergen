@@ -1,8 +1,20 @@
 /**
- * The files of the film (scripts/film writes them to public/video): one film per language, and
- * in two shapes: two phones side by side, or one at a time where the screen is a phone itself.
+ * The files of the film (scripts/film writes them to public/video): one film per language that
+ * has been filmed, and in two shapes: two phones side by side, or one at a time where the screen
+ * is a phone itself.
  */
-import type { Language } from "@/i18n/languages";
+import { DEFAULT_LANGUAGE, type Language } from "@/i18n/languages";
+
+/**
+ * The languages that have a film of their own. Add one here when its files are in public/video
+ * (`node scripts/film/record-loop.mjs <language>`, then loop.mjs): film-files.test.ts holds this
+ * list and that folder together.
+ */
+export const FILMED: readonly Language[] = ["en", "tr"];
+
+/** The language of the film that a page in `language` shows: its own, else the English one. */
+export const filmLanguage = (language: Language): Language =>
+  FILMED.includes(language) ? language : DEFAULT_LANGUAGE;
 
 export const SHAPES = {
   wide: { ending: "", width: 1920, height: 1200 },

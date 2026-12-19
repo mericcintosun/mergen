@@ -7,6 +7,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import indexHtml from "../index.html?raw";
 import {
+  DEFAULT_LANGUAGE,
   LANGUAGES,
   firstLanguage,
   localPath,
@@ -51,9 +52,27 @@ function open({ path, reads = ["en-GB"], darkDevice = false }: Visit) {
 
 beforeEach(() => localStorage.clear());
 
-const PATHS = [...PAGES.map((page) => page.path), "/tr", "/tr/privacy", "/tr/no-such", "/no-such"];
-const READERS = [["en-GB"], ["tr-TR", "en"], ["de-DE", "tr"], ["de-DE", "en-US", "tr"], ["fr"], []];
-const CHOICES: (Language | "de" | null)[] = [null, "en", "tr", "de"];
+const OTHERS = LANGUAGES.filter((language) => language !== DEFAULT_LANGUAGE);
+const PATHS = [
+  ...PAGES.map((page) => page.path),
+  ...OTHERS.flatMap((language) => [`/${language}`, `/${language}/privacy`, `/${language}/no-such`]),
+  "/no-such",
+  // Words that start like a language are not one.
+  "/essay",
+  "/trail",
+];
+const READERS = [
+  ["en-GB"],
+  ["tr-TR", "en"],
+  ["de-DE", "tr"],
+  ["de-DE", "en-US", "tr"],
+  ["es-MX", "en"],
+  ["es"],
+  ["pt-BR", "es-419", "tr"],
+  ["fr"],
+  [],
+];
+const CHOICES: (Language | "de" | null)[] = [null, ...LANGUAGES, "de"];
 
 describe("the language before the first paint", () => {
   it("is the one the app starts in, for every page, browser and earlier choice", () => {
@@ -86,6 +105,14 @@ describe("the language before the first paint", () => {
     expect(open({ path: "/how-it-works?a=1#questions", reads: ["tr"] }).sentTo).toBe(
       "/tr/how-it-works?a=1#questions",
     );
+    expect(open({ path: "/privacy?a=1#top", reads: ["es-CO", "es"] }).sentTo).toBe(
+      "/es/privacy?a=1#top",
+    );
+  });
+
+  it("knows every language that has pages of its own", () => {
+    const others = /var others = (\[[^\]]*\]);/.exec(script)?.[1] ?? "[]";
+    expect(JSON.parse(others)).toEqual(OTHERS);
   });
 });
 
@@ -95,6 +122,7 @@ describe("somebody who made a wallet here before", () => {
     writeSaved("a passkey", null);
     expect(open({ path: "/app" }).html.dataset.first).toBe("en-back");
     expect(open({ path: "/app", reads: ["tr"] }).html.dataset.first).toBe("tr-back");
+    expect(open({ path: "/app", reads: ["es-AR"] }).html.dataset.first).toBe("es-back");
   });
 });
 

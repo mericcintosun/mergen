@@ -4,8 +4,10 @@ import { expect, type Locator, type Page } from "@playwright/test";
 /** A Stellar secret key. None may ever be seen outside the page that made it. */
 export const SECRET_KEY = /S[A-Z2-7]{55}/;
 
+type WordList = readonly (readonly [string, RegExp])[];
+
 /** Words no screen may show (src/i18n/copy.test.ts has the full list, for the words as written). */
-const FORBIDDEN: readonly [string, RegExp][] = [
+const FORBIDDEN: WordList = [
   ["blockchain", /\bblock ?chains?\b/i],
   ["on-chain", /\bon[- ]?chain\b/i],
   ["ledger", /\bledgers?\b/i],
@@ -26,6 +28,34 @@ const FORBIDDEN: readonly [string, RegExp][] = [
   ["SDK", /\bSDKs?\b/i],
   ["verified on its own", /\bverified\b(?! by telegram)/i],
 ];
+
+/** The same for a screen in Spanish: the Spanish words, and the English ones people borrow. */
+const FORBIDDEN_ES: WordList = [
+  ["cadena de bloques", /cadenas? de bloques|block ?chain/iu],
+  ["en cadena", /(^|[^\p{L}])en (la )?cadena([^\p{L}]|$)|on[- ]?chain/iu],
+  ["libro mayor", /libro (mayor|contable)|(^|[^\p{L}])ledger/iu],
+  ["hash", /\bhash(es)?\b/i],
+  ["contrato", /(^|[^\p{L}])contratos?([^\p{L}]|$)|\bcontracts?\b/iu],
+  ["Soroban", /soroban/i],
+  ["federación", /federaci[oó]n|federad/iu],
+  ["protocolo", /protocolo|\bprotocols?\b/iu],
+  ["identificador", /identificador/iu],
+  ["clave", /(^|[^\p{L}])claves?([^\p{L}]|$)/iu],
+  ["llave", /(^|[^\p{L}])llaves?([^\p{L}]|$)|\bkeys?\b/iu],
+  ["secreto", /(^|[^\p{L}])secret[oa]s?([^\p{L}]|$)|\bsecrets?\b/iu],
+  ["firma", /(^|[^\p{L}])firm[aáeéoó]\p{L}*|\bsignatures?\b/iu],
+  ["atestiguador", /atestigu|atestaci[oó]n|\battest/iu],
+  ["puente", /(^|[^\p{L}])puentes?([^\p{L}]|$)|\bbridges?\b/iu],
+  ["oráculo", /or[aá]culo|\boracles?\b/iu],
+  ["testnet", /test-?net|red de test/iu],
+  ["USDC", /usdc/i],
+  ["API", /\bAPIs?\b/],
+  ["SDK", /\bSDKs?\b/i],
+  ["verificado", /verificad/iu],
+];
+
+/** The list for the language a page is in. Turkish screens are read with the English one. */
+const FORBIDDEN_IN: Record<string, WordList> = { es: FORBIDDEN_ES };
 
 /** Puts another device in the place of this one, with the same passkeys. */
 export type CopyPasskeys = (options: { secret: boolean }) => Promise<void>;
@@ -62,6 +92,35 @@ export async function withFingerprint(page: Page, { secret = true } = {}): Promi
 
 export const tab = (page: Page, name: string): Locator =>
   page.getByRole("navigation", { name: "Mergen" }).getByRole("link", { name, exact: true });
+
+/**
+ * The app has taken the place of the page that the HTML holds (see first-paint.spec.ts). Until
+ * then the page can be read and its buttons keep a press, but nobody hears a key: wait for this
+ * before a keyboard shortcut or typing that comes straight after a load.
+ */
+export async function appStarted(page: Page): Promise<void> {
+  await expect(page.locator("#root:not([data-still]) > *").first()).toBeAttached();
+}
+
+/** The language switch of a header: two letters, then what it is in the language of the page. */
+export const languageSwitch = (page: Page): Locator =>
+  page.locator("header").getByRole("button", { name: /^[A-Z]{2} · / });
+
+/** Opens the list of the language switch, and answers with it. */
+export async function openLanguages(page: Page): Promise<Locator> {
+  await appStarted(page);
+  await languageSwitch(page).click();
+  const list = page.getByRole("menu");
+  await expect(list.getByRole("menuitemradio").first()).toBeVisible();
+  return list;
+}
+
+/** Chooses a language in the header, by its own name. */
+export async function chooseLanguage(page: Page, name: string): Promise<void> {
+  const list = await openLanguages(page);
+  await list.getByRole("menuitemradio", { name, exact: true }).click();
+  await expect(list).toHaveCount(0);
+}
 
 /** Sets up a number with one press, and waits until it is linked on Stellar. */
 export async function start(page: Page): Promise<string> {
@@ -157,8 +216,11 @@ export async function expectOnePrimary(page: Page, where: string): Promise<void>
 
 /** No word of the word list in what a person can read, dialogs included. */
 export async function expectPlainWords(page: Page, where: string): Promise<void> {
-  const text = await page.evaluate(() => document.body.innerText);
-  for (const [name, pattern] of FORBIDDEN) {
+  const { text, language } = await page.evaluate(() => ({
+    text: document.body.innerText,
+    language: document.documentElement.lang,
+  }));
+  for (const [name, pattern] of FORBIDDEN_IN[language] ?? FORBIDDEN) {
     expect(pattern.test(text), `"${name}" is visible on ${where}`).toBe(false);
   }
 }

@@ -1,12 +1,12 @@
 /**
  * The menu of a phone: the pages of the site in a sheet that drops from the top, one link after
- * another, under the same row as the header. It is fetched on its own (see site-layout.tsx), so
- * a large screen never loads it.
+ * another, under the same row as the header, and the languages by name at its foot. It is fetched
+ * on its own (see site-layout.tsx), so a large screen never loads it.
  */
 import type { RefObject } from "react";
 import { m } from "motion/react";
 import { BrandLink } from "@/components/brand/header-bar";
-import { LanguageSwitch } from "@/components/brand/language-switch";
+import { LanguageList } from "@/components/brand/language-switch";
 import { ThemeToggle } from "@/components/brand/theme-toggle";
 import { LinkButton } from "@/components/site";
 import { Button } from "@/components/ui/button";
@@ -70,7 +70,6 @@ export default function PhoneMenuSheet({ open, onOpenChange, opener }: PhoneMenu
           <SheetDescription className="sr-only">{site.menu.description}</SheetDescription>
           <BrandLink label={site.homeLabel} onClick={close} />
           <div className="flex items-center gap-1.5">
-            <LanguageSwitch />
             <ThemeToggle />
             <SheetClose asChild>
               <Button
@@ -116,6 +115,18 @@ export default function PhoneMenuSheet({ open, onOpenChange, opener }: PhoneMenu
           <LinkButton to="/app" onClick={close} className="w-full">
             {site.nav.tryDemo}
           </LinkButton>
+        </m.div>
+        {/* A phone has room for the names, so the choice is written out: one press, no list. */}
+        <m.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{
+            opacity: 1,
+            y: 0,
+            transition: { ...enter, delay: 0.06 + (NAV.length + 1) * 0.05 },
+          }}
+          className="px-4 pt-4"
+        >
+          <LanguageList />
         </m.div>
       </SheetContent>
     </Sheet>

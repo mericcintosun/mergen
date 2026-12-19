@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import * as en from "./en";
+import * as es from "./es";
 import { LANGUAGES, type Language } from "./languages";
 import { seo as seoEn } from "./seo/en";
+import { seo as seoEs } from "./seo/es";
 import { seo as seoTr } from "./seo/tr";
 import * as tr from "./tr";
 
@@ -24,6 +26,7 @@ function entries(node: unknown, prefix = ""): [string, string][] {
 /** Modules are not plain objects to Object.entries in every runtime, so they are spread. */
 const WORDS: Record<Language, { app: [string, string][]; all: [string, string][] }> = {
   en: gather({ ...en }, seoEn),
+  es: gather({ ...es }, seoEs),
   tr: gather({ ...tr }, seoTr),
 };
 
@@ -71,6 +74,41 @@ const FORBIDDEN: Record<Language, WordList> = {
     ["SDK", /\bSDKs?\b/i],
     ["CLI", /\bCLI\b/i],
   ],
+  // The English list in Spanish, and the English words themselves: people borrow them.
+  es: [
+    ["cadena de bloques", /cadenas? de bloques|block ?chain/iu],
+    ["en cadena", /(^|[^\p{L}])en (la )?cadena([^\p{L}]|$)|on[- ]?chain/iu],
+    ["libro mayor", /libro (mayor|contable)|(^|[^\p{L}])ledger/iu],
+    ["hash", /\bhash(es)?\b/i],
+    ["ID de transacción", /(id|identificador|número|código) de (la )?transacci[oó]n/iu],
+    ["contrato", /(^|[^\p{L}])contratos?([^\p{L}]|$)|\bcontracts?\b/iu],
+    ["Soroban", /soroban/i],
+    ["SEP", /\bSEP(-?\d+)?\b/],
+    ["federación", /federaci[oó]n|federad/iu],
+    ["protocolo", /protocolo|\bprotocols?\b/iu],
+    ["identificador", /identificador/iu],
+    ["ciego", /(^|[^\p{L}])(cieg[oa]s?|cegad[oa]s?)([^\p{L}]|$)|\bblind/iu],
+    ["BLS", /\bBLS\b/i],
+    ["clave", /(^|[^\p{L}])claves?([^\p{L}]|$)/iu],
+    ["llave", /(^|[^\p{L}])llaves?([^\p{L}]|$)|\bkeys?\b/iu],
+    ["frase semilla", /(frases?|palabras?) (semilla|de recuperaci[oó]n)|seed phrase/iu],
+    ["secreto", /(^|[^\p{L}])secret[oa]s?([^\p{L}]|$)|\bsecrets?\b/iu],
+    // Not "confirma" or "afirma": the word has to start there.
+    ["firma", /(^|[^\p{L}])firm[aáeéoó]\p{L}*|\bsignatures?\b/iu],
+    ["atestiguador", /atestigu|atestaci[oó]n|\battest/iu],
+    ["pepper", /\bpepper\b/i],
+    ["puente", /(^|[^\p{L}])puentes?([^\p{L}]|$)|\bbridges?\b/iu],
+    ["oráculo", /or[aá]culo|\boracles?\b/iu],
+    ["Horizon", /horizon/i],
+    ["Friendbot", /friendbot/i],
+    ["testnet", /test-?net|red de test/iu],
+    ["servicio de búsqueda", /servicio de (búsqueda|consulta)/iu],
+    ["USDC", /usdc/i],
+    ["API", /\bAPIs?\b/],
+    ["SDK", /\bSDKs?\b/i],
+    ["CLI", /\bCLI\b/i],
+    ["verificado", /verificad/iu],
+  ],
   tr: [
     ["blokzincir", /blok ?zincir|blockchain/i],
     ["zincir üstü", /zincir ?üst/i],
@@ -116,6 +154,18 @@ const CLICHES: Record<Language, WordList> = {
     ["effortless", /\beffortless(ly)?\b/i],
     ["magic", /\bmagic(al)?\b/i],
   ],
+  es: [
+    ["revolucionario", /revolucion/iu],
+    ["sin fisuras", /sin (fisuras|fricci[oó]n|costuras)/iu],
+    ["desbloquea", /desbloque/iu],
+    ["empodera", /empoder/iu],
+    ["potencia al máximo", /potencia al máximo|supercarga|turbo/iu],
+    ["nueva generación", /(nueva|pr[oó]xima|[uú]ltima) generaci[oó]n/iu],
+    ["web3", /web ?3/i],
+    ["de vanguardia", /vanguardia|tecnolog[ií]a de punta/iu],
+    ["sin esfuerzo", /sin esfuerzo/iu],
+    ["magia", /(^|[^\p{L}])m[aá]gi/iu],
+  ],
   tr: [
     ["devrim", /devrim/iu],
     ["kusursuz", /kusursuz/iu],
@@ -131,6 +181,7 @@ const CLICHES: Record<Language, WordList> = {
 /** The sentence every refused payment says. */
 const NOTHING_SENT: Record<Language, string> = {
   en: "Nothing was sent.",
+  es: "No se envió nada.",
   tr: "Para gönderilmedi.",
 };
 
@@ -155,7 +206,7 @@ describe.each(LANGUAGES)("the copy in %s", (language) => {
   });
 
   it("calls nothing open source", () => {
-    expect(hits(/\bopen[- ]source\b|açık kaynak/iu)).toEqual([]);
+    expect(hits(/\bopen[- ]source\b|açık kaynak|c[oó]digo abierto/iu)).toEqual([]);
   });
 
   it("says that nothing was sent on every payment outcome", () => {
@@ -165,7 +216,7 @@ describe.each(LANGUAGES)("the copy in %s", (language) => {
   });
 
   it("has no exclamation marks", () => {
-    expect(hits(/!/)).toEqual([]);
+    expect(hits(/[!¡]/)).toEqual([]);
   });
 
   it("contains no phone number outside the fiction range", () => {
@@ -187,13 +238,16 @@ it("uses 'verified' only in 'verified by Telegram'", () => {
   expect(bare).toEqual([]);
 });
 
-describe("the translation", () => {
+const TRANSLATIONS = LANGUAGES.filter((language) => language !== "en");
+
+describe.each(TRANSLATIONS)("the translation into %s", (language) => {
   const english = new Map(WORDS.en.all);
+  const translated = WORDS[language].all;
   const names = (text: string) => [...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort();
 
   it("has the same entries as English, with the same names to fill in", () => {
-    expect(WORDS.tr.all.map(([key]) => key).sort()).toEqual([...english.keys()].sort());
-    const different = WORDS.tr.all.filter(
+    expect(translated.map(([key]) => key).sort()).toEqual([...english.keys()].sort());
+    const different = translated.filter(
       ([key, text]) => names(text).join() !== names(english.get(key) ?? "").join(),
     );
     expect(different).toEqual([]);
@@ -202,10 +256,24 @@ describe("the translation", () => {
   it("leaves no sentence in English", () => {
     // What the makers of the devices call their own buttons. The same word in every language.
     const brands = ["Face ID", "Touch ID", "Windows Hello"];
-    const same = WORDS.tr.all.filter(
+    const same = translated.filter(
       ([key, text]) =>
         /\p{L}{2,} \p{L}{2,}/u.test(text) && english.get(key) === text && !brands.includes(text),
     );
     expect(same).toEqual([]);
+  });
+});
+
+describe("the Spanish", () => {
+  const count = (text: string, mark: string) => text.split(mark).length - 1;
+
+  it("opens every question with its own mark", () => {
+    const uneven = WORDS.es.all.filter(([, text]) => count(text, "¿") !== count(text, "?"));
+    expect(uneven).toEqual([]);
+  });
+
+  it("says 'tú', and never 'usted' or 'vos'", () => {
+    const formal = /(^|[^\p{L}])(usted(es)?|vos|vosotr[oa]s|podés|tenés|querés)([^\p{L}]|$)/iu;
+    expect(WORDS.es.all.filter(([, text]) => formal.test(text))).toEqual([]);
   });
 });

@@ -9,7 +9,7 @@ export { Flag, type FlagProps } from "./flag";
 export { BrandLink, HeaderBar, type BrandLinkProps, type HeaderBarProps } from "./header-bar";
 export { HoldToConfirm, type HoldToConfirmProps } from "./hold-to-confirm";
 export { Keypad, type KeypadProps } from "./keypad";
-export { LanguageSwitch } from "./language-switch";
+export { LanguageList, LanguageSwitch } from "./language-switch";
 export { LinkArc, type LinkArcProps, type LinkArcState } from "./link-arc";
 export { LogoMark, type LogoMarkProps } from "./logo-mark";
 export { MorphTray, type MorphTrayProps, type TrayTone } from "./morph-tray";

@@ -1,5 +1,6 @@
 /**
- * The words of the app, in English. ../tr/app.ts has the same in Turkish.
+ * The words of the app, in English. ../es/app.ts and ../tr/app.ts have the same in Spanish and
+ * in Turkish.
  *
  * Rules (src/i18n/copy.test.ts checks them in every language):
  * - Plain words for an ordinary person, and no technical word at all.
@@ -14,6 +15,7 @@
 export const en = {
   shell: {
     home: "Mergen home",
+    language: "Language",
     theme: {
       toLight: "Switch to the light look",
       toDark: "Switch to the dark look",

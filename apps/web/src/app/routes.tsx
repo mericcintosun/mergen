@@ -5,7 +5,7 @@
  *   /              landing         (site layout)
  *   /how-it-works  steps and FAQ   (site layout)
  *   /privacy       plain privacy   (site layout)
- *   /tr/...        the same three in Turkish (src/i18n/languages.ts)
+ *   /es/..., /tr/...  the same three in Spanish and in Turkish (src/i18n/languages.ts)
  *   /app           My number       (app layout)
  *   /app/pay       Pay             (app layout)
  *   /app/activity  Activity        (app layout)

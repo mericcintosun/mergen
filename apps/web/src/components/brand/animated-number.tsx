@@ -1,5 +1,5 @@
 import NumberFlow, { type Format } from "@number-flow/react";
-import { useLanguage } from "@/i18n";
+import { useFormatLocale } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 export interface AnimatedNumberProps {
@@ -11,10 +11,10 @@ export interface AnimatedNumberProps {
 
 /**
  * Digits that roll when the value changes (NumberFlow), written as the language of the page
- * writes them. Reduced motion is respected; screen readers get the plain formatted text.
+ * writes them (and, where its countries differ, as the device's own country does). Reduced motion is respected; screen readers get the plain formatted text.
  */
 export function AnimatedNumber({ value, format, suffix, className }: AnimatedNumberProps) {
-  const locale = useLanguage();
+  const locale = useFormatLocale();
   const text = `${new Intl.NumberFormat(locale, format).format(value)}${suffix ?? ""}`;
   return (
     <span data-slot="animated-number" className={cn("inline-flex nums", className)}>

@@ -40,6 +40,9 @@ test.describe("without scripts", () => {
     ["/tr", "Stellar cüzdanından bir telefon numarasına para gönder."],
     ["/tr/how-it-works", "Mergen nasıl çalışır"],
     ["/tr/privacy", "Sade sözlerle gizlilik"],
+    ["/es", "Paga a un número de teléfono desde la billetera Stellar que ya tienes."],
+    ["/es/how-it-works", "Cómo funciona Mergen"],
+    ["/es/privacy", "Privacidad, en palabras simples"],
     ["/app", "Get paid by phone number"],
   ] as const) {
     test(`${path} can be read`, async ({ page }) => {
@@ -86,6 +89,20 @@ test("a press that came before the app is not lost", async ({ page }) => {
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
 });
 
+test("a press on the language switch before the app opens its list", async ({ page }) => {
+  const start = await openWithoutScripts(page, "/app");
+  await page
+    .locator("header")
+    .getByRole("button", { name: /^[A-Z]{2} · / })
+    .click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await start();
+  // The list is a part of the app that is fetched when it is wanted: the press waits for it.
+  const names = page.getByRole("menu").getByRole("menuitemradio");
+  await expect(names).toHaveText(["English", "Español", "Türkçe"]);
+  await expect(page.getByRole("menuitemradio", { checked: true })).toHaveText("English");
+});
+
 test("a link works before the app is there", async ({ page }) => {
   await openWithoutScripts(page, "/");
   await page.getByRole("link", { name: "Try the demo" }).first().click();
@@ -114,5 +131,32 @@ test.describe("in Turkish", () => {
     await page.goto("/app", { waitUntil: "commit" });
     await expect(page.getByRole("heading", { name: "Telefon numaranla para al" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Get paid by phone number" })).toBeHidden();
+  });
+});
+
+test.describe("in Spanish", () => {
+  test.use({ locale: "es-MX" });
+
+  test("nobody sees the page in English first", async ({ page }) => {
+    await openWithoutScripts(page, "/how-it-works#preguntas");
+    await expect(page).toHaveURL(/\/es\/how-it-works#preguntas$/);
+    await expect(page.getByRole("heading", { name: "Cómo funciona Mergen" })).toBeVisible();
+
+    // The app has one address for every language.
+    await page.goto("/app", { waitUntil: "commit" });
+    await expect(
+      page.getByRole("heading", { name: "Cobra con tu número de teléfono" }),
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Get paid by phone number" })).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Telefon numaranla para al" })).toBeHidden();
+  });
+
+  test("somebody who made a wallet here is greeted in Spanish at once", async ({ page }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem("wallet", JSON.stringify({ v: 1, passkey: "AAAA", sealed: null })),
+    );
+    await openWithoutScripts(page, "/app");
+    await expect(page.getByRole("heading", { name: "Hola de nuevo" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Welcome back" })).toBeHidden();
   });
 });

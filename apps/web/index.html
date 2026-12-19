@@ -24,6 +24,8 @@
       }
       html[data-first="en"] #root > [data-first~="en"],
       html[data-first="en-back"] #root > [data-first~="en-back"],
+      html[data-first="es"] #root > [data-first~="es"],
+      html[data-first="es-back"] #root > [data-first~="es-back"],
       html[data-first="tr"] #root > [data-first~="tr"],
       html[data-first="tr-back"] #root > [data-first~="tr-back"] {
         display: contents;
@@ -83,13 +85,17 @@
         // of the browser's that Mergen has. The same rule as firstLanguage() in
         // src/i18n/languages.ts; src/first-paint.test.ts holds the two together.
         var path = location.pathname;
-        var named = /^\/tr(\/|$)/.test(path);
+        // Every language but English, whose pages have no prefix (LANGUAGES in languages.ts).
+        var others = ["es", "tr"];
         var known = function (tag) {
           var base = String(tag).toLowerCase().split("-")[0];
-          return base === "en" || base === "tr" ? base : "";
+          return base === "en" || others.indexOf(base) >= 0 ? base : "";
         };
+        var named = others.filter(function (each) {
+          return path === "/" + each || path.indexOf("/" + each + "/") === 0;
+        })[0];
         var language =
-          (named && "tr") ||
+          named ||
           known(read("language")) ||
           (navigator.languages || []).map(known).filter(Boolean)[0] ||
           "en";
@@ -100,7 +106,9 @@
         } else if (language !== "en" && !named) {
           // The page in that language has an address of its own.
           html.style.visibility = "hidden";
-          location.replace("/tr" + (path === "/" ? "" : path) + location.search + location.hash);
+          location.replace(
+            "/" + language + (path === "/" ? "" : path) + location.search + location.hash,
+          );
         }
 
         // A press on a button before the app can hear it: kept for src/lib/early-press.ts.

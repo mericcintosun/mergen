@@ -1,0 +1,171 @@
+/** The words of the landing page, in Spanish. See ../../en/site/landing.ts for the rules. */
+import type { SiteWords } from "../../words";
+
+type Landing = SiteWords["landing"];
+
+export const hero: Landing["hero"] = {
+  title: "Paga a un número de teléfono desde la billetera Stellar que ya tienes.",
+  lead: "Dale a la gente tu número, no una dirección. Sigue igual cuando cambias de billetera.",
+  primary: "Probar la demo",
+  secondary: "Cómo funciona",
+  note: "Una demo gratis con dinero de prueba. Sin registrarte.",
+};
+
+export const heroDemo: Landing["heroDemo"] = {
+  label: "Ilustración",
+  replay: "Repetir",
+  region: "Ilustración: un número de teléfono llega a una billetera Stellar",
+  keypad: { group: "Teclado", backspace: "Borrar dígito", clear: "Limpiar" },
+  prompt: "Escribe los últimos tres dígitos.",
+  linked: "Vinculado a una billetera",
+  wallet: "Billetera Stellar",
+  walletShort: "Billetera",
+};
+
+export const film: Landing["film"] = {
+  label: "Un video corto de la app en uso",
+  play: "Reproducir el video",
+  pause: "Pausar el video",
+  caption: "La app en uso, con un número inventado y dinero de prueba.",
+};
+
+export const wallets: Landing["wallets"] = {
+  title: "Cambia de billetera. Conserva tu número.",
+  lead: "Una dirección siempre lleva a la misma billetera. Tu número puede pasar a la siguiente.",
+  note: "Quienes te pagan no tienen que actualizar nada.",
+  figure: {
+    label: "Ilustración",
+    first: "Billetera 1",
+    next: "Billetera 2",
+    received: "Recibido",
+    lastMonth: "el mes pasado",
+    justNow: "ahora mismo",
+    change: "Cambiar de billetera",
+    back: "Volver a cambiar",
+    before: "Los pagos llegan a la billetera 1.",
+    after: "Mismo número. Ahora los pagos llegan a la billetera 2.",
+  },
+};
+
+export const pictures: Landing["pictures"] = {
+  title: "Misma persona, mismas imágenes.",
+  lead: "Tres imágenes pequeñas te representan. Quien te paga ve las mismas tres.",
+  body: "Si cambias de billetera, se quedan. Si otra persona recibe el número, cambian.",
+  note: "Stellar las saca al azar. Nadie las elige, ni siquiera nosotros.",
+  figure: {
+    label: "Ilustración",
+    question: "¿Quién tiene el número?",
+    you: "Tú tienes el número",
+    other: "Otra persona recibe el número",
+    payerPhone: "El teléfono de quien paga",
+    yourPhone: "Tu teléfono",
+    otherPhone: "El teléfono de otra persona",
+    to: "Para",
+    lastTime: "La última vez",
+    now: "Ahora",
+    same: "La misma persona",
+    different: "No es la misma persona",
+    sent: "Enviado",
+    received: "Recibido",
+    nothingSent: "No se envió nada.",
+    nothingArrived: "No llegó nada.",
+  },
+};
+
+export const monthly: Landing["monthly"] = {
+  title: "Prográmalo una vez.",
+  lead: "Envía el mismo monto cada mes. Sigue a la persona a su billetera nueva.",
+  body: "Si desactiva el número, se detiene.",
+  note: "El dinero se queda en tu billetera hasta cada pago.",
+  figure: {
+    title: "Cada mes",
+    month: "Mes",
+    first: "Billetera 1",
+    next: "Billetera 2",
+    months: ["Enero", "Febrero", "Marzo", "Abril", "Mayo"],
+    moved: "Cambia de billetera",
+    off: "Desactiva el número",
+    nothingSent: "No se envía nada",
+  },
+};
+
+export const compare: Landing["compare"] = {
+  title: "En qué es distinto.",
+  lead: "Cada forma de cobrar es buena para algo.",
+  choose: "Comparar con",
+  ways: [
+    { id: "address", name: "Una dirección de billetera" },
+    { id: "username", name: "Un nombre de usuario en una app" },
+    { id: "link", name: "Un enlace de pago" },
+  ],
+  mergen: "Un número con Mergen",
+  rows: [
+    {
+      id: "payer",
+      question: "Quién puede pagarle",
+      address: "Cualquier billetera Stellar",
+      username: "Personas en la misma app",
+      link: "Una sola persona, desde la app que lo creó",
+      mergen: "Cualquier billetera Stellar",
+    },
+    {
+      id: "change",
+      question: "Si cambias de billetera",
+      address: "Pueden seguir pagando a la anterior",
+      username: "Se queda en esa app",
+      link: "Cada enlace es un solo pago",
+      mergen: "Sigue igual",
+    },
+    {
+      id: "off",
+      question: "¿Puedes desactivarlo?",
+      address: "No",
+      username: "Depende de la app",
+      link: "Solo hasta que se abre",
+      mergen: "Sí, en cualquier momento",
+    },
+    {
+      id: "needs",
+      question: "Qué necesitas para cobrar",
+      address: "Una billetera",
+      username: "La misma app que quien paga",
+      link: "Solo un navegador",
+      mergen: "Una billetera Stellar",
+    },
+    {
+      id: "best",
+      question: "Ideal para",
+      address: "Mover tu propio dinero",
+      username: "Amigos que usan la misma app",
+      link: "Un pago a alguien sin billetera",
+      mergen: "Cobrar una y otra vez",
+    },
+  ],
+};
+
+export const privacy: Landing["privacy"] = {
+  title: "Privado, y lo desactivas cuando quieras.",
+  points: [
+    "El historial público de Stellar nunca muestra tu número.",
+    "Puedes desactivar el vínculo en cualquier momento.",
+  ],
+  more: "Mira qué guarda Mergen",
+  image: {
+    src: "/assets/landing/privacy.webp",
+    alt: "Una tarjeta de número en blanco, unida a una billetera por un hilo fino.",
+  },
+};
+
+export const developers: Landing["developers"] = {
+  line: "¿Estás creando una app? También puede pagar a números de teléfono.",
+  link: "Lee la guía",
+};
+
+export const closing: Landing["closing"] = {
+  title: "Consigue un número y cobra con él.",
+  primary: "Probar la demo",
+  image: {
+    src: "/assets/landing/closing.webp",
+    alt: "Un hilo fino que une un número de teléfono con una billetera.",
+  },
+};

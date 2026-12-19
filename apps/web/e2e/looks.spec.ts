@@ -1,6 +1,13 @@
 /** Routes, looks and languages. None of these needs test money. */
 import { expect, test, type Page } from "@playwright/test";
-import { tab } from "./kit";
+import {
+  appStarted,
+  chooseLanguage,
+  expectPlainWords,
+  languageSwitch,
+  openLanguages,
+  tab,
+} from "./kit";
 
 const PAPER = "rgb(245, 243, 238)";
 const GRAPHITE = "rgb(18, 19, 20)";
@@ -45,6 +52,8 @@ test("a device in dark mode still gets paper, and the command menu changes the l
   }
   await expect(first(page)).toBeVisible();
   const menu = page.getByRole("dialog");
+  // The first screen is in the HTML before the app is there to hear a key.
+  await appStarted(page);
   await page.keyboard.press("ControlOrMeta+k");
   await expect(menu.getByRole("option", { name: "Dark look" })).toBeVisible();
   await page.waitForTimeout(300); // it stays open: one key press, one listener
@@ -55,6 +64,7 @@ test("a device in dark mode still gets paper, and the command menu changes the l
   await page.reload();
   await expect(first(page)).toBeVisible();
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await appStarted(page);
   await page.keyboard.press("ControlOrMeta+k");
   await menu.getByRole("option", { name: "Light look" }).click();
   await expect(page.locator("body")).toHaveCSS("background-color", PAPER);
@@ -87,8 +97,7 @@ test.describe("in Turkish", () => {
     await expect(page.getByRole("heading", { name: "Telefon numaranla para al" })).toBeVisible();
 
     // The choice wins over the browser from then on, also after a reload.
-    const toEnglish = page.getByRole("button", { name: "English" });
-    await toEnglish.click();
+    await chooseLanguage(page, "English");
     await expect(first(page)).toBeVisible();
     await page.reload();
     await expect(first(page)).toBeVisible();
@@ -99,10 +108,102 @@ test.describe("in Turkish", () => {
 
   test("a link in a language stays in that language", async ({ page }) => {
     await page.goto("/app");
-    await page.getByRole("button", { name: "English" }).click();
+    await chooseLanguage(page, "English");
     await expect(first(page)).toBeVisible();
     await page.goto("/tr/how-it-works");
     await expect(page.locator("html")).toHaveAttribute("lang", "tr");
     await expect(page).toHaveURL(/\/tr\/how-it-works$/);
+  });
+});
+
+test.describe("in Spanish", () => {
+  test.use({ locale: "es-CO" });
+  const firstInSpanish = (page: Page) =>
+    page.getByRole("heading", { name: "Cobra con tu número de teléfono" });
+
+  test("a Spanish browser gets the Spanish page, and can leave it", async ({ page }) => {
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/es$/);
+    await expect(page.locator("html")).toHaveAttribute("lang", "es");
+    await expect(page).toHaveTitle(/paga a un número de teléfono/);
+    await expectPlainWords(page, "the landing page in Spanish");
+
+    // Links keep the language, and the app follows it.
+    await page.goto("/es/privacy");
+    await expect(page).toHaveTitle("Privacidad · Mergen");
+    await page.goto("/app");
+    await expect(firstInSpanish(page)).toBeVisible();
+    await expectPlainWords(page, "the first screen in Spanish");
+
+    // The choice wins over the browser from then on, also after a reload.
+    await chooseLanguage(page, "English");
+    await expect(first(page)).toBeVisible();
+    await page.reload();
+    await expect(first(page)).toBeVisible();
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  });
+
+  test("a link in a language stays in that language", async ({ page }) => {
+    await page.goto("/app");
+    await chooseLanguage(page, "Türkçe");
+    await expect(page.getByRole("heading", { name: "Telefon numaranla para al" })).toBeVisible();
+    await page.goto("/es/how-it-works");
+    await expect(page.locator("html")).toHaveAttribute("lang", "es");
+    await expect(page).toHaveURL(/\/es\/how-it-works$/);
+  });
+
+  test("the switch says which language the page is in, and lists every one by its own name", async ({
+    page,
+  }) => {
+    await page.goto("/app");
+    await expect(firstInSpanish(page)).toBeVisible();
+    // The keys below are pressed for the app, not for the page that the HTML holds.
+    await appStarted(page);
+    await expect(languageSwitch(page)).toHaveText("ES");
+    await expect(languageSwitch(page)).toHaveAccessibleName("ES · Idioma: Español");
+    const before = await languageSwitch(page).boundingBox();
+
+    const list = await openLanguages(page);
+    const names = list.getByRole("menuitemradio");
+    await expect(names).toHaveText(["English", "Español", "Türkçe"]);
+    await expect(names.nth(0)).toHaveAttribute("lang", "en");
+    await expect(names.nth(2)).toHaveAttribute("lang", "tr");
+    await expect(list.getByRole("menuitemradio", { checked: true })).toHaveText("Español");
+    // Every name is a target a thumb can hit. (Its size on the page: the list is still growing.)
+    for (const name of await names.all()) {
+      expect(await name.evaluate((item) => (item as HTMLElement).offsetHeight)).toBe(44);
+    }
+
+    // The same list by keyboard: Escape closes it and gives the focus back to the button.
+    await page.keyboard.press("Escape");
+    await expect(list).toHaveCount(0);
+    await expect(languageSwitch(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(names.first()).toBeVisible();
+    await page.keyboard.press("End");
+    await expect(names.nth(2)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: "Telefon numaranla para al" })).toBeVisible();
+    await expect(languageSwitch(page)).toHaveText("TR");
+    // The button has not moved or changed its size, so nothing in the header has.
+    expect(await languageSwitch(page).boundingBox()).toEqual(before);
+  });
+
+  test("on a phone, the menu of the site has the languages by name", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "phone", "the menu sheet exists on narrow screens only");
+    await page.goto("/es");
+    await page.getByRole("button", { name: "Abrir el menú" }).click();
+    const languages = page.getByRole("dialog").getByRole("group", { name: "Idioma" });
+    await expect(languages.getByRole("button")).toHaveText(["English", "Español", "Türkçe"]);
+    await expect(languages.getByRole("button", { pressed: true })).toHaveText("Español");
+    await languages.getByRole("button", { name: "Türkçe" }).click();
+    await expect(page).toHaveURL(/\/tr$/);
+    await expect(page.locator("html")).toHaveAttribute("lang", "tr");
+    // The sheet stays, in the new language, and the choice is remembered.
+    await expect(page.getByRole("button", { name: "Menüyü kapat" })).toBeVisible();
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/tr$/);
   });
 });

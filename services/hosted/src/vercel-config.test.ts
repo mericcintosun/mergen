@@ -13,9 +13,14 @@ const cacheOf = (headers: typeof testnet.headers, source: string) =>
     ?.value;
 
 describe("vercel.json", () => {
-  it("gives every page one address, in both languages", () => {
+  it("gives every page one address, in every language", () => {
     const pages = ["/how-it-works", "/privacy", "/app", "/app/pay", "/app/activity"];
-    for (const page of [...pages, "/tr", "/tr/how-it-works", "/tr/privacy"]) {
+    const local = ["es", "tr"].flatMap((language) => [
+      `/${language}`,
+      `/${language}/how-it-works`,
+      `/${language}/privacy`,
+    ]);
+    for (const page of [...pages, ...local]) {
       expect(testnet.redirects).toContainEqual({
         source: `${page}/`,
         destination: page,

@@ -4,7 +4,7 @@
  *
  * "USDC" is a digital dollar. The screens never use that name: they write "$" and say dollars.
  */
-import { currentLocale } from "@/i18n/locale";
+import { formatLocale } from "@/i18n/locale";
 
 export type Currency = "USDC" | "XLM";
 
@@ -51,11 +51,11 @@ export function amountFor(
   return (Math.round((dollars / rate) * 100) / 100).toFixed(2);
 }
 
-/** An amount as it is written: "$5", "$1.50" or "5 XLM" ("$1,50" in Turkish). */
+/** An amount as it is written: "$5", "$1.50" or "5 XLM" ("$1,50" in Turkish, "$ 1,50" in Colombia). */
 export function formatMoney(
   value: string | number,
   currency: Currency,
-  locale: string = currentLocale(),
+  locale: string = formatLocale(),
 ): string {
   const n = typeof value === "string" ? Number(value) : value;
   if (!Number.isFinite(n)) return String(value);
@@ -75,21 +75,32 @@ export const MONEY_FORMAT: Record<Currency, Intl.NumberFormatOptions> = {
   XLM: { maximumFractionDigits: 2 },
 };
 
-/** The same amount in the money a person thinks in: "₺257", "€4.60". Rounded: it is a guide. */
+/**
+ * The same amount in the money a person thinks in: "₺257", "€4.60". Rounded: it is a guide.
+ *
+ * Pesos and several dollars are written with the sign of the US dollar. Beside "$5" that would
+ * read as the same money, so those are written with their letters: "MXN 92", "COP 20.431".
+ */
 export function formatLocal(
   dollars: number,
   code: string,
   dollarsPer: Readonly<Record<string, number>> | undefined,
-  locale: string = currentLocale(),
+  locale: string = formatLocale(),
 ): string | null {
   const rate = dollarsPer?.[code];
   if (!rate || !Number.isFinite(rate) || rate <= 0) return null;
   const value = dollars / rate;
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: code,
-    currencyDisplay: "narrowSymbol",
-    maximumFractionDigits: value >= 100 ? 0 : 2,
-    minimumFractionDigits: 0,
-  }).format(value);
+  const written = (currencyDisplay: "narrowSymbol" | "code") =>
+    new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: code,
+      currencyDisplay,
+      maximumFractionDigits: value >= 100 ? 0 : 2,
+      minimumFractionDigits: 0,
+    });
+  const short = written("narrowSymbol");
+  const dollarSign = short
+    .formatToParts(value)
+    .some((part) => part.type === "currency" && part.value === "$");
+  return (dollarSign && code !== "USD" ? written("code") : short).format(value);
 }

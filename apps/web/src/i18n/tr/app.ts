@@ -10,6 +10,7 @@ import type { AppWords } from "../words";
 export const app: AppWords = {
   shell: {
     home: "Mergen ana sayfa",
+    language: "Dil",
     theme: {
       toLight: "Açık görünüme geç",
       toDark: "Koyu görünüme geç",

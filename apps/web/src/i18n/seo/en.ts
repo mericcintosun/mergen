@@ -1,7 +1,7 @@
 /**
  * What search results, browser tabs and link previews say about each page, in English.
- * ./tr.ts has the same in Turkish. Plain words only (src/i18n/copy.test.ts checks them), and
- * every sentence has to be true of the running demo.
+ * ./es.ts and ./tr.ts have the same in Spanish and in Turkish. Plain words only
+ * (src/i18n/copy.test.ts checks them), and every sentence has to be true of the running demo.
  *
  * The tags themselves, the address of the site and the list of pages are built in
  * src/lib/seo.ts, which the build (vite.seo.ts) and the router both read.

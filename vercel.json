@@ -11,6 +11,9 @@
   "redirects": [
     { "source": "/how-it-works/", "destination": "/how-it-works", "permanent": true },
     { "source": "/privacy/", "destination": "/privacy", "permanent": true },
+    { "source": "/es/", "destination": "/es", "permanent": true },
+    { "source": "/es/how-it-works/", "destination": "/es/how-it-works", "permanent": true },
+    { "source": "/es/privacy/", "destination": "/es/privacy", "permanent": true },
     { "source": "/tr/", "destination": "/tr", "permanent": true },
     { "source": "/tr/how-it-works/", "destination": "/tr/how-it-works", "permanent": true },
     { "source": "/tr/privacy/", "destination": "/tr/privacy", "permanent": true },
@@ -36,7 +39,7 @@
         { "key": "Referrer-Policy", "value": "no-referrer" },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-IZ08PQ8FKdAs8J8veWAnfrPcfI9Q+YoIXQ7k68IYKjQ='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org https://friendbot.stellar.org; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-31KO+LLw7eeygof1i9pksxF5LwEQ7YbXtQPxoyI5jTc='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://horizon-testnet.stellar.org https://soroban-testnet.stellar.org https://friendbot.stellar.org; object-src 'none'; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         }
       ]
     },

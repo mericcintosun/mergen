@@ -22,6 +22,19 @@ describe("amounts as they are written", () => {
     expect(formatLocal(5, "CLP", RATES)).toBeNull();
     expect(formatLocal(5, "TRY", undefined)).toBeNull();
   });
+
+  it("writes money that shares the dollar's sign with its letters", () => {
+    const rates = { MXN: 0.054, COP: 0.00025, ARS: 0.001, CAD: 0.72, BRL: 0.18, PEN: 0.27 };
+    // "$5" and "about $92.59" would read as the same money.
+    expect(formatLocal(5, "MXN", rates, "es-MX")).toBe("MXN\u00a092.59");
+    expect(formatLocal(5, "COP", rates, "es-CO")).toBe("COP\u00a020.000");
+    expect(formatLocal(5, "ARS", rates, "es-AR")).toBe("ARS\u00a05.000");
+    expect(formatLocal(5, "MXN", rates, "en")).toBe("MXN\u00a092.59");
+    expect(formatLocal(5, "CAD", rates, "en")).toBe("CAD\u00a06.94");
+    // Money with a sign of its own keeps it.
+    expect(formatLocal(5, "BRL", rates, "en")).toBe("R$27.78");
+    expect(formatLocal(5, "PEN", rates, "es-PE")).toBe("S/\u00a018.52");
+  });
 });
 
 describe("what leaves the wallet", () => {

@@ -21,11 +21,12 @@ import {
   saveLanguage,
   type Language,
 } from "./languages";
-import { setCurrentLocale } from "./locale";
+import { formatLocale, setCurrentLocale } from "./locale";
 import type { Dictionary, SiteWords } from "./words";
 
-/** The languages that are not part of the first script. */
-const LOADERS: Partial<Record<Language, () => Promise<Dictionary>>> = {
+/** The languages that are not part of the first script. A language without words does not compile. */
+const LOADERS: Record<Exclude<Language, "en">, () => Promise<Dictionary>> = {
+  es: () => import("./es"),
   tr: () => import("./tr"),
 };
 
@@ -57,13 +58,13 @@ void i18n.use(initReactI18next).init({
 
 /** Puts the page in `language`, once its words are there. The choice is not remembered. */
 export async function showLanguage(language: Language): Promise<void> {
-  if (!dictionaries[language]) {
-    const words = await LOADERS[language]?.();
-    if (!words) return;
+  if (language !== "en" && !dictionaries[language]) {
+    const words = await LOADERS[language]();
     dictionaries[language] = words;
     i18n.addResourceBundle(language, "translation", words.app);
   }
-  setCurrentLocale(language);
+  // Numbers and dates follow the device where a language is written differently by country.
+  setCurrentLocale(language, inBrowser ? (navigator.languages ?? []) : []);
   if (inBrowser) document.documentElement.lang = language;
   await i18n.changeLanguage(language);
 }
@@ -89,6 +90,12 @@ const language = () => (i18n.language as Language) ?? "en";
 
 /** The language of the page. The component draws again when it changes. */
 export const useLanguage = (): Language => useSyncExternalStore(subscribe, language, language);
+
+/** What numbers and dates are written by on this page. It follows the language. */
+export const useFormatLocale = (): string => {
+  useLanguage();
+  return formatLocale();
+};
 
 /** The words of the site pages in the language of the page. */
 export const useSite = (): SiteWords => (dictionaries[useLanguage()] ?? en).site;

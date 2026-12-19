@@ -59,4 +59,24 @@ describe("the language of the page", () => {
     // A language that is asked for wins over it.
     expect(formatMoney(1.5, "USDC", "en")).toBe("$1.50");
   });
+
+  it("is written the Latin American way in Spanish, until the device names a country", () => {
+    setCurrentLocale("es");
+    expect(relativeAgo(iso(NOW - 5 * 60_000), NOW)).toBe("hace 5 minutos");
+    expect(relativeAgo(iso(NOW - DAY), NOW)).toBe("ayer");
+    expect(formatMoney(1.5, "USDC")).toBe("$1.50");
+    expect(formatMoney(1234.5, "XLM")).toBe("1,234.5\u00a0XLM");
+    // Mexico writes it the same way. Colombia and Spain do not.
+    setCurrentLocale("es", ["es-MX", "es"]);
+    expect(formatMoney(1250.5, "USDC")).toBe("$1,250.50");
+    setCurrentLocale("es", ["en-US", "es-CO"]);
+    expect(formatMoney(1250.5, "USDC")).toBe("$\u00a01.250,50");
+    expect(formatMoney(1234.5, "XLM")).toBe("1.234,5\u00a0XLM");
+    expect(relativeAgo(iso(NOW - 5 * 60_000), NOW)).toBe("hace 5 minutos");
+    setCurrentLocale("es", ["es-ES"]);
+    expect(formatMoney(1.5, "USDC")).toBe("1,50\u00a0$");
+    // The device's country is asked only about its own language.
+    setCurrentLocale("tr", ["es-CO", "tr"]);
+    expect(formatMoney(1.5, "USDC")).toBe("$1,50");
+  });
 });
