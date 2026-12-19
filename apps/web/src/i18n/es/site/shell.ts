@@ -19,6 +19,7 @@ export const shell: SiteWords["shell"] = {
   footer: {
     label: "Pie de página",
     line: "Una demo en la red de prueba de Stellar",
+    x: "Mergen en X",
   },
   error: {
     title: "Algo salió mal",

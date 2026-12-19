@@ -28,7 +28,7 @@ import { BrandLink, HeaderBar } from "@/components/brand/header-bar";
 import { LanguageSwitch } from "@/components/brand/language-switch";
 import { LogoMark } from "@/components/brand/logo-mark";
 import { ThemeToggle } from "@/components/brand/theme-toggle";
-import { Container, LinkButton, TextLink } from "@/components/site";
+import { Container, LinkButton, OutsideLink, TextLink } from "@/components/site";
 import { Button } from "@/components/ui/button";
 import { useSite } from "@/i18n";
 import { LocalLink, LocalNavLink } from "@/i18n/local-link";
@@ -289,6 +289,9 @@ function SiteHeader() {
   );
 }
 
+/** The account where the team posts news. */
+const X_ACCOUNT = "https://x.com/GetMergen";
+
 function SiteFooter() {
   const site = useSite().shell;
   return (
@@ -314,6 +317,11 @@ function SiteFooter() {
             </li>
             <li>
               <TextLink to="/app">{site.nav.tryDemo}</TextLink>
+            </li>
+            <li>
+              <OutsideLink href={X_ACCOUNT} className="before:hidden">
+                {site.footer.x}
+              </OutsideLink>
             </li>
           </ul>
         </nav>

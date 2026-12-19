@@ -21,6 +21,7 @@ export const site = {
   footer: {
     label: "Footer",
     line: "A demo on the Stellar test network",
+    x: "Mergen on X",
   },
   error: {
     title: "Something went wrong",

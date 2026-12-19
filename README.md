@@ -14,6 +14,7 @@ A wallet address belongs to a wallet. Change wallets, and everybody who saved th
 - **Build with it:** [docs/INTEGRATE.md](docs/INTEGRATE.md). One function call for an app, one line for a contract, one settings entry for an AI assistant.
 - **Check it:** three commands, in [Verify it](#verify-it). Each claim has a file, a test or a transaction next to it.
 - **Read it without code:** [docs/GUIDE.md](docs/GUIDE.md), also [in Spanish](docs/GUIDE.es.md) and [in Turkish](docs/GUIDE.tr.md).
+- **News:** [@GetMergen](https://x.com/GetMergen) on X.
 
 This is a working prototype on **Stellar's test network**, with made-up phone numbers and test money. [What is real, simulated and planned](#what-is-real-simulated-and-planned) lists every part.
 

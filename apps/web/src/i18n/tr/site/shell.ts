@@ -19,6 +19,7 @@ export const shell: SiteWords["shell"] = {
   footer: {
     label: "Alt menü",
     line: "Stellar test ağında bir deneme",
+    x: "X'te Mergen",
   },
   error: {
     title: "Bir şeyler ters gitti",

@@ -254,6 +254,7 @@ export function headTags(page: SitePage, siteUrl: string, language: Language = "
     { tag: "meta", attrs: { property: "og:image:height", content: String(PREVIEW_IMAGE.height) } },
     { tag: "meta", attrs: { property: "og:image:alt", content: seo.imageAlt } },
     { tag: "meta", attrs: { name: "twitter:card", content: "summary_large_image" } },
+    { tag: "meta", attrs: { name: "twitter:site", content: "@GetMergen" } },
   );
   const data = structuredData(page, siteUrl, language);
   if (data) {
