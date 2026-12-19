@@ -1,15 +1,15 @@
 // Films the loop of the landing page: two phones, two payments and a change of wallet between
 // them, for real, on Stellar's test network.
 //
-//   node scripts/film/record-loop.mjs en|tr      (with the app running, see README.md)
+//   node scripts/film/record-loop.mjs en|tr|es   (with the app running, see README.md)
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { openPhone, rest } from "./lib/phone.mjs";
 import { settings } from "./lib/settings.mjs";
-import { LOCALE, wordsOf } from "./lib/words.mjs";
+import { LANGUAGES, LOCALE, wordsOf } from "./lib/words.mjs";
 
-const language = process.argv[2] === "tr" ? "tr" : "en";
+const language = LANGUAGES.includes(process.argv[2]) ? process.argv[2] : "en";
 const { site, work } = settings();
 const dir = join(work, `loop-${language}`);
 await mkdir(dir, { recursive: true });

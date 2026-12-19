@@ -14,4 +14,11 @@ export async function wordsOf(language) {
   };
 }
 
-export const LOCALE = { en: "en-GB", tr: "tr-TR" };
+/**
+ * What the phones of a film are set to. The Spanish ones are in Colombia: Dani, the person of
+ * the story, lives in Medellín.
+ */
+export const LOCALE = { en: "en-GB", tr: "tr-TR", es: "es-CO" };
+
+/** The languages a film can be made in: the ones above. */
+export const LANGUAGES = Object.keys(LOCALE);

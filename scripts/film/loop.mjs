@@ -1,8 +1,8 @@
 // Cuts the loop of the landing page from a take (record-loop.mjs) and writes the files that the
 // site shows.
 //
-//   node scripts/film/loop.mjs en|tr wide|tall            the film, its two files and its picture
-//   node scripts/film/loop.mjs en|tr wide|tall --look     only pictures of it, to look at
+//   node scripts/film/loop.mjs en|tr|es wide|tall         the film, its two files and its picture
+//   node scripts/film/loop.mjs en|tr|es wide|tall --look  only pictures of it, to look at
 //
 // The first and the last moment are the same, so it can run round and round. Nothing of the app
 // is changed here: waiting is cut out, and some of the typing runs faster.
@@ -12,8 +12,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { mp4, poster, shoot, stills, webm } from "./lib/render.mjs";
 import { settings } from "./lib/settings.mjs";
+import { LANGUAGES } from "./lib/words.mjs";
 
-const language = process.argv[2] === "tr" ? "tr" : "en";
+const language = LANGUAGES.includes(process.argv[2]) ? process.argv[2] : "en";
 const shape = process.argv[3] === "tall" ? "tall" : "wide";
 const onlyLook = process.argv.includes("--look");
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -39,6 +40,14 @@ const CAPTIONS = {
     "Cüzdanını değiştiriyorsun.",
     "Numaran kalıyor.",
     "Sonraki para yeni cüzdanına gidiyor.",
+  ],
+  es: [
+    "Alguien le paga a tu número.",
+    "Las imágenes muestran que eres tú.",
+    "Llega a tu billetera.",
+    "Cambias de billetera.",
+    "Tu número se queda.",
+    "El próximo pago va a la billetera nueva.",
   ],
 }[language];
 

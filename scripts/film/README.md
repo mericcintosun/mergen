@@ -22,7 +22,7 @@ node scripts/film/demo.mjs --look
 node scripts/film/demo.mjs ~/Desktop        # the film and its subtitles
 ```
 
-The same with `tr` for the Turkish loop. One take links one number, and the long one three. The number service gives one address 30 an hour.
+The same with `tr` for the Turkish loop, and with `es` for the Spanish one. The site shows the English film for a language until its files are in `apps/web/public/video`. One take links one number, and the long one three. The number service gives one address 30 an hour.
 
 | Setting     | Default                  | What it is                                                         |
 | ----------- | ------------------------ | ------------------------------------------------------------------ |
