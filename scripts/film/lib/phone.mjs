@@ -13,6 +13,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { wordsOf } from "./words.mjs";
 
 const { chromium } = createRequire(import.meta.url)("@playwright/test");
 
@@ -62,6 +63,8 @@ function slowableClock() {
 export async function openPhone({ site, dir, name, locale }) {
   const folder = join(dir, name);
   await mkdir(folder, { recursive: true });
+  // The keypad is found by its name, in the language of the phone.
+  const t = await wordsOf(locale.slice(0, 2));
 
   // The density is set for the whole browser: pictures of an emulated density come out small.
   const browser = await chromium.launch({
@@ -184,7 +187,7 @@ export async function openPhone({ site, dir, name, locale }) {
     },
     /** Types on the keypad of the page, key by key. */
     async type(digits, { pause = 110 } = {}) {
-      const pad = page.getByRole("group", { name: /^(Number pad|Rakam tuşları)$/ });
+      const pad = page.getByRole("group", { name: t("pay.keypad.group"), exact: true });
       for (const digit of digits) {
         const key = pad.getByRole("button", { name: new RegExp(`^${digit}( |$)`) });
         await press(await place(key), 50);

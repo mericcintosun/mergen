@@ -105,16 +105,23 @@ function run(command, args) {
 }
 
 /**
- * The colours a screen expects, said in the file, so no player has to guess. The film lies on the
- * paper of the page, so its own paper has to come out as the same colour: that needs pictures
- * without losses to start from (PNG), and careful rounding.
+ * How the film says what its colours are. The pictures are screenshots of a page, so their values
+ * are sRGB, and on the landing page the film lies beside the page's own colours:
+ *
+ * - "page" says sRGB, which is what the pictures are. Chrome, Safari and Firefox then show the
+ *   paper as the colour of the page around it. Said as BT.709, Safari shows it two or three steps
+ *   lighter, and Chrome shows it greener when the pictures were JPEG or the film 10-bit.
+ * - "upload" says BT.709, which is what video sites expect of a film that stands on its own.
+ *
+ * Both start from pictures without losses (PNG) and round with care. ffmpeg takes these words from
+ * the pictures (setparams), not from -color_trc and the like.
  */
-const COLOURS = [
+const TRANSFER = { page: "iec61966-2-1", upload: "bt709" };
+const colours = (meant) => [
   "-vf",
   "scale=in_range=pc:out_color_matrix=bt709:out_range=tv" +
-    ":flags=accurate_rnd+full_chroma_int+full_chroma_inp,format=yuv420p",
-  ...["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"],
-  ...["-color_range", "tv"],
+    ":flags=accurate_rnd+full_chroma_int+full_chroma_inp,format=yuv420p" +
+    `,setparams=color_primaries=bt709:color_trc=${TRANSFER[meant]}:colorspace=bt709:range=tv`,
 ];
 
 /** How many pictures a cut has. */
@@ -125,21 +132,24 @@ const input = (dir, cut) => [
   ...["-frames:v", String(count(cut))],
 ];
 
-/** H.264, which everything plays. The file starts to play before all of it is there. */
-export async function mp4(dir, cut, out, { crf = 23 } = {}) {
+/**
+ * H.264, which everything plays. The file starts to play before all of it is there. `meant` is
+ * "page" or "upload" (see TRANSFER).
+ */
+export async function mp4(dir, cut, out, { crf = 23, meant = "page" } = {}) {
   await run(settings().ffmpeg, [
     ...input(dir, cut),
-    ...COLOURS,
+    ...colours(meant),
     ...["-c:v", "libx264", "-preset", "veryslow", "-crf", String(crf), "-tune", "animation"],
     ...["-profile:v", "high", "-movflags", "+faststart", "-an", out],
   ]);
 }
 
 /** AV1 in WebM: a good deal smaller, for the browsers that know it. */
-export async function webm(dir, cut, out, { crf = 33 } = {}) {
+export async function webm(dir, cut, out, { crf = 33, meant = "page" } = {}) {
   await run(settings().ffmpeg, [
     ...input(dir, cut),
-    ...COLOURS,
+    ...colours(meant),
     ...["-c:v", "libsvtav1", "-preset", "4", "-crf", String(crf), "-g", String(cut.fps * 5)],
     ...["-svtav1-params", "tune=0:enable-overlays=1:scd=1", "-an", out],
   ]);

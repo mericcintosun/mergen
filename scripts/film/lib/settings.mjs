@@ -10,5 +10,7 @@ export function settings() {
     /** Outside the repository: a take is a few hundred megabytes of pictures. */
     work: process.env.FILM_WORK ?? join(tmpdir(), "mergen-film"),
     ffmpeg: process.env.FFMPEG ?? "ffmpeg",
+    /** From libwebp, for the moving picture of the README (readme-loop.mjs). */
+    img2webp: process.env.IMG2WEBP ?? "img2webp",
   };
 }

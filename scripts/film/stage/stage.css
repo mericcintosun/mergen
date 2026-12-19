@@ -30,6 +30,10 @@
 
 :root {
   --paper: #f5f3ee;
+  /* The ground of the film. On the landing page the film is one of the figures, so it lies on
+     their tone: --muted at 70% over --paper (pages/figure-kit.tsx, scripts/match-paper.sh),
+     239 236 230. The phones' own pages stay paper. */
+  --stage: color-mix(in srgb, var(--muted) 70%, var(--paper));
   --card: #fdfcf9;
   --ink: #17181a;
   --quiet: #5e5b55;
@@ -58,12 +62,12 @@
 html,
 body {
   overflow: hidden;
-  background: var(--paper);
+  background: var(--stage);
 }
 #stage {
   position: relative;
   overflow: hidden;
-  background: var(--paper);
+  background: var(--stage);
   color: var(--ink);
   font-family: var(--text);
   font-feature-settings: "kern";

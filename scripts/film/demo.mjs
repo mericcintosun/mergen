@@ -369,7 +369,8 @@ if (process.argv.includes("--look")) {
   await mkdir(out, { recursive: true });
   const shots = join(work, "shots-demo");
   await shoot(cut, shots, { page: "demo.html" });
-  await mp4(shots, cut, join(out, "mergen-demo-en.mp4"), { crf: 19 });
+  // It stands on its own, on a video site.
+  await mp4(shots, cut, join(out, "mergen-demo-en.mp4"), { crf: 19, meant: "upload" });
   await writeFile(join(out, "mergen-demo-en.srt"), srt);
   await poster(thumbnail, join(out, "mergen-demo-en.jpg"), {
     page: "demo.html",
