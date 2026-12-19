@@ -31,7 +31,15 @@ const number = spoken.replace(/\D/g, "").slice(2);
 await owner.tap(button(owner, t("guide.hide")));
 
 await payer.page.goto("/app/pay");
-await payer.tap(button(payer, t("pay.keypad.clearShort")));
+// The page opens with a sample number in the field, and a press made before the page has woken
+// up is lost: clear it until it is gone, so the film starts from an empty field.
+const sample = payer.page.getByText(t("pay.prefilled"), { exact: true });
+await sample.waitFor({ timeout: 20_000 }).catch(() => undefined);
+for (let tries = 0; await sample.isVisible(); tries++) {
+  if (tries === 10) throw new Error("The sample number stays in the field.");
+  await payer.tap(button(payer, t("pay.keypad.clearShort")));
+  await new Promise((done) => setTimeout(done, 600));
+}
 const amount = payer.page.getByRole("spinbutton");
 await amount.focus();
 for (const key of ["PageUp", "PageUp", "ArrowUp", "ArrowUp", "ArrowUp", "ArrowUp"]) {
@@ -67,7 +75,10 @@ async function pay(round) {
   await left;
   await tray.getByRole("heading", { name: t("tray.receipt.title") }).waitFor({ timeout: 90_000 });
   payer.mark(`sent${round}`);
-  const row = owner.page.locator("main li").filter({ hasText: `+$${AMOUNT}` });
+  // "+$25", "+$ 25" or "+US$ 25": every language writes money its own way. The row's text goes
+  // on with its time ("+$251 minute ago"), so nothing is asked of what follows.
+  const money = new RegExp(`\\+\\D{0,4}${AMOUNT}`);
+  const row = owner.page.locator("main li").filter({ hasText: money });
   await row.nth(round - 1).waitFor({ timeout: 60_000 });
   owner.mark(`arrived${round}`);
   await rest(2_500);

@@ -10,7 +10,7 @@ import { DEFAULT_LANGUAGE, type Language } from "@/i18n/languages";
  * (`node scripts/film/record-loop.mjs <language>`, then loop.mjs): film-files.test.ts holds this
  * list and that folder together.
  */
-export const FILMED: readonly Language[] = ["en", "tr"];
+export const FILMED: readonly Language[] = ["en", "es", "tr"];
 
 /** The language of the film that a page in `language` shows: its own, else the English one. */
 export const filmLanguage = (language: Language): Language =>

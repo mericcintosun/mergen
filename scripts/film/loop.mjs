@@ -96,7 +96,10 @@ say(t + 0.1, 3);
 const opened = t + 0.15;
 t = show("owner", opened, o.change - 0.05, o.choose + 0.3, { speed: 1.15 });
 const chosen = t;
-t = show("owner", t, o.choose + 0.3, o.moved - 0.1, { speed: 0.8 });
+// The move waits for the network, longer on some days than on others: however long it took,
+// the film gives the wait a second at most, so the loop stays under twenty.
+const waited = o.moved - 0.1 - (o.choose + 0.3);
+t = show("owner", t, o.choose + 0.3, o.moved - 0.1, { speed: Math.max(0.8, waited) });
 say(t + 0.2, 4);
 t = show("owner", t, o.moved - 0.1, o.moved + 1.85, { speed: 0.95 });
 

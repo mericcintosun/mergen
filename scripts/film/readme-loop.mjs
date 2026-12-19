@@ -15,11 +15,17 @@ import { promisify } from "node:util";
 import { settings } from "./lib/settings.mjs";
 
 const WIDTH = 960;
-/** Pictures a second: enough for a tray to slide, few enough for the file to stay small. */
-const FPS = 12;
-const LIMIT = 600 * 1024;
+/**
+ * Pictures a second. libwebp leaves a square of the picture before wherever a change is smaller
+ * than the quality allows, and the film fades a lot: within this size, twelve a second need a
+ * quality low enough to leave a pattern of squares, while eight keep every picture clean.
+ */
+const FPS = 8;
+/** A whole picture every one or two seconds, which clears whatever small changes left behind. */
+const KEYS = ["-kmin", String(FPS), "-kmax", String(2 * FPS)];
+const LIMIT = 600_000;
 /** From the best quality down, until the file fits. */
-const QUALITIES = [75, 70, 65, 60, 55, 50, 45, 40];
+const QUALITIES = [80, 78, 76, 74, 72, 70, 66, 62];
 
 const run = promisify(execFile);
 const root = fileURLToPath(new URL("../..", import.meta.url));
@@ -45,14 +51,14 @@ const files = (await readdir(pictures)).sort().map((name) => join(pictures, name
 
 for (const quality of QUALITIES) {
   await run(img2webp, [
-    ...["-loop", "0", "-lossy", "-q", String(quality), "-m", "6", "-sharp_yuv"],
+    ...["-loop", "0", ...KEYS, "-lossy", "-q", String(quality), "-m", "6", "-sharp_yuv"],
     ...["-d", String(Math.round(1000 / FPS)), ...files, "-o", out],
   ]);
   const { size } = await stat(out);
-  console.log(`quality ${quality}: ${Math.round(size / 1024)} KB`);
+  console.log(`quality ${quality}: ${Math.round(size / 1000)} KB`);
   if (size <= LIMIT) {
-    console.log(`${relative(root, out)}: ${files.length} pictures, ${Math.round(size / 1024)} KB`);
+    console.log(`${relative(root, out)}: ${files.length} pictures, ${Math.round(size / 1000)} KB`);
     process.exit(0);
   }
 }
-throw new Error(`Even at quality ${QUALITIES.at(-1)} it is over ${LIMIT / 1024} KB.`);
+throw new Error(`Even at quality ${QUALITIES.at(-1)} it is over ${LIMIT / 1000} KB.`);
