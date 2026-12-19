@@ -32,7 +32,7 @@ pnpm chain:setup           # points this machine at them (`pnpm dev` does it too
 | -------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------- |
 | A screen of the app                                | `apps/web/src/features`                                     | [apps/web](apps/web/README.md)                     |
 | What the app does, or when                         | `apps/web/src/state`: `machine` decides, `effects` do       | [apps/web](apps/web/README.md#how-the-state-works) |
-| A word on a screen                                 | `apps/web/src/i18n`, in both languages                      | [apps/web](apps/web/README.md#words)               |
+| A word on a screen                                 | `apps/web/src/i18n`, in every language                      | [apps/web](apps/web/README.md#words)               |
 | A page of the site                                 | `apps/web/src/pages`                                        | [apps/web](apps/web/README.md)                     |
 | What an app can do with Mergen                     | `packages/sdk`                                              | [packages/sdk](packages/sdk/README.md)             |
 | The wallet that opens with a fingerprint           | `packages/passkey`                                          | [packages/passkey](packages/passkey/README.md)     |
@@ -80,7 +80,7 @@ After a change to a contract: `pnpm chain:verify` compares the code on Stellar w
 
 What reviewers check:
 
-- **The rules in [AGENTS.md](AGENTS.md).** The short version: the interface uses everyday words only, in both languages. A phone number never reaches a URL, a title, a log, or a place where somebody can read it. Secret keys are not stored. The docs claim only what the running code does.
+- **The rules in [AGENTS.md](AGENTS.md).** The short version: the interface uses everyday words only, in every language. A phone number never reaches a URL, a title, a log, or a place where somebody can read it. Secret keys are not stored. The docs claim only what the running code does.
 - **Tests that can fail.** A test for new behaviour must fail without the change.
 - **One thing at a time**, with a title that says what changes for the person or the caller.
 - **The test network by default.** The only code that can touch the main network is `scripts/mainnet`, and a maintainer runs it by hand. Please do not run it, and do not add a flag that changes the network anywhere else.

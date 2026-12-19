@@ -47,10 +47,10 @@ A screen reads `state` and calls `actions` (`useMergen()`); it never calls the S
 
 ## Language
 
-- The repository is English: code, comments, tests and docs. The one exception is [docs/GUIDE.tr.md](docs/GUIDE.tr.md), the Turkish twin of [docs/GUIDE.md](docs/GUIDE.md): change the two together.
-- The site and the app speak English and Turkish. Every word is in `apps/web/src/i18n/en` and `apps/web/src/i18n/tr`; nothing a person can read is written in a component. The types make a missing entry a compile error, and `apps/web/src/i18n/copy.test.ts` runs the word rules on both languages.
-- A site page has an address per language (`/` and `/tr`, `/privacy` and `/tr/privacy`). The app's addresses are shared. The first visit follows the browser; a choice made by hand is remembered.
-- No sentence may depend on the ending of what is filled in: Turkish puts endings on names and amounts, so `{{name}}` stands apart.
+- The repository is English: code, comments, tests and docs. The exceptions are [docs/GUIDE.es.md](docs/GUIDE.es.md) and [docs/GUIDE.tr.md](docs/GUIDE.tr.md), the Spanish and the Turkish twin of [docs/GUIDE.md](docs/GUIDE.md): change the three together.
+- The site and the app speak English, Spanish and Turkish. Every word is in `apps/web/src/i18n/en`, `apps/web/src/i18n/es` and `apps/web/src/i18n/tr`; nothing a person can read is written in a component. The types make a missing entry a compile error, and `apps/web/src/i18n/copy.test.ts` runs the word rules on every language. The Spanish is that of Latin America, with "tú".
+- A site page has an address per language (`/`, `/es` and `/tr`; `/privacy`, `/es/privacy` and `/tr/privacy`). The app's addresses are shared. The first visit follows the browser; a choice made by hand is remembered.
+- No sentence may depend on the ending of what is filled in: Turkish puts endings on names and amounts, so `{{name}}` stands apart. Nor on its gender or its number, which Spanish words would have to agree with.
 - The product name is Mergen in every language.
 
 ## The frontend is simple
@@ -58,7 +58,7 @@ A screen reads `state` and calls `actions` (`useMergen()`); it never calls the S
 Rule one: an ordinary person must understand every screen in five seconds and never meet a technical word, an address, a code or a hash. Technical depth belongs in [README.md](README.md) and `docs/`, never in the UI. This holds for the site pages and for the app.
 
 - Never show in the UI: code, commands, JSON or QR codes; wallet addresses or their endings; transaction hashes or ledger numbers; identicons; a technical activity log; step names that describe internals. The Activity tab is not such a log: it is a plain list of what happened, in everyday words, and each row opens its page with "View on Stellar". One exception: the text that "Share" puts on the clipboard has the address a wallet needs, because the payer's wallet asks for it.
-- Never use these words in UI text: blockchain, on-chain, ledger, hash, transaction ID, contract, Soroban, SEP, federation, protocol, identifier, blind or blinded, BLS, key, keypair, secret, signature, attester or attested, pepper, bridge, record store, stand-in, Horizon, Friendbot, testnet, lookup service, oracle, USDC, API, SDK, CLI, or "verified" on its own. The Turkish list is in the word test. They are fine in code, package names and docs.
+- Never use these words in UI text: blockchain, on-chain, ledger, hash, transaction ID, contract, Soroban, SEP, federation, protocol, identifier, blind or blinded, BLS, key, keypair, secret, signature, attester or attested, pepper, bridge, record store, stand-in, Horizon, Friendbot, testnet, lookup service, oracle, USDC, API, SDK, CLI, or "verified" on its own. The Spanish and the Turkish list are in the word test. They are fine in code, package names and docs.
 - Use everyday words instead: phone number, wallet, Stellar wallet, link, turn off, move, pay, send, receive, demo, test money, dollars ("$"), XLM, "View on Stellar".
 - The word test and the end-to-end tests (`apps/web/e2e/kit.ts`) both carry the word list. Change them together with this file.
 - Sentence case everywhere. No uppercase, letter-spaced labels. Sentences of at most about 14 words.

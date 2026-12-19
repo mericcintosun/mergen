@@ -1,6 +1,6 @@
 # Sade sözlerle Mergen
 
-[English](GUIDE.md)
+[English](GUIDE.md) · [Español](GUIDE.es.md)
 
 **Telefon numaran, para almanın yolu.**
 

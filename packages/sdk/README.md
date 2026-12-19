@@ -35,7 +35,7 @@ import { checkPerson, picturesOf, resolvePhone } from "@mergenpay/sdk";
 
 const found = await resolvePhone("+447700900100");
 if (found.status === "found") {
-  picturesOf(found.record.mark); // [{ emoji: "🦊", en: "fox", tr: "tilki" }, …]
+  picturesOf(found.record.mark); // [{ emoji: "🦊", en: "fox", es: "zorro", tr: "tilki" }, …]
   checkPerson(found.record, known); // "first_time" | "same" | "moved" | "someone_else"
 }
 ```

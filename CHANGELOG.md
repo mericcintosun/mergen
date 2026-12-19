@@ -15,7 +15,7 @@ The person behind the number: one can change wallets and keep the number, and th
 - **A wallet that stays.** The app makes a wallet that opens with a fingerprint or a face. It is still there after the page was closed, with its number, and it pays with a touch. Where a passkey cannot open an ordinary account, the app makes a smart wallet with it. "I made a wallet here before" opens it on another device.
 - **Payments every month.** After a payment, "Repeat every month" sets up five more. They follow the person to a new wallet, and stop when the number is turned off. The money stays in the payer's wallet until each payment.
 - **Dollars at the live price.** Amounts are typed in dollars, also when XLM is sent, and Stellar compares the two inside the payment. The amount is shown in the reader's own money as well.
-- **English and Turkish,** on the site and in the app.
+- **English, Spanish and Turkish,** on the site and in the app. The language switch lists them by name, and numbers and dates in Spanish follow the device's country.
 - **A number of your own,** proven with Telegram, on a host that has it switched on. The public site does not yet.
 
 **The app and the site**
@@ -25,6 +25,7 @@ The person behind the number: one can change wallets and keep the number, and th
 - A new landing page, with figures that answer when they are pressed, a comparison with other ways to be paid, and a film of the app in use.
 - Every page is in its HTML before the scripts arrive, in each language, so the words are there at once and without scripts.
 - A demo number stays linked for 7 days instead of 24 hours.
+- An amount in a currency that writes its sign like the dollar's (pesos, Canadian dollars) is written with its letters beside the dollars, as in "about MXN 92.59".
 - The code is in folders by what a person does (`features`), with the state apart (`state/machine`, `state/effects`, `state/wallets`).
 
 **Packages** (0.2.0, and now under `@mergenpay`: on npm, `@mergen` belongs to somebody else)

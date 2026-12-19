@@ -1,6 +1,6 @@
 # Mergen in plain words
 
-[Türkçe](GUIDE.tr.md)
+[Español](GUIDE.es.md) · [Türkçe](GUIDE.tr.md)
 
 **Your phone number, as a way to get paid.**
 

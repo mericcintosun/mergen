@@ -1,0 +1,113 @@
+# Mergen en palabras sencillas
+
+[English](GUIDE.md) · [Türkçe](GUIDE.tr.md)
+
+**Tu número de teléfono, como una forma de cobrar.**
+
+Mergen une tu número de teléfono con tu billetera. Quien quiera pagarte escribe tu número. El dinero llega a la billetera que usas hoy. No hay una dirección larga que copiar. Cuando cambias de billetera, tu número se queda. Quienes te pagan no tienen que hacer nada.
+
+Puedes probarlo todo en **https://mergen-pi.vercel.app/es**. Es una demo: el dinero es dinero de prueba sin ningún valor, y los números son inventados. No tienes que registrarte.
+
+## A quién le sirve
+
+Dani edita videos en Medellín para clientes de tres países. Le pagan en dólares digitales. En abril, Dani cambió de billetera. Un cliente todavía tenía guardada la dirección anterior y pagó a esa.
+
+Con Mergen, el cliente tiene el número de teléfono de Dani. Cuando Dani cambia de billetera, el número pasa a la nueva. El cliente le paga al mismo número de siempre, y ve que sigue siendo Dani.
+
+(Dani es un personaje inventado.)
+
+## Paso a paso
+
+### 1. Consigue tu número
+
+1. Abre la app y presiona **Empezar**.
+2. Tu teléfono te pide tu huella o tu rostro, quizá dos veces. Así se crea tu billetera. No hay contraseña, ni nada que anotar.
+3. El resto pasa solo: un poco de dinero de prueba gratis, un número y el vínculo entre los dos. Está listo cuando lees "Ya cualquiera puede pagarle a este número."
+
+Debajo del botón hay otras formas de empezar:
+
+- **Ya tengo una billetera Stellar**, si usas una en este navegador.
+- **Ya creé una billetera aquí**, si vuelves con un teléfono nuevo.
+- **Solo quiero pagarle a alguien.** Para eso no necesitas un número.
+- **Usar mi propio número de teléfono** aparece donde está activado. Telegram confirma entonces que el número es tuyo, y Mergen no lo guarda.
+
+### 2. Recibe pagos
+
+Dale tu número a alguien. **Compartir** tiene un texto listo para que se lo envíes.
+
+Para verlo funcionar sin ayuda de nadie, presiona **Recibe $1 de nuestra billetera**. El dinero aparece en "Recibido" unos segundos después, con la nota que traía.
+
+### 3. Págale a alguien
+
+1. Abre **Pagar** y escribe su número.
+2. Mergen te muestra quién es, con [tres imágenes pequeñas](#las-tres-imágenes).
+3. Elige cuánto. Agrega una nota si quieres. Cualquiera puede leer una nota, así que no pongas nada privado.
+4. Presiona **Continuar**, revisa una vez más y confirma con tu huella, o manteniendo presionado el botón.
+
+**Actividad** muestra lo que enviaste y recibiste en esta visita.
+
+## Las tres imágenes
+
+Quien tiene un número también tiene tres imágenes pequeñas, por ejemplo 🦊 🌙 🍋. Las tuyas las ves en tu propia pantalla. Quien te paga ve las mismas tres.
+
+**La primera vez**, pregunta: "¿Qué imágenes ves?" Si te dice zorro, luna, limón, y tú ves zorro, luna, limón, es la persona correcta. Un error al escribir se nota enseguida.
+
+**Después**, Mergen compara por ti:
+
+| Mergen dice                                | Qué significa                                                                   |
+| ------------------------------------------ | ------------------------------------------------------------------------------- |
+| La misma persona que la última vez.        | Todo sigue igual.                                                               |
+| La misma persona, con una billetera nueva. | Cambió de billetera. No tienes que hacer nada.                                  |
+| Este número ahora es de otra persona.      | Detente. Pídele su número y sus imágenes a la persona a la que quieres pagarle. |
+
+Nadie elige las imágenes, ni siquiera nosotros. Salen al azar, y cambian cuando un número pasa a otra persona.
+
+## Cambia de billetera, conserva tu número
+
+Presiona **Cambiar de billetera** y elige la nueva. Dices que sí en las dos. Tu número y tus imágenes se quedan. El dinero nuevo va a la billetera nueva. Lo que hay en la billetera anterior se queda ahí: sigue siendo tuyo.
+
+## El mismo monto cada mes
+
+Cuando pagas desde la billetera que creaste aquí, el recibo tiene un botón: **Repetir cada mes**. Mergen envía entonces el mismo monto cinco veces más, una vez al mes.
+
+- El dinero se queda en tu propia billetera hasta cada pago.
+- Si la persona cambia de billetera, el pago va a la nueva. Si desactiva su número, el pago se detiene.
+- Puedes detenerlo en **Actividad** cuando quieras.
+- En esta demo, un pago sale cuando tu billetera está abierta en Mergen, ese día o después.
+
+## Desactívalo
+
+Presiona **Desactivar** y desliza. Desde ese momento, tu número no lleva a ninguna billetera. Eso vale también para un pago que alguien tenga en pantalla en ese instante. El dinero que ya tienes sigue siendo tuyo.
+
+## Si pierdes tu teléfono
+
+- **Quien lo encuentre** no puede usar tu billetera mientras el teléfono esté bloqueado. Se abre con tu huella, tu rostro o el código de tu teléfono.
+- **En tu teléfono nuevo**, muchas veces tu billetera ya está ahí. Muchos teléfonos la copian cuando entras con la misma cuenta de Apple o de Google. Abre Mergen, presiona **Ya creé una billetera aquí** y escribe tu número una vez.
+- **Si no se copió, la billetera se perdió.** Nadie puede recuperarla, y nosotros tampoco. Tu número deja de llevar a esa billetera por sí solo. Pasa a los 7 días en la demo, o a los 30 si es tu propio número. Entonces se puede vincular a otra billetera.
+
+Esto es una demo, así que no se pierde nada de valor. Con dinero real, conviene tener una segunda billetera a la que puedas cambiarte.
+
+## Preguntas
+
+**¿Mergen guarda mi dinero?**
+No. Va directo de una billetera a la otra.
+
+**¿Quién puede ver mi número?**
+Mergen no publica números en ninguna parte, y el historial público de Stellar no los muestra. Quien sabe tu número puede encontrar tu billetera: para eso sirve.
+
+**¿Qué pueden ver los demás?**
+Stellar es público. Cualquiera puede ver qué billetera le pagó a cuál, cuánto y con qué nota.
+
+**¿Alguien puede quedarse con mi número?**
+No mientras lleve a tu billetera. Cuando un vínculo termina, el número puede pasar a otra persona. Esa persona recibe otras imágenes, y quienes ya te pagaron con Mergen reciben un aviso.
+
+**¿Me puede pagar alguien que no conoce Mergen?**
+Sí, desde muchas billeteras Stellar. El texto de **Compartir** le dice qué escribir. Ahí no ve imágenes ni avisos. Unos pocos teléfonos y computadoras crean una billetera que solo recibe pagos con Mergen. En ese caso, el texto tiene tu número y nada más.
+
+**¿En qué se diferencia de un enlace de pago, o de un nombre de usuario en una app?**
+Un enlace sirve para un solo pago. Un nombre de usuario funciona para quienes tienen la misma app. Un número funciona desde las billeteras que la gente ya tiene, una y otra vez. Y se queda cuando cambias la tuya.
+
+**¿Qué falta terminar?**
+Funciona en la red de prueba de Stellar. Nadie de afuera lo ha revisado todavía. Hasta que eso pase, es para probar y no para dinero real.
+
+Más detalle, para quien lo quiera (en inglés): [cómo está hecho](ARCHITECTURE.md) y [qué está protegido y qué no](../SECURITY.md).

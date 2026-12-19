@@ -1,6 +1,6 @@
 # apps/web: the site and the app
 
-One single-page app with a small public site and the product. The site explains Mergen in plain words. In the app a person makes a wallet, gets a number, is paid by it, pays others, changes wallets and turns the number off. Everything is on Stellar's test network, with test money, in English and Turkish.
+One single-page app with a small public site and the product. The site explains Mergen in plain words. In the app a person makes a wallet, gets a number, is paid by it, pays others, changes wallets and turns the number off. Everything is on Stellar's test network, with test money, in English, Spanish and Turkish.
 
 It is built with Vite, React 19, React Router 8, Tailwind CSS 4, shadcn/ui and Motion. It talks to Stellar through [`@mergenpay/sdk`](../../packages/sdk/README.md), and makes wallets with [`@mergenpay/passkey`](../../packages/passkey/README.md).
 
@@ -25,6 +25,7 @@ This is the map for somebody who changes it. How it fits into the rest is in [do
 | Address                                  | Page                                                         |
 | ---------------------------------------- | ------------------------------------------------------------ |
 | `/`, `/how-it-works`, `/privacy`         | The site, in English                                         |
+| `/es`, `/es/how-it-works`, `/es/privacy` | The site, in Spanish                                         |
 | `/tr`, `/tr/how-it-works`, `/tr/privacy` | The site, in Turkish                                         |
 | `/app`                                   | My number: set it up, see what arrived, move it, turn it off |
 | `/app/pay`                               | Pay                                                          |
@@ -47,13 +48,15 @@ To add something a person can do: an event in `machine/events.ts`, what it chang
 
 ## Words
 
-Every word is in `src/i18n/en` and `src/i18n/tr`: `app.ts` for the app, `site/` for the pages, and `src/i18n/seo` for search results and link previews. Nothing a person can read is written in a component.
+Every word is in `src/i18n/en`, `src/i18n/es` and `src/i18n/tr`: `app.ts` for the app, `site/` for the pages, and `src/i18n/seo` for search results and link previews. Nothing a person can read is written in a component.
 
-- The English words decide which entries there are. A missing or a surplus one in Turkish is a type error.
-- [copy.test.ts](src/i18n/copy.test.ts) reads both languages. It fails on a technical word (contract, key, signature, testnet and the rest of the list), on an exclamation mark, on a phone number outside the made-up range, and on a payment that failed without saying that nothing was sent.
-- Names and amounts come in through `{{name}}`. No sentence may depend on the ending of what is filled in, because Turkish puts endings on words.
+- The English words decide which entries there are. A missing or a surplus one in Spanish or Turkish is a type error.
+- [copy.test.ts](src/i18n/copy.test.ts) reads every language. It fails on a technical word (contract, key, signature, testnet and the rest of the list), on an exclamation mark, on a phone number outside the made-up range, and on a payment that failed without saying that nothing was sent.
+- Names and amounts come in through `{{name}}`. No sentence may depend on the ending of what is filled in, because Turkish puts endings on words, or on its gender or number, because Spanish words agree with them.
 
-To add a language: add it to [languages.ts](src/i18n/languages.ts), write its folder and its entry in `seo`, name the new addresses in [vercel.json](../../vercel.json), and add its banned words to the test. The compiler names what is missing.
+To add a language: add it to [languages.ts](src/i18n/languages.ts), write its folder and its entry in `seo`, and name it in the script and the styles of [index.html](index.html). Put the script's new hash and the new addresses into [vercel.json](../../vercel.json). Add its banned words to the word test and to [e2e/kit.ts](e2e/kit.ts), and give the 128 pictures their names in [`@mergenpay/core`](../../packages/core/src/pictures.ts). The compiler and the tests name what is missing. Until a language has a film of its own, its page shows the English one ([film-files.ts](src/pages/landing/film-files.ts)).
+
+The language switch in the headers shows the two letters of the language a page is in, and opens a list of all of them by their own names. Numbers and dates are written the way the language writes them. Spanish is written differently from country to country, so there the device's own country decides (`es-MX`, `es-CO`), and without one Latin America's way ([locale.ts](src/i18n/locale.ts)).
 
 ## Commands
 
@@ -79,7 +82,7 @@ The dev server passes `/svc/attester`, `/svc/pepper` and `/svc/wallets` on to th
 | [return.spec.ts](e2e/return.spec.ts)         | Closing the page and coming back, with both kinds of passkey: the wallet opens with its number, pays, repeats a payment and stops it. The same on another device, and a browser without passkeys |
 | [two-people.spec.ts](e2e/two-people.spec.ts) | Two browsers. One person turns their number off, or moves it, while the other has a payment to it on the screen                                                                                  |
 | [own-wallet.spec.ts](e2e/own-wallet.spec.ts) | A person's own Stellar wallet: linked, paid into and turned off. The wallet is a stand-in for the Rabet extension, with a throwaway key                                                          |
-| [looks.spec.ts](e2e/looks.spec.ts)           | Addresses, both looks and both languages                                                                                                                                                         |
+| [looks.spec.ts](e2e/looks.spec.ts)           | Addresses, both looks and every language                                                                                                                                                         |
 | [presses.spec.ts](e2e/presses.spec.ts)       | Presses that come while something is still changing. None may be lost                                                                                                                            |
 | [pages.spec.ts](e2e/pages.spec.ts)           | Every page opens. CI runs it against the production build                                                                                                                                        |
 

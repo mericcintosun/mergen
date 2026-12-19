@@ -560,7 +560,7 @@ stateDiagram-v2
 | ---------------- | --------------- | ------------------------------------------------------------------------------------------------- |
 | `localStorage`   | `wallet`        | The passkey's name and the sealed note, once a wallet was made (see [above](#the-passkey-wallet)) |
 | `localStorage`   | `unfinished`    | A passkey that has no wallet yet: its name and its public key, until the wallet is made           |
-| `localStorage`   | `language`      | `en` or `tr`, once somebody chose one by hand                                                     |
+| `localStorage`   | `language`      | `en`, `es` or `tr`, once somebody chose one by hand                                               |
 | `localStorage`   | `theme`         | The look, once somebody chose one by hand                                                         |
 | `sessionStorage` | `mergen-scroll` | The router's scroll positions                                                                     |
 
@@ -571,29 +571,30 @@ Everything else is in memory. The phone number is never in a URL of the site or 
 | Path                                     | Page                              | Listed by search engines |
 | ---------------------------------------- | --------------------------------- | ------------------------ |
 | `/`, `/how-it-works`, `/privacy`         | The site, in English              | Yes                      |
+| `/es`, `/es/how-it-works`, `/es/privacy` | The site, in Spanish              | Yes                      |
 | `/tr`, `/tr/how-it-works`, `/tr/privacy` | The site, in Turkish              | Yes                      |
 | `/app`, `/app/pay`, `/app/activity`      | The app: My number, Pay, Activity | No                       |
 | Anything else                            | Not found, with status 404        | No                       |
 
 - **One address for each language on the site, one for all in the app.** A link keeps its language. A visit without one follows the person's own choice, then the browser's languages, then English.
-- **Every word is in `src/i18n`**, one folder for each language. The English words decide which entries there are, and a missing one in another language is a compile error. One test ([copy.test.ts](../apps/web/src/i18n/copy.test.ts)) checks both languages against the words the interface never uses.
-- **English is part of the first script.** The Turkish words are a file of their own that only Turkish readers load.
+- **Every word is in `src/i18n`**, one folder for each language. The English words decide which entries there are, and a missing one in another language is a compile error. One test ([copy.test.ts](../apps/web/src/i18n/copy.test.ts)) checks every language against the words the interface never uses.
+- **English is part of the first script.** The Spanish and the Turkish words are files of their own, and only their readers load them.
 
 ### What the server sends
 
 The build writes one HTML file for each page and language ([vite.seo.ts](../apps/web/vite.seo.ts)), and the page is already in it:
 
 - **Its first screen, as text.** The build draws the same routes with the same words ([prerender.tsx](../apps/web/src/prerender.tsx)). So a page can be read before any script has run, on a slow phone, and by a reader that runs none: link previews, search engines, assistants.
-- **Its head:** title, description, canonical link, links to the other language, robots rule and preview tags. They come from one table ([seo.ts](../apps/web/src/lib/seo.ts)), and so do `robots.txt` and `sitemap.xml`.
+- **Its head:** title, description, canonical link, links to the other languages, robots rule and preview tags. They come from one table ([seo.ts](../apps/web/src/lib/seo.ts)), and so do `robots.txt` and `sitemap.xml`.
 - **Hints for what it needs next:** the font of its text, and the scripts of that page. Without them the browser finds out about those scripts only when the first one has run. They come after the text, so a slow line brings the page first and the code later.
 
-The app's pages and the not-found page are one file for everybody. They carry their first screen in both languages, and the app also the one for somebody who made a wallet here before. A small script at the top of the page picks one before anything is painted. The same script sets the light or dark look, and on the site it sends a Turkish reader on to the Turkish address.
+The app's pages and the not-found page are one file for everybody. They carry their first screen in every language, and the app also the one for somebody who made a wallet here before. A small script at the top of the page picks one before anything is painted. The same script sets the light or dark look, and on the site it sends a Spanish or Turkish reader on to the address in that language.
 
 When the words, the code of the page and the code that moves things are there, React draws the page in one step in the place of that text. It draws it anew and does not take it over (no hydration), so nothing in the text has to survive.
 
 ### Loading
 
-Every page is a chunk of its own, and the site's pages carry neither the Stellar SDK nor the app's state. The code that talks to browser wallets, the passkey package and the second language load when they are needed.
+Every page is a chunk of its own, and the site's pages carry neither the Stellar SDK nor the app's state. The code that talks to browser wallets, the passkey package and the other languages load when they are needed.
 
 ## HTTP interfaces
 

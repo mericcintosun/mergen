@@ -14,15 +14,15 @@ The source of truth for every value below is `apps/web/src/index.css` (the shadc
 
 ## Site
 
-The site is the landing page (`/`), How it works (`/how-it-works`), Privacy (`/privacy`) and the app (`/app`, `/app/pay`, `/app/activity`). The site pages have a Turkish twin under `/tr`. These rules hold on every page and in both languages, the app included.
+The site is the landing page (`/`), How it works (`/how-it-works`), Privacy (`/privacy`) and the app (`/app`, `/app/pay`, `/app/activity`). The site pages have a Spanish twin under `/es` and a Turkish twin under `/tr`. These rules hold on every page and in every language, the app included.
 
 ### Rule one: simple
 
 Mergen is for an ordinary person who wants to be paid by phone number. Every screen must make sense in five seconds, without a single technical word. Technical depth belongs in the repository (README.md and docs/), never in the interface.
 
-What the interface never shows, the words it never uses and the everyday words it uses instead are listed in [AGENTS.md](../AGENTS.md#the-frontend-is-simple), and tests check them in both languages.
+What the interface never shows, the words it never uses and the everyday words it uses instead are listed in [AGENTS.md](../AGENTS.md#the-frontend-is-simple), and tests check them in every language.
 
-**Two languages, one voice.** English and Turkish say the same thing in their own way: short sentences, the informal "sen", and no word that only a translator would pick. A layout must hold the longer of the two.
+**Three languages, one voice.** English, Spanish and Turkish say the same thing in their own way: short sentences, the informal "tú" and "sen", and no word that only a translator would pick. The Spanish is that of Latin America. A layout must hold the longest of the three.
 
 **Fewer things per screen:** one idea per section, one primary button per screen, sentences of at most about 14 words. When in doubt, leave it out.
 
@@ -61,7 +61,7 @@ The rules in [Motion](#motion) apply, plus these:
 - **The film:** a short, silent recording of the running app, in a loop, with a button that stops it. It never starts under reduced motion, and only starts when it comes into view.
 - **Hero demo:** built from the real components; typing or tapping digits plays the number-to-wallet arc once, and "Replay" restarts it. It is labelled "Illustration" and makes no network calls.
 - **Small things:** pressed controls scale to 0.97; text links underline with a 1 px rule that grows from the left, and a link that stands alone beside a button keeps a faint rule at rest; the FAQ opens one answer at a time with a height spring.
-- **The header:** at the top of a page it is clear and lines up with the page column. After 16 px of scroll it gathers into a floating card-stock capsule (width, height and shadow over 500 ms). The page links carry one soft highlight that rests on the current page and slides to the link under the pointer or the keyboard focus. The logo draws its arc when it appears and again on hover. On a phone the links move into a sheet that drops from the top, one link after another.
+- **The header:** at the top of a page it is clear and lines up with the page column. After 16 px of scroll it gathers into a floating card-stock capsule (width, height and shadow over 500 ms). The page links carry one soft highlight that rests on the current page and slides to the link under the pointer or the keyboard focus. The logo draws its arc when it appears and again on hover. On a phone the links move into a sheet that drops from the top, one link after another, with the languages by name at its foot.
 - **The look switch:** a sun that closes into a moon. The new look opens as a circle from the switch (View Transitions where supported); it is instant under reduced motion.
 - **One filled button per screen, header included:** the header's "Try the demo" is ink. While the page's own primary button is on screen it steps back to an outline, and it turns ink again when that button has left the screen.
 - **Durations:** 150 to 300 ms for interface motion, never more than 600 ms, except what is linked to the scroll. Under reduced motion, page changes are instant and morphs become crossfades.
@@ -73,7 +73,7 @@ The rules in [Motion](#motion) apply, plus these:
 - Rows of identical icon-in-a-rounded-square cards, bento grids, logo marquees, testimonials, "trusted by" strips, invented metrics.
 - Emoji as decoration (a person's three pictures are the one place they mean something), and the words revolutionary, seamless, unlock, empower, supercharge, next-gen, web3, cutting-edge, effortless and magic.
 - Scroll-jacking, smooth-scroll libraries, parallax for its own sake, everything fading up on scroll, infinite ambient animation.
-- A GitHub button in the header. The language switch is two letters, not a flag and not a menu.
+- A GitHub button in the header. A flag for a language: the switch is the two letters of the language a page is in, and it opens a short list of the languages by their own names.
 
 ## Colour
 
