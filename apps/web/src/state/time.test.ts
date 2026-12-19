@@ -64,17 +64,18 @@ describe("the language of the page", () => {
     setCurrentLocale("es");
     expect(relativeAgo(iso(NOW - 5 * 60_000), NOW)).toBe("hace 5 minutos");
     expect(relativeAgo(iso(NOW - DAY), NOW)).toBe("ayer");
-    expect(formatMoney(1.5, "USDC")).toBe("$1.50");
+    expect(formatMoney(1.5, "USDC")).toBe("USD\u00a01.50");
     expect(formatMoney(1234.5, "XLM")).toBe("1,234.5\u00a0XLM");
-    // Mexico writes it the same way. Colombia and Spain do not.
+    // "$" alone would be the peso: the dollar is US$ or USD. Mexico writes the number the same way;
+    // Colombia and Spain do not.
     setCurrentLocale("es", ["es-MX", "es"]);
-    expect(formatMoney(1250.5, "USDC")).toBe("$1,250.50");
+    expect(formatMoney(1250.5, "USDC")).toBe("USD\u00a01,250.50");
     setCurrentLocale("es", ["en-US", "es-CO"]);
-    expect(formatMoney(1250.5, "USDC")).toBe("$\u00a01.250,50");
+    expect(formatMoney(1250.5, "USDC")).toBe("US$\u00a01.250,50");
     expect(formatMoney(1234.5, "XLM")).toBe("1.234,5\u00a0XLM");
     expect(relativeAgo(iso(NOW - 5 * 60_000), NOW)).toBe("hace 5 minutos");
     setCurrentLocale("es", ["es-ES"]);
-    expect(formatMoney(1.5, "USDC")).toBe("1,50\u00a0$");
+    expect(formatMoney(1.5, "USDC")).toBe("1,50\u00a0US$");
     // The device's country is asked only about its own language.
     setCurrentLocale("tr", ["es-CO", "tr"]);
     expect(formatMoney(1.5, "USDC")).toBe("$1,50");

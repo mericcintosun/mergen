@@ -51,7 +51,7 @@ export function amountFor(
   return (Math.round((dollars / rate) * 100) / 100).toFixed(2);
 }
 
-/** An amount as it is written: "$5", "$1.50" or "5 XLM" ("$1,50" in Turkish, "$ 1,50" in Colombia). */
+/** An amount as it is written: "$5", "$1.50" or "5 XLM" ("$1,50" in Turkish, "US$ 1,50" in Colombia). */
 export function formatMoney(
   value: string | number,
   currency: Currency,
@@ -68,7 +68,9 @@ export const MONEY_FORMAT: Record<Currency, Intl.NumberFormatOptions> = {
   USDC: {
     style: "currency",
     currency: "USD",
-    currencyDisplay: "narrowSymbol",
+    // English and Turkish write "$". Where Spanish is spoken, "$" alone is the peso, so there
+    // the dollar is written "US$" or "USD", the way each country writes it.
+    currencyDisplay: "symbol",
     trailingZeroDisplay: "stripIfInteger",
     maximumFractionDigits: 2,
   },

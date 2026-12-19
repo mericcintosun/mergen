@@ -273,7 +273,7 @@ export const app: AppWords = {
       blocked: "Después, intenta pagarle",
     },
     actions: {
-      receive: "Recibe $1 de nuestra billetera",
+      receive: "Recibe US$1 de nuestra billetera",
       move: "Cambia de billetera",
       unlink: "Desactívalo",
       blocked: "Intenta pagarle",
@@ -286,7 +286,7 @@ export const app: AppWords = {
   pay: {
     title: "Pagar",
     to: "Para",
-    placeholder: "Número de teléfono",
+    placeholder: "Teléfono",
     prefilled: "Un número de ejemplo para probar",
     looking: "Comprobando…",
     invalid: "Esto no parece un número de teléfono.",
