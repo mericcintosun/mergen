@@ -241,8 +241,8 @@ scenes.code = {
   lines: [`import { payPhoneNumber } from "${SCOPE}/sdk";`, "", ...call],
   command: "node pay.mjs",
   output: [
-    "8.8129991 XLM to house, cat, corn",
-    "paid https://stellar.expert/explorer/testnet/tx/fb00df73eb5e2b9f7d876725d6b0c27f2b03986bc12fd085629b807f3a53d5fa",
+    "8.5064578 XLM to turtle, balloon, clover",
+    "paid https://stellar.expert/explorer/testnet/tx/693ed22900fd011952706bc18647831c9189b2c5ec0c996f7572bbf6900906a0",
   ],
 };
 say(
@@ -262,11 +262,11 @@ scenes.find = {
   command: `npx ${SCOPE}/cli find +447700900100`,
   output: [
     "Linked to a wallet.",
-    "  Pictures  🏠 🐱 🌽  house, cat, corn",
-    "  Person    has had this number since 17 December 2026",
-    "  Wallet    GBAJA2R332DY4INNBOK5AJFM6JEEQ3L67HI5H5TBTFSM3J63AAOJON2Y",
-    "            behind this number since 17 December 2026",
-    "  Ends      17 March 2027, unless its owner renews it",
+    "  Pictures  🐢 🎈 🍀  turtle, balloon, clover",
+    "  Person    has had this number since 18 December 2026",
+    "  Wallet    GCJDXJQD6QJZWE2HU65BKW7GA45W35FZUQX27VZIH3AAJP63MD4H2DU6",
+    "            behind this number since 18 December 2026",
+    "  Ends      18 March 2027, unless its owner renews it",
   ],
 };
 
