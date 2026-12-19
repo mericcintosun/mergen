@@ -29,7 +29,7 @@ Everything is exported from [src/index.ts](src/index.ts).
 The directory contract draws a 32-bit **mark** for a person when they first get a number. It stays when they move the number to another wallet and changes when anybody else gets the number. `picturesOf(mark)` turns it into three of 128 pictures, 7 bits for each, the lowest first.
 
 ```ts
-picturesOf(1000064); // [{ id: "fox", emoji: "🦊", en: "fox", tr: "tilki" }, …]
+picturesOf(1000064); // [{ id: "fox", emoji: "🦊", en: "fox", tr: "tilki", es: "zorro" }, …]
 picturesInWords(1000064, "tr"); // "tilki, zebra, limon", for reading aloud and screen readers
 ```
 

@@ -7,7 +7,7 @@ const unique = (values: string[]) => new Set(values).size === values.length;
 describe("the list of pictures", () => {
   it("has 128 entries, each with its own id, emoji and names", () => {
     expect(PICTURES).toHaveLength(128);
-    for (const field of ["id", "emoji", "en", "tr"] as const) {
+    for (const field of ["id", "emoji", "en", "tr", "es"] as const) {
       const values = PICTURES.map((picture) => picture[field]);
       expect(values.every((value) => value.trim() === value && value !== "")).toBe(true);
       expect(unique(values), `two pictures share ${field}`).toBe(true);
@@ -53,9 +53,10 @@ describe("picturesOf", () => {
     }
   });
 
-  it("says the pictures in either language", () => {
+  it("says the pictures in every language", () => {
     const mark = 0 + (46 << 7) + (61 << 14);
     expect(picturesInWords(mark)).toBe("fox, moon, lemon");
     expect(picturesInWords(mark, "tr")).toBe("tilki, ay, limon");
+    expect(picturesInWords(mark, "es")).toBe("zorro, luna, limón");
   });
 });
