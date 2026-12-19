@@ -1,0 +1,141 @@
+{
+  "network": "mainnet",
+  "rpcUrl": "https://mainnet.sorobanrpc.com",
+  "directory": "CCPDNHLRSAS4GXSDOUEGOWJJSBNBRQYFEW3OF2JIT74554OWVI7MUNNY",
+  "pay": "CCYJZVMD4UFB65O6NRDBS4Z6N6MII2C2MVTCXLDGN5644H4DZQJZFDWP",
+  "mandate": null,
+  "onePerNumber": null,
+  "oracle": {
+    "prices": "CAFJZQWSED6YAWZU3GWRTOCNPPCGBN32L7QV43XX5LZLFTK6JLN34DLN"
+  },
+  "assets": [
+    {
+      "code": "XLM",
+      "contractId": "CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA",
+      "issuer": null,
+      "symbol": "XLM"
+    },
+    {
+      "code": "USDC",
+      "contractId": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+      "issuer": "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+      "symbol": null
+    }
+  ],
+  "attester": "GCQ63CNG57EXFMEM464XXVDFTKQU2NU7MEIZZOVKKWZSWXFVFJJ4MNE3",
+  "lookupKeyVersion": 1,
+  "lookupPublicKey": "a5d46a07d89ea5960dae4cbd5731feb120adc0ec87eb6864075aec13e6ed8e425a1c1fee457a515bbc8345acb39df7400248f591e48bc5320fadc6c37bc2a525cf493f8f0b4777ed53b9ced9a16698523c01d2f0b87ca97469184893abcb3bad",
+  "deployedAt": "2026-12-19T23:36:34.024Z",
+  "sample": {
+    "number": "+447700900900",
+    "owner": "GCH7LML6FDC3JOU5RSN56ULSR3UDTUFEFAFR6ZFUFWWA7H2NJOI3FJE2",
+    "tx": "a2756737b86e8dbcef713c05c169db547c099044392fc211ef096ddc55a42d36",
+    "identifier": "224ed4ab215652a24b421d205aa317823286a6c3f4bd36d43e241a0b992b4fa1",
+    "pictures": "cake, cherry, cherry",
+    "linkedAt": "2026-12-19T23:36:45.000Z",
+    "expiresAt": "2027-03-19T23:36:43.000Z"
+  },
+  "accounts": {
+    "bank": "GBQMY7W6DDWMHEFHZDBCTSPZO6NVC7CHLRUZRLR2U5XQ2VHMEDFVQZ5K",
+    "attester": "GCQ63CNG57EXFMEM464XXVDFTKQU2NU7MEIZZOVKKWZSWXFVFJJ4MNE3",
+    "owner": "GCH7LML6FDC3JOU5RSN56ULSR3UDTUFEFAFR6ZFUFWWA7H2NJOI3FJE2",
+    "secondWallet": "GCNIIOH6PV4E5XCO5BG74TK4IKJHIYBOQZRFLT3BKDUIYMFGC7UZT4PR"
+  },
+  "host": {
+    "domain": "mergenpay.vercel.app",
+    "checkedAt": "2026-12-19T23:37:31.520Z"
+  },
+  "walletPayment": {
+    "hash": "a77f377eb051937a8bc4db49c7674aef8356d37ec1e3a7cd973f43a5c7559137",
+    "amount": "6.0000000",
+    "asset": "XLM",
+    "at": "2026-12-19T23:55:05Z"
+  },
+  "proof": {
+    "number": "+447700900901",
+    "identifier": "f802ead107e5cecca978369189d0dd252b85c6631993455200a8f28ebf6b1e5a",
+    "note": "Lunch, thanks",
+    "pictures": "plane, camel, moon",
+    "worth": "$0.1210",
+    "link": "9b1dd4cb756b103e844597499ce7d56b08919258e2186f4bc38876af706c7f21",
+    "paymentToFirst": "22c9dea6fa814b65e444285b1e6be100f6f786c570738250cf51d8b23ce65338",
+    "move": "7f3111ea24fd793b685bd2742eb8e35eef10d68324a94c3f01306155183f80ea",
+    "refusedAfterMove": "5e99bae2c22025276e84c7f7845c5ea9746ee7da3d5819795615d74c01087f50",
+    "paymentToSecond": "e996b64b6ed73b94cf65700331593c91b224c9b09ca887c313931bc9f59295a7",
+    "unlink": "17992e67e27f82daafb79315d1130351958db15b3e9b0f0df7a0827237bf27d0",
+    "refusedAfterUnlink": "5cf38f38b341a146525377f43535afc4355ffa341035674e167c3c129affb1f7",
+    "at": "2026-12-19T23:56:23.092Z"
+  },
+  "transactions": [
+    {
+      "what": "upload the directory code",
+      "hash": "03ebb211710a6926c477535dd166d5d8543b99120b7932c7fc0148d378e044eb",
+      "at": "2026-12-19T23:36:18.956Z"
+    },
+    {
+      "what": "upload the pay code",
+      "hash": "4cccd251510b395adee34a329cb1e495f5e1c891369f5d2da44fd37ffd6f97e7",
+      "at": "2026-12-19T23:36:23.293Z"
+    },
+    {
+      "what": "create the directory contract",
+      "hash": "347a57283ac525e83caf1b7281525051f6180761e3474a45fe82c475879efca1",
+      "at": "2026-12-19T23:36:28.305Z"
+    },
+    {
+      "what": "create the pay contract",
+      "hash": "73127fe48d070bed95b695b132f1b21a4802ca84ee43579e8181e0af3637c396",
+      "at": "2026-12-19T23:36:33.581Z"
+    },
+    {
+      "what": "create accounts of this deployment",
+      "hash": "a0d957bcd9b96f87946cdaa27b10d3dcec01efdfd1d3f7c96878b74672649454",
+      "at": "2026-12-19T23:36:43.457Z"
+    },
+    {
+      "what": "link +447700900900",
+      "hash": "a2756737b86e8dbcef713c05c169db547c099044392fc211ef096ddc55a42d36",
+      "at": "2026-12-19T23:36:48.015Z"
+    },
+    {
+      "what": "create accounts of this deployment",
+      "hash": "1e0e70a4e30203ffaab3dcd10e9b8628578e66ab59e245289c5b4ec74a4fe9eb",
+      "at": "2026-12-19T23:55:48.396Z"
+    },
+    {
+      "what": "link +447700900901",
+      "hash": "9b1dd4cb756b103e844597499ce7d56b08919258e2186f4bc38876af706c7f21",
+      "at": "2026-12-19T23:55:53.167Z"
+    },
+    {
+      "what": "payment to the first wallet",
+      "hash": "22c9dea6fa814b65e444285b1e6be100f6f786c570738250cf51d8b23ce65338",
+      "at": "2026-12-19T23:55:58.506Z"
+    },
+    {
+      "what": "move +447700900901",
+      "hash": "7f3111ea24fd793b685bd2742eb8e35eef10d68324a94c3f01306155183f80ea",
+      "at": "2026-12-19T23:56:03.427Z"
+    },
+    {
+      "what": "payment signed before the move: refused",
+      "hash": "5e99bae2c22025276e84c7f7845c5ea9746ee7da3d5819795615d74c01087f50",
+      "at": "2026-12-19T23:56:08.218Z"
+    },
+    {
+      "what": "payment to the second wallet",
+      "hash": "e996b64b6ed73b94cf65700331593c91b224c9b09ca887c313931bc9f59295a7",
+      "at": "2026-12-19T23:56:13.207Z"
+    },
+    {
+      "what": "unlink +447700900901",
+      "hash": "17992e67e27f82daafb79315d1130351958db15b3e9b0f0df7a0827237bf27d0",
+      "at": "2026-12-19T23:56:18.215Z"
+    },
+    {
+      "what": "payment signed before the unlink: refused",
+      "hash": "5cf38f38b341a146525377f43535afc4355ffa341035674e167c3c129affb1f7",
+      "at": "2026-12-19T23:56:22.979Z"
+    }
+  ]
+}

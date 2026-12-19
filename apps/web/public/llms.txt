@@ -51,6 +51,7 @@ console.log(result.status, result.explorerUrl ?? result.message);
 - [Passkey account](https://raw.githubusercontent.com/mericcintosun/mergen/main/packages/passkey/README.md): a Stellar account that opens with a passkey
 - [Contracts](https://raw.githubusercontent.com/mericcintosun/mergen/main/contracts/README.md): functions, events and error codes of the directory, pay and mandate contracts
 - [Addresses](https://raw.githubusercontent.com/mericcintosun/mergen/main/contracts/deployments/demo.json): the contracts of the public demo
+- [Main network](https://raw.githubusercontent.com/mericcintosun/mergen/main/contracts/deployments/mainnet.json): the same contracts on Stellar's main network since 2026-12-19, one made-up number (+447700900900*mergenpay.vercel.app) and the transactions of the proof
 
 ## Examples
 

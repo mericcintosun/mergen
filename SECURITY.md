@@ -1,6 +1,6 @@
 # Security
 
-Mergen is a prototype on **Stellar's test network**, with test money. **Nothing in this repository has been audited**: not the contracts, not the cryptography, not the wallet. Do not use any part of it with real funds. The maintainers can put it on the main network with one made-up number, by hand ([scripts/mainnet](scripts/mainnet/README.md)).
+Mergen is a prototype on **Stellar's test network**, with test money. **Nothing in this repository has been audited**: not the contracts, not the cryptography, not the wallet. Do not use any part of it with real funds. Its contracts also run on Stellar's main network with one made-up number, put there by hand ([scripts/mainnet](scripts/mainnet/README.md)); that changes none of this.
 
 Only the `main` branch is maintained.
 

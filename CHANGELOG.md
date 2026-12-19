@@ -2,6 +2,14 @@
 
 Every change that a user or a developer can notice, newest first. Dates are in UTC. The commits behind each entry are in the git history.
 
+## After v0.2.0
+
+### 2026-12-19, evening: on Stellar's main network
+
+- The directory and the pay contract, the same code as on the test network, run on Stellar's main network since 23:36 UTC. One made-up number is linked there, +44 7700 900 900, and a wallet that takes `name*domain` pays it at `mergenpay.vercel.app`.
+- An ordinary Stellar wallet paid the number. Then the proof ran on the main network: a payment signed before a move, and one signed before the number was turned off, both failed. The transactions are in the README and in [contracts/deployments/mainnet.json](contracts/deployments/mainnet.json).
+- The packages are on npm under `@mergenpay`, and the film is on YouTube.
+
 ## v0.2.0
 
 The person behind the number: one can change wallets and keep the number, and the payer can tell that it is still the same person.

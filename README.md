@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/mericcintosun/mergen/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mericcintosun/mergen/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-1e5a47)](LICENSE)
-[![Network: Stellar testnet](https://img.shields.io/badge/network-Stellar%20testnet-17181a)](#on-stellars-test-network)
+[![Stellar: testnet and mainnet](https://img.shields.io/badge/Stellar-testnet%20%2B%20mainnet-17181a)](#on-stellars-main-network)
 [![npm: @mergenpay/sdk](https://img.shields.io/npm/v/%40mergenpay%2Fsdk?label=%40mergenpay%2Fsdk&color=1e5a47)](https://www.npmjs.com/package/@mergenpay/sdk)
 
 **Pay a phone number from the Stellar wallet you already have.**
@@ -19,7 +19,7 @@ A wallet address belongs to a wallet. Change wallets, and everybody who saved th
 - **Read it without code:** [docs/GUIDE.md](docs/GUIDE.md), also [in Spanish](docs/GUIDE.es.md) and [in Turkish](docs/GUIDE.tr.md).
 - **News:** [@GetMergen](https://x.com/GetMergen) on X.
 
-This is a working prototype on **Stellar's test network**, with made-up phone numbers and test money. [What is real, simulated and planned](#what-is-real-simulated-and-planned) lists every part.
+The app is a working prototype on **Stellar's test network**, with made-up phone numbers and test money. The same contracts also run on [Stellar's main network](#on-stellars-main-network), with real XLM and one made-up number. [What is real, simulated and planned](#what-is-real-simulated-and-planned) lists every part.
 
 ## The problem, in one story
 
@@ -135,6 +135,28 @@ The same code is there twice ([contracts/deployments](contracts/deployments)). T
 
 `one-per-number` is an example of another contract that uses the directory. None of them has an admin, so nobody can replace their code. The sample number **+44 7700 900 100** is always linked: there is always somebody to pay.
 
+## On Stellar's main network
+
+Since 19 December 2026, 23:36 UTC, the same `directory` and `pay` code runs on Stellar's main network, with real XLM. One made-up number is linked there, **+44 7700 900 900**, and a wallet that takes `name*domain` pays it as `+447700900900*mergenpay.vercel.app`. The site and the app stay on the test network.
+
+| Contract    | Main network                                                                                                                    |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `directory` | [`CCPDNHLR…VI7MUNNY`](https://stellar.expert/explorer/public/contract/CCPDNHLRSAS4GXSDOUEGOWJJSBNBRQYFEW3OF2JIT74554OWVI7MUNNY) |
+| `pay`       | [`CCYJZVMD…QJZFDWP`](https://stellar.expert/explorer/public/contract/CCYJZVMD4UFB65O6NRDBS4Z6N6MII2C2MVTCXLDGN5644H4DZQJZFDWP)  |
+
+What happened there, each one a transaction on the main network:
+
+| What happens                                                                     | Result     | Transaction                                                                                                                   |
+| -------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| +44 7700 900 900 is linked, and Stellar draws its pictures: cake, cherry, cherry | Successful | [`a2756737…2d36`](https://stellar.expert/explorer/public/tx/a2756737b86e8dbcef713c05c169db547c099044392fc211ef096ddc55a42d36) |
+| An ordinary wallet pays `+447700900900*mergenpay.vercel.app` 6 XLM               | Successful | [`a77f377e…9137`](https://stellar.expert/explorer/public/tx/a77f377eb051937a8bc4db49c7674aef8356d37ec1e3a7cd973f43a5c7559137) |
+| A second made-up number moves to another wallet                                  | Successful | [`7f3111ea…80ea`](https://stellar.expert/explorer/public/tx/7f3111ea24fd793b685bd2742eb8e35eef10d68324a94c3f01306155183f80ea) |
+| A payment signed **before** the move is sent after it                            | **Failed** | [`5e99bae2…7f50`](https://stellar.expert/explorer/public/tx/5e99bae2c22025276e84c7f7845c5ea9746ee7da3d5819795615d74c01087f50) |
+| The number is turned off                                                         | Successful | [`17992e67…27d0`](https://stellar.expert/explorer/public/tx/17992e67e27f82daafb79315d1130351958db15b3e9b0f0df7a0827237bf27d0) |
+| A payment signed **before** it was turned off is sent                            | **Failed** | [`5cf38f38…b1f7`](https://stellar.expert/explorer/public/tx/5cf38f38b341a146525377f43535afc4355ffa341035674e167c3c129affb1f7) |
+
+All of it is in [contracts/deployments/mainnet.json](contracts/deployments/mainnet.json). `pnpm mainnet:check` reads it again from the main network, without any key, and a workflow does so every six hours.
+
 ## How it works
 
 ```mermaid
@@ -205,20 +227,20 @@ const result = await payPhoneNumber({
 
 ## What is real, simulated and planned
 
-| Part                                                           | Status                                                                                                                                                                                                   |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Links, payments, moves, standing orders, limits, turning off   | **Real** transactions on Stellar's test network                                                                                                                                                          |
-| Money                                                          | **Test money**: the test network's XLM and Circle's test dollar. It has no value                                                                                                                         |
-| Phone numbers                                                  | **Made up**, from +44 7700 900 000 to 999, a range reserved for fiction. Where a host has it switched on, a person can prove a number of their own with Telegram                                         |
-| Who vouches for a number                                       | **One** attester, ours. Every reader chooses whom to believe, and two attesters that disagree block a payment                                                                                            |
-| Exchange rates                                                 | **Real**, from Reflector's feeds on Stellar                                                                                                                                                              |
-| Wallets that open with a fingerprint                           | **Real**, and new: nobody outside has audited them. A deleted passkey is a lost wallet                                                                                                                   |
-| Hiding the number                                              | **Real** on the public site, with a secret lookup key that we hold. The sandbox uses a published test key, which hides nothing                                                                           |
-| Starting a payment that is due                                 | The app asks for it while it is open, and our service does on request. Anybody may: the contract decides whether it is due                                                                               |
-| Limits on how often somebody may ask                           | **Simple**: counted in memory, for each running copy of a service                                                                                                                                        |
-| Security review                                                | **None** from outside. [SECURITY.md](SECURITY.md) says what we know                                                                                                                                      |
-| Stellar's main network                                         | **Prepared**: the launch is written, rehearsed on the test network, and run by hand ([scripts/mainnet](scripts/mainnet)). One made-up number stays linked. The site and the app stay on the test network |
-| More attesters, and a lookup key split between several parties | **Planned**                                                                                                                                                                                              |
+| Part                                                           | Status                                                                                                                                                                                                         |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Links, payments, moves, standing orders, limits, turning off   | **Real** transactions on Stellar's test network                                                                                                                                                                |
+| Money                                                          | **Test money**: the test network's XLM and Circle's test dollar. It has no value                                                                                                                               |
+| Phone numbers                                                  | **Made up**, from +44 7700 900 000 to 999, a range reserved for fiction. Where a host has it switched on, a person can prove a number of their own with Telegram                                               |
+| Who vouches for a number                                       | **One** attester, ours. Every reader chooses whom to believe, and two attesters that disagree block a payment                                                                                                  |
+| Exchange rates                                                 | **Real**, from Reflector's feeds on Stellar                                                                                                                                                                    |
+| Wallets that open with a fingerprint                           | **Real**, and new: nobody outside has audited them. A deleted passkey is a lost wallet                                                                                                                         |
+| Hiding the number                                              | **Real** on the public site, with a secret lookup key that we hold. The sandbox uses a published test key, which hides nothing                                                                                 |
+| Starting a payment that is due                                 | The app asks for it while it is open, and our service does on request. Anybody may: the contract decides whether it is due                                                                                     |
+| Limits on how often somebody may ask                           | **Simple**: counted in memory, for each running copy of a service                                                                                                                                              |
+| Security review                                                | **None** from outside. [SECURITY.md](SECURITY.md) says what we know                                                                                                                                            |
+| Stellar's main network                                         | **Live** since 19 December 2026: the same contracts, one made-up number, a payment from an ordinary wallet and the proof ([details](#on-stellars-main-network)). The site and the app stay on the test network |
+| More attesters, and a lookup key split between several parties | **Planned**                                                                                                                                                                                                    |
 
 ## Privacy, in short
 
@@ -248,12 +270,13 @@ The working rules for people and coding agents are in [AGENTS.md](AGENTS.md), an
 
 Dates are in UTC, and each row can be checked in the git history. [CHANGELOG.md](CHANGELOG.md) has every change.
 
-| When              | What                                                                                                                                                                                                                    | In git                                                                                   |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Up to 13 December | The first prototype: link, pay and turn off a number, the blind lookup, the address service for wallets, the first app                                                                                                  | [`v0.1.0`](https://github.com/mericcintosun/mergen/releases/tag/v0.1.0)                  |
-| 14 December       | Link the wallet you already have, payments in dollars with a note, and the link checked inside every payment                                                                                                            | [`v0.1.0...c92f0c8`](https://github.com/mericcintosun/mergen/compare/v0.1.0...c92f0c8)   |
-| 15 December       | The launch on Stellar's main network, written and rehearsed                                                                                                                                                             | [`c92f0c8...d37cb7f`](https://github.com/mericcintosun/mergen/compare/c92f0c8...d37cb7f) |
-| 17 to 19 December | Version 0.2, the person behind the number: marks and moves, live prices, standing orders, limits for assistants, wallets that open with a fingerprint, the languages, a new app and site, the packages and the examples | [`d37cb7f...v0.2.0`](https://github.com/mericcintosun/mergen/compare/d37cb7f...v0.2.0)   |
+| When               | What                                                                                                                                                                                                                    | In git                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Up to 13 December  | The first prototype: link, pay and turn off a number, the blind lookup, the address service for wallets, the first app                                                                                                  | [`v0.1.0`](https://github.com/mericcintosun/mergen/releases/tag/v0.1.0)                  |
+| 14 December        | Link the wallet you already have, payments in dollars with a note, and the link checked inside every payment                                                                                                            | [`v0.1.0...c92f0c8`](https://github.com/mericcintosun/mergen/compare/v0.1.0...c92f0c8)   |
+| 15 December        | The launch on Stellar's main network, written and rehearsed                                                                                                                                                             | [`c92f0c8...d37cb7f`](https://github.com/mericcintosun/mergen/compare/c92f0c8...d37cb7f) |
+| 17 to 19 December  | Version 0.2, the person behind the number: marks and moves, live prices, standing orders, limits for assistants, wallets that open with a fingerprint, the languages, a new app and site, the packages and the examples | [`d37cb7f...v0.2.0`](https://github.com/mericcintosun/mergen/compare/d37cb7f...v0.2.0)   |
+| 19 December, 23:36 | Mergen on Stellar's main network: the contracts, a made-up number, a payment from an ordinary wallet, and the proof                                                                                                     | [`mainnet.json`](contracts/deployments/mainnet.json)                                     |
 
 ## Licence
 

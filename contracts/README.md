@@ -51,7 +51,7 @@ The rest is the same in both. Nobody can change any of it:
 - They pay in XLM, through the network's own contract `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`, and in USDC, Circle's test dollar, through `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`. Anyone can get some at https://faucet.circle.com.
 - The price of XLM comes from [Reflector](https://reflector.network)'s feed for crypto assets, `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63`. One USDC counts as one dollar.
 
-Earlier versions from 2026-12-11, 2026-12-14 and 2026-12-17 are still on testnet and are not used any more. On the main network only the directory and the pay contract are planned: see [scripts/mainnet](../scripts/mainnet/README.md).
+Earlier versions from 2026-12-11, 2026-12-14 and 2026-12-17 are still on testnet and are not used any more. On the main network only the directory and the pay contract run, since 2026-12-19: see [deployments/mainnet.json](deployments/mainnet.json) and [scripts/mainnet](../scripts/mainnet/README.md).
 
 ### Check that the deployed code is this source
 
