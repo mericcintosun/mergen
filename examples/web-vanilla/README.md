@@ -1,6 +1,6 @@
 # Pay a phone number from a web page
 
-One page and about eighty lines of JavaScript. [Stellar Wallets Kit](https://stellarwalletskit.dev/) talks to the wallet, `payPhoneNumber` does the rest.
+One page and about seventy lines of JavaScript. [Stellar Wallets Kit](https://stellarwalletskit.dev/) talks to the wallet, `payPhoneNumber` does the rest.
 
 ```sh
 npm install

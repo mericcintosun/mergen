@@ -10,7 +10,7 @@ You name the people and the limit once, and sign. From then on the assistant can
 npx @mergenpay/mcp setup --person "Sample=+447700900100" --limit 20 --period 7
 ```
 
-This makes a key for the assistant, a new wallet with free test money to pay from, and a budget: at most 20 dollars in any 7 days, for 30 days. The contract counts how many whole periods fit into that time and keeps a limit for all of it as well, here 80 dollars. Node 22.12 or newer.
+This makes a key for the assistant, a new wallet with free test money to pay from, and a budget: at most 20 dollars in any 7 days, for 30 days. The contract counts how many periods fit into that time, rounded to a whole number, and keeps a limit for all of it as well, here 80 dollars. Node 22.12 or newer.
 
 | Option                   | What it does                                                            |
 | ------------------------ | ----------------------------------------------------------------------- |
@@ -33,7 +33,7 @@ Then add the server to your assistant:
 
 In Claude Code: `claude mcp add mergen -- npx -y @mergenpay/mcp`. You can add the server first and set it up later: until then its tools say how.
 
-`npx @mergenpay/mcp stop` takes the budget away on Stellar and deletes the assistant's key.
+`npx @mergenpay/mcp stop` takes the budget away on Stellar and deletes the assistant's key. After `--from`, it says how to do that from your own wallet.
 
 ## What the assistant can do
 

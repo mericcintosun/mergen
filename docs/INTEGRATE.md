@@ -34,7 +34,7 @@ npx @mergenpay/cli find +447700900100
 Linked to a wallet.
   Pictures  🐢 🎈 🍀  turtle, balloon, clover
   Person    has had this number since 18 December 2026
-  Wallet    GCJD…2DU6
+  Wallet    GCJDXJQD6QJZWE2HU65BKW7GA45W35FZUQX27VZIH3AAJP63MD4H2DU6
             behind this number since 18 December 2026
   Ends      18 March 2027, unless its owner renews it
 
@@ -112,7 +112,7 @@ paid https://stellar.expert/explorer/testnet/tx/693ed22900fd011952706bc18647831c
 What happened:
 
 1. The number was looked up without telling the lookup service which one it was.
-2. One dollar became 8.81 XLM, with a price from a feed on Stellar.
+2. One dollar became 8.51 XLM, with a price from a feed on Stellar.
 3. `confirm` got the person behind the number, as three pictures. [The screens](#what-your-screens-should-say) say more about them.
 4. The pay contract looked the number up again and checked the price, and moved the money in the same step. If the number had gone to another wallet in between, nothing would have moved.
 
@@ -248,7 +248,7 @@ stellar contract invoke --network testnet --source-account payer \
   --note '"Lunch, thanks"'
 ```
 
-[examples/python/pay.py](../examples/python/pay.py) is the same in 40 lines of Python, with the `stellar-sdk` package and nothing of ours.
+[examples/python/pay.py](../examples/python/pay.py) is the same in about 50 lines of Python, with the `stellar-sdk` package and nothing of ours.
 
 <details>
 <summary>What each argument means</summary>
@@ -422,25 +422,25 @@ To run everything yourself, with your own contracts, services and lookup key, se
 
 `reason` is made for your code, and `message` for your logs. If you call the contract yourself, the same things come as a number.
 
-| `reason`            | Contract error | What happened                                              | What helps the person                    |
-| ------------------- | -------------- | ---------------------------------------------------------- | ---------------------------------------- |
-| `invalid_number`    |                | This cannot be a phone number                              | Ask for the country                      |
-| `not_found`         | 100            | Nobody has linked the number                               | Invite the person                        |
-| `expired`           | 101            | The link has ended                                         | Ask the person to link it again          |
-| `conflict`          | 102            | The services you trust name different wallets              | Do not pay                               |
-| `person_changed`    | 140            | Somebody else has the number now                           | Ask the person for their new number      |
-| `recipient_changed` | 122            | The number went to another wallet since the payer said yes | Look it up again, and ask again          |
-| `new_owner`         | 123            | It came to this wallet less than 7 days ago                | Say so, and ask                          |
-| `rate_moved`        | 129            | The price moved by more than the payer allowed             | Show the new amount, and ask again       |
-| `no_rate`           | 127, 128       | The price feed has no fresh price                          | Offer to pay in dollars                  |
-| `not_enough`        | 10             | The payer does not have this much                          | Say how much is missing                  |
-| `no_line`           | 13             | The recipient's wallet cannot receive this asset           | Offer XLM                                |
-| `no_account`        | 6              | One of the two wallets does not exist on this network      | Check which network the wallet is set to |
-| `declined`          |                | The wallet did not sign                                    | Nothing: they may have said no           |
-| `not_included`      |                | No ledger took the payment, and none can any more          | Offer to try again                       |
-| `failed`            |                | A ledger took it and refused it. Only the fee was paid     | Look the number up again                 |
-| `rate_limited`      |                | Too many lookups from this address                         | Wait as long as `retryAfter` says        |
-| `unavailable`       |                | A service or the network could not be asked                | Try again in a moment                    |
+| `reason`            | Contract error | What happened                                              | What helps the person                                       |
+| ------------------- | -------------- | ---------------------------------------------------------- | ----------------------------------------------------------- |
+| `invalid_number`    |                | This cannot be a phone number                              | Ask for the country                                         |
+| `not_found`         | 100            | Nobody has linked the number                               | Invite the person                                           |
+| `expired`           | 101            | The link has ended                                         | Ask the person to link it again                             |
+| `conflict`          | 102            | The services you trust name different wallets              | Do not pay                                                  |
+| `person_changed`    | 140            | Somebody else has the number now                           | Ask the person for their new number                         |
+| `recipient_changed` | 122            | The number went to another wallet since the payer said yes | Look it up again, and ask again                             |
+| `new_owner`         | 123            | It came to this wallet less than 7 days ago                | Say so, and ask                                             |
+| `rate_moved`        | 129            | The price moved by more than the payer allowed             | Show the new amount, and ask again                          |
+| `no_rate`           | 127, 128       | The price feed has no fresh price                          | Offer to pay in dollars                                     |
+| `not_enough`        | 10             | The payer does not have this much                          | Say how much is missing                                     |
+| `no_line`           | 13             | The recipient's wallet cannot receive this asset           | Offer XLM                                                   |
+| `no_account`        | 6              | One of the two wallets does not exist on this network      | Check which network the wallet is set to                    |
+| `declined`          |                | The wallet did not sign                                    | Nothing: they may have said no                              |
+| `not_included`      |                | No ledger took the payment, and none can any more          | Offer to try again                                          |
+| `failed`            |                | A ledger took it and refused it. Only the fee was paid     | Look the number up again                                    |
+| `rate_limited`      |                | Too many lookups from this address                         | Wait a minute; `resolvePhone` says how long in `retryAfter` |
+| `unavailable`       |                | A service or the network could not be asked                | Try again in a moment                                       |
 
 Functions that send one transaction (`createOrder`, `submitSigned` and others) throw a `MergenError` with the same `reason`, a `hint` for you, the contract's `code` and the `hash`. The reason `timeout` there is the same as `unknown` here: look the transaction up before you send anything again. [The SDK's list](../packages/sdk/README.md#when-something-goes-wrong) has all of them.
 

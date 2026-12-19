@@ -14,7 +14,7 @@ First claim:  Got it. https://stellar.expert/explorer/testnet/tx/…
 Second claim: Refused: …
 ```
 
-The contract is [contracts/examples/one-per-number](../../contracts/examples/one-per-number/src/lib.rs), about sixty lines of Rust. It needs one crate of ours, `mergen-interface`:
+The contract is [contracts/examples/one-per-number](../../contracts/examples/one-per-number/src/lib.rs), about a hundred lines of Rust. It needs one crate of ours, `mergen-interface`:
 
 ```toml
 [dependencies]

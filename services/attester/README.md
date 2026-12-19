@@ -148,16 +148,17 @@ A voucher for a demo number is free: the service gives one to any address that a
 
 ## Settings
 
-| Name                    | Where it is set                     | Default                               | Purpose                                                                         |
-| ----------------------- | ----------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------- |
-| `ATTESTER_SECRET`       | `.dev.vars` (written by `pnpm dev`) | empty                                 | The attester's secret key. Signs vouchers only. Never read on the main network. |
-| `DIRECTORY_CONTRACT_ID` | `.dev.vars` (written by `pnpm dev`) | empty                                 | The directory contract                                                          |
-| `RPC_URL`               | `wrangler.jsonc`                    | `https://soroban-testnet.stellar.org` | Soroban RPC                                                                     |
-| `DEMO_TTL_HOURS`        | `wrangler.jsonc`                    | `168`                                 | How long a demo link lasts: a week                                              |
-| `FRIENDBOT_URL`         | `wrangler.jsonc`                    | `https://friendbot.stellar.org`       | Where `/v1/dev/fund` sends its request                                          |
-| `IDENTIFIER_MODE`       | `wrangler.jsonc`                    | `bls-test-key`                        | How identifiers are derived. `hmac-dev` is a labelled fallback.                 |
-| `AUTH_V2`               | `wrangler.jsonc`                    | `true`                                | Signs vouchers in the address-bound form. `false` selects the older form.       |
-| `SEED_OWNER`, `SEED_AT` | `.dev.vars` (written by `pnpm dev`) | empty                                 | The sample payee of the stand-in store, and when its 90 days began              |
+| Name                    | Where it is set                     | Default                               | Purpose                                                                           |
+| ----------------------- | ----------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------- |
+| `ATTESTER_SECRET`       | `.dev.vars` (written by `pnpm dev`) | empty                                 | The attester's secret key. Signs vouchers only. Never read on the main network.   |
+| `DIRECTORY_CONTRACT_ID` | `.dev.vars` (written by `pnpm dev`) | empty                                 | The directory contract                                                            |
+| `MANDATE_CONTRACT_ID`   | `.dev.vars` (written by `pnpm dev`) | empty                                 | The contract that keeps standing orders. With it, `POST /v1/orders/run` is there. |
+| `RPC_URL`               | `wrangler.jsonc`                    | `https://soroban-testnet.stellar.org` | Soroban RPC                                                                       |
+| `DEMO_TTL_HOURS`        | `wrangler.jsonc`                    | `168`                                 | How long a demo link lasts: a week                                                |
+| `FRIENDBOT_URL`         | `wrangler.jsonc`                    | `https://friendbot.stellar.org`       | Where `/v1/dev/fund` sends its request                                            |
+| `IDENTIFIER_MODE`       | `wrangler.jsonc`                    | `bls-test-key`                        | How identifiers are derived. `hmac-dev` is a labelled fallback.                   |
+| `AUTH_V2`               | `wrangler.jsonc`                    | `true`                                | Signs vouchers in the address-bound form. `false` selects the older form.         |
+| `SEED_OWNER`, `SEED_AT` | `.dev.vars` (written by `pnpm dev`) | empty                                 | The sample payee of the stand-in store, and when its 90 days began                |
 
 `.dev.vars` is ignored by git. Never commit it, and never put the key on a command line.
 
@@ -170,7 +171,6 @@ The local Worker needs none of the next ones. They are for a host that only read
 | `LOOKUP_SECRET`, `LOOKUP_KEY_VERSION` | empty: the published test key                              | A lookup key of the host's own: 64 hex characters, which are a secret, and a whole number from 1. The [blind lookup service](../pepper/README.md) needs the same two. |
 | `RPC_URL_FALLBACK`                    | empty; `https://rpc.lightsail.network` on the main network | A second Soroban RPC for reads                                                                                                                                        |
 | `NETWORK_PASSPHRASE`                  | the passphrase of Stellar testnet                          | The passphrase of another test network. Ignored on the main network.                                                                                                  |
-| `MANDATE_CONTRACT_ID`                 | empty                                                      | The contract that keeps standing orders. With it, `POST /v1/orders/run` is there.                                                                                     |
 | `TELEGRAM_CLIENT_ID`                  | empty                                                      | The Client ID of the site's Telegram bot. It is public. With it, people can link a real number.                                                                       |
 
 On the main network `RPC_URL` is `https://mainnet.sorobanrpc.com` unless it is set.
@@ -179,7 +179,7 @@ When there is a second RPC, the first one has 2.5 seconds for a question. If it 
 
 ## Limits and logging
 
-- Limits are counters in memory. Per client address: 30 vouchers or claims an hour, 60 lookups a minute and 2,000 a day, 60 rates a minute, 10 funding requests an hour, 10 proofs of a real number an hour, 12 orders a minute; the addresses of one IPv6 /64 count as one client. Per owner: 10 vouchers and 10 proofs an hour. A proof counts against its wallet, and against everyone, only when it is Telegram's answer for that wallet and was not used before: what somebody else sends in a wallet's name counts against the sender alone. Per order: 3 tries a minute. For everyone together: 120 demo vouchers and 240 proofs an hour, 6,000 lookups a minute, and for orders 600 questions to the contract and 60 orders sent a minute. The contract is asked first, as a read, whether it would run an order; one that it refuses is not sent and does not count as sent. Lookups share their allowance with the blind lookup service when both run in one process ([services/limits](../limits/src/index.ts)). They reset when the process restarts and are not shared between instances.
+- Limits are counters in memory. Per client address: 30 vouchers or claims an hour, 60 lookups a minute and 2,000 a day, 60 rates a minute, 10 funding requests an hour, 30 starts and 10 proofs of a real number an hour, 12 orders a minute; the addresses of one IPv6 /64 count as one client. Per owner: 10 vouchers and 10 proofs an hour. A proof counts against its wallet, and against everyone, only when it is Telegram's answer for that wallet and was not used before: what somebody else sends in a wallet's name counts against the sender alone. Per order: 3 tries a minute. For everyone together: 120 demo vouchers and 240 proofs an hour, 6,000 lookups a minute, and for orders 600 questions to the contract and 60 orders sent a minute. The contract is asked first, as a read, whether it would run an order; one that it refuses is not sent and does not count as sent. Lookups share their allowance with the blind lookup service when both run in one process ([services/limits](../limits/src/index.ts)). They reset when the process restarts and are not shared between instances.
 - Nothing is logged: no URL, body, number or identifier. Observability is off in [wrangler.jsonc](wrangler.jsonc).
 - A lookup by number means this service sees that number, and so does a proof of a real one. It stores nothing about either.
 

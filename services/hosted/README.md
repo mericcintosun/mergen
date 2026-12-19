@@ -19,16 +19,16 @@ The code is made for [two deployments](#two-deployments): the demo on the test n
 
 `MERGEN_NETWORK` says which network a host is for.
 
-|                           | Test network (the demo)                                                              | Main network                                                                            |
-| ------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `MERGEN_NETWORK`          | not set, or `testnet`                                                                | `mainnet`                                                                               |
-| Address                   | https://mergen-pi.vercel.app                                                         | https://mergenpay.vercel.app                                                            |
-| Described by              | [vercel.json](../../vercel.json)                                                     | [vercel.mainnet.json](../../vercel.mainnet.json)                                        |
-| Serves                    | The site, the app and the services                                                   | The services, and [one plain page](mainnet-site/index.html) for a person who opens it   |
-| Number service            | Everything in [its guide](../attester/README.md#endpoints)                           | Lookups only. It holds no signing key, and every other path answers 404                 |
-| Lookup key                | The one its directory was created with (see [Deployments](#which-contracts))         | One of its own, always                                                                  |
-| A wallet's lookup         | Answers with the memo `TESTNET`                                                      | Answers without a memo                                                                  |
-| When a setting is missing | Without `ATTESTER_SECRET` the number service answers 503; the other two still answer | Every service path answers 503. It never falls back to the test key or the test network |
+|                           | Test network (the demo)                                                              | Main network                                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `MERGEN_NETWORK`          | not set, or `testnet`                                                                | `mainnet`                                                                                                       |
+| Address                   | https://mergen-pi.vercel.app                                                         | https://mergenpay.vercel.app                                                                                    |
+| Described by              | [vercel.json](../../vercel.json)                                                     | [vercel.mainnet.json](../../vercel.mainnet.json)                                                                |
+| Serves                    | The site, the app and the services                                                   | The services, and [one plain page](mainnet-site/index.html) for a person who opens it                           |
+| Number service            | Everything in [its guide](../attester/README.md#endpoints)                           | Lookups only. It holds no signing key, and vouchers, real numbers, claims, funding, rates and orders answer 404 |
+| Lookup key                | The one its directory was created with (see [Deployments](#which-contracts))         | One of its own, always                                                                                          |
+| A wallet's lookup         | Answers with the memo `TESTNET`                                                      | Answers without a memo                                                                                          |
+| When a setting is missing | Without `ATTESTER_SECRET` the number service answers 503; the other two still answer | Every service path answers 503. It never falls back to the test key or the test network                         |
 
 Any other value of `MERGEN_NETWORK` is taken for a mistake, and every service path answers 503.
 

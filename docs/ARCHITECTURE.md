@@ -117,11 +117,11 @@ The directory ([contracts/directory](../contracts/README.md#the-directory-contra
 
 **Who can change a record:**
 
-| Call       | Who has to approve         | What stays                                                                                           |
-| ---------- | -------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `register` | The attester and the owner | For the same wallet, `owner_since`, `mark` and `mark_since`. For anybody else, all three start again |
-| `move_to`  | The old and the new wallet | `mark`, `mark_since` and `expires_at`. `owner` and `owner_since` are new                             |
-| `revoke`   | The owner, or the attester | Nothing. After the attester's, the number is reserved for its owner for a while                      |
+| Call       | Who has to approve         | What stays                                                                                                                         |
+| ---------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `register` | The attester and the owner | For the same wallet, `mark` and `mark_since`, and `owner_since` unless the link had ended. For anybody else, all three start again |
+| `move_to`  | The old and the new wallet | `mark`, `mark_since` and `expires_at`. `owner` and `owner_since` are new                                                           |
+| `revoke`   | The owner, or the attester | Nothing. After the attester's, the number is reserved for its owner for a while                                                    |
 
 - **A live number has one owner.** `register` for somebody else fails with `RecordTaken`, whoever signs.
 - **A move does not involve the attester.** It can neither refuse nor delay it. A link that has ended cannot be moved.
@@ -215,7 +215,7 @@ The directory, the tokens (at most four) and the price feed are fixed when the c
 - The number was unlinked: nothing is paid.
 - Another mark: somebody else has the number now, and nothing is paid (`PersonChanged`).
 
-**The limit of a budget slides.** The contract keeps the payments of the last window as a list of at most 32, adds them up, and refuses one that would go over the limit. A single number that shrinks with time would be cheaper, and would let almost twice the limit through. There is a limit on the whole as well: the limit times the number of windows that fit before the end.
+**The limit of a budget slides.** The contract keeps the payments of the last window as a list of at most 32, adds them up, and refuses one that would go over the limit. A single number that shrinks with time would be cheaper, and would let almost twice the limit through. There is a limit on the whole as well: the limit times the number of windows until the end, rounded to a whole one.
 
 **Nothing runs by itself.** There is no clock on Stellar, so somebody has to call `run` when a payment is due. The web app does it for the orders of the wallet that is open in it, through the number service. A payment that comes late is made once. Payments that were missed are skipped and not made up for: after a pause, nobody wants three months at once.
 
@@ -672,7 +672,7 @@ Every answer about a number says which wallet it leads to. So the number of answ
 
 The addresses of one IPv6 /64 count as one client ([services/limits](../services/limits/src/index.ts)). A refusal is a 429 with `retryAfter` in seconds; a wallet that asks `GET /address` gets a 503 instead.
 
-The counters are in the memory of each running copy: they start again when it does, and copies do not share them. On the host all three services are one copy. As Workers on your machine they are three, and each has an allowance of its own.
+The counters are in the memory of each running copy: they start again when it does, and copies do not share them. On the host all three services are one copy. As Workers on your machine they are three, but only two count: the blind lookup service, and the number service, which also counts what the wallet address service asks.
 
 ## Packages
 
@@ -748,7 +748,7 @@ On a developer's machine they are in [wrangler.jsonc](../services/attester/wrang
 | `ATTESTER_SECRET`                     | empty; `pnpm dev` writes one                               | **Secret.** The attester's key. Signs vouchers, and two more keys are made from it. Never read on the main network |
 | `ATTESTER_ADDRESS`                    | empty                                                      | The attester's public address, for a host that only answers lookups                                                |
 | `DIRECTORY_CONTRACT_ID`               | empty; `pnpm dev` writes the sandbox's                     | The directory                                                                                                      |
-| `MANDATE_CONTRACT_ID`                 | empty                                                      | With it, the service can trigger standing orders                                                                   |
+| `MANDATE_CONTRACT_ID`                 | empty; `pnpm dev` writes the sandbox's                     | With it, the service can trigger standing orders                                                                   |
 | `LOOKUP_SECRET`, `LOOKUP_KEY_VERSION` | empty: the published test key                              | **Secret.** A lookup key of the host's own, 64 hex characters, and its version from 1                              |
 | `TELEGRAM_CLIENT_ID`                  | empty                                                      | The public Client ID of a Telegram bot. With it and a lookup key of its own, people can link a real number         |
 | `DEMO_TTL_HOURS`                      | `168`                                                      | How long a made-up number stays linked                                                                             |
@@ -796,7 +796,7 @@ The site and the three services run on one origin. [vercel.json](../vercel.json)
 
 **How it differs from your machine:**
 
-- Records are always on Stellar. There is no stand-in store, and without the attester's key the number service answers 503.
+- Records are always on Stellar. There is no stand-in store, and without the attester's key or its address the number service answers 503.
 - The wallet address service answers for the domain the request came to.
 - The limits on callers are counted in each running copy, and start again with it.
 - This code logs nothing, and the platform keeps its own request log. A wallet's `GET /address` has the number in it, because the standard says so, so that log can hold it.

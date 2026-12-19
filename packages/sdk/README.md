@@ -103,6 +103,7 @@ Functions that send a transaction throw a `MergenError`. `reason` is safe to bra
 | `rate_moved`, `no_rate`                                   | The exchange rate is not what the payer was told, or there is no fresh one                       |
 | `not_enough`, `no_line`, `no_account`, `low_reserve`      | One of the two wallets cannot do it: too little money, or it cannot receive this asset           |
 | `not_due`, `over_limit`, `not_a_listed_person`, `stopped` | A standing order or a budget does not allow it                                                   |
+| `bad_schedule`, `too_many_rules`, `shared_account`        | The times do not fit, the payer has ten orders and budgets, or it is a shared account            |
 | `taken`, `same_wallet`, `not_authorized`, `bad_voucher`   | A link, a move or an unlink was refused                                                          |
 | `declined`                                                | The wallet did not sign                                                                          |
 | `failed`                                                  | A ledger took the transaction and the call in it failed. Only the fee was paid                   |

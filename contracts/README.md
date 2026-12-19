@@ -297,7 +297,7 @@ A record that leads into a shared account is refused (`SharedAccount`): an allow
 | 153        | `TooManyRules`    | The payer has 10 rules already                                               |
 | 154        | `BadTokenList`    | The constructor's token list is empty or longer than 4                       |
 
-Its events are `Ordered`, `Ran`, `Allowed`, `Spent` and `Stopped`. Each has the id and the payer as topics; `Ran` and `Spent` add the wallet that was paid. `Ordered`, `Ran` and `Spent` name the `attester` and the `mark` next to the identifier, as `Paid` does: the same identifier can lead somewhere else under another attester, so a reader counts only the events of an attester it trusts.
+Its events are `Ordered`, `Ran`, `Allowed`, `Spent` and `Stopped`. Each has the id and the payer as topics; `Ran` and `Spent` add the wallet that was paid, and `Allowed` the `spender`. `Ordered`, `Ran` and `Spent` name the `attester` and the `mark` next to the identifier, as `Paid` does: the same identifier can lead somewhere else under another attester, so a reader counts only the events of an attester it trusts.
 
 ## Build your own contract on it
 
