@@ -28,11 +28,11 @@ A published version can never be replaced, so a maintainer decides about every r
 1. Give the five packages the same new version, and write it up in each `CHANGELOG.md`.
 2. On GitHub, run the workflow "Release the packages" on `main`. It is a dry run unless you untick the box: read the list of files, then run it again without the box. It leaves out every package whose version is on npm already, and it refuses to publish from any other branch.
 
-Once npm has been told about that workflow (step 4 below, [trusted publishing](https://docs.npmjs.com/trusted-publishers)), a release needs no token, and npm shows that a package was built from this repository. Version 0.2.0 went out by hand and has no such mark.
+Once npm has been told about that workflow (step 4 below, [trusted publishing](https://docs.npmjs.com/trusted-publishers)), a release needs no token, and npm shows that a package was built from this repository. Version 0.2.0 went out by hand and has no such mark. Version 0.2.1, on 20 December 2026, was the first from the workflow, and has it.
 
 ### The first time
 
-Version 0.2.0 of every package went out this way on 19 December 2026; what is left from this list is step 4.
+Version 0.2.0 of every package went out this way on 19 December 2026, and step 4 was done on 20 December. Nothing of this list is left to do; it stays here for a package that is new.
 
 npm can trust a workflow only for a package that exists. So the first version goes out by hand, from a clean checkout of `main`:
 

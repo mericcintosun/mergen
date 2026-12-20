@@ -8,8 +8,9 @@ On Stellar's main network, and then a review of everything a reader meets.
 
 ### 2026-12-20: a review of the whole project
 
-**Packages** (0.2.1)
+**Packages** (0.2.1, on npm)
 
+- Published from this repository by the workflow "Release the packages", with no token stored anywhere. npm shows on each package's page which commit and which run built it.
 - `@mergenpay/cli` and `@mergenpay/mcp`: the help and the messages name the command as people type it, `npx @mergenpay/cli` and `npx @mergenpay/mcp`. Both answer `--version`.
 - `@mergenpay/cli`: the help lists `--local` and `--attester` under `find`. `@mergenpay/mcp`: an option it does not know gets the help, not a message from Node's parser.
 - `@mergenpay/core`: the Spanish name of 🥐 is "croissant". The comments on the published test keys name the texts the keys were really made from.

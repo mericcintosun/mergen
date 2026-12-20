@@ -244,6 +244,8 @@ const result = await payPhoneNumber({
 
 [docs/INTEGRATE.md](docs/INTEGRATE.md) starts with a payment in 60 seconds. [Eight examples](examples) run as they are, one of them in Python without any package of ours.
 
+The five packages on npm are published from this repository by a [workflow](.github/workflows/release.yml), without a stored token, and npm shows on each package's page which commit and which run built it (since 0.2.1).
+
 ## What is real, simulated and planned
 
 | Part                                                           | Status                                                                                                                                                                                                                                     |
