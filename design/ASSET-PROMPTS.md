@@ -6,18 +6,18 @@ The shipped logo, favicon, app icons and the default social card (`apps/web/publ
 
 ## What is in place
 
-| Image                          | File                                                   | Used                                           |
-| ------------------------------ | ------------------------------------------------------ | ---------------------------------------------- |
-| 1. Landing: private by design  | `apps/web/public/assets/landing/privacy.webp`          | `/`, "Private by design"                       |
-| 2. Landing: closing            | `apps/web/public/assets/landing/closing.webp`          | `/`, the closing section                       |
-| 3. Not found                   | `apps/web/public/assets/not-found.webp`                | any address that does not exist                |
-| 4. The three steps             | `design/images/step-1.jpg`, `step-2.jpg`, `step-3.jpg` | slides and the submission page                 |
-| 5. App icon concept            | `design/images/app-icon-concept.png`                   | reference only                                 |
-| 6. Social card background      | `design/images/og-background.png`                      | titled: `titled/mergen-card-1200x630.png`      |
-| 7. Social banner               | `design/images/social-banner-1500x500.png`             | titled: `titled/mergen-banner-1500x500.png`    |
-| 8. Video thumbnail background  | `design/images/video-thumbnail-1280x720.png`           | titled: `titled/mergen-thumbnail-1280x720.png` |
-| 9. Submission cover background | `design/images/submission-cover-1920x1080.png`         | titled: `titled/mergen-cover-1920x1080.png`    |
-| G1 to G4. Looping GIFs         | `design/images/gif/mergen-*.gif` (and `.webp`)         | the README shows G1, G2 and G3                 |
+| Image                         | File                                                   | Used                                           |
+| ----------------------------- | ------------------------------------------------------ | ---------------------------------------------- |
+| 1. Landing: private by design | `apps/web/public/assets/landing/privacy.webp`          | `/`, "Private by design"                       |
+| 2. Landing: closing           | `apps/web/public/assets/landing/closing.webp`          | `/`, the closing section                       |
+| 3. Not found                  | `apps/web/public/assets/not-found.webp`                | any address that does not exist                |
+| 4. The three steps            | `design/images/step-1.jpg`, `step-2.jpg`, `step-3.jpg` | slides and the project page                    |
+| 5. App icon concept           | `design/images/app-icon-concept.png`                   | reference only                                 |
+| 6. Social card background     | `design/images/og-background.png`                      | titled: `titled/mergen-card-1200x630.png`      |
+| 7. Social banner              | `design/images/social-banner-1500x500.png`             | titled: `titled/mergen-banner-1500x500.png`    |
+| 8. Video thumbnail background | `design/images/video-thumbnail-1280x720.png`           | titled: `titled/mergen-thumbnail-1280x720.png` |
+| 9. Cover background           | `design/images/cover-1920x1080.png`                    | titled: `titled/mergen-cover-1920x1080.png`    |
+| G1 to G4. Looping GIFs        | `design/images/gif/mergen-*.gif` (and `.webp`)         | not shown anywhere at present                  |
 
 The original PNGs are in `design/images/source/`, which git ignores. The titled images are made by `node scripts/brand-images.mjs`: it sets the logo, the name and the promise in the brand type on backgrounds 6 to 9 and writes the results to `design/images/titled/`.
 
@@ -124,7 +124,7 @@ A square composition on warm paper #F5F3EE. One blank index card of card stock #
 
 **Fix line:** "Only one card and one loose thread end. No second object, no green, the thread clearly connected to nothing."
 
-## Brand and submission images
+## Brand and project-page images
 
 These are not on the site pages. Words (the product name, the line, a title) are always added afterwards, in Schibsted Grotesk 600 at about -0.02em in ink `#17181A` on the empty side of the image. `node scripts/brand-images.mjs` does this for images 6 to 9 with the site's own words; for other words, change the script or use an editor such as Figma or Keynote. Never ask ChatGPT for the words.
 
@@ -132,7 +132,7 @@ These are not on the site pages. Words (the product name, the line, a title) are
 
 All three share one camera, one light and one scale. Generate them in the same conversation, one per message. The second and third prompts already end with a line that asks for the same camera, light and scale as the previous image.
 
-- **Where they appear:** slides and the submission page, as a row of three. `/how-it-works` does not use them: its four steps are drawn and animated in code from the product's own parts, and three stills beside one moving figure read as two different styles.
+- **Where they appear:** slides and the project page, as a row of three. `/how-it-works` does not use them: its four steps are drawn and animated in code from the product's own parts, and three stills beside one moving figure read as two different styles.
 - **ChatGPT size:** 1536×1024 each.
 - **Crop and export:** no crop; 1200×800 JPEG.
   `magick ~/Downloads/step-1.png -resize 1200x800 -quality 90 -strip design/images/step-1.jpg`
@@ -259,7 +259,7 @@ A very wide, low composition on warm paper #F5F3EE. Everything sits inside a hor
 ### 8. Demo video thumbnail background (1280×720)
 
 - **Purpose:** the background of the demo video's thumbnail and first frame. The title is added in an editor.
-- **Where it appears:** YouTube or the submission page, as the video thumbnail.
+- **Where it appears:** YouTube or the project page, as the video thumbnail.
 - **ChatGPT size:** 1536×1024.
 - **Crop and export:** a centred 1536×864 band, then 1280×720 PNG.
   `sips --cropToHeightWidth 864 1536 ~/Downloads/thumb.png --out /tmp/thumb-crop.png && sips --resampleHeightWidth 720 1280 /tmp/thumb-crop.png --out design/images/video-thumbnail-1280x720.png`
@@ -279,14 +279,14 @@ A 16:9 top-down still life on warm paper #F5F3EE with a strong, simple silhouett
 
 **Fix line:** "Bigger, bolder objects and fewer of them; the thread clearly visible; strong contrast between the clay and pine parts."
 
-### 9. Submission cover background (1920×1080)
+### 9. Cover background (1920×1080)
 
-- **Purpose:** the cover image of a submission page and the first slide of a pitch deck. The product name and the promise are added in an editor.
-- **Where it appears:** the submission page and the deck.
+- **Purpose:** the cover image of a project page and the first slide of a deck. The product name and the promise are added in an editor.
+- **Where it appears:** the project page and the deck.
 - **ChatGPT size:** 1536×1024.
 - **Crop and export:** a centred 1536×864 band, then 1920×1080 PNG. The small upscale is fine for a soft photographic image.
-  `sips --cropToHeightWidth 864 1536 ~/Downloads/cover.png --out /tmp/cover-crop.png && sips --resampleHeightWidth 1080 1920 /tmp/cover-crop.png --out design/images/submission-cover-1920x1080.png`
-- **Target path:** `design/images/submission-cover-1920x1080.png`
+  `sips --cropToHeightWidth 864 1536 ~/Downloads/cover.png --out /tmp/cover-crop.png && sips --resampleHeightWidth 1080 1920 /tmp/cover-crop.png --out design/images/cover-1920x1080.png`
+- **Target path:** `design/images/cover-1920x1080.png`
 - **Alt text:** "Mergen: pay a phone number from the Stellar wallet you already have."
 - **Code fallback:** `apps/web/public/og.png` scaled onto a 1920×1080 paper canvas, or a screenshot of the landing page hero.
 
@@ -304,7 +304,7 @@ A wide 16:9 composition on warm paper #F5F3EE with a great deal of air. The left
 
 ## Looping GIFs
 
-Short stop-motion loops of the same paper world, for the README, the submission page, slides and social posts. The site does not use them: its own figures are drawn and animated in code. ChatGPT cannot draw a GIF in one step, so each prompt asks for two things in one message: a sprite sheet of six frames, then a GIF built from it with Python.
+Short stop-motion loops of the same paper world, for the README, the project page, slides and social posts. The site does not use them: its own figures are drawn and animated in code. ChatGPT cannot draw a GIF in one step, so each prompt asks for two things in one message: a sprite sheet of six frames, then a GIF built from it with Python.
 
 1. Start a new conversation for each GIF and paste the whole prompt as it is.
 2. If ChatGPT stops after the image, send: "Now do step 2 with the image you just made."

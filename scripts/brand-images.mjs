@@ -122,7 +122,7 @@ const cards = [
   },
   {
     file: titled("mergen-cover-1920x1080.png"),
-    bg: "submission-cover-1920x1080.png",
+    bg: "cover-1920x1080.png",
     width: 1920,
     height: 1080,
     body: `
