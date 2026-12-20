@@ -29,6 +29,7 @@ export const film = {
   play: "Play the film",
   pause: "Pause the film",
   caption: "The app in use, with a made-up number and test money.",
+  longer: "Watch the whole story (2:38)",
 } as const;
 
 export const wallets = {
@@ -52,7 +53,7 @@ export const wallets = {
 export const pictures = {
   title: "Same person, same pictures.",
   lead: "Three small pictures stand for you. The person paying you sees the same three.",
-  body: "Change wallets, and they stay. If someone else gets the number, they change.",
+  body: "Change wallets, and they stay. If someone else gets the number, the pictures change.",
   note: "Stellar draws them at random. Nobody picks them, not even us.",
   figure: {
     label: "Illustration",

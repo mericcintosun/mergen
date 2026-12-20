@@ -27,6 +27,7 @@ export const film: Landing["film"] = {
   play: "Reproducir el video",
   pause: "Pausar el video",
   caption: "La app en uso, con un número inventado y dinero de prueba.",
+  longer: "Mira la historia completa (2:38, en inglés)",
 };
 
 export const wallets: Landing["wallets"] = {
@@ -74,7 +75,7 @@ export const pictures: Landing["pictures"] = {
 
 export const monthly: Landing["monthly"] = {
   title: "Prográmalo una vez.",
-  lead: "Envía el mismo monto cada mes. Sigue a la persona a su billetera nueva.",
+  lead: "Envía el mismo monto cada mes. El pago sigue a la persona a su billetera nueva.",
   body: "Si desactiva el número, se detiene.",
   note: "El dinero se queda en tu billetera hasta cada pago.",
   figure: {
@@ -152,7 +153,7 @@ export const mainnet: Landing["mainnet"] = {
     label: "Un vínculo real en la red principal de Stellar",
     linkedSince: "Vinculado",
     pictures: "Sus tres imágenes",
-    picturesHint: "Stellar las dibujó para su dueño. Quien paga ve las mismas tres.",
+    picturesHint: "Stellar las sacó al azar para su dueño. Quien paga ve las mismas tres.",
   },
   steps: {
     title: "Lo que pasó allí",

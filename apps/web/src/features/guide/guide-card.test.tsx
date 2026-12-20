@@ -1,6 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { GUIDE_STEPS, createInitialState, type GuideStep, type State } from "@/state/machine";
+import {
+  DEFAULT_AMOUNT,
+  GUIDE_STEPS,
+  createInitialState,
+  type GuideStep,
+  type State,
+} from "@/state/machine";
+import { formatMoney } from "@/state/money";
 import { linkedState, run, unlinkedState } from "@/state/test-kit";
 import { leave, show } from "../test-screen";
 import { GuideCard } from "./guide-card";
@@ -13,18 +20,21 @@ const after = (from: State, ...steps: GuideStep[]): State => {
   return { ...from, guide: { ...from.guide, done } };
 };
 const actions = GUIDE_STEPS.slice(1).map((step) => `guide.actions.${step}`);
+/** The amount that the first button names. */
+const money = { money: formatMoney(DEFAULT_AMOUNT, "USDC") };
+/** The buttons of the guide that are on the page. */
+const offered = (page: Awaited<ReturnType<typeof show>>) =>
+  actions.filter((action) => page.find(action, money));
 
 describe("the guide", () => {
   it("has one button, for the next thing worth trying", async () => {
     const onMove = vi.fn();
     const onTurnOff = vi.fn();
     const card = <GuideCard onMove={onMove} onTurnOff={onTurnOff} />;
-    const offered = (page: Awaited<ReturnType<typeof show>>) =>
-      actions.filter((action) => page.find(action));
 
     const receive = await show(card, { state: linkedState() });
     expect(offered(receive)).toEqual(["guide.actions.receive"]);
-    await receive.press("guide.actions.receive");
+    await receive.press("guide.actions.receive", money);
     expect(receive.state()).toMatchObject({ tab: "pay", pay: { prefill: "own" } });
 
     const move = await show(card, { state: after(linkedState(), "receive") });
@@ -49,9 +59,42 @@ describe("the guide", () => {
     expect(page.all("li").indexOf(current[0]!)).toBe(GUIDE_STEPS.indexOf("receive"));
   });
 
+  it("is on the last step while the number is off, whatever was skipped", async () => {
+    // Turned off without a change of wallet: that step cannot be done any more.
+    const page = await show(<GuideCard />, { state: after(unlinkedState(), "receive") });
+    expect(page.says("guide.progress", { done: 3, total: 5 })).toBe(true);
+    const steps = page.all("li");
+    const current = page.all('li[aria-current="step"]');
+    expect(current.map((step) => steps.indexOf(step))).toEqual([GUIDE_STEPS.indexOf("blocked")]);
+    // The skipped one is neither ticked nor the one to do: it still shows its number.
+    const skipped = steps[GUIDE_STEPS.indexOf("move")]!;
+    expect(skipped.querySelector("span")!.textContent).toBe(
+      String(GUIDE_STEPS.indexOf("move") + 1),
+    );
+    expect(page.state().guide.done.move).toBe(false);
+    expect(offered(page)).toEqual([]);
+
+    // With the last one done as well nothing is left to do with this number, and nothing is
+    // called done that was not.
+    const paid = await show(<GuideCard />, { state: after(unlinkedState(), "receive", "blocked") });
+    expect(paid.all('li[aria-current="step"]')).toEqual([]);
+    expect(paid.says("guide.done")).toBe(false);
+
+    // A new number brings the skipped step back.
+    const again = run(after(unlinkedState(), "receive", "blocked"), {
+      type: "SETUP_STARTED",
+      how: "test",
+    });
+    const back = await show(<GuideCard />, { state: again });
+    const waiting = back.all('li[aria-current="step"]');
+    expect(waiting.map((step) => back.all("li").indexOf(step))).toEqual([
+      GUIDE_STEPS.indexOf("move"),
+    ]);
+  });
+
   it("ticks nothing for a press", async () => {
     const page = await show(<GuideCard />, { state: linkedState() });
-    await page.press("guide.actions.receive");
+    await page.press("guide.actions.receive", money);
     expect(page.state().guide.done.receive).toBe(false);
   });
 

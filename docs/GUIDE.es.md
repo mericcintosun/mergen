@@ -10,7 +10,7 @@ Puedes probarlo todo en **https://mergen-pi.vercel.app/es**. Es una demo: el din
 
 ## A quién le sirve
 
-Dani edita videos en Medellín para clientes de tres países. Le pagan en dólares digitales. En abril, Dani cambió de billetera. Un cliente todavía tenía guardada la dirección anterior y pagó a esa.
+Dani edita videos en Medellín para clientes de tres países. Le pagan en dólares digitales. En marzo, Dani cambió de billetera. Un cliente todavía tenía guardada la dirección anterior y pagó a esa.
 
 Con Mergen, el cliente tiene el número de teléfono de Dani. Cuando Dani cambia de billetera, el número pasa a la nueva. El cliente le paga al mismo número de siempre, y ve que sigue siendo Dani.
 
@@ -35,7 +35,7 @@ Debajo del botón hay otras formas de empezar:
 
 Dale tu número a alguien. **Compartir** tiene un texto listo para que se lo envíes.
 
-Para verlo funcionar sin ayuda de nadie, presiona **Recibe $1 de nuestra billetera**. El dinero aparece en "Recibido" unos segundos después, con la nota que traía.
+Para verlo funcionar sin ayuda de nadie, presiona **Recibe US$ 1 de nuestra billetera**. El dinero aparece en "Recibido" unos segundos después, con la nota que traía.
 
 ### 3. Págale a alguien
 
@@ -108,6 +108,6 @@ Sí, desde muchas billeteras Stellar. El texto de **Compartir** le dice qué esc
 Un enlace sirve para un solo pago. Un nombre de usuario funciona para quienes tienen la misma app. Un número funciona desde las billeteras que la gente ya tiene, una y otra vez. Y se queda cuando cambias la tuya.
 
 **¿Qué falta terminar?**
-Funciona en la red de prueba de Stellar. Nadie de afuera lo ha revisado todavía. Hasta que eso pase, es para probar y no para dinero real.
+La app que puedes probar usa dinero de prueba, en la red de prueba de Stellar. El mismo código también funciona en la red principal de Stellar, con un número inventado nuestro. Nadie de afuera lo ha revisado todavía. Hasta que eso pase, es para probar y no para tu dinero real.
 
 Más detalle, para quien lo quiera (en inglés): [cómo está hecho](ARCHITECTURE.md) y [qué está protegido y qué no](../SECURITY.md).

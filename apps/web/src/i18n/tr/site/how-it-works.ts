@@ -25,7 +25,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       id: "change",
-      title: "Cüzdan değiştir ya da kapat",
+      title: "Cüzdan değiştir ya da numaranı kapat",
       body: "Numaranı yeni bir cüzdana taşı, insanlar aynı numaraya göndermeye devam etsin. Ya da tek bir kaydırmayla kapat.",
     },
   ],
@@ -68,11 +68,11 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "Telefonumu kaybedersem ya da cüzdanı silersem ne olur?",
-      a: "Cüzdanını cihazın bir geçiş kaydı (passkey) olarak saklar. Çoğu cihaz bunları yeni telefonuna kendiliğinden taşır. Kaydı silersen cüzdan gider ve kimse geri getiremez. Numaranın bağlantısı da 7 gün sonra kendiliğinden biter.",
+      a: "Cüzdanını cihazın bir geçiş kaydı (passkey) olarak saklar. Birçok cihaz bunları yeni telefonuna kendiliğinden taşır. Kaydı silersen cüzdan gider ve kimse geri getiremez. Numaranın bağlantısı da 7 gün sonra kendiliğinden biter.",
     },
     {
       q: "Gerçek numaramı kullanabilir miyim?",
-      a: "Deneme sana uydurma bir numara verir. Açık olduğu yerlerde gerçek numaranı Telegram ile gösterebilirsin. Mergen numaranı kontrol eder, saklamaz.",
+      a: "Deneme sana uydurma bir numara verir. Açık olduğu yerlerde gerçek numaranın senin olduğunu Telegram ile kanıtlayabilirsin. Mergen numaranı kontrol eder, saklamaz.",
     },
     {
       q: "Numaramı başkası alabilir mi?",
@@ -94,7 +94,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
 
   closing: {
     title: "Kendin gör",
-    body: "Bir numara al, para al, sonra cüzdan değiştir ya da kapat.",
+    body: "Bir numara al, para al, sonra cüzdan değiştir ya da numaranı kapat.",
     cta: "Dene",
   },
 };

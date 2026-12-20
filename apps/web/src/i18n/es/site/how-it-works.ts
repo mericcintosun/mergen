@@ -68,7 +68,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "¿Qué pasa si pierdo mi teléfono o borro la billetera?",
-      a: "Tu dispositivo guarda la billetera como una passkey. Muchos dispositivos copian las passkeys a tu próximo teléfono por sí solos. Si borras la passkey, la billetera desaparece. Nadie puede recuperarla. El vínculo con tu número termina solo después de 7 días.",
+      a: "Tu dispositivo guarda la billetera. Muchos dispositivos la copian solos a tu próximo teléfono. Si la borras del dispositivo, la billetera desaparece. Nadie puede recuperarla. Después, el vínculo con tu número termina por sí solo a los 7 días.",
     },
     {
       q: "¿Puedo usar mi número real?",

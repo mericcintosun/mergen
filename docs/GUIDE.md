@@ -10,7 +10,7 @@ You can try all of it at **https://mergen-pi.vercel.app**. It is a demo: the mon
 
 ## Who it helps
 
-Dani edits videos for clients in three countries, and they pay in digital dollars. In spring Dani changed wallets. One client still had the old address saved and paid that one.
+Dani edits videos for clients in three countries, and they pay in digital dollars. In March Dani changed wallets. One client still had the old address saved and paid that one.
 
 With Mergen the client has Dani's phone number. When Dani changes wallets, the number moves along. The client pays the same number as always, and sees that it is still Dani.
 
@@ -81,8 +81,8 @@ Press **Turn off** and slide. Your number leads to no wallet from that moment, e
 
 ## If you lose your phone
 
-- **Somebody who finds it** cannot use your wallet while the phone is locked. It opens with your fingerprint, your face or the code of your phone.
-- **On your new phone**, your wallet is often there already. Many phones copy it along when you sign in with the same Apple or Google account. Open Mergen, press **I made a wallet here before**, and type your number once.
+- **Somebody who finds it** cannot use your wallet while the phone is locked. It opens with your fingerprint, your face or your phone's passcode.
+- **On your new phone**, your wallet is often there already. Many phones copy it over when you sign in with the same Apple or Google account. Open Mergen, press **I made a wallet here before**, and type your number once.
 - **If it was not copied, the wallet is gone.** Nobody can bring it back, and we cannot either. Your number stops leading to it by itself: after 7 days in the demo, or 30 if it is your own number. Then it can be linked to another wallet.
 
 This is a demo, so nothing of value is lost. With real money you would want a second wallet to move to.
@@ -93,7 +93,7 @@ This is a demo, so nothing of value is lost. With real money you would want a se
 No. It goes straight from one wallet to the other.
 
 **Who can see my number?**
-Mergen lists numbers nowhere, and the public record of Stellar does not show them. Somebody who knows your number can find your wallet, because that is what it is for.
+Mergen never lists numbers, and the public record of Stellar does not show them. Somebody who knows your number can find your wallet, because that is what it is for.
 
 **What can others see?**
 Stellar is public. Anybody can see which wallet paid which, how much, and the note.
@@ -101,13 +101,13 @@ Stellar is public. Anybody can see which wallet paid which, how much, and the no
 **Can somebody take my number?**
 Not while it leads to your wallet. When a link has ended, the number can go to somebody else. They get other pictures, and people who have paid you with Mergen before are warned.
 
-**Can people pay me who do not know Mergen?**
+**Can people who do not know Mergen pay me?**
 Yes, from many Stellar wallets. The text behind **Share** tells them what to type. They see no pictures there, and no warning. A few phones and computers make a wallet that only people with Mergen can pay. The text then has your number and nothing else.
 
 **How is this different from a payment link, or a username in an app?**
 A link is for one payment. A username works for people who have the same app. A number works from the wallets people already have, again and again, and it stays when you change yours.
 
 **What is not finished?**
-It runs on Stellar's test network. Nobody from outside has examined it yet. Until that has happened, it is for trying out and not for real money.
+The app you can try uses test money, on Stellar's test network. The same code also runs on Stellar's main network, with one made-up number of ours. Nobody from outside has examined it yet. Until that has happened, it is for trying out and not for your real money.
 
 More detail, for people who like it: [how it is built](ARCHITECTURE.md), and [what is protected and what is not](../SECURITY.md).

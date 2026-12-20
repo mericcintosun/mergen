@@ -9,7 +9,7 @@ import type { AppWords } from "../words";
 
 export const app: AppWords = {
   shell: {
-    home: "Mergen ana sayfa",
+    home: "Mergen ana sayfası",
     language: "Dil",
     theme: {
       toLight: "Açık görünüme geç",
@@ -117,7 +117,7 @@ export const app: AppWords = {
       not_proven: "Telegram numarayı onaylamadı. Hiçbir şey bağlanmadı.",
       bad_signature: "Bir şeyler ters gitti. Hiçbir şey bağlanmadı.",
       unavailable: "Mergen yanıt vermedi. Hiçbir şey bağlanmadı.",
-      unconfirmed: "Bağlantı koptu. İşe yarayıp yaramadığını göremedik.",
+      unconfirmed: "İnternet bağlantısı koptu. Olup olmadığını göremedik.",
       low_funds: "Cüzdanında yeterli test parası yok. Hiçbir şey bağlanmadı.",
       stopped: "Cüzdanın yanıt vermeden vazgeçtin. Hiçbir şey bağlanmadı.",
       cancelled: "Cüzdanında reddettin. Hiçbir şey bağlanmadı.",
@@ -125,7 +125,7 @@ export const app: AppWords = {
       wrong_network:
         "Cüzdanın başka bir ağda. Test ağına geçir, sonra tekrar dene. Hiçbir şey bağlanmadı.",
       other_account:
-        "Cüzdanın başka bir hesapla yanıt verdi. Geri dön, sonra tekrar dene. Hiçbir şey bağlanmadı.",
+        "Cüzdanın başka bir hesapla yanıt verdi. Önceki hesaba geç, sonra tekrar dene. Hiçbir şey bağlanmadı.",
       changed: "Cüzdanın başka bir şey gönderdi. Hiçbir şey bağlanmadı.",
       wallet_failed: "Cüzdanın onaylayamadı. Hiçbir şey bağlanmadı.",
     },
@@ -143,7 +143,7 @@ export const app: AppWords = {
       cancelled: "Onaylanmadı. Tekrar dene.",
       unsupported: "Bu tarayıcı onu açamıyor.",
       not_found: "Cüzdan artık bu cihazda değil.",
-      failed: "Açılmadı. Bağlantını kontrol et, sonra tekrar dene.",
+      failed: "Açılmadı. İnternet bağlantını kontrol et, sonra tekrar dene.",
       none: "Bu cihazda sana ait bir cüzdan bulamadık.",
     },
   },
@@ -214,14 +214,14 @@ export const app: AppWords = {
     done: "Taşındı. Numara aynı, cüzdan yeni.",
     errors: {
       failed: "Taşınamadı. Numaran hâlâ eski cüzdana gidiyor.",
-      unknown: "Bağlantı koptu. Numaran taşınmış olabilir. Birazdan tekrar bak.",
+      unknown: "İnternet bağlantısı koptu. Numaran taşınmış olabilir. Birazdan tekrar bak.",
       no_money: "Test parası gelmedi. Hiçbir şey değişmedi.",
       low_funds: "Yeni cüzdanda yeterli test parası yok. Hiçbir şey değişmedi.",
       stopped: "Cüzdanın yanıt vermeden vazgeçtin. Hiçbir şey değişmedi.",
       cancelled: "Onaylanmadı. Hiçbir şey değişmedi.",
       no_answer: "Cüzdan yanıt vermedi. Onu aç, sonra tekrar dene. Hiçbir şey değişmedi.",
       wrong_network: "Cüzdan başka bir ağda. Test ağına geçir, sonra tekrar dene.",
-      other_account: "Cüzdan başka bir hesapla yanıt verdi. Geri dön, sonra tekrar dene.",
+      other_account: "Cüzdan başka bir hesapla yanıt verdi. Önceki hesaba geç, sonra tekrar dene.",
       changed: "Cüzdan başka bir şey gönderdi. Hiçbir şey değişmedi.",
       wallet_failed: "Cüzdan onaylayamadı. Hiçbir şey değişmedi.",
     },
@@ -237,14 +237,15 @@ export const app: AppWords = {
     keep: "Açık kalsın",
     errors: {
       failed: "Olmadı. Numaran hâlâ açık. Tekrar dene.",
-      unknown: "Bağlantı koptu. Numaran hâlâ açık olabilir. Tekrar dene.",
+      unknown: "İnternet bağlantısı koptu. Numaran hâlâ açık olabilir. Tekrar dene.",
       no_money: "Olmadı. Numaran hâlâ açık.",
       low_funds: "Cüzdanında yeterli test parası yok. Numaran hâlâ açık.",
       stopped: "Cüzdanın yanıt vermeden vazgeçtin. Numaran hâlâ açık.",
       cancelled: "Onaylanmadı. Numaran hâlâ açık.",
       no_answer: "Cüzdanın yanıt vermedi. Onu aç, sonra tekrar dene. Numaran hâlâ açık.",
       wrong_network: "Cüzdanın başka bir ağda. Test ağına geçir, sonra tekrar dene.",
-      other_account: "Cüzdanın başka bir hesapla yanıt verdi. Geri dön, sonra tekrar dene.",
+      other_account:
+        "Cüzdanın başka bir hesapla yanıt verdi. Önceki hesaba geç, sonra tekrar dene.",
       changed: "Cüzdanın başka bir şey gönderdi. Numaran hâlâ açık.",
       wallet_failed: "Cüzdanın onaylayamadı. Numaran hâlâ açık.",
     },
@@ -269,13 +270,13 @@ export const app: AppWords = {
       blocked: "Kapalı numaraya para göndermeyi dene",
     },
     actions: {
-      receive: "Test cüzdanımızdan $1 al",
+      receive: "Test cüzdanımızdan {{money}} al",
       move: "Cüzdan değiştir",
       unlink: "Kapat",
       blocked: "Para göndermeyi dene",
     },
     done: "Hepsini gördün.",
-    again: "Baştan başla",
+    again: "Rehberi yeniden başlat",
     hide: "Gizle",
   },
 
@@ -376,7 +377,7 @@ export const app: AppWords = {
     back: "Geri",
     asking: {
       title: "{{wallet}} bekleniyor",
-      pay: "{{wallet}} cüzdanında Mergen için izin ver.",
+      pay: "Para göndermek için {{wallet}} cüzdanında Mergen için izin ver.",
       link: "Numara bağlamak için {{wallet}} cüzdanında Mergen için izin ver.",
       move: "Numaranı taşımak için {{wallet}} cüzdanında Mergen için izin ver.",
       cancel: "Vazgeç",
@@ -409,7 +410,7 @@ export const app: AppWords = {
   orders: {
     title: "Her ay",
     to: "{{money}}, {{number}}",
-    toSomeone: "{{money}}, daha önce gönderdiğin bir numara",
+    toSomeone: "{{money}}, daha önce para gönderdiğin bir numara",
     next: "Sıradaki: {{date}}",
     left: "{{left}} kez kaldı",
     stop: "Durdur",
@@ -466,7 +467,7 @@ export const app: AppWords = {
         wrong_network:
           "Cüzdanın başka bir ağda. Test ağına geçir, sonra tekrar dene. Para gönderilmedi.",
         other_account:
-          "Cüzdanın başka bir hesapla yanıt verdi. Geri dön, sonra tekrar dene. Para gönderilmedi.",
+          "Cüzdanın başka bir hesapla yanıt verdi. Önceki hesaba geç, sonra tekrar dene. Para gönderilmedi.",
         no_funds: "Cüzdanında henüz test parası yok. Para gönderilmedi.",
         not_enough: "Cüzdanında yeterli test parası yok. Para gönderilmedi.",
         no_answer: "Cüzdanın yanıt vermedi. Onu aç, sonra tekrar dene. Para gönderilmedi.",

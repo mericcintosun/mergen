@@ -10,7 +10,7 @@ export const privacy: SiteWords["privacy"] = {
     body: "Numaranla cüzdanın arasındaki tek bir bağlantıyı. Numaran saklanmadan önce karıştırılır.",
     card: {
       label: "7 gün sürer",
-      number: "Numaran, karıştırılmış halde",
+      number: "Numaran, karıştırılmış hâlde",
       wallet: "Hangi cüzdana gittiği",
     },
   },
@@ -42,7 +42,7 @@ export const privacy: SiteWords["privacy"] = {
   everyone: {
     title: "Herkes neyi görebilir",
     body: "Stellar’ın test ağı herkese açıktır. Hangi cüzdanın hangisine, ne kadar ve hangi notla gönderdiğini herkes görebilir. Telefon numaraları orada hiç görünmez.",
-    note: "Bu kayıt, bağlantı bittikten sonra da kalır.",
+    note: "Bu kayıt silinmez. Bağlantı bittikten sonra da kalır.",
   },
 
   notReal: {

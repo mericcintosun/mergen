@@ -10,7 +10,14 @@ import { DrawnCheck } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { enter } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { GUIDE_STEPS, guideNext, isChanging, type GuideStep } from "@/state/machine";
+import {
+  DEFAULT_AMOUNT,
+  GUIDE_STEPS,
+  guideNext,
+  isChanging,
+  type GuideStep,
+} from "@/state/machine";
+import { formatMoney } from "@/state/money";
 import { useMergen } from "@/state/store";
 import { primaryClass } from "../shared/parts";
 
@@ -26,7 +33,11 @@ export function GuideCard({ onMove, onTurnOff, className }: GuideCardProps) {
   const { guide, mine } = state;
   if (guide.hidden) return null;
 
-  const next = guideNext(state);
+  // A number that is off can only be paid. A step that was skipped stays open, and is not the
+  // one to do now: it waits for the next number.
+  const left = guideNext(state);
+  const off = mine.kind === "unlinked" && left !== null;
+  const next = off ? (guide.done.blocked ? null : "blocked") : left;
   const done = GUIDE_STEPS.filter((step) => guide.done[step]).length;
   const doIt: Partial<Record<GuideStep, (() => void) | undefined>> = {
     receive: mine.kind === "linked" ? actions.payOwnNumber : undefined,
@@ -36,6 +47,8 @@ export function GuideCard({ onMove, onTurnOff, className }: GuideCardProps) {
     blocked: undefined,
   };
   const act = next ? doIt[next] : undefined;
+  // The first button names an amount: the one Pay starts with, written as on every other screen.
+  const money = formatMoney(DEFAULT_AMOUNT, "USDC");
 
   return (
     <m.section
@@ -106,7 +119,7 @@ export function GuideCard({ onMove, onTurnOff, className }: GuideCardProps) {
           );
         })}
       </ol>
-      {next === null ? (
+      {left === null ? (
         <div className="flex items-center justify-between gap-3 border-t border-border py-2 pr-2 pl-5">
           <p className="text-[15px] leading-[22px]">{t("guide.done")}</p>
           <Button variant="ghost" onClick={actions.restartGuide} className="h-10 rounded-xl px-3">
@@ -115,10 +128,11 @@ export function GuideCard({ onMove, onTurnOff, className }: GuideCardProps) {
         </div>
       ) : (
         act &&
+        next &&
         next !== "link" && (
           <div className="px-4 pb-4">
             <Button className={primaryClass} disabled={isChanging(mine)} onClick={act}>
-              {t(`guide.actions.${next}`)}
+              {t(`guide.actions.${next}`, { money })}
             </Button>
           </div>
         )

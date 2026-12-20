@@ -27,6 +27,7 @@ export const film: Landing["film"] = {
   play: "Filmi oynat",
   pause: "Filmi durdur",
   caption: "Uygulama, uydurma bir numara ve test parasıyla kullanılırken.",
+  longer: "Hikâyenin tamamını izle (2:38, İngilizce)",
 };
 
 export const wallets: Landing["wallets"] = {
@@ -51,7 +52,7 @@ export const pictures: Landing["pictures"] = {
   title: "Aynı kişi, aynı resimler.",
   lead: "Üç küçük resim seni temsil eder. Sana para gönderen kişi de aynı üçünü görür.",
   body: "Cüzdan değiştirirsen aynı kalırlar. Numara başkasına geçerse değişirler.",
-  note: "Resimleri Stellar rastgele çeker. Kimse seçemez, biz bile.",
+  note: "Resimleri Stellar kurayla belirler. Kimse seçemez, biz bile.",
   figure: {
     label: "Örnek",
     question: "Numara kimde?",
@@ -152,23 +153,23 @@ export const mainnet: Landing["mainnet"] = {
     label: "Stellar’ın ana ağında gerçek bir bağlantı",
     linkedSince: "Bağlandığı gün",
     pictures: "Üç resmi",
-    picturesHint: "Stellar, sahibi için çizdi. Ödeyen de aynı üçünü görür.",
+    picturesHint: "Stellar bunları kurayla belirledi. Gönderen de aynı üçünü görür.",
   },
   steps: {
     title: "Orada neler oldu",
     linked: "Numara bir cüzdana bağlandı.",
     paid: "Sıradan bir Stellar cüzdanı bu numaraya para gönderdi.",
     moved: "İkinci bir uydurma numara başka bir cüzdana taşındı.",
-    refusedAfterMove: "Taşımadan önce hazırlanan bir ödeme geçmeye çalıştı.",
+    refusedAfterMove: "Taşımadan önce hazırlanan bir gönderim geçmeye çalıştı.",
     turnedOff: "Sonra o numara kapatıldı.",
-    refusedAfterTurnOff: "Kapatmadan önce hazırlanan bir ödeme geçmeye çalıştı.",
+    refusedAfterTurnOff: "Kapatmadan önce hazırlanan bir gönderim geçmeye çalıştı.",
     refused: "Stellar reddetti. Para gönderilmedi.",
     view: "Stellar’da gör",
   },
 };
 
 export const privacy: Landing["privacy"] = {
-  title: "Gizli, ve kapatmak senin elinde.",
+  title: "Gizli. Kapatmak da senin elinde.",
   points: [
     "Stellar’ın herkese açık kaydı numaranı hiç göstermez.",
     "Bağlantıyı istediğin an kapatabilirsin.",

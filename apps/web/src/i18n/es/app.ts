@@ -17,14 +17,14 @@ export const app: AppWords = {
     },
     about: {
       title: "Sobre esta demo",
-      body: "Esta es una demo en la red de prueba de Stellar. El dinero es de prueba, no es dinero real. Tu vínculo se guarda ahí y termina solo después de {{days}} días.",
+      body: "Esta es una demo en la red de prueba de Stellar. El dinero es de prueba, no es dinero real. Tu vínculo se guarda ahí y termina por sí solo después de {{days}} días.",
       close: "Entendido",
     },
     stillLinked: {
       title: "Tu número sigue activo",
       body: "Empezar de nuevo no lo desactiva. Sigue llevando a tu billetera hasta que termine.",
       unlink: "Desactivarlo primero",
-      anyway: "Empezar de nuevo igual",
+      anyway: "Empezar de nuevo de todos modos",
     },
     tabs: {
       label: "Mergen",
@@ -273,7 +273,7 @@ export const app: AppWords = {
       blocked: "Después, intenta pagarle",
     },
     actions: {
-      receive: "Recibe US$1 de nuestra billetera",
+      receive: "Recibe {{money}} de nuestra billetera",
       move: "Cambia de billetera",
       unlink: "Desactívalo",
       blocked: "Intenta pagarle",
@@ -405,7 +405,7 @@ export const app: AppWords = {
     viewLabel: "Ver en Stellar: {{what}}, {{when}}",
     empty: {
       title: "Aún no hay nada aquí.",
-      body: "Aquí aparece el dinero que envías o recibes y los números que vinculas.",
+      body: "Aquí aparecen el dinero que envías o recibes y los números que vinculas.",
     },
     footnote: "Esta lista vive solo en esta página. Se borra al cerrarla.",
   },
@@ -418,7 +418,7 @@ export const app: AppWords = {
     left: "{{left}} más",
     stop: "Detener",
     stopping: "Deteniendo…",
-    note: "Sigue a la persona si cambia de billetera. Termina si desactiva su número.",
+    note: "El pago sigue a la persona si cambia de billetera. Termina si desactiva su número.",
   },
 
   tray: {

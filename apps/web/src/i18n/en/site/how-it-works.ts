@@ -47,7 +47,7 @@ export const howItWorks = {
   ] satisfies HowStep[],
 
   figures: {
-    replay: "Play again",
+    replay: "Replay",
     yourWallet: "Your wallet",
     firstWallet: "First wallet",
     newWallet: "New wallet",
@@ -57,7 +57,7 @@ export const howItWorks = {
     received: "Received",
     justNow: "just now",
     choose: "What do you want to do?",
-    change: "Change wallets",
+    change: "Change wallet",
     off: "Turn it off",
     moved: "Same number, new wallet.",
     unlinked: "Turned off. This number leads to no wallet now.",

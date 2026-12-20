@@ -14,7 +14,7 @@ export const privacy = {
     card: {
       label: "Lasts 7 days",
       number: "Your number, scrambled",
-      wallet: "Which wallet it pays",
+      wallet: "Which wallet it leads to",
     },
   },
 
@@ -45,7 +45,7 @@ export const privacy = {
   everyone: {
     title: "What everyone can see",
     body: "Stellar’s test network is public. Anyone can see which wallet paid which, how much, and the note. Phone numbers are never shown there.",
-    note: "That record stays for good, also after a link has ended.",
+    note: "That record stays for good, even after a link has ended.",
   },
 
   notReal: {

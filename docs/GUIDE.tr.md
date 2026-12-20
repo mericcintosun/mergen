@@ -60,7 +60,7 @@ Numarası olan herkesin üç küçük resmi de vardır. Örneğin 🦊 🌙 🍋
 | Aynı kişi, yeni bir cüzdanla.  | Cüzdan değiştirmiş. Yapman gereken bir şey yok.              |
 | Bu numara artık başka birinin. | Dur. Para göndereceğin kişiye numarasını ve resimlerini sor. |
 
-Resimleri kimse seçmez, biz de seçemeyiz. Rastgele çekilirler ve numara başkasına geçince değişirler.
+Resimleri kimse seçmez, biz de seçemeyiz. Kurayla belirlenirler ve numara başkasına geçince değişirler.
 
 ## Cüzdan değiştir, numaran kalsın
 
@@ -102,12 +102,12 @@ Stellar herkese açıktır. Hangi cüzdanın hangisine, ne kadar ve hangi notla 
 Cüzdanına gittiği sürece hayır. Bağlantı bitince numara başkasına geçebilir. O kişinin resimleri farklı olur, sana daha önce Mergen ile para gönderenler uyarılır.
 
 **Mergen'i bilmeyen biri bana gönderebilir mi?**
-Evet, birçok Stellar cüzdanından. Ne yazacağını **Paylaş** düğmesinin verdiği metin anlatır. O kişi resimleri ve uyarıları görmez. Birkaç telefon ve bilgisayarda oluşan cüzdana yalnızca Mergen kullananlar gönderebilir. O zaman metinde yalnızca numaran olur.
+Evet, birçok Stellar cüzdanından. Ne yazacağını **Paylaş** düğmesinin verdiği metin anlatır. O kişi resimleri ve uyarıları görmez. Bazı telefon ve bilgisayarlarda oluşan cüzdana yalnızca Mergen kullananlar gönderebilir. O zaman metinde yalnızca numaran olur.
 
 **Para bağlantısından ya da bir uygulamadaki kullanıcı adından farkı ne?**
 Bağlantı tek bir gönderim içindir. Kullanıcı adı, aynı uygulamayı kullananlar arasında çalışır. Numara, insanların zaten kullandığı cüzdanlardan, tekrar tekrar çalışır ve sen cüzdan değiştirince de aynı kalır.
 
 **Henüz bitmemiş olan ne?**
-Stellar'ın test ağında çalışıyor. Dışarıdan kimse henüz incelemedi. O yapılana kadar denemek için, gerçek para için değil.
+Deneyebildiğin uygulama, Stellar'ın test ağında test parasıyla çalışıyor. Aynı kod Stellar'ın ana ağında da çalışıyor; orada bizim uydurma bir numaramız var. Dışarıdan kimse henüz incelemedi. O yapılana kadar denemek için, gerçek paran için değil.
 
 Merak edenlere ayrıntı (İngilizce): [nasıl yapıldı](ARCHITECTURE.md), [neler korunuyor, neler korunmuyor](../SECURITY.md).

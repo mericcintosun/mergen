@@ -3,7 +3,7 @@ import type { SiteWords } from "../../words";
 
 export const shell: SiteWords["shell"] = {
   skipLink: "İçeriğe geç",
-  homeLabel: "Mergen ana sayfa",
+  homeLabel: "Mergen ana sayfası",
   nav: {
     label: "Ana menü",
     howItWorks: "Nasıl çalışır",
@@ -19,7 +19,7 @@ export const shell: SiteWords["shell"] = {
   footer: {
     label: "Alt menü",
     line: "Stellar test ağında bir deneme",
-    x: "X'te Mergen",
+    x: "X’te Mergen",
   },
   error: {
     title: "Bir şeyler ters gitti",
