@@ -27,6 +27,9 @@ export const KINDS = ["webm", "mp4"] as const;
 /** Its first picture, which is there before the film and instead of it. */
 export const PICTURE = "webp";
 
+/** The longer film with the whole story, on a video site. It is in English, with subtitles. */
+export const LONG_FILM = "https://youtu.be/zUP_XEoZHAQ";
+
 export const filmFile = (
   language: Language,
   shape: Shape,

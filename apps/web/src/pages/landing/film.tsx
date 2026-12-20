@@ -13,12 +13,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useInView, useReducedMotion } from "motion/react";
 import { Pause, Play } from "lucide-react";
-import { Container, Section } from "@/components/site";
+import { Container, OutsideLink, Section } from "@/components/site";
 import { Button } from "@/components/ui/button";
 import { useLanguage, useSite } from "@/i18n";
 import { useIsDesktop } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
-import { KINDS, PICTURE, SHAPES, filmFile, filmLanguage } from "./film-files";
+import { KINDS, LONG_FILM, PICTURE, SHAPES, filmFile, filmLanguage } from "./film-files";
 
 /** True when the browser was told to save data. Not every browser says. */
 function savesData(): boolean {
@@ -141,8 +141,9 @@ export function Film() {
           </div>
           {/* It describes the film, so it goes with it: the picture needs no words. */}
           {film !== "missing" && (
-            <figcaption className="text-[13px] leading-[18px] text-muted-foreground">
-              {copy.caption}
+            <figcaption className="flex flex-wrap items-baseline gap-x-5 gap-y-2 text-[13px] leading-[18px] text-muted-foreground">
+              <span>{copy.caption}</span>
+              <OutsideLink href={LONG_FILM}>{copy.longer}</OutsideLink>
             </figcaption>
           )}
         </figure>
