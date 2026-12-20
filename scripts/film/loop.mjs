@@ -178,9 +178,13 @@ function tall() {
   at("payer", clips.payer[3].at, card, 0.01);
   at("payer", clips.payer[4].at + 0.05, sheet);
   at("payer", clips.payer.at(-1).at, card, 0.01);
+  // Money arrives at the bottom of the screen: the wallet, the list and the toast are there. The
+  // window moves while the phone is still out of the picture, so it comes in at that part.
   at("owner", 0, card);
+  at("owner", clips.owner[1].at - 0.7, sheet, 0.01);
   at("owner", opened + 0.05, sheet);
   at("owner", chosen - 0.25, card);
+  at("owner", clips.owner[5].at - 0.7, sheet, 0.01);
   const phone = (name, side) => ({
     box: { x: 90, y, width, height: seen + 80, radius: 72 },
     zoom,
