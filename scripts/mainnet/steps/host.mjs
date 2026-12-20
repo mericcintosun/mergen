@@ -68,7 +68,14 @@ const lastLine = ({ error, stderr, stdout }) =>
 async function deployToVercel(session, project) {
   const dir = await mkdtemp(join(tmpdir(), "mergen-host-"));
   const vercel = (args, input) =>
-    spawnSync("vercel", [...args, "--cwd", dir], { encoding: "utf8", input, maxBuffer: 64 << 20 });
+    // Started inside the copy: the CLI takes headers and redirects from the vercel.json of the
+    // folder it runs in, whatever --cwd says, and in the copy that file is the main network's.
+    spawnSync("vercel", [...args, "--cwd", dir], {
+      cwd: dir,
+      encoding: "utf8",
+      input,
+      maxBuffer: 64 << 20,
+    });
   try {
     const archive = spawnSync("git", ["archive", "HEAD"], { cwd: at("."), maxBuffer: 512 << 20 });
     if (archive.status !== 0) stop("git could not pack the committed code.");
