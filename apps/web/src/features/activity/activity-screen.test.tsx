@@ -9,6 +9,7 @@ import {
   OWN,
   PASSKEY,
   addressOf,
+  deferred,
   foundInfo,
   hashOf,
   iso,
@@ -18,6 +19,7 @@ import {
   refusal,
   run,
   txHref,
+  type World,
 } from "@/state/test-kit";
 import { leave, plain, show, words } from "../test-screen";
 import ActivityScreen from "./activity-screen";
@@ -95,6 +97,43 @@ describe("what happened in this visit", () => {
     expect(page.says("activity.empty.title")).toBe(true);
     expect(page.says("activity.footnote")).toBe(true);
     expect(page.says("orders.title")).toBe(false);
+  });
+});
+
+describe("a wallet on this device that is not open yet", () => {
+  type Opened = Awaited<ReturnType<NonNullable<NonNullable<World["passkeys"]>["open"]>>>;
+  // A reload on this tab: the device knows of a wallet, as "Welcome back" does.
+  const reloaded: State = { ...createInitialState(), tab: "activity" };
+  const locked = run(reloaded, { type: "SAVED_WALLET_FOUND" });
+  const primaries = () => document.querySelectorAll('[data-slot="button"][data-variant="default"]');
+
+  it("says to open it, with the button and the action of coming back", async () => {
+    const opened = deferred<Opened>();
+    const page = await show(<ActivityScreen />, {
+      state: locked,
+      passkeys: { open: () => opened.promise },
+    });
+    expect(page.says("activity.empty.locked")).toBe(true);
+    expect(page.says("activity.empty.title")).toBe(false);
+    expect(page.says("activity.footnote")).toBe(true);
+    expect(primaries()).toHaveLength(1);
+
+    await page.press("open.action");
+    expect(page.passkeys.open).toHaveBeenCalledTimes(1);
+    expect(page.state().mine).toMatchObject({ kind: "locked", opening: true });
+    expect(page.find("open.opening")?.disabled).toBe(true);
+
+    await act(async () => opened.resolve({ ok: false, reason: "cancelled" }));
+    expect(page.says("open.errors.cancelled")).toBe(true);
+    expect(page.find("open.action")?.disabled).toBe(false);
+  });
+
+  it("is not offered where this device has no wallet", async () => {
+    const page = await show(<ActivityScreen />, { state: reloaded });
+    expect(page.says("activity.empty.title")).toBe(true);
+    expect(page.says("activity.empty.locked")).toBe(false);
+    expect(page.find("open.action")).toBeNull();
+    expect(primaries()).toHaveLength(0);
   });
 });
 

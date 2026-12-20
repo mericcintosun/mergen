@@ -403,6 +403,7 @@ export const app: AppWords = {
     empty: {
       title: "Henüz bir şey yok.",
       body: "Gönderdiğin ve aldığın para, bağladığın numaralar burada görünür.",
+      locked: "Gelenleri görmek için cüzdanını aç.",
     },
     footnote: "Bu liste yalnızca bu sayfada durur. Sayfayı kapatınca silinir.",
   },

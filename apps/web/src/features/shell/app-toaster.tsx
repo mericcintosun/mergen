@@ -1,16 +1,42 @@
+import { useSyncExternalStore } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { useIsDesktop } from "@/lib/use-media-query";
 
-/**
- * On a phone the header bar ends at 72 px and the app's tab bar under it at
- * 132 px. Toasts start below both, with a small gap.
- */
-const BELOW_TABS = 140;
+type Place = "page" | "stuck" | "layer";
 
 /**
- * Stacked toasts for background events only. Bottom-right on wide screens. On a
- * phone they come from the top, below the header and the tabs (so they never
- * cover either), and never from the bottom, where the tray's buttons are.
+ * Where a toast goes on a phone, so that it never covers a button:
+ * - page: at the bottom centre, where the page ends. My number, Pay and Activity have nothing
+ *   stuck to the bottom edge. Not at the top: there it hid the first row of Activity and the
+ *   top of the number card.
+ * - stuck: the setup screen's first button is stuck to the bottom edge (`.setup-action` in
+ *   index.css), with the next button under it. The toast comes from the top, below the header,
+ *   over the picture.
+ * - layer: a tray or a dialog is open. A tray's buttons are at its bottom, and it is at most 80%
+ *   of the screen high: the toast comes from the top edge, over the dimmed page.
+ */
+const PLACES = {
+  page: { position: "bottom-center", edge: { bottom: "max(1rem, env(safe-area-inset-bottom))" } },
+  stuck: { position: "top-center", edge: { top: "calc(env(safe-area-inset-top) + 80px)" } },
+  layer: { position: "top-center", edge: { top: "max(1rem, env(safe-area-inset-top))" } },
+} as const;
+
+function placeOnPhone(): Place {
+  // Radix puts a tray or a dialog on the page only while it is open.
+  if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return "layer";
+  if (document.querySelector(".setup-action")) return "stuck";
+  return "page";
+}
+
+function subscribe(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.body, { childList: true, subtree: true });
+  return () => observer.disconnect();
+}
+
+/**
+ * Stacked toasts for background events only. Bottom-right on wide screens; on a phone as
+ * PLACES says.
  *
  * A toast only reports. It has no button, so it takes no press: a press on it
  * goes to whatever is under it. Before this, a toast that sat over the tabs ate
@@ -19,13 +45,16 @@ const BELOW_TABS = 140;
  */
 export function AppToaster() {
   const isDesktop = useIsDesktop();
+  const place = useSyncExternalStore(subscribe, placeOnPhone, () => "page" as const);
+  const { position, edge } = PLACES[place];
   return (
     <Toaster
-      position={isDesktop ? "bottom-right" : "top-center"}
+      position={isDesktop ? "bottom-right" : position}
       visibleToasts={3}
       gap={8}
-      offset={isDesktop ? 20 : { top: BELOW_TABS }}
-      mobileOffset={{ top: BELOW_TABS, left: 16, right: 16 }}
+      // Sonner's own phone styles are for 600 px and below, the app's phone layout up to 640 px.
+      offset={isDesktop ? 20 : edge}
+      mobileOffset={{ ...edge, left: 16, right: 16 }}
       toastOptions={{ classNames: { toast: "cn-toast pointer-events-none" } }}
     />
   );

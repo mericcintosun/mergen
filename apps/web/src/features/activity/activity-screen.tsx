@@ -21,13 +21,15 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { TFunction } from "i18next";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/brand";
 import { formatPhone } from "@/lib/format";
 import { listEntry } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import type { ActivityItem } from "@/state/machine";
 import { formatMoney } from "@/state/money";
 import { useMergen } from "@/state/store";
-import { NoteText, ViewOnStellar } from "@/features/shared/parts";
+import { NoteText, ViewOnStellar, primaryClass } from "@/features/shared/parts";
 import { agoText, useNow } from "@/features/shared/clock";
 import { Orders } from "./orders";
 
@@ -105,6 +107,33 @@ function Row({ item, now }: { item: ActivityItem; now: number }) {
   );
 }
 
+/**
+ * A wallet of this device that is not open yet, after a reload on this tab: what arrived shows
+ * once it is open, so the empty list says so and opens it with the button of "Welcome back".
+ */
+function OpenToSee() {
+  const { t } = useTranslation();
+  const { state, actions } = useMergen();
+  const { mine } = state;
+  if (mine.kind !== "locked") return null;
+  return (
+    <section className="flex flex-col gap-4 rounded-[20px] bg-card px-5 py-5 shadow-card">
+      <p className="text-[17px] leading-6 font-semibold text-pretty">
+        {t("activity.empty.locked")}
+      </p>
+      {mine.error && (
+        <p role="alert" className="text-[15px] leading-[22px] text-pretty">
+          {t(`open.errors.${!mine.known && mine.error === "not_found" ? "none" : mine.error}`)}
+        </p>
+      )}
+      <Button className={primaryClass} disabled={mine.opening} onClick={actions.openWallet}>
+        {mine.opening && <Spinner className="size-4" />}
+        {t(mine.opening ? "open.opening" : "open.action")}
+      </Button>
+    </section>
+  );
+}
+
 export default function ActivityScreen() {
   const { t } = useTranslation();
   const { state } = useMergen();
@@ -116,7 +145,9 @@ export default function ActivityScreen() {
       <h1 className="sr-only">{t("activity.title")}</h1>
       <Orders />
 
-      {items.length === 0 ? (
+      {items.length === 0 && state.mine.kind === "locked" ? (
+        <OpenToSee />
+      ) : items.length === 0 ? (
         <section className="flex flex-col gap-1 rounded-[20px] bg-card px-5 py-5 shadow-card">
           <p className="text-[17px] leading-6 font-semibold">{t("activity.empty.title")}</p>
           <p className="text-[15px] leading-[22px] text-pretty text-muted-foreground">

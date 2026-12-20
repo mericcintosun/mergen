@@ -410,6 +410,8 @@ export const en = {
     empty: {
       title: "Nothing here yet.",
       body: "Money you send or receive and numbers you link show up here.",
+      /** A wallet of this device that is not open yet: with the button of "Welcome back". */
+      locked: "Open your wallet to see what arrived.",
     },
     footnote: "This list lives in this page only. It clears when you close the page.",
   },

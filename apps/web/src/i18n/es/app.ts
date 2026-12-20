@@ -406,6 +406,7 @@ export const app: AppWords = {
     empty: {
       title: "Aún no hay nada aquí.",
       body: "Aquí aparecen el dinero que envías o recibes y los números que vinculas.",
+      locked: "Abre tu billetera para ver lo que llegó.",
     },
     footnote: "Esta lista vive solo en esta página. Se borra al cerrarla.",
   },
