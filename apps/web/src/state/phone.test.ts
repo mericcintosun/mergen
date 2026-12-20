@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Metadata, getCountries, getCountryCallingCode } from "libphonenumber-js";
+import { setCurrentLocale } from "@/i18n/locale";
 import {
   COUNTRIES,
   MAX_NATIONAL_DIGITS,
@@ -61,6 +62,18 @@ describe("countries", () => {
     expect(countryName("TR")).toBe("Türkiye");
     expect(countryName("HK")).toBe("Hong Kong");
     expect(countryName("CZ")).toBe("Czechia");
+  });
+
+  it("names countries the Latin American way in Spanish", () => {
+    setCurrentLocale("es");
+    try {
+      expect(countryName("SA")).toBe("Arabia Saudita");
+      expect(countryName("CI")).toBe("Costa de Marfil");
+      expect(countryName("RO")).toBe("Rumania");
+      expect(first("Arabia Saudita")).toBe("SA");
+    } finally {
+      setCurrentLocale("en");
+    }
   });
 
   it("adds 'the' where a sentence needs it", () => {

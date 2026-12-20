@@ -115,8 +115,10 @@ const TAKES_THE_PATTERN =
   /^(United |Isle of )|( Islands| Republic| Territories| Territory|Netherlands)$/;
 
 function buildCountries(language: Language): Country[] {
-  const names = new Intl.DisplayNames([language], { type: "region" });
-  const order = new Intl.Collator(language);
+  // The Spanish is that of Latin America: "Arabia Saudita" and "Costa de Marfil", not Spain's forms.
+  const tag = language === "es" ? "es-419" : language;
+  const names = new Intl.DisplayNames([tag], { type: "region" });
+  const order = new Intl.Collator(tag);
   const better = language === "en" ? NAMES : {};
   return getCountries()
     .map((code) => ({
