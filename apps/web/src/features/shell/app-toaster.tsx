@@ -22,15 +22,28 @@ const PLACES = {
 } as const;
 
 function placeOnPhone(): Place {
-  // Radix puts a tray or a dialog on the page only while it is open.
-  if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return "layer";
+  // A tray or a dialog that is open. One that is closing stays on the page for its exit
+  // animation with data-state="closed", and the toast must not wait over the header for it.
+  if (
+    document.querySelector(
+      '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]',
+    )
+  ) {
+    return "layer";
+  }
   if (document.querySelector(".setup-action")) return "stuck";
   return "page";
 }
 
 function subscribe(onChange: () => void) {
   const observer = new MutationObserver(onChange);
-  observer.observe(document.body, { childList: true, subtree: true });
+  // Also when a tray starts to close: Radix then sets data-state="closed" before it removes it.
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-state"],
+  });
   return () => observer.disconnect();
 }
 
