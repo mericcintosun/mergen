@@ -3,8 +3,8 @@ import { parseArgs } from "node:util";
 
 export const USAGE = `Pay a phone number on Stellar. Everything here uses the test network.
 
-  mergen find <number>            who is behind a number
-  mergen pay <number> <amount>    pay the number
+  npx @mergenpay/cli find <number>            who is behind a number
+  npx @mergenpay/cli pay <number> <amount>    pay the number
 
 Options for pay
   --asset <code>    USDC (dollars, the default) or XLM
@@ -15,13 +15,16 @@ Options for pay
                     Without --test-wallet, the payer's secret key (S...) is read from the
                     environment variable MERGEN_SECRET. Never type a key into a command.
 
-Options for both
-  --json            print the result as JSON, for scripts
+Options for find
   --local           use the services that \`pnpm dev\` starts in a checkout of Mergen
   --attester <url>  another number service; then also --pepper <url>, its blind lookup service
-  -h, --help        this text
 
-Try it with the sample number, which is always linked:  mergen find +447700900100`;
+Options for both
+  --json            print the result as JSON, for scripts
+  -h, --help        this text
+  -v, --version     the version
+
+Try it with the sample number, which is always linked:  npx @mergenpay/cli find +447700900100`;
 
 export type Command = {
   name: "find" | "pay";
@@ -39,8 +42,8 @@ export type Command = {
 
 const LOCAL = { attesterUrl: "http://localhost:8792", pepperUrl: "http://localhost:8793" };
 
-/** The command, "help" when that was asked for, or null when the line makes no sense. */
-export function parseCommand(argv: string[]): Command | "help" | null {
+/** The command, "help" or "version" when that was asked for, or null when the line makes no sense. */
+export function parseCommand(argv: string[]): Command | "help" | "version" | null {
   let parsed;
   try {
     parsed = parseArgs({
@@ -57,6 +60,7 @@ export function parseCommand(argv: string[]): Command | "help" | null {
         attester: { type: "string" },
         pepper: { type: "string" },
         help: { type: "boolean", short: "h", default: false },
+        version: { type: "boolean", short: "v", default: false },
       },
     });
   } catch {
@@ -64,6 +68,7 @@ export function parseCommand(argv: string[]): Command | "help" | null {
   }
   const { values, positionals } = parsed;
   if (values.help) return "help";
+  if (values.version) return "version";
   const [name, number, amount, ...rest] = positionals;
   if ((name !== "find" && name !== "pay") || !number || rest.length > 0) return null;
   if ((name === "pay") !== (amount !== undefined)) return null;

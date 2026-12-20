@@ -116,6 +116,13 @@ describe("setup", () => {
     expect(stopAssistant).not.toHaveBeenCalled();
   });
 
+  it("names the command that takes the first assistant away, as people type it", async () => {
+    await setup(options(["Ada=+447700900214"]), terminal);
+    await expect(setup(options(["Ada=+447700900214"]), terminal)).rejects.toThrow(
+      "There is an assistant already. Run `npx @mergenpay/mcp stop` first.",
+    );
+  });
+
   it("still says so when there is no assistant at all", async () => {
     await mkdir(folder, { recursive: true });
     await expect(stop(folder, terminal)).rejects.toThrow("There is no assistant here.");

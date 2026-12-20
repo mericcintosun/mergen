@@ -2,6 +2,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import type { PayPhoneNumberOptions, PaymentPreview } from "@mergenpay/sdk";
 import * as sdk from "@mergenpay/sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import manifest from "../package.json" with { type: "json" };
 import { run, type RunDeps } from "./run";
 
 vi.mock("@mergenpay/sdk", async (original) => ({
@@ -210,8 +211,34 @@ describe("the command line", () => {
     ]) {
       const { code, text } = await runWith(argv);
       expect(code, argv.join(" ")).toBe(2);
-      expect(text).toContain("mergen find <number>");
+      expect(text).toContain("npx @mergenpay/cli find <number>");
     }
     expect((await runWith(["--help"])).code).toBe(0);
+  });
+
+  it("names the command as people type it, and never the bare name", async () => {
+    const { text } = await runWith(["--help"]);
+    expect(text).toContain("npx @mergenpay/cli pay <number> <amount>");
+    expect(text).toContain("always linked:  npx @mergenpay/cli find +447700900100");
+    // `mergen` without the scope is somebody else's package on npm.
+    expect(text).not.toMatch(/(^|\s)mergen (find|pay)\b/);
+  });
+
+  it("lists the options that only find takes under find", async () => {
+    const { text } = await runWith(["--help"]);
+    const under = (title: string) => text.split(`Options for ${title}\n`)[1]!.split("\n\n")[0]!;
+    expect(under("find")).toContain("--local");
+    expect(under("find")).toContain("--attester <url>");
+    expect(under("both")).toContain("--json");
+    expect(under("both")).toContain("-h, --help");
+    expect(under("both")).not.toMatch(/--local|--attester/);
+    expect(under("pay")).not.toMatch(/--local|--attester/);
+  });
+
+  it("says its version in one line", async () => {
+    for (const flag of ["--version", "-v"]) {
+      expect(await runWith([flag])).toMatchObject({ code: 0, text: manifest.version });
+    }
+    expect(manifest.version).toMatch(/^\d+\.\d+\.\d+$/);
   });
 });

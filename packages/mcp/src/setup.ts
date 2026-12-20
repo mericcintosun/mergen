@@ -141,7 +141,7 @@ function signElsewhere(address: string, terminal: Terminal): TransactionSigner {
 
 export async function setup(options: SetupOptions, terminal: Terminal): Promise<void> {
   if (await readAssistant(options.folder)) {
-    throw new SetupError("There is an assistant already. Run `mergen-mcp stop` first.");
+    throw new SetupError("There is an assistant already. Run `npx @mergenpay/mcp stop` first.");
   }
   // A new setup would write a new payer.json over the old one.
   if (await hasAssistantFile(options.folder)) throw new SetupError(damaged(options.folder));

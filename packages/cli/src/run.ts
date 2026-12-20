@@ -1,6 +1,7 @@
 import { USAGE, parseCommand } from "./args";
 import { find } from "./find";
 import { pay } from "./pay";
+import { VERSION } from "./version";
 
 /** Everything the command touches outside itself. Tests pass their own. */
 export type RunDeps = {
@@ -19,6 +20,10 @@ export type RunDeps = {
  */
 export async function run(argv: string[], deps: RunDeps): Promise<number> {
   const command = parseCommand(argv);
+  if (command === "version") {
+    deps.out(VERSION);
+    return 0;
+  }
   if (command === null || command === "help") {
     deps.out(USAGE);
     return command === null ? 2 : 0;
