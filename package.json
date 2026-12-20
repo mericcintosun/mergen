@@ -1,10 +1,17 @@
 {
   "name": "mergen",
+  "description": "Pay a phone number from the Stellar wallet you already have.",
+  "license": "MIT",
+  "homepage": "https://mergen-pi.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mericcintosun/mergen.git"
+  },
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.20.0",
   "engines": {
-    "node": ">=24"
+    "node": "24.x"
   },
   "scripts": {
     "dev": "pnpm build:packages && node scripts/chain-setup.mjs && pnpm -r --parallel --filter ./apps/web --filter './services/*' dev",
@@ -30,6 +37,7 @@
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
     "prettier": "^3.10.2",
     "typescript": "~6.0.3",

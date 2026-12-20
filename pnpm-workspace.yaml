@@ -2,3 +2,20 @@ packages:
   - apps/*
   - packages/*
   - services/*
+
+# What .npmrc said before. npm warns about that file; pnpm reads the setting here.
+autoInstallPeers: true
+
+# No dependency needs to run an install script here. Naming them keeps `pnpm install` quiet.
+ignoredBuiltDependencies:
+  - bufferutil
+  - esbuild
+  - utf-8-validate
+  - workerd
+
+overrides:
+  # A patched semver for what the wallet kit brings along.
+  "semver@>=7.0.0 <7.8.6": "^7.8.6"
+  # Wallets of the kit that the app does not offer (apps/web/src/state/wallets/kit.ts).
+  "@creit.tech/stellar-wallets-kit>@reown/appkit": "-"
+  "@creit.tech/stellar-wallets-kit>@hot-wallet/sdk": "-"
