@@ -26,7 +26,7 @@ What the interface never shows, the words it never uses and the everyday words i
 
 **Fewer things per screen:** one idea per section, one primary button per screen, sentences of at most about 14 words. When in doubt, leave it out.
 
-**Honesty in plain words:** the screens carry no demo badge. The app's ⋯ menu has "About this demo", a plain dialog that says what is not real yet; the site says it in the note under the hero button, the footer line, the questions and the Privacy page. Future things are labelled "Coming later". No claim of real money, and none of security or privacy that the demo does not deliver. Paying from a person's own wallet is on the test network only, and the choice says so. No route and no title ever carries a phone number.
+**Honesty in plain words:** the screens carry no demo badge. The app's ⋯ menu has "About this demo", a plain dialog that says what is not real yet; the site says it in the note under the hero button, the footer line, the questions and the Privacy page. Future things are labelled "Coming later". No claim of real money, except the record of the main network, which the landing page shows as proof: the real number card, the dated steps and a link to each one on Stellar, with no badge. None of security or privacy that the demo does not deliver. Paying from a person's own wallet is on the test network only, and the choice says so. No route and no title ever carries a phone number.
 
 ### Type scale (site)
 

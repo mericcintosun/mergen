@@ -143,6 +143,30 @@ export const compare: Landing["compare"] = {
   ],
 };
 
+export const mainnet: Landing["mainnet"] = {
+  heroLink: "También en la red principal de Stellar",
+  title: "En la red principal de Stellar, con dinero real.",
+  lead: "Mergen también funciona allí. La demo de arriba sigue usando dinero de prueba.",
+  note: "El número es inventado y no es de nadie. Cualquiera puede revisar cada paso en Stellar.",
+  figure: {
+    label: "Un vínculo real en la red principal de Stellar",
+    linkedSince: "Vinculado",
+    pictures: "Sus tres imágenes",
+    picturesHint: "Stellar las dibujó para su dueño. Quien paga ve las mismas tres.",
+  },
+  steps: {
+    title: "Lo que pasó allí",
+    linked: "El número se vinculó a una billetera.",
+    paid: "Una billetera Stellar común le pagó.",
+    moved: "Un segundo número inventado pasó a otra billetera.",
+    refusedAfterMove: "Un pago preparado antes del cambio intentó pasar.",
+    turnedOff: "Luego ese número se desactivó.",
+    refusedAfterTurnOff: "Un pago preparado antes de eso intentó pasar.",
+    refused: "Stellar lo rechazó. No se envió nada.",
+    view: "Ver en Stellar",
+  },
+};
+
 export const privacy: Landing["privacy"] = {
   title: "Privado, y lo desactivas cuando quieras.",
   points: [

@@ -3,15 +3,17 @@
  * disc whose edge is the one arc of the page (./hero-ink.tsx); everything after it is on paper.
  */
 import { useRef } from "react";
-import { Container, LinkButton, SectionHeading, TextLink } from "@/components/site";
+import { Container, LinkButton, SectionHeading, TextLink, textLinkClass } from "@/components/site";
 import { useSite } from "@/i18n";
+import { mainnet } from "@/lib/mainnet";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
 import { HeroDemo } from "./hero-demo";
 import { HeroInk } from "./hero-ink";
+import { MAIN_NETWORK_ID } from "./main-network";
 
 export function Hero() {
-  const { hero } = useSite().landing;
+  const { hero, mainnet: onMainnet } = useSite().landing;
   const text = useRef<HTMLDivElement>(null);
   // Side by side, the illustration sits on the ink with the text. Stacked, it
   // sits on the paper under the arc, in the look of the page.
@@ -38,6 +40,21 @@ export function Hero() {
               </TextLink>
             </div>
             <p className="mt-5 text-[13px] leading-[18px] text-muted-foreground">{hero.note}</p>
+            {/* Once the main network has facts to show: a plain line that leads to them. */}
+            {mainnet && (
+              <p className="mt-2 text-[13px] leading-[18px]">
+                <a
+                  href={`#${MAIN_NETWORK_ID}`}
+                  className={cn(
+                    textLinkClass,
+                    "text-muted-foreground before:absolute before:inset-x-0 before:-bottom-0.5 before:h-px before:bg-current before:opacity-25 hover:text-foreground",
+                  )}
+                >
+                  {onMainnet.heroLink}
+                  <span aria-hidden className="absolute inset-x-0 -inset-y-[13px]" />
+                </a>
+              </p>
+            )}
           </div>
           <div
             className={cn(

@@ -146,6 +146,36 @@ export const compare = {
   ],
 } as const;
 
+/**
+ * Mergen on Stellar's main network. Every sentence is a fact from the launch's public record
+ * (src/lib/mainnet.ts), and a step that has not happened is not shown. The demo still uses test
+ * money, and the lead says so.
+ */
+export const mainnet = {
+  /** The line under the hero button that leads to this section. */
+  heroLink: "Also on Stellar’s main network",
+  title: "On Stellar’s main network, with real money.",
+  lead: "Mergen runs there too. The demo above still uses test money.",
+  note: "The number is made up and belongs to nobody. Anyone can check each step on Stellar.",
+  figure: {
+    label: "A real link on Stellar’s main network",
+    linkedSince: "Linked since",
+    pictures: "Its three pictures",
+    picturesHint: "Stellar drew them for its owner. A payer sees the same three.",
+  },
+  steps: {
+    title: "What happened there",
+    linked: "The number was linked to a wallet.",
+    paid: "An ordinary Stellar wallet paid it.",
+    moved: "A second made-up number moved to another wallet.",
+    refusedAfterMove: "A payment set up before the move tried to go through.",
+    turnedOff: "Then that number was turned off.",
+    refusedAfterTurnOff: "A payment set up before that tried to go through.",
+    refused: "Stellar refused it. Nothing was sent.",
+    view: "View on Stellar",
+  },
+} as const;
+
 export const privacy = {
   title: "Private, and yours to turn off.",
   points: [

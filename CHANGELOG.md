@@ -9,6 +9,7 @@ Every change that a user or a developer can notice, newest first. Dates are in U
 - The directory and the pay contract, the same code as on the test network, run on Stellar's main network since 23:36 UTC. One made-up number is linked there, +44 7700 900 900, and a wallet that takes `name*domain` pays it at `mergenpay.vercel.app`.
 - An ordinary Stellar wallet paid the number. Then the proof ran on the main network: a payment signed before a move, and one signed before the number was turned off, both failed. The transactions are in the README and in [contracts/deployments/mainnet.json](contracts/deployments/mainnet.json).
 - The packages are on npm under `@mergenpay`, and the film is on YouTube.
+- The landing page shows the record of the main network as proof: the number with the pictures Stellar drew for it, each step with its date and a link to it on Stellar, and the two payments that Stellar refused. A quiet line under the first button leads there.
 
 ## v0.2.0
 

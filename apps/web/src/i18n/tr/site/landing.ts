@@ -143,6 +143,30 @@ export const compare: Landing["compare"] = {
   ],
 };
 
+export const mainnet: Landing["mainnet"] = {
+  heroLink: "Stellar’ın ana ağında da çalışıyor",
+  title: "Stellar’ın ana ağında, gerçek parayla.",
+  lead: "Mergen orada da çalışıyor. Yukarıdaki deneme hâlâ test parasıyla.",
+  note: "Numara uydurma, kimseye ait değil. Her adımı Stellar’da herkes görebilir.",
+  figure: {
+    label: "Stellar’ın ana ağında gerçek bir bağlantı",
+    linkedSince: "Bağlandığı gün",
+    pictures: "Üç resmi",
+    picturesHint: "Stellar, sahibi için çizdi. Ödeyen de aynı üçünü görür.",
+  },
+  steps: {
+    title: "Orada neler oldu",
+    linked: "Numara bir cüzdana bağlandı.",
+    paid: "Sıradan bir Stellar cüzdanı bu numaraya para gönderdi.",
+    moved: "İkinci bir uydurma numara başka bir cüzdana taşındı.",
+    refusedAfterMove: "Taşımadan önce hazırlanan bir ödeme geçmeye çalıştı.",
+    turnedOff: "Sonra o numara kapatıldı.",
+    refusedAfterTurnOff: "Kapatmadan önce hazırlanan bir ödeme geçmeye çalıştı.",
+    refused: "Stellar reddetti. Para gönderilmedi.",
+    view: "Stellar’da gör",
+  },
+};
+
 export const privacy: Landing["privacy"] = {
   title: "Gizli, ve kapatmak senin elinde.",
   points: [
