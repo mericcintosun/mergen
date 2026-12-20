@@ -393,7 +393,11 @@ export function LinkArc({
       timers.forEach((id) => window.clearTimeout(id));
     };
     // Geometry changes (resize) must not restart the sequence, so only the
-    // state, the motion preference and the direction are dependencies.
+    // state, the motion preference and the direction are dependencies. The rule
+    // also asks for the eleven motion values, which are the same objects for as
+    // long as the component lives, and for the two anchor refs. Those are read
+    // once, when a sequence starts, and another ref object must not replay it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberate, see the lines above
   }, [state, reduce, direction]);
 
   const beadX = useTransform(t, (v) => (travel ? qPoint(travel, v).x : 0));
