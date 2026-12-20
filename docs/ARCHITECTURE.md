@@ -813,7 +813,7 @@ E2E_BASE_URL=https://<site> pnpm --filter @mergenpay/web e2e   # the browser tes
 
 [scripts/mainnet](../scripts/mainnet/README.md) puts Mergen and one made-up number on Stellar's main network, one step at a time. A maintainer runs it by hand. It ran on 19 December 2026; what it did is in `contracts/deployments/mainnet.json` and in the README.
 
-About 35 XLM are spent for good, nearly all of it on storing the code: 18.01 for the directory and 16.44 for the pay contract. The main network itself named this price on 2026-12-17, in a simulation that signs and sends nothing. The tool asks for 46 XLM and gives back what is left when the deployment is closed.
+The launch spent 30.38 XLM for good, nearly all of it on storing the code: 15.69 for the directory and 14.37 for the pay contract. Two days earlier a simulation on the main network, which signs and sends nothing, had named 18.01 and 16.44; the network took less. The tool asks for what the steps need and a margin, 46 XLM that day, and gives back what is left when the deployment is closed.
 
 What is different there:
 

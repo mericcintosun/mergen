@@ -68,7 +68,7 @@ pnpm chain:verify
 | Mandate        | 20,620 bytes | `b4a81034979c7eff43f5aa1280811a8fcb266f995232707e55929457ec674090` |
 | One per number | 3,641 bytes  | `ccfd1afe093f5938c1d04b675e5562ecedfeb2605fa4b40e3c55548039ac8a27` |
 
-The build needs Rust 1.96.0 with the `wasm32v1-none` target, and the Stellar CLI. Without them the script compares with the last local build, if there is one, and says so. A build from scratch in another folder gave the same hashes, with Stellar CLI 30.0.1 on macOS. CI builds the contracts on Linux and prints the same comparison. Other versions of the toolchain have not been tried and may produce other bytes.
+The build needs Rust 1.96.0 with the `wasm32v1-none` target, and the Stellar CLI. Without them the script compares with the last local build, if there is one, and says so. A build from scratch in another folder gave the same hashes, with Stellar CLI 30.0.1 on macOS. CI makes the same comparison on a Mac with Apple silicon for every commit, and it has to pass. On Linux, `pay` and `one-per-number` are the same bytes, while `directory` and `mandate` have the same size and other bytes, from the same source; the script then says which ones it confirmed. Other versions of the toolchain have not been tried and may produce other bytes.
 
 | Exit code | Meaning                                                                                       |
 | --------- | --------------------------------------------------------------------------------------------- |
@@ -338,16 +338,16 @@ It was last run on 2026-12-18. All eight contracts are now stored until about 20
 
 ## What it costs
 
-Stellar charges for storage by size and time, and for almost nothing else here. Measured on testnet on 2026-12-17:
+Stellar charges for storage by size and time, and for almost nothing else here. Measured on testnet on 2026-12-17, and on the main network in the launch of 2026-12-19:
 
-| Call                         | On testnet | On the main network, at its prices that day |
-| ---------------------------- | ---------- | ------------------------------------------- |
-| Link a number for 90 days    | 0.34 XLM   | 0.09 XLM                                    |
-| Move it to another wallet    | 0.002 XLM  | 0.014 XLM                                   |
-| Pay, with or without `worth` | 0.001 XLM  | 0.001 XLM                                   |
-| Unlink                       | 0.0004 XLM | 0.0004 XLM                                  |
+| Call                         | On testnet | On the main network, as charged in the launch |
+| ---------------------------- | ---------- | --------------------------------------------- |
+| Link a number for 90 days    | 0.34 XLM   | 0.08 XLM                                      |
+| Move it to another wallet    | 0.002 XLM  | 0.002 XLM                                     |
+| Pay, with or without `worth` | 0.001 XLM  | 0.001 XLM                                     |
+| Unlink                       | 0.0004 XLM | 0.0004 XLM                                    |
 
-The right column is worked out from the same transactions and the main network's own fee settings. Putting the code of the directory and the pay contract there costs 34.5 XLM, by a simulation on the main network that signs and sends nothing, and creating the two contracts 0.16 XLM.
+The right column is what the main network charged for the transactions that the README links. Putting the code of the directory and the pay contract there cost 30.06 XLM (15.69 and 14.37), and creating the two contracts 0.16 XLM.
 
 That is why the code is kept small. One thing is easy to miss: a `///` comment on a public item becomes part of the deployed code, and the network charges for each of its bytes. So those comments are one line long here, and the reasons are in ordinary `//` comments and on this page.
 
