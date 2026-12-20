@@ -599,15 +599,27 @@ html:not(.dark):has(.landing-hero) [data-slot="header-bar"]:not([data-condensed]
     }
   }
 
-  /* The first button on a phone: at the bottom edge, with the paper fading in behind it. */
+  /*
+   * The first button on a phone: at the bottom edge, with the paper fading in behind it. The
+   * paper is flat and the page has grain, so it fades out below as well. That part is past
+   * the strip under the button: at the bottom edge it is off the screen, and nothing shows
+   * through there.
+   */
   .setup-action {
+    --fade-out: 0.5rem;
     bottom: max(1rem, env(safe-area-inset-bottom));
     &::before {
       content: "";
       position: absolute;
-      inset: -1.5rem -1.25rem calc(-1 * max(1rem, env(safe-area-inset-bottom)));
+      inset: -1.5rem -1.25rem calc(-1 * max(1rem, env(safe-area-inset-bottom)) - var(--fade-out));
       z-index: -1;
-      background: linear-gradient(to top, var(--background) 70%, transparent);
+      background: linear-gradient(
+        to top,
+        transparent,
+        var(--background) var(--fade-out),
+        var(--background) calc(100% - 1.65rem),
+        transparent
+      );
       pointer-events: none;
     }
   }

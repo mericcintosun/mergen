@@ -178,7 +178,8 @@ function ActionButton({
     <Button
       variant="outline"
       aria-haspopup={opens ? "dialog" : undefined}
-      className={`${quietClass} h-auto min-h-[68px] flex-col gap-1.5 bg-card px-2 text-[13px] leading-4 font-medium whitespace-normal shadow-card`}
+      // From the top, so that the three icons share a line when one label needs two.
+      className={`${quietClass} h-auto min-h-[68px] flex-col justify-start gap-1.5 bg-card px-2 py-[13px] text-[13px] leading-4 font-medium whitespace-normal shadow-card`}
       {...rest}
     >
       <Icon className="size-[18px]" strokeWidth={1.9} aria-hidden />
