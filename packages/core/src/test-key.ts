@@ -14,7 +14,8 @@ export const TEST_KEY_VERSION = 0;
 
 /**
  * Published test key for the blind BLS evaluation (BLS12-381).
- * secretKey is SHA-256("mergen/test-key/v0: public, for tests and local development only, never deploy") mod r.
+ * secretKey is SHA-256("rehber/test-key/v0: public, for tests and local development only, never deploy") mod r.
+ * ("rehber" is Turkish for "directory", the project's working name when the keys were made.)
  * publicKey is secretKey·G2, compressed (96 bytes).
  */
 export const TEST_KEY = Object.freeze({
@@ -30,7 +31,7 @@ export const TEST_KEY = Object.freeze({
 
 /**
  * Published HMAC key for the "hmac-dev" fallback identifier mode.
- * SHA-256("mergen/hmac-dev-key/v0: public, for local development only, never deploy").
+ * SHA-256("rehber/hmac-dev-key/v0: public, for local development only, never deploy").
  * Only used when IDENTIFIER_MODE=hmac-dev. Public, so it hides nothing.
  */
 export const HMAC_DEV_KEY_HEX = "e6e51c32ece0cc842af7b1c59d9d3caee93571d5695f20fba503439af9ab7fe6";

@@ -108,7 +108,7 @@ const ROWS: readonly Row[] = [
   ["corn", "🌽", "corn", "mısır", "maíz"],
   ["broccoli", "🥦", "broccoli", "brokoli", "brócoli"],
   ["bread", "🍞", "bread", "ekmek", "pan"],
-  ["croissant", "🥐", "croissant", "kruvasan", "cruasán"],
+  ["croissant", "🥐", "croissant", "kruvasan", "croissant"],
   ["cheese", "🧀", "cheese", "peynir", "queso"],
   ["egg", "🥚", "egg", "yumurta", "huevo"],
   ["pizza", "🍕", "pizza", "pizza", "pizza"],

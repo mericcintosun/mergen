@@ -72,7 +72,7 @@
   { "id": "corn", "emoji": "🌽", "en": "corn", "tr": "mısır", "es": "maíz" },
   { "id": "broccoli", "emoji": "🥦", "en": "broccoli", "tr": "brokoli", "es": "brócoli" },
   { "id": "bread", "emoji": "🍞", "en": "bread", "tr": "ekmek", "es": "pan" },
-  { "id": "croissant", "emoji": "🥐", "en": "croissant", "tr": "kruvasan", "es": "cruasán" },
+  { "id": "croissant", "emoji": "🥐", "en": "croissant", "tr": "kruvasan", "es": "croissant" },
   { "id": "cheese", "emoji": "🧀", "en": "cheese", "tr": "peynir", "es": "queso" },
   { "id": "egg", "emoji": "🥚", "en": "egg", "tr": "yumurta", "es": "huevo" },
   { "id": "pizza", "emoji": "🍕", "en": "pizza", "tr": "pizza", "es": "pizza" },
