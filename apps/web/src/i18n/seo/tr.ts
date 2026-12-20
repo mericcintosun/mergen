@@ -7,7 +7,7 @@ import type { SeoWords } from "./en.ts";
 export const seo: SeoWords = {
   siteName: "Mergen",
   tagline: "Stellar cüzdanından bir telefon numarasına para gönder.",
-  imageAlt: "Mergen: zaten kullandığın Stellar cüzdanından bir telefon numarasına para gönder.",
+  imageAlt: "Mergen: Stellar cüzdanından bir telefon numarasına para gönder.",
   pages: {
     home: {
       title: "Mergen: Stellar cüzdanından telefon numarasına para gönder",

@@ -1,7 +1,8 @@
 // Renders every brand image that is drawn from code:
 //
-//   - the favicon PNG and the app icons in apps/web/public
-//   - the social card: apps/web/public/og.png, and og.jpg, the lighter copy link previews load
+//   - the favicon PNG, favicon.ico and the app icons in apps/web/public
+//   - the social card: apps/web/public/og.png, and og.jpg, the lighter copy link previews load,
+//     with og-es.jpg and og-tr.jpg, the same card in Spanish and in Turkish
 //   - the titled images in design/images/titled: the product name and the
 //     promise, set in the brand type on the generated paper backgrounds
 //
@@ -13,7 +14,7 @@
 //
 // It needs the web app's dev dependencies installed (Playwright with
 // Chromium), which is why it loads them from apps/web.
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
@@ -25,12 +26,34 @@ const images = `${root}design/images/`;
 const web = `${root}apps/web/public/`;
 const modules = `${root}apps/web/node_modules/`;
 const sansFile = `${modules}@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2`;
+// The letters of Turkish that the first file lacks: ı, ğ, ş and İ.
+const sansMoreFile = `${modules}@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-ext-wght-normal.woff2`;
 const monoFile = `${modules}@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2`;
 
-// The same words as the site: apps/web/src/content/landing.ts and site.ts.
+// The same words as the site: the hero's title in apps/web/src/i18n/en/site/landing.ts and the
+// footer's line in site/shell.ts.
 const PROMISE = "Pay a phone number from the Stellar wallet you already have.";
 const SHORT = "Pay a phone number.";
 const NOTE = "A demo on the Stellar test network";
+
+// The social card says it in each language of the site, in the words of that language's own
+// files in apps/web/src/i18n: the same two lines, the name of the number field (app.ts) and the
+// wallet of the hero's drawing (site/landing.ts). Change them together with those files.
+const SOCIAL = {
+  en: { promise: PROMISE, note: NOTE, number: "Phone number", wallet: "Stellar wallet" },
+  es: {
+    promise: "Paga a un número de teléfono desde la billetera Stellar que ya tienes.",
+    note: "Una demo en la red de prueba de Stellar",
+    number: "Teléfono",
+    wallet: "Billetera Stellar",
+  },
+  tr: {
+    promise: "Stellar cüzdanından bir telefon numarasına para gönder.",
+    note: "Stellar test ağında bir deneme",
+    number: "Telefon numarası",
+    wallet: "Stellar cüzdanı",
+  },
+};
 
 // The colours of apps/web/src/index.css.
 const INK = "#17181a";
@@ -76,10 +99,10 @@ const grain = `
   </svg>`;
 
 /** The social card's drawing: a number card joined by the arc to a wallet chip. */
-const cardFigure = `
+const cardFigure = ({ number, wallet }) => `
   <div style="position:absolute;left:748px;top:342px;width:64px;height:14px;border-radius:7px 7px 0 0;background:${CLAY}"></div>
   <div style="position:absolute;left:712px;top:352px;width:416px;height:196px;border-radius:28px;background:#f9f8f5;box-shadow:0 1px 0 rgb(23 24 26 / 0.04), 0 10px 28px -12px rgb(23 24 26 / 0.22);overflow:hidden;background-image:repeating-linear-gradient(to bottom, transparent 0 41px, #ebe8e1 41px 42px)">
-    <div style="position:absolute;right:36px;top:38px;font-size:18px;color:${MUTED}">Phone number</div>
+    <div style="position:absolute;right:36px;top:38px;font-size:18px;color:${MUTED}">${number}</div>
     <div style="position:absolute;left:28px;top:86px;height:60px;padding:0 24px;display:flex;align-items:center;border-radius:30px;background:#f3e1d7;color:#8a3a1c;font-family:'IBM Plex Mono', monospace;font-weight:500;font-size:29px">+44 7700 900 215</div>
   </div>
   <svg width="1200" height="630" viewBox="0 0 1200 630" style="position:absolute;inset:0" aria-hidden="true">
@@ -89,8 +112,33 @@ const cardFigure = `
     <span style="width:34px;height:34px;border-radius:10px;background:${PINE};display:grid;place-items:center">
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="${PAPER}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-6.5" /></svg>
     </span>
-    Stellar wallet
+    ${wallet}
   </div>`;
+
+/**
+ * The social card in one language: og.jpg in English, og-es.jpg and og-tr.jpg. The JPEG is what
+ * link previews load (apps/web/src/lib/seo.ts); English keeps a PNG as well.
+ */
+const socialCard = (language) => {
+  const words = SOCIAL[language];
+  const files =
+    language === "en"
+      ? { file: `${web}og.png`, jpeg: `${web}og.jpg` }
+      : { file: `${web}og-${language}.jpg` };
+  return {
+    ...files,
+    language,
+    width: 1200,
+    height: 630,
+    paper: PAPER,
+    body: `
+      ${grain}
+      <div style="position:absolute;left:72px;top:62px">${brand(46)}</div>
+      <h1 style="position:absolute;left:72px;top:198px;width:620px;font-size:62px;line-height:1.08">${words.promise}</h1>
+      <p class="note" style="position:absolute;left:72px;bottom:62px;font-size:21px">${words.note}</p>
+      ${cardFigure(words)}`,
+  };
+};
 
 const titled = (file) => `${images}titled/${file}`;
 
@@ -105,21 +153,36 @@ const icons = [
   { file: `${web}icons/icon-maskable-512.png`, size: 512, svg: bleed(512, 0.8) },
 ];
 
+/**
+ * favicon.ico, for the readers that ask for that address whatever the page declares: the tile
+ * of favicon-32.png, at 16 and at 32 px.
+ */
+const ico = { file: `${web}favicon.ico`, sizes: [16, 32] };
+
+/** An .ico file: a list of pictures, and then each one as the PNG it already is. */
+function icoFile(pictures) {
+  const list = Buffer.alloc(6 + 16 * pictures.length);
+  list.writeUInt16LE(1, 2); // an icon, not a cursor
+  list.writeUInt16LE(pictures.length, 4);
+  let start = list.length;
+  pictures.forEach(({ size, png }, index) => {
+    const at = 6 + 16 * index;
+    list.writeUInt8(size, at); // width
+    list.writeUInt8(size, at + 1); // height
+    list.writeUInt16LE(1, at + 4); // colour planes
+    list.writeUInt16LE(32, at + 6); // bits per pixel
+    list.writeUInt32LE(png.length, at + 8);
+    list.writeUInt32LE(start, at + 12);
+    start += png.length;
+  });
+  return Buffer.concat([list, ...pictures.map(({ png }) => png)]);
+}
+
 /** Cards: type and the logo on a background. `bg` is a file in design/images, or none for plain paper. */
 const cards = [
-  {
-    file: `${web}og.png`,
-    jpeg: `${web}og.jpg`,
-    width: 1200,
-    height: 630,
-    paper: PAPER,
-    body: `
-      ${grain}
-      <div style="position:absolute;left:72px;top:62px">${brand(46)}</div>
-      <h1 style="position:absolute;left:72px;top:198px;width:620px;font-size:62px;line-height:1.08">${PROMISE}</h1>
-      <p class="note" style="position:absolute;left:72px;bottom:62px;font-size:21px">${NOTE}</p>
-      ${cardFigure}`,
-  },
+  socialCard("en"),
+  socialCard("es"),
+  socialCard("tr"),
   {
     file: titled("mergen-cover-1920x1080.png"),
     bg: "cover-1920x1080.png",
@@ -160,28 +223,46 @@ const cards = [
   },
 ];
 
+/** How a card is saved as a JPEG. */
+const JPEG = { type: "jpeg", quality: 88 };
+
 const only = process.argv[2];
 const wanted = (file) => !only || file.includes(only);
 const shown = (file) => file.slice(root.length);
 
 const sans = await dataUrl(sansFile, "font/woff2");
+const sansMore = await dataUrl(sansMoreFile, "font/woff2");
 const mono = await dataUrl(monoFile, "font/woff2");
 await mkdir(`${images}titled`, { recursive: true });
 await mkdir(`${web}icons`, { recursive: true });
 const browser = await chromium.launch();
+
+/** Draws an icon and gives its PNG. With `file`, it is written there too. */
+async function drawIcon({ size, svg, file }) {
+  const page = await browser.newPage({
+    viewport: { width: size, height: size },
+    deviceScaleFactor: 1,
+  });
+  await page.setContent(
+    `<!doctype html><style>html, body { margin: 0; background: transparent; }</style><body>${svg}</body>`,
+  );
+  const png = await page.screenshot({ path: file, omitBackground: true });
+  await page.close();
+  return png;
+}
+
 try {
   for (const icon of icons) {
     if (!wanted(icon.file)) continue;
-    const page = await browser.newPage({
-      viewport: { width: icon.size, height: icon.size },
-      deviceScaleFactor: 1,
-    });
-    await page.setContent(
-      `<!doctype html><style>html, body { margin: 0; background: transparent; }</style><body>${icon.svg}</body>`,
-    );
-    await page.screenshot({ path: icon.file, omitBackground: true });
-    await page.close();
+    await drawIcon(icon);
     console.log(shown(icon.file));
+  }
+  if (wanted(ico.file)) {
+    const pictures = [];
+    for (const size of ico.sizes)
+      pictures.push({ size, png: await drawIcon({ size, svg: tile(size) }) });
+    await writeFile(ico.file, icoFile(pictures));
+    console.log(shown(ico.file));
   }
   for (const card of cards) {
     if (!wanted(card.file)) continue;
@@ -193,8 +274,10 @@ try {
       ? `#efece6 url(${await dataUrl(images + card.bg, "image/png")}) center / cover no-repeat`
       : card.paper;
     await page.setContent(`<!doctype html>
+      <html lang="${card.language ?? "en"}">
       <style>
         @font-face { font-family: "Schibsted Grotesk"; src: url(${sans}) format("woff2"); font-weight: 400 900; }
+        @font-face { font-family: "Schibsted Grotesk"; src: url(${sansMore}) format("woff2"); font-weight: 400 900; unicode-range: U+0100-024F; }
         @font-face { font-family: "IBM Plex Mono"; src: url(${mono}) format("woff2"); font-weight: 500; }
         * { box-sizing: border-box; margin: 0; }
         body {
@@ -209,8 +292,8 @@ try {
       </style>
       <body>${card.body}</body>`);
     await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: card.file });
-    if (card.jpeg) await page.screenshot({ path: card.jpeg, type: "jpeg", quality: 88 });
+    await page.screenshot({ path: card.file, ...(card.file.endsWith(".jpg") ? JPEG : {}) });
+    if (card.jpeg) await page.screenshot({ path: card.jpeg, ...JPEG });
     await page.close();
     console.log(shown(card.file));
   }

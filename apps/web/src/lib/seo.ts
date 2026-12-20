@@ -128,9 +128,13 @@ export const NOT_FOUND_PAGE: SitePage = {
   modules: ["src/pages/not-found/page.tsx"],
 };
 
-/** The picture a link preview shows: apps/web/public/og.jpg. */
+/**
+ * The picture a link preview shows, with its words in the language of the page:
+ * apps/web/public/og.jpg, og-es.jpg and og-tr.jpg. scripts/brand-images.mjs draws the three
+ * alike, and `imageAlt` in src/i18n/seo/ says what each one says.
+ */
 export const PREVIEW_IMAGE = {
-  path: "/og.jpg",
+  paths: { en: "/og.jpg", es: "/og-es.jpg", tr: "/og-tr.jpg" } satisfies Record<Language, string>,
   type: "image/jpeg",
   width: 1200,
   height: 630,
@@ -210,7 +214,7 @@ function structuredData(
 export function headTags(page: SitePage, siteUrl: string, language: Language = "en"): HeadTag[] {
   const seo = SEO[language];
   const { title, description } = seo.pages[page.key];
-  const image = `${siteUrl}${PREVIEW_IMAGE.path}`;
+  const image = `${siteUrl}${PREVIEW_IMAGE.paths[language]}`;
   const tags: HeadTag[] = [
     { tag: "title", attrs: {}, text: title },
     { tag: "meta", attrs: { name: "description", content: description } },

@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import manifestSource from "../../public/site.webmanifest?raw";
+import brandImagesSource from "../../../../scripts/brand-images.mjs?raw";
+import * as en from "@/i18n/en";
+import * as es from "@/i18n/es";
+import * as tr from "@/i18n/tr";
 import { LANGUAGES } from "@/i18n/languages";
 import { seo } from "@/i18n/seo/en";
 import routesSource from "@/app/routes.tsx?raw";
@@ -9,6 +13,7 @@ import {
   NOT_FOUND_PAGE,
   PAGES,
   PREVIEW_IMAGE,
+  SEO,
   applyHead,
   canonicalUrl,
   fileOf,
@@ -35,14 +40,18 @@ const publicFiles = new Set(
     path.replace("../../public", ""),
   ),
 );
-/** The preview picture's bytes. */
-const previewImage = Object.values(
-  import.meta.glob<string>("../../public/og.jpg", {
-    query: "?inline",
-    import: "default",
-    eager: true,
-  }),
-)[0];
+/** The preview pictures' bytes, by the address each is served at. */
+const previewImages = Object.fromEntries(
+  Object.entries(
+    import.meta.glob<string>("../../public/og*.jpg", {
+      query: "?inline",
+      import: "default",
+      eager: true,
+    }),
+  ).map(([path, bytes]) => [path.replace("../../public", ""), bytes]),
+);
+/** The words of the site's pages, by language. */
+const SITE_WORDS = { en: en.site, es: es.site, tr: tr.site };
 const listed = PAGES.filter((page) => page.index);
 
 const content = (tags: HeadTag[], key: string) =>
@@ -167,40 +176,66 @@ describe("the tags of a page", () => {
     expect(content(headTags(NOT_FOUND_PAGE, SITE), "og:url")).toBeUndefined();
   });
 
-  it("points link previews at the picture by its full address", () => {
-    for (const page of [...PAGES, NOT_FOUND_PAGE]) {
-      const tags = headTags(page, SITE);
-      expect(content(tags, "og:image")).toBe(`${SITE}${PREVIEW_IMAGE.path}`);
-      expect(content(tags, "og:image:alt")).toBe(seo.imageAlt);
-      expect(content(tags, "twitter:card")).toBe("summary_large_image");
-      expect(content(tags, "og:title")).toBe(titleOf(tags));
-      expect(content(tags, "og:description")).toBe(content(tags, "description"));
+  it("points link previews at the picture in the page's language, by its full address", () => {
+    expect(PREVIEW_IMAGE.paths).toEqual({ en: "/og.jpg", es: "/og-es.jpg", tr: "/og-tr.jpg" });
+    for (const language of LANGUAGES) {
+      for (const page of [...PAGES, NOT_FOUND_PAGE]) {
+        const tags = headTags(page, SITE, language);
+        expect(content(tags, "og:image")).toBe(`${SITE}${PREVIEW_IMAGE.paths[language]}`);
+        expect(content(tags, "og:image:type")).toBe(PREVIEW_IMAGE.type);
+        expect(content(tags, "og:image:width")).toBe(String(PREVIEW_IMAGE.width));
+        expect(content(tags, "og:image:height")).toBe(String(PREVIEW_IMAGE.height));
+        expect(content(tags, "og:image:alt")).toBe(SEO[language].imageAlt);
+        expect(content(tags, "twitter:card")).toBe("summary_large_image");
+        expect(content(tags, "og:title")).toBe(titleOf(tags));
+        expect(content(tags, "og:description")).toBe(content(tags, "description"));
+      }
+    }
+    // A file that is written once for everybody (the app, not found) names the English one.
+    expect(content(headTags(NOT_FOUND_PAGE, SITE), "og:image")).toBe(`${SITE}/og.jpg`);
+  });
+
+  it("ships every preview picture at the size the tags state", () => {
+    for (const language of LANGUAGES) {
+      const path = PREVIEW_IMAGE.paths[language];
+      expect(publicFiles.has(path), path).toBe(true);
+      const bytes = Uint8Array.from(atob((previewImages[path] ?? "").split(",")[1] ?? ""), (c) =>
+        c.charCodeAt(0),
+      );
+      // Previews are skipped by some apps when the picture is heavier than about 300 kB.
+      expect(bytes.length, path).toBeGreaterThan(10_000);
+      expect(bytes.length, path).toBeLessThan(300_000);
+      // A JPEG states its size in the first start-of-frame segment (marker FFC0 to FFC2).
+      const view = new DataView(bytes.buffer);
+      let at = 2;
+      while (
+        at < bytes.length - 9 &&
+        !(
+          view.getUint8(at) === 0xff &&
+          view.getUint8(at + 1) >= 0xc0 &&
+          view.getUint8(at + 1) <= 0xc2
+        )
+      ) {
+        at += 2 + view.getUint16(at + 2);
+      }
+      expect(view.getUint16(at + 5), path).toBe(PREVIEW_IMAGE.height);
+      expect(view.getUint16(at + 7), path).toBe(PREVIEW_IMAGE.width);
     }
   });
 
-  it("ships the preview picture at the size the tags state", () => {
-    expect(publicFiles.has(PREVIEW_IMAGE.path)).toBe(true);
-    const bytes = Uint8Array.from(atob((previewImage ?? "").split(",")[1] ?? ""), (c) =>
-      c.charCodeAt(0),
-    );
-    // Previews are skipped by some apps when the picture is heavier than about 300 kB.
-    expect(bytes.length).toBeGreaterThan(10_000);
-    expect(bytes.length).toBeLessThan(300_000);
-    // A JPEG states its size in the first start-of-frame segment (marker FFC0 to FFC2).
-    const view = new DataView(bytes.buffer);
-    let at = 2;
-    while (
-      at < bytes.length - 9 &&
-      !(
-        view.getUint8(at) === 0xff &&
-        view.getUint8(at + 1) >= 0xc0 &&
-        view.getUint8(at + 1) <= 0xc2
-      )
-    ) {
-      at += 2 + view.getUint16(at + 2);
+  it("draws each preview picture with the words of its language", () => {
+    // scripts/brand-images.mjs writes the pictures. Its lines are the hero's title and the
+    // footer's line, and the alt text of the picture ends with the first of the two.
+    for (const language of LANGUAGES) {
+      const { landing, shell } = SITE_WORDS[language];
+      expect(brandImagesSource, language).toContain(`"${landing.hero.title}"`);
+      expect(brandImagesSource, language).toContain(`"${shell.footer.line}"`);
+      expect(brandImagesSource, language).toContain(`"${landing.heroDemo.wallet}"`);
+      expect(
+        SEO[language].imageAlt.toLowerCase().endsWith(landing.hero.title.toLowerCase()),
+        SEO[language].imageAlt,
+      ).toBe(true);
     }
-    expect(view.getUint16(at + 5)).toBe(PREVIEW_IMAGE.height);
-    expect(view.getUint16(at + 7)).toBe(PREVIEW_IMAGE.width);
   });
 
   it("states only what is on the page in its structured data", () => {
