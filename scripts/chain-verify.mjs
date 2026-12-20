@@ -11,10 +11,16 @@
 // build, if there is one, and says so; with no build at all it prints the hashes the network
 // holds and says that nothing could be compared.
 //
+// The bytes depend on the machine that builds them. The deployed contracts were built on a Mac
+// with Apple silicon, and every such Mac builds the same bytes (CI does it for every commit).
+// On Linux two of the contracts come out with the same size and other bytes from the same
+// source: this script then says which ones it confirmed and which ones it could not.
+//
 // Reads only: no key, no account, no fee.
 //
 // Run: pnpm chain:verify
-// Exit code: 0 all contracts match, 1 one differs, 2 nothing built here to compare with.
+// Exit code: 0 all contracts match, 1 one differs, 2 nothing built here to compare with,
+// 3 some match and the others cannot be compared on this kind of machine.
 
 import { stat } from "node:fs/promises";
 import {
@@ -50,9 +56,14 @@ for (const name of Object.keys(CONTRACTS)) {
   local[name] = code && sha256(code);
 }
 
+/** The kind of machine the deployed contracts were built on. */
+const builtLikeDeployed = process.platform === "darwin" && process.arch === "arm64";
+
 const checked = [];
 let same = 0;
 let differs = 0;
+/** Built here to the same size as the code on Stellar, with other bytes, on another kind of machine. */
+const otherOrder = new Set();
 for (const { name: deployment, title, explorer } of DEPLOYMENTS) {
   const contracts = await readDeployment(deployment);
   // The main network has two of them, and nothing at all before the launch.
@@ -66,11 +77,21 @@ for (const { name: deployment, title, explorer } of DEPLOYMENTS) {
   const server = new stellar.rpc.Server(contracts.rpcUrl ?? RPC_URL);
   for (const name of names) {
     const id = contracts[name];
-    const there = await server.getContractWasmByContractId(id).then(sha256, () => null);
+    const code = await server.getContractWasmByContractId(id).catch(() => null);
+    const there = code && sha256(code);
     if (!there) fail(`the network did not return the code of ${name} (${id}).`);
     const here = local[name];
-    const verdict = !here ? "not built here" : here === there ? "same" : "DIFFERENT";
+    const sameSize = (await builtCode(name))?.length === code.length;
+    const elsewhere = Boolean(here) && here !== there && sameSize && !builtLikeDeployed;
+    const verdict = !here
+      ? "not built here"
+      : here === there
+        ? "same"
+        : elsewhere
+          ? "same size, other bytes: cannot be compared on this machine"
+          : "DIFFERENT";
     if (here === there) same += 1;
+    else if (elsewhere) otherOrder.add(name);
     else if (here) differs += 1;
     console.log(`  ${name}  ${explorer}/contract/${id}`);
     console.log(`    on Stellar  ${there}`);
@@ -80,6 +101,17 @@ for (const { name: deployment, title, explorer } of DEPLOYMENTS) {
 
 console.log("");
 if (differs > 0) fail("the code on Stellar is NOT what this checkout builds.");
+if (otherOrder.size > 0) {
+  console.log(
+    `Confirmed here: ${same} contracts are byte for byte what this checkout builds.\n` +
+      `Not confirmed here: ${[...otherOrder].join(" and ")}. The deployed contracts were built on a Mac with\n` +
+      `Apple silicon. This machine (${process.platform} ${process.arch}) builds these with the same size and other\n` +
+      "bytes from the same source, so their hashes cannot match here. On a Mac with Apple silicon\n" +
+      "they do, and CI makes that comparison for every commit:\n" +
+      "https://github.com/mericcintosun/mergen/actions/workflows/ci.yml",
+  );
+  process.exit(3);
+}
 if (same === 0) {
   console.log("Nothing to compare with: building the contracts needs Rust and the Stellar CLI.");
   process.exit(2);
