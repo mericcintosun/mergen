@@ -2,7 +2,41 @@
 
 Every change that a user or a developer can notice, newest first. Dates are in UTC. The commits behind each entry are in the git history.
 
-## After v0.2.0
+## v0.2.1
+
+On Stellar's main network, and then a review of everything a reader meets.
+
+### 2026-12-20: a review of the whole project
+
+**Packages** (0.2.1)
+
+- `@mergenpay/cli` and `@mergenpay/mcp`: the help and the messages name the command as people type it, `npx @mergenpay/cli` and `npx @mergenpay/mcp`. Both answer `--version`.
+- `@mergenpay/cli`: the help lists `--local` and `--attester` under `find`. `@mergenpay/mcp`: an option it does not know gets the help, not a message from Node's parser.
+- `@mergenpay/core`: the Spanish name of 🥐 is "croissant". The comments on the published test keys name the texts the keys were really made from.
+- The READMEs: which functions of the SDK throw, the warning of the passkey package as a plain quote, the wallet line of the command line, and that the libraries are ES modules only.
+- The first program of the integration guide also compiles as TypeScript.
+
+**The site and the app**
+
+- A new wallet shows what is in it once, when the figure is final. Before, the card showed the test XLM first and moved by several hundred dollars a moment later, when part of it had become test dollars.
+- The words, after an editor's read in each language. Spanish: a link "ends by itself", a monthly payment "follows the person", Stellar draws the pictures "at random", and the country list is Latin America's. Turkish: a message that said "go back" now says which account to switch to, "the link" no longer also means the internet connection, and the pictures are drawn by lot. English: no contractions in messages, and one name for each thing.
+- A link to a Spanish or a Turkish page is previewed with a picture in that language.
+- An address with capital letters, such as `/Privacy`, shows the not-found page that the host announces. `/favicon.ico` exists.
+- A payment that arrived before the page was opened is not announced a second time, and the guide names the right next step while a number is off.
+- On a phone, the three small actions under the number keep their icons in one line when a label wraps, and the band behind the Start button ends softly.
+- Under the film on the landing page, a link to the whole story.
+
+**Checks**
+
+- "The code on Stellar is this code" is a job of its own in CI and has to pass. It runs on a Mac with Apple silicon, the kind of machine that built the deployed contracts. On Linux, `directory` and `mandate` come out as other bytes from the same source; there `pnpm chain:verify` now says that it cannot compare them, and confirms the rest.
+- `pnpm audit` finds no known vulnerability. The wallets of the wallet kit that the app does not offer are left out of the install, and three unused dependencies are gone.
+- `pnpm lint` also checks React's rules of hooks.
+- The check of the main network tries a second time before it reports a failure.
+
+**The hosts and the repository**
+
+- Both hosts run on Node 24, the version the tests use, and send a permissions policy. The main-network host sends its own strict headers; it had the demo's.
+- A code of conduct, forms for a bug and for an idea, and the licence of the flags beside them.
 
 ### 2026-12-19, evening: on Stellar's main network
 
@@ -37,7 +71,7 @@ The person behind the number: one can change wallets and keep the number, and th
 - An amount in a currency that writes its sign like the dollar's (pesos, Canadian dollars) is written with its letters beside the dollars, as in "about MXN 92.59".
 - The code is in folders by what a person does (`features`), with the state apart (`state/machine`, `state/effects`, `state/wallets`).
 
-**Packages** (0.2.0, on npm under [`@mergenpay`](https://www.npmjs.com/org/mergenpay) since 20 December; `@mergen` belongs to somebody else)
+**Packages** (0.2.0, on npm under [`@mergenpay`](https://www.npmjs.com/org/mergenpay) since 19 December; `@mergen` belongs to somebody else)
 
 - `@mergenpay/sdk`: `payPhoneNumber` does a whole payment in one call, and knows whether it is the same person as last time. Moves, standing orders, allowances, live rates, and numbers of an app's own users. Without any settings everything uses the public demo.
 - `@mergenpay/passkey`, new: a Stellar wallet that opens with a passkey, and in `@mergenpay/passkey/smart` a smart wallet for the passkeys that give no secret.
@@ -87,7 +121,7 @@ The person behind the number: one can change wallets and keep the number, and th
 
 ### 2026-12-15
 
-**The main network, prepared and not launched**
+**The main network, prepared** (launched on 19 December, see the top)
 
 - `pnpm mainnet` puts the two contracts, one made-up number and a host for wallets on Stellar's main network, one step at a time. A maintainer runs it by hand and types `yes` before every step that spends. [scripts/mainnet](scripts/mainnet/README.md) has the steps and what they cost.
 - `pnpm mainnet:rehearse` runs the same steps on the test network, with test money.

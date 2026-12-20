@@ -30,6 +30,8 @@ pnpm mainnet:rehearse --yes        # the main-network launch, rehearsed on testn
 
 - Port 8787 is not used by this project. Keep the ports above.
 - Add a dependency only to the workspace that needs it, with `pnpm --filter <workspace> add <pkg>`, on its latest stable version (no beta, rc or canary).
+- pnpm's settings are in `pnpm-workspace.yaml`; there is no `.npmrc`. A dependency that wants to run an install script is named under `ignoredBuiltDependencies` there.
+- The `overrides` in that file leave out the parts of Stellar Wallets Kit for wallets the app does not offer. Import the kit's single wallet modules only, as `apps/web/src/state/wallets/kit.ts` does; a new wallet may need its override removed. `pnpm audit` has to stay clean.
 - Add shadcn/ui components with the CLI: `pnpm dlx shadcn@4.24.1 add <component> -c apps/web`. Compose and theme them; do not fork them.
 
 ## Where things go in the web app
@@ -47,7 +49,7 @@ A screen reads `state` and calls `actions` (`useMergen()`); it never calls the S
 
 ## Language
 
-- The repository is English: code, comments, tests and docs. The exceptions are [docs/GUIDE.es.md](docs/GUIDE.es.md) and [docs/GUIDE.tr.md](docs/GUIDE.tr.md), the Spanish and the Turkish twin of [docs/GUIDE.md](docs/GUIDE.md): change the three together.
+- The repository is English: code, comments, tests and docs. The exceptions are [docs/GUIDE.es.md](docs/GUIDE.es.md) and [docs/GUIDE.tr.md](docs/GUIDE.tr.md), the Spanish and the Turkish twin of [docs/GUIDE.md](docs/GUIDE.md): change the three together. The Turkish one tells a story of its own under "Who it helps", between a sister and a brother.
 - The site and the app speak English, Spanish and Turkish. Every word is in `apps/web/src/i18n/en`, `apps/web/src/i18n/es` and `apps/web/src/i18n/tr`; nothing a person can read is written in a component. The types make a missing entry a compile error, and `apps/web/src/i18n/copy.test.ts` runs the word rules on every language. The Spanish is that of Latin America, with "tú".
 - A site page has an address per language (`/`, `/es` and `/tr`; `/privacy`, `/es/privacy` and `/tr/privacy`). The app's addresses are shared. The first visit follows the browser; a choice made by hand is remembered.
 - No sentence may depend on the ending of what is filled in: Turkish puts endings on names and amounts, so `{{name}}` stands apart. Nor on its gender or its number, which Spanish words would have to agree with.
@@ -100,7 +102,7 @@ Rule one: an ordinary person must understand every screen in five seconds and ne
 
 ## The three pictures
 
-- Stellar draws a mark when a new person gets a number, and the interface shows it as three pictures. The list of 128 pictures in `packages/core/src/pictures.ts` is frozen: changing one, or its place, changes what people see for a number that is linked already.
+- Stellar draws a mark when a new person gets a number, and the interface shows it as three pictures. The list of 128 pictures in `packages/core/src/pictures.ts` is frozen: changing one, or its place, changes what people see for a number that is linked already. Only the name of a picture in one language may be corrected.
 - Code compares the whole mark, never the pictures.
 - They are the only emoji in the interface.
 
