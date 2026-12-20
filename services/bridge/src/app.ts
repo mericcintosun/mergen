@@ -6,8 +6,10 @@ import { Networks, StrKey } from "@stellar/stellar-sdk";
  * Serves /.well-known/stellar.toml and /address?q=+<number>*<domain>&type=name, so a wallet
  * that takes federation addresses can turn "+447700900214*sandbox.localhost" into a G address.
  * POST /address takes the same question as a JSON body, { "q": "+<number>*<domain>",
- * "type": "name" }, and gives the same answer. It is for callers that must keep the number
- * out of a URL (this app's own check after an unlink); wallets use GET, as SEP-0002 defines.
+ * "type": "name" }, and gives the same answer, except for a number that nobody has linked:
+ * that is a 200 with { "linked": false }, an expected answer that a browser would otherwise
+ * list as an error. It is for callers that must keep the number out of a URL (this app's own
+ * check after an unlink); wallets use GET, as SEP-0002 defines, and get its 404.
  * Records come from the number service (attester): through ATTESTER when the host provides
  * it (a Workers service binding, or the same app in-process), with ATTESTER_ORIGIN as an HTTP
  * fallback. Where the records are kept is the number service's business; this service only
@@ -30,7 +32,8 @@ import { Networks, StrKey } from "@stellar/stellar-sdk";
  * - The name must be "+" and 8-15 digits; the domain must equal FEDERATION_DOMAIN (any case).
  * - One byte-identical 404 for every miss: unknown, revoked, expired, short name, wrong
  *   domain, type=id or any other type, missing q, a body that is not that JSON object, an
- *   unknown path, any other method.
+ *   unknown path, any other method. On POST, a well-formed question about a number with no
+ *   live record (unknown, revoked, expired, not a G owner) is one byte-identical 200 instead.
  * - Only G owners are served; 503 when the record store cannot be reached.
  *
  * The federation URL carries the phone number in its query string. This service never logs a
@@ -63,6 +66,8 @@ const NAME = /^\+[0-9]{8,15}$/;
 /** A customer's number inside a shared account: a whole number, written in digits. */
 const UNSIGNED = /^[0-9]{1,20}$/;
 const NOT_FOUND_BODY = JSON.stringify({ detail: "not found" });
+/** The POST form's answer for a number that nobody has linked. */
+const NOT_LINKED_BODY = JSON.stringify({ linked: false });
 const UNAVAILABLE_BODY = JSON.stringify({ detail: "unavailable" });
 /**
  * How long the number service has to answer. On the main network it may ask a second Stellar
@@ -82,6 +87,7 @@ function json(body: string, status: number): Response {
 }
 
 const notFound = () => json(NOT_FOUND_BODY, 404);
+const notLinked = () => json(NOT_LINKED_BODY, 200);
 const unavailable = () => json(UNAVAILABLE_BODY, 503);
 
 type Found = { kind: "found"; owner: string; muxedId: string | null };
@@ -185,7 +191,8 @@ async function federation(req: Request, env: BridgeEnv): Promise<Response> {
   const clientIp = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip");
   const result = await lookup(env, name, clientIp);
   if (result.kind === "unavailable") return unavailable();
-  if (result.kind === "miss") return notFound();
+  // GET keeps the standard's 404, which wallets depend on.
+  if (result.kind === "miss") return req.method === "POST" ? notLinked() : notFound();
 
   return new Response(
     JSON.stringify({

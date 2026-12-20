@@ -294,14 +294,23 @@ describe("wallet address service", () => {
     expect((await get("/svc/wallets/health")).status).toBe(200);
   });
 
-  it("gives every miss the byte-identical 404 with CORS", async () => {
+  it("says in a POST body, at both paths, that a number with no record is not linked", async () => {
+    fakeRpc(NOT_FOUND);
+    for (const path of ["/address", "/svc/wallets/address"]) {
+      const res = await post(path, { q: `${NUMBER}*${DOMAIN}`, type: "name" });
+      expect(res.status).toBe(200);
+      expectOpenAndUncached(res);
+      expect(await res.text()).toBe(JSON.stringify({ linked: false }));
+    }
+  });
+
+  it("gives every other miss the byte-identical 404 with CORS", async () => {
     fakeRpc(NOT_FOUND);
     const misses = [
-      get(`/address?q=%2B447700900100*${DOMAIN}&type=name`), // no record
+      get(`/address?q=%2B447700900100*${DOMAIN}&type=name`), // no record: the standard's 404
       get(`/address?q=%2B447700900100*example.org&type=name`), // another domain
       get(`/address?q=%2B447700900100*${DOMAIN}&type=id`), // another type
       get(`/address/?q=%2B447700900100*${DOMAIN}&type=name`), // never a redirect
-      post("/address", { q: `${NUMBER}*${DOMAIN}`, type: "name" }), // no record, POST form
       post("/svc/wallets/address", { q: `${NUMBER}*example.org`, type: "name" }),
       post("/.well-known/stellar.toml", {}),
     ];

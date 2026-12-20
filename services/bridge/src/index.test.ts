@@ -47,6 +47,14 @@ async function expectUniform404(res: Response): Promise<void> {
   expect(await res.text()).toBe(NOT_FOUND);
 }
 
+/** The POST form's answer for a number with no live record. */
+async function expectNotLinked(res: Response): Promise<void> {
+  expect(res.status).toBe(200);
+  expectCommonHeaders(res);
+  expect(res.headers.get("content-type")).toBe("application/json");
+  expect(await res.text()).toBe(JSON.stringify({ linked: false }));
+}
+
 afterEach(async () => {
   await control("/__test/up");
   await control("/__test/clear", { number: NUMBER });
@@ -178,18 +186,24 @@ describe("federation over POST", () => {
     expect((await post({ q: `${NUMBER}*SANDBOX.LocalHost`, type: "name" })).status).toBe(200);
   });
 
-  it("becomes the uniform 404 after a revoke", async () => {
+  it("says plainly that a number nobody has linked is not linked, where GET keeps its 404", async () => {
+    await control("/__test/set", { number: NUMBER, owner: OWNER });
+    await expectNotLinked(await post({ q: `+447700900999*${DOMAIN}`, type: "name" }));
+    await expectUniform404(await fed(`%2B447700900999*${DOMAIN}`));
+  });
+
+  it("says so after a revoke too", async () => {
     await control("/__test/set", { number: NUMBER, owner: OWNER });
     expect((await post({ q: `${NUMBER}*${DOMAIN}`, type: "name" })).status).toBe(200);
     await control("/__test/clear", { number: NUMBER });
-    await expectUniform404(await post({ q: `${NUMBER}*${DOMAIN}`, type: "name" }));
+    await expectNotLinked(await post({ q: `${NUMBER}*${DOMAIN}`, type: "name" }));
+    await expectUniform404(await fed(`%2B447700900214*${DOMAIN}`));
   });
 
-  it("gives every miss the byte-identical 404 with CORS", async () => {
+  it("gives every other miss the byte-identical 404 with CORS", async () => {
     await control("/__test/set", { number: NUMBER, owner: OWNER });
     const good = { q: `${NUMBER}*${DOMAIN}`, type: "name" };
     const misses = [
-      post({ q: `+447700900999*${DOMAIN}`, type: "name" }), // unknown number
       post({ q: `+4477009*${DOMAIN}`, type: "name" }), // 7 digits: under the 8-digit floor
       post({ q: `${NUMBER}*example.org`, type: "name" }), // wrong domain
       post({ ...good, type: "id" }), // type=id
@@ -216,7 +230,7 @@ describe("federation over POST", () => {
     // The question is in the URL and the body is empty: a miss.
     await expectUniform404(await exports.default.fetch(`${BASE}${query}`, { method: "POST" }));
     // The URL asks for a linked number and the body for an unknown one: the body decides.
-    await expectUniform404(await post({ q: `+447700900999*${DOMAIN}`, type: "name" }, query));
+    await expectNotLinked(await post({ q: `+447700900999*${DOMAIN}`, type: "name" }, query));
   });
 
   it("refuses a non-G owner", async () => {
@@ -224,7 +238,7 @@ describe("federation over POST", () => {
       number: NUMBER,
       owner: "CADQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQP5KR",
     });
-    await expectUniform404(await post({ q: `${NUMBER}*${DOMAIN}`, type: "name" }));
+    await expectNotLinked(await post({ q: `${NUMBER}*${DOMAIN}`, type: "name" }));
   });
 
   it("returns 503 with CORS when the record store is down", async () => {
