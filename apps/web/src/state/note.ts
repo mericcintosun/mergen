@@ -17,7 +17,7 @@ const encoder = new TextEncoder();
 /** Line breaks, tabs and the other control characters. */
 const CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]/gu;
 /** Invisible marks that can reverse or reorder the text around them. */
-const DIRECTION_OVERRIDES = /[‪-‮⁦-⁩]/g;
+const DIRECTION_OVERRIDES = /[\u202A-\u202E\u2066-\u2069]/g;
 
 /** The size of a note as it is sent. */
 export function noteBytes(text: string): number {

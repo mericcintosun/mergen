@@ -37,7 +37,7 @@ describe("the note field", () => {
   it("is one line with no leading space", () => {
     expect(clampNote("  rent", LIMIT)).toBe("rent");
     expect(clampNote("rent\nMay\tflat", LIMIT)).toBe("rent May flat");
-    expect(clampNote("‮evil", LIMIT)).toBe("evil");
+    expect(clampNote("\u202Eevil", LIMIT)).toBe("evil");
   });
 
   it("says how much room is left", () => {
@@ -67,8 +67,8 @@ describe("a note read from the network", () => {
   });
 
   it("drops marks that reorder the text", () => {
-    expect(receivedNote("pay ‮eno on")).toBe("pay eno on");
-    expect(receivedNote("⁦x⁩")).toBe("x");
+    expect(receivedNote("pay \u202Eeno on")).toBe("pay eno on");
+    expect(receivedNote("\u2066x\u2069")).toBe("x");
   });
 
   it("is capped, and empty means no note", () => {

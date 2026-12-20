@@ -62,7 +62,7 @@ describe("money that arrives", () => {
   it("shows the payer's words as plain text", () => {
     const state = run(
       linkedState(),
-      arrived({ memo: "Lunch‮ \u0007today", from: addressOf("payer") }),
+      arrived({ memo: "Lunch\u202E \u0007today", from: addressOf("payer") }),
     );
     const [item] = state.incoming.items;
     expect(item?.note).toBe("Lunch today");
