@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A security problem
+    url: https://github.com/mericcintosun/mergen/security/advisories/new
+    about: Report it privately. Only the maintainers can read it. SECURITY.md says what counts.
+  - name: How to build with Mergen
+    url: https://github.com/mericcintosun/mergen/blob/main/docs/INTEGRATE.md
+    about: The integration guide, from a payment in 60 seconds to contracts and assistants.
+  - name: How it works, without code
+    url: https://github.com/mericcintosun/mergen/blob/main/docs/GUIDE.md
+    about: The guide in plain words, also in Spanish and Turkish.

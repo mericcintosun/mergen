@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for looking. Mergen is a small project, and the bar for a change is simple: it does what it says, it is tested, and it keeps the rules in [AGENTS.md](AGENTS.md).
+Thanks for looking. Mergen is a small project, and the bar for a change is simple: it does what it says, it is tested, and it keeps the rules in [AGENTS.md](AGENTS.md). Everybody who takes part keeps to the [code of conduct](CODE_OF_CONDUCT.md).
 
 - [Set up](#set-up)
 - [Find your way](#find-your-way)
@@ -86,7 +86,7 @@ What reviewers check:
 - **The test network by default.** The only code that can touch the main network is `scripts/mainnet`, and a maintainer runs it by hand. Please do not run it, and do not add a flag that changes the network anywhere else.
 - **Made-up phone numbers only**, +44 7700 900 000 to 999, in code, tests, pictures and docs.
 
-Commits have a short subject with a scope, in the imperative: `feat(sdk): …`, `fix(web): …`, `docs: …`. The body says why, when the diff does not.
+Commits have a short subject with a scope, which says what is true after the change: `feat(sdk): pay a person in one call`, `fix(web): …`, `docs: …`. The body says why, when the diff does not.
 
 Bugs and ideas: open an issue. Security problems: [SECURITY.md](SECURITY.md), and no public issue please.
 

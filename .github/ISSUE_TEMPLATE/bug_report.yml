@@ -1,0 +1,58 @@
+name: Something does not work
+description: The app, a package, a service, a contract or a script does something else than it says.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please use only made-up phone numbers here (+44 7700 900 000 to 999), and never paste a secret key.
+
+        A problem that could be used against a person or against the running demo does not belong in a public issue: report it privately under **Security**, with "Report a vulnerability".
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - The app or the site (apps/web)
+        - A package (@mergenpay/sdk, core, passkey, cli, mcp)
+        - A service (attester, pepper, bridge, hosted)
+        - A contract (directory, pay, mandate)
+        - A script, an example or the docs
+    validations:
+      required: true
+  - type: textarea
+    id: did
+    attributes:
+      label: What you did
+      description: The steps, a command, a request, or a transaction on the test network.
+      placeholder: |
+        1. pnpm dev
+        2. Open http://localhost:5173/app and press Start
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: The message on the screen or in the terminal, as it was.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected instead
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The commit (`git rev-parse --short HEAD`), the package version, or "the public site" with the day.
+    validations:
+      required: true
+  - type: input
+    id: machine
+    attributes:
+      label: Browser, device or Node version
+      placeholder: Safari on iOS 19, or Node 24.2 on macOS

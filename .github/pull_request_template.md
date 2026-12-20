@@ -8,7 +8,7 @@
 - [ ] Contracts changed: `cargo fmt`, `cargo clippy` and `cargo test` in `contracts/`
 - [ ] User-facing or payment change: `pnpm --filter @mergenpay/web e2e` against `pnpm dev`
 
-## Rules kept ([AGENTS.md](../AGENTS.md))
+## Rules kept ([AGENTS.md](https://github.com/mericcintosun/mergen/blob/main/AGENTS.md))
 
 - [ ] No technical word, address or hash in the interface
 - [ ] No phone number in a URL, a title, storage or a log

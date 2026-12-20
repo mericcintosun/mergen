@@ -1,0 +1,25 @@
+name: An idea or a question
+description: Something Mergen should do, or do differently, or something the docs leave open.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: who
+    attributes:
+      label: Who needs it, and for what
+      description: One person and their situation says more than a feature list.
+      placeholder: Somebody who is paid by three clients and changes wallets wants …
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What happens today
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would change
+      description: "If it touches the interface, the rules in AGENTS.md apply: plain words, no technical word, one filled button per screen."
+    validations:
+      required: true
