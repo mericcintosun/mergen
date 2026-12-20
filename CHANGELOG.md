@@ -6,6 +6,14 @@ Every change that a user or a developer can notice, newest first. Dates are in U
 
 On Stellar's main network, and then a review of everything a reader meets.
 
+### 2026-12-20, evening
+
+- **A number of your own on the public site.** It has a Telegram bot of its own now, so a person can prove a real number there and link it for 30 days. The demo numbers stay as they were.
+- After a reload, Activity offers to open the wallet that is closed on this device, with the button of the welcome-back screen.
+- On a phone the toast sits where it covers nothing: at the bottom, and at the top on the first screen or while a tray is open.
+- A clean visit prints no failed request in the browser's console. A wallet made in the app is funded before anything reads it, and the app's own question to the address service gets 200 and `{"linked":false}` for a number that is not linked. Wallets that ask with GET still get the standard 404.
+- The films on the landing page show the app as it is now, in English, Spanish and Turkish.
+
 ### 2026-12-20: a review of the whole project
 
 **Packages** (0.2.1, on npm)
