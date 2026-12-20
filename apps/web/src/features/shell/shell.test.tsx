@@ -52,6 +52,27 @@ describe("a short word when money arrives", () => {
     expect(toast).toHaveBeenCalledTimes(1);
     expect(vi.mocked(toast).mock.calls[0]?.[0]).toContain("$5");
   });
+
+  it("does not come again after a reload, for a payment that arrived just before it", async () => {
+    vi.useFakeTimers({ now: NOW });
+    // The wallet was opened again a moment ago: the first read finds what it received earlier.
+    const page = await show(<Toasts />, {
+      state: linkedState(),
+      sdk: { recentIncomingPayments: async () => [payment("1", NOW - 10_000)] },
+    });
+    expect(page.state().incoming.items).toHaveLength(1);
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
+    expect(toast).not.toHaveBeenCalled();
+
+    // What arrives while the page is open is still announced, once.
+    const both = [payment("2", NOW + 5_000), payment("1", NOW - 10_000)];
+    vi.mocked(page.sdk.recentIncomingPayments).mockResolvedValue(both);
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
+    expect(page.state().incoming.items).toHaveLength(2);
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toast).mock.calls[0]?.[0]).toContain("$5");
+  });
 });
 
 describe("getting ready while the person reads", () => {

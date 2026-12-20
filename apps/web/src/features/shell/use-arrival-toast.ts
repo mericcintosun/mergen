@@ -6,6 +6,7 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { claimOf } from "@/state/machine";
 import { formatMoney } from "@/state/money";
 import { useMergen } from "@/state/store";
 
@@ -16,12 +17,23 @@ export function useArrivalToast() {
   const { state } = useMergen();
   const { lastArrivedId, items } = state.incoming;
   const shown = useRef<string | null>(null);
+  // When this page first had the link, with the wallet it leads to. The first read after that
+  // finds what the wallet received earlier: a reload forgets that it was announced already.
+  const record = claimOf(state.mine)?.record;
+  const link = record ? `${record.owner}:${record.claimedAt}` : null;
+  const since = useRef(0);
+
+  useEffect(() => {
+    since.current = Date.now();
+  }, [link]);
 
   useEffect(() => {
     if (!lastArrivedId || shown.current === lastArrivedId) return;
     shown.current = lastArrivedId;
     const item = items.find((p) => p.id === lastArrivedId);
-    if (!item || Date.now() - Date.parse(item.at) > NEWS_MS) return;
+    if (!item) return;
+    const at = Date.parse(item.at);
+    if (at < since.current || Date.now() - at > NEWS_MS) return;
     toast(t("number.arrived", { money: formatMoney(item.amount, item.currency) }));
   }, [lastArrivedId, items, t]);
 }
