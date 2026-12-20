@@ -26,4 +26,5 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build:packages
-      - run: pnpm mainnet:check
+      # Two servers of other companies and the host are asked once each: only two misses in a row count.
+      - run: pnpm mainnet:check || (sleep 90 && pnpm mainnet:check)
