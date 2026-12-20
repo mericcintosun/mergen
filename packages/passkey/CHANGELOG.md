@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+No change in the code.
+
+- The README shows its warning as a plain quote, so that npm shows it too, and says that the package is ES modules only.
+
 ## 0.2.0
 
 The first version.

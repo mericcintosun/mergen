@@ -4,15 +4,15 @@
 
 What to know before writing code with it:
 
-- The demo and the packages' defaults run on Stellar's test network, with test money and made-up numbers (+44 7700 900000 to +44 7700 900999). The number +447700900100 is always linked there, so it can be paid at any time. The same contracts also run on Stellar's main network, with one made-up number (see Main network under Guides).
-- The npm packages are `@mergenpay/sdk`, `@mergenpay/core`, `@mergenpay/passkey`, `@mergenpay/cli` and `@mergenpay/mcp`, version 0.2.0: ES modules with types, for Node 22.12 or newer and for browsers. `@stellar/stellar-sdk` 17.5 is a peer dependency. The npm package named `mergen`, without a scope, belongs to somebody else.
+- The demo and the packages' defaults run on Stellar's test network, with test money and made-up numbers (+44 7700 900000 to +44 7700 900999). The number +447700900100 is always linked there, so it can be paid at any time. The directory and the pay contract also run on Stellar's main network, with one made-up number (see Main network under Guides).
+- The npm packages are `@mergenpay/sdk`, `@mergenpay/core`, `@mergenpay/passkey`, `@mergenpay/cli` and `@mergenpay/mcp`, version 0.2.1: ES modules with types, for Node 22.12 or newer and for browsers. `@stellar/stellar-sdk` 17.5 is a peer dependency. The npm package named `mergen`, without a scope, belongs to somebody else.
 - No settings are needed. Without an address every function uses the public demo, `TESTNET_DEPLOYMENT`. For another deployment, pass `deployment` as a whole.
 - For a payment use `payPhoneNumber`. It does not throw when a payment goes wrong. Check `status`: "paid"; "not_paid", with a `reason`; or "unknown", which means it was sent and its outcome is not known yet. After "unknown", look `hash` up and do not simply pay again.
 - `signTransaction` is the standard function of Stellar wallets (SEP-43), for example the one of Stellar Wallets Kit. For a key on a server use `signWithKey(keypair)`.
 - Before the payer says yes, show them `picturesOf(record.mark)`: three pictures that stand for the person, who sees the same three. Afterwards keep `{ mark, owner }` with the contact and pass it as `known` the next time. Then "someone_else" means that the number belongs to another person now.
 - Amounts are decimal strings with at most 7 decimals, such as "1.5". Do not use floating point numbers.
 - Keep phone numbers out of addresses of pages, logs and statistics. A note that goes with a payment is public.
-- Other functions that send a transaction throw a `MergenError` with `reason`, `hint`, `code` and `hash`.
+- `claimDemoNumber`, `linkNumber`, `moveNumber` and `revokeNumber` do not throw either: check `ok`, and `error` when it is false. The other functions that send a transaction throw a `MergenError` with `reason`, `hint`, `code` and `hash`.
 - The contracts are not audited.
 
 ```js
@@ -39,7 +39,7 @@ const result = await payPhoneNumber({
     return true; // ask the person here
   },
 });
-console.log(result.status, result.explorerUrl ?? result.message);
+console.log(result.status, result.status === "not_paid" ? result.message : result.explorerUrl);
 ```
 
 ## Guides
@@ -51,7 +51,7 @@ console.log(result.status, result.explorerUrl ?? result.message);
 - [Passkey account](https://raw.githubusercontent.com/mericcintosun/mergen/main/packages/passkey/README.md): a Stellar account that opens with a passkey
 - [Contracts](https://raw.githubusercontent.com/mericcintosun/mergen/main/contracts/README.md): functions, events and error codes of the directory, pay and mandate contracts
 - [Addresses](https://raw.githubusercontent.com/mericcintosun/mergen/main/contracts/deployments/demo.json): the contracts of the public demo
-- [Main network](https://raw.githubusercontent.com/mericcintosun/mergen/main/contracts/deployments/mainnet.json): the same contracts on Stellar's main network since 2026-12-19, one made-up number (+447700900900*mergenpay.vercel.app) and the transactions of the proof
+- [Main network](https://raw.githubusercontent.com/mericcintosun/mergen/main/contracts/deployments/mainnet.json): the same directory and pay contracts on Stellar's main network since 2026-12-19, one made-up number (+447700900900*mergenpay.vercel.app) and the transactions of the proof
 
 ## Examples
 

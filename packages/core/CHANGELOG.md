@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- The Spanish name of 🥐 is "croissant".
+- The comments on the published test keys name the texts that the keys were really made from, and a test works both keys out from them.
+- The README says that the package is ES modules only.
+
 ## 0.2.0
 
 The first version on npm.

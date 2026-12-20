@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1
+
+No change in the code.
+
+- The README says which functions throw and which answer `{ ok: false, error }`, and that `explain(reason)` gives `{ means, hint }`.
+- With `@mergenpay/core` 0.2.1, the Spanish name of 🥐 is "croissant".
+
 ## 0.2.0
 
 The first version on npm.

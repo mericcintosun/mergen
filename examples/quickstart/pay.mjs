@@ -21,4 +21,4 @@ const result = await payPhoneNumber({
     return true; // ask the person here
   },
 });
-console.log(result.status, result.explorerUrl ?? result.message);
+console.log(result.status, result.status === "not_paid" ? result.message : result.explorerUrl);

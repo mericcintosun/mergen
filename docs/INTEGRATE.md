@@ -96,7 +96,7 @@ const result = await payPhoneNumber({
     return true; // ask the person here
   },
 });
-console.log(result.status, result.explorerUrl ?? result.message);
+console.log(result.status, result.status === "not_paid" ? result.message : result.explorerUrl);
 ```
 
 ```sh
@@ -450,7 +450,7 @@ Functions that send one transaction (`createOrder`, `submitSigned` and others) t
 - **Anybody who knows a number can find its wallet.** That is what it is for. The lookup service is asked blind and counts how often one address asks, which makes it slow to try out many numbers, and not impossible.
 - **Payments on Stellar are public:** the amount, the note and both wallets.
 - **The contracts are not audited.** They have no administrator, so nobody can change them, and a fix means new addresses.
-- **Nothing on this page uses the main network.** What there is of it is in [scripts/mainnet](../scripts/mainnet/README.md).
+- **Nothing on this page uses the main network.** What runs there is in the [README](../README.md#on-stellars-main-network), and how it got there in [scripts/mainnet](../scripts/mainnet/README.md).
 
 ## Costs, limits and versions
 
@@ -471,7 +471,7 @@ The demo answers 60 lookups a minute and 2,000 a day from one address, and a mad
 
 |                     | Version or address                                         |
 | ------------------- | ---------------------------------------------------------- |
-| `@mergenpay/*`      | 0.2.0, for Node 22.12 or newer and for browsers            |
+| `@mergenpay/*`      | 0.2.1, for Node 22.12 or newer and for browsers            |
 | Stellar SDK         | `@stellar/stellar-sdk` 17.5, as a peer dependency          |
 | Contracts           | `soroban-sdk` 30                                           |
 | Directory           | `CAYS7RJY5DZUD2HOCENVGOPHNY6HNMEA6LQJDJOOPD72XOX4RVOC2ZZP` |

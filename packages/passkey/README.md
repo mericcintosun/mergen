@@ -1,13 +1,12 @@
 # @mergenpay/passkey
 
-A Stellar account that opens with Face ID, a fingerprint or a screen lock. No secret words to write down, no password, nothing stored in the page or on a server.
+A Stellar account that opens with Face ID, a fingerprint or a screen lock. No secret words to write down, no password, nothing stored in the page or on a server. ES modules only, with types.
 
 It is an ordinary account (an address that starts with `G`), so every Stellar wallet can pay it, and it can be paid by phone number with [@mergenpay/sdk](https://github.com/mericcintosun/mergen/tree/main/packages/sdk). It needs no contract, and no service to send its transactions.
 
 Some passkeys cannot open such an account. For those there is a second kind with the same passkey: [a smart wallet](#a-smart-wallet-for-the-other-passkeys), which is a contract on Stellar.
 
-> [!WARNING]
-> **The passkey is the wallet.** Somebody who deletes it, or loses every device it is on, loses the account for good. Nobody can bring it back, and we cannot either. Use it for a demo, a first wallet or small amounts, say this on the screen where the wallet is made, and make it easy to move to another wallet. The package is not audited.
+> **Warning: the passkey is the wallet.** Somebody who deletes it, or loses every device it is on, loses the account for good. Nobody can bring it back, and we cannot either. Use it for a demo, a first wallet or small amounts, say this on the screen where the wallet is made, and make it easy to move to another wallet. The package is not audited.
 
 ## Use it
 

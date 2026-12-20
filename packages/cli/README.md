@@ -12,7 +12,7 @@ That is the sample number, which is always linked. There is nothing to install o
 Linked to a wallet.
   Pictures  🐢 🎈 🍀  turtle, balloon, clover
   Person    has had this number since 18 December 2026
-  Wallet    G…
+  Wallet    GCJDXJQD6QJZWE2HU65BKW7GA45W35FZUQX27VZIH3AAJP63MD4H2DU6
             behind this number since 18 December 2026
   Ends      18 March 2027, unless its owner renews it
 

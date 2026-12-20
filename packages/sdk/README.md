@@ -92,7 +92,7 @@ The money stays in the payer's wallet until a payment is made. A payment that is
 
 ## When something goes wrong
 
-Functions that send a transaction throw a `MergenError`. `reason` is safe to branch on, `hint` says what to do about it, `code` is the contract's own number and `hash` the transaction, once there is one.
+`payPhoneNumber` and `resolvePhone` never throw. The functions that link, move or unlink a number (`claimDemoNumber`, `claimProvenNumber`, `linkNumber`, `moveNumber`, `revokeNumber`) do not throw either: they answer `{ ok: true, … }` or `{ ok: false, error }`. Every other function that sends a transaction throws a `MergenError`. `reason` is safe to branch on, `hint` says what to do about it, `code` is the contract's own number and `hash` the transaction, once there is one.
 
 | Reason                                                    | What happened                                                                                    |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -112,7 +112,7 @@ Functions that send a transaction throw a `MergenError`. `reason` is safe to bra
 | `fee_too_high`                                            | The server asked for far more than the call costs. Nothing was signed                            |
 | `rejected`, `unavailable`                                 | Any other refusal, or a network that could not be asked                                          |
 
-`explain(reason)` gives the same as text, for logs.
+`explain(reason)` gives the same as `{ means, hint }`, for logs.
 
 ## Another deployment, another network
 

@@ -1,6 +1,6 @@
 {
   "name": "@mergenpay/core",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "The rules every part of Mergen shares: phone numbers, the blind lookup on BLS12-381, identifiers, and the pictures that stand for a person. No network code.",
   "keywords": [
     "stellar",

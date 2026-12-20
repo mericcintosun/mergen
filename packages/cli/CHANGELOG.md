@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1
+
+- The help names the command as people type it: `npx @mergenpay/cli`.
+- The help lists `--local` and `--attester` under `find`, the only command that takes them.
+- `--version`, or `-v`, prints the version.
+- The README shows the wallet line as the tool prints it.
+
 ## 0.2.0
 
 The first version on npm.

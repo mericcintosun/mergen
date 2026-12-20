@@ -19,6 +19,8 @@ node examples/run.mjs --check     # packs them, installs them into each example,
 node examples/run.mjs --lint      # files, entry points and types of the packed packages
 ```
 
+The packages are ES modules only, so the type check runs with `--profile esm-only`.
+
 ## Release
 
 A published version can never be replaced, so a maintainer decides about every release.
@@ -26,11 +28,11 @@ A published version can never be replaced, so a maintainer decides about every r
 1. Give the five packages the same new version, and write it up in each `CHANGELOG.md`.
 2. On GitHub, run the workflow "Release the packages" on `main`. It is a dry run unless you untick the box: read the list of files, then run it again without the box. It leaves out every package whose version is on npm already, and it refuses to publish from any other branch.
 
-npm knows that workflow ([trusted publishing](https://docs.npmjs.com/trusted-publishers)), so there is no token anywhere, and npm shows that a package was built from this repository.
+Once npm has been told about that workflow (step 4 below, [trusted publishing](https://docs.npmjs.com/trusted-publishers)), a release needs no token, and npm shows that a package was built from this repository. Version 0.2.0 went out by hand and has no such mark.
 
 ### The first time
 
-Version 0.2.0 of every package went out this way on 20 December 2026; what is left from this list is step 4.
+Version 0.2.0 of every package went out this way on 19 December 2026; what is left from this list is step 4.
 
 npm can trust a workflow only for a package that exists. So the first version goes out by hand, from a clean checkout of `main`:
 

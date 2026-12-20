@@ -1,6 +1,6 @@
 # @mergenpay/core
 
-The rules every other part of Mergen shares, with no network code: phone number formats and the demo range, the blind evaluation on BLS12-381, how an identifier is derived from a number, and the request and response types that the services and the SDK agree on.
+The rules every other part of Mergen shares, with no network code: phone number formats and the demo range, the blind evaluation on BLS12-381, how an identifier is derived from a number, and the request and response types that the services and the SDK agree on. ES modules only, with types.
 
 It runs in a browser, in Node 22.12 or newer and in a Cloudflare Worker. Most apps want [`@mergenpay/sdk`](../sdk/README.md), which uses this package and exports what an app needs of it.
 
