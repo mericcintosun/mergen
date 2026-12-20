@@ -13,6 +13,9 @@
  *
  * No route carries a phone number, in a path, a param or a search string.
  *
+ * An address is matched as it is written, capital letters included (`caseSensitive`): /Privacy
+ * and /ES are nobody's page. The host answers 404 for them, and so the router draws not found.
+ *
  * Two readers use it: the browser (./router.tsx) and the build, which writes the first screen of
  * every page into its HTML (src/prerender.tsx). So nothing here touches the browser.
  */
@@ -52,8 +55,12 @@ function Root() {
 /** The pages of the site, once per language. */
 const sitePages = (): RouteObject[] => [
   { index: true, lazy: page(() => import("@/pages/landing/page")) },
-  { path: "how-it-works", lazy: page(() => import("@/pages/how-it-works/page")) },
-  { path: "privacy", lazy: page(() => import("@/pages/privacy/page")) },
+  {
+    path: "how-it-works",
+    caseSensitive: true,
+    lazy: page(() => import("@/pages/how-it-works/page")),
+  },
+  { path: "privacy", caseSensitive: true, lazy: page(() => import("@/pages/privacy/page")) },
   { path: "*", lazy: page(() => import("@/pages/not-found/page")) },
 ];
 
@@ -76,6 +83,7 @@ export const routes: RouteObject[] = [
               ...sitePages(),
               ...LANGUAGES.filter((language) => language !== DEFAULT_LANGUAGE).map((language) => ({
                 path: language,
+                caseSensitive: true,
                 children: sitePages(),
               })),
             ],
@@ -85,6 +93,7 @@ export const routes: RouteObject[] = [
       {
         id: "app",
         path: "app",
+        caseSensitive: true,
         lazy: page(() => import("./app-layout")),
         children: [
           {
@@ -92,8 +101,16 @@ export const routes: RouteObject[] = [
             ErrorBoundary: () => <RouteError scope="app" />,
             children: [
               { index: true, lazy: page(() => import("@/features/number/number-screen")) },
-              { path: "pay", lazy: page(() => import("@/features/pay/pay-screen")) },
-              { path: "activity", lazy: page(() => import("@/features/activity/activity-screen")) },
+              {
+                path: "pay",
+                caseSensitive: true,
+                lazy: page(() => import("@/features/pay/pay-screen")),
+              },
+              {
+                path: "activity",
+                caseSensitive: true,
+                lazy: page(() => import("@/features/activity/activity-screen")),
+              },
             ],
           },
         ],
