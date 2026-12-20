@@ -136,6 +136,26 @@ describe("moving a number", () => {
     expect(app.sdk.prepareTestDollars).toHaveBeenCalledTimes(1);
   });
 
+  it("shows the balance of a wallet it makes only when its test dollars are settled", async () => {
+    const trade = deferred<void>();
+    const submitPayment = async () => {
+      await trade.promise;
+      return { hash: hashOf("5"), ledger: 1 };
+    };
+    const { app, move } = linked(TEST, { sdk: { submitPayment } });
+    // The wallet the number leaves is not new: its balance shows as ever.
+    await app.effects.readBalance();
+    expect(app.state().balance).toEqual({ USDC: 20, XLM: 100 });
+
+    await move("passkey");
+    await vi.waitFor(() => expect(app.sdk.submitPayment).toHaveBeenCalledTimes(1));
+    await app.effects.readBalance();
+    expect(app.state().mine).toMatchObject({ kind: "linked", claim: { wallet: PASSKEY } });
+    expect(app.state().balance).toBeNull();
+    trade.resolve();
+    await vi.waitFor(() => expect(app.state().balance).toEqual({ USDC: 20, XLM: 100 }));
+  });
+
   it("to the wallet that is open already, without making another", async () => {
     const { app, move } = linked(PASSKEY);
     await move("test");

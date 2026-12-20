@@ -1,7 +1,8 @@
 import { Networks, TransactionBuilder, type Transaction } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APPROVE_TIMEOUT_MS } from "../effects";
-import type { SetupFailure } from "../machine";
+import { SETTLE_TIMEOUT_MS } from "./number";
+import { createInitialState, type SetupFailure } from "../machine";
 import {
   OWN,
   PASSKEY,
@@ -13,6 +14,7 @@ import {
   keys,
   mineOf,
   recordView,
+  run,
   setup,
   setupAt,
   signedBy,
@@ -26,6 +28,9 @@ import { clearGuestKeys } from "../wallets/key-vault";
 
 beforeEach(clearGuestKeys);
 afterEach(() => vi.useRealTimers());
+
+/** The wallet of the passkey, as the state has it once it is open. */
+const PASSKEY_OPEN = { address: PASSKEY.address };
 
 const tryAgain = async (app: App) => {
   app.dispatch({ type: "SETUP_RETRY" });
@@ -131,9 +136,115 @@ describe("a wallet that opens with a passkey", () => {
       expect(app.state().mine.kind).toBe("linked");
     }
   });
+
+  it("shows no balance until its test dollars are settled, and then the one that stays", async () => {
+    const funds = deferred<"ok">();
+    const trade = deferred<void>();
+    let holds = { XLM: "10000.0000000", USDC: "0.0000000" };
+    const app = setup({
+      sdk: {
+        checkPayerFunds: () => funds.promise,
+        readBalances: async () => holds,
+        submitPayment: async () => {
+          await trade.promise;
+          return { hash: hashOf("5"), ledger: 1 };
+        },
+      },
+    });
+    const figures = watch(app.store, (state) => state.balance);
+
+    // The wallet is there, with XLM only. The screen asks for its balance at every turn: when
+    // the wallet is made, when the number is linked, and when a payment arrives.
+    const done = start(app, "passkey");
+    await vi.waitFor(() => expect(app.state().wallets.passkey).toEqual(PASSKEY_OPEN));
+    await app.effects.readBalance();
+    funds.resolve("ok");
+    await done;
+    await app.effects.readBalance();
+    await vi.waitFor(() => expect(app.sdk.submitPayment).toHaveBeenCalledTimes(1));
+    await app.effects.readBalance();
+    expect(app.state().mine.kind).toBe("linked");
+    expect(app.state().balance).toBeNull();
+    expect(app.sdk.readBalances).not.toHaveBeenCalled();
+
+    holds = { XLM: "9750.0000000", USDC: "552.5000000" };
+    trade.resolve();
+    await vi.waitFor(() => expect(app.state().balance).toEqual({ USDC: 552.5, XLM: 9750 }));
+    expect(figures.filter((figure) => figure !== null)).toEqual([{ USDC: 552.5, XLM: 9750 }]);
+    // From here on it is a wallet like any other.
+    holds = { XLM: "9750.0000000", USDC: "553.5000000" };
+    await app.effects.readBalance();
+    expect(app.state().balance).toEqual({ USDC: 553.5, XLM: 9750 });
+  });
+
+  it("shows what it has when the test dollars never answer", async () => {
+    vi.useFakeTimers();
+    const app = setup({ sdk: { prepareTestDollars: () => new Promise<null>(() => {}) } });
+    const done = start(app, "passkey");
+    await vi.advanceTimersByTimeAsync(0);
+    await done;
+    await vi.advanceTimersByTimeAsync(SETTLE_TIMEOUT_MS - 1_000);
+    await app.effects.readBalance();
+    expect(app.state().mine.kind).toBe("linked");
+    expect(app.state().balance).toBeNull();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(app.state().balance).toEqual({ USDC: 20, XLM: 100 });
+  });
+
+  it("shows its balance also when the test dollars did not come", async () => {
+    const offline = () => Promise.reject(new Error("offline"));
+    const asked = deferred<null>();
+    const worlds = [
+      { prepareTestDollars: async () => null },
+      { prepareTestDollars: offline },
+      { submitPayment: offline },
+      { prepareTestDollars: () => asked.promise },
+    ];
+    for (const sdk of worlds) {
+      const app = setup({ sdk });
+      await start(app, "passkey");
+      // Nothing is shown while it is still being tried, however it ends.
+      await app.effects.readBalance();
+      if (sdk === worlds.at(-1)) {
+        expect(app.state().balance).toBeNull();
+        asked.reject(new Error("offline"));
+      }
+      await vi.waitFor(() => expect(app.state().balance).toEqual({ USDC: 20, XLM: 100 }));
+      expect(app.state().mine.kind).toBe("linked");
+    }
+  });
+
+  it("shows its balance at once when it was not made just now", async () => {
+    // Opened again: it had its test dollars on an earlier visit.
+    const opened = { type: "OPENED", address: PASSKEY.address, remembered: true } as const;
+    const app = setup({ state: run(createInitialState(), opened) });
+    await app.effects.readBalance();
+    expect(app.state().balance).toEqual({ USDC: 20, XLM: 100 });
+
+    const trade = deferred<void>();
+    vi.mocked(app.sdk.prepareTestDollars).mockImplementation(() => trade.promise.then(() => null));
+    await start(app, "passkey");
+    expect(app.state().balance).toBeNull();
+    await app.effects.readBalance();
+    expect(app.state().balance).toEqual({ USDC: 20, XLM: 100 });
+    expect(app.passkeys.make).not.toHaveBeenCalled();
+    expect(app.sdk.prepareTestDollars).not.toHaveBeenCalled();
+  });
 });
 
 describe("a test wallet", () => {
+  it("shows its balance at once, and so does a wallet the person already has", async () => {
+    const ours = setup();
+    await start(ours, "test");
+    const theirs = setup();
+    await start(theirs, "own", "demo", THEIRS);
+    for (const app of [ours, theirs]) {
+      expect(app.state().mine.kind).toBe("linked");
+      await app.effects.readBalance();
+      expect(app.state().balance).toEqual({ USDC: 20, XLM: 100 });
+    }
+  });
+
   it("is made in this tab, and asks nobody for anything", async () => {
     const app = setup();
     const stages = watch(app.store, setupAt);

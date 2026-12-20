@@ -27,6 +27,8 @@ import type { SmartEffects } from "./smart";
 import type { WalletEffects } from "./wallets";
 
 const READER_TIMEOUT_MS = 8_000;
+/** How long the first figure of a new wallet waits for its test dollars. */
+export const SETTLE_TIMEOUT_MS = 30_000;
 /** What linking needs from the owner's own money, in XLM: the fee and a little held back. */
 const LINK_NEEDS_XLM = "1";
 
@@ -78,6 +80,11 @@ export function createNumberEffects(
   let run = 0;
   /** A wallet that was made in this visit and has had no test dollars yet. */
   let fresh: string | null = null;
+  /**
+   * That wallet, until its test dollars are settled. Its balance is not shown before: the
+   * figure would move a moment later, for a reason the person did not cause.
+   */
+  let unsettled: string | null = null;
   /** Waits for the person to show that a number is theirs. */
   let onProof: ((idToken: string | null) => void) | null = null;
 
@@ -116,6 +123,7 @@ export function createNumberEffects(
     if (!made.ok) return { reason: `passkey_${made.reason}` };
     const wallet: Wallet = { kind: "passkey", address: made.value.address };
     fresh = wallet.address;
+    unsettled = wallet.address;
     dispatch({ type: "SETUP_WALLET", wallet });
     // Test money for a smart wallet, now that it is there and known to be this person's: also
     // when it was created by an earlier try whose answer was lost.
@@ -273,12 +281,21 @@ export function createNumberEffects(
    * needed. Once for each wallet. When it does not work the wallet simply has no dollars.
    */
   async function addDollars(wallet: Wallet): Promise<void> {
-    const dollars = config.pay.assets.find((asset) => asset.code === "USDC");
-    if (!dollars || wallet.kind !== "passkey" || wallet.address !== fresh) return;
+    if (wallet.kind !== "passkey" || wallet.address !== fresh) return;
     fresh = null;
     const account = wallet.address;
+    unsettled = account;
+    // A trade that never answers must not leave the card empty: then it shows what is there.
+    const patience = setTimeout(() => {
+      if (unsettled !== account) return;
+      unsettled = null;
+      void readBalance();
+    }, SETTLE_TIMEOUT_MS);
+    const dollars = config.pay.assets.find((asset) => asset.code === "USDC");
     try {
-      if (isSmartAddress(account)) {
+      if (!dollars) {
+        // There are no test dollars here: the wallet keeps its XLM.
+      } else if (isSmartAddress(account)) {
         // It would have to ask for the fingerprint to trade, so it gets some of ours.
         if (getState().guest.dollars) await smart.giveDollars(account);
       } else {
@@ -287,6 +304,10 @@ export function createNumberEffects(
       }
     } catch {
       // Nobody is selling test dollars right now.
+    } finally {
+      // Settled, whether it worked or not: what is read from here on is shown.
+      clearTimeout(patience);
+      if (unsettled === account) unsettled = null;
     }
     void readBalance();
   }
@@ -314,6 +335,8 @@ export function createNumberEffects(
     { number, source, record }: { number: string; source: NumberSource; record: RecordView },
   ): void {
     const wallet: Wallet = { kind: "passkey", address };
+    // Opened by hand before it had its test dollars: none are on their way, so nothing waits.
+    if (fresh === address) unsettled = null;
     dispatch({ type: "SETUP_WALLET", wallet });
     const restored = { number, source, record, wallet, restored: true, at: now() };
     dispatch({ type: "SETUP_DONE", ...restored });
@@ -549,16 +572,17 @@ export function createNumberEffects(
       mine.kind === "linked" || mine.kind === "moving" || mine.kind === "unlinking"
         ? mine.claim.record.owner
         : ours.passkey?.address;
-    if (!account) return;
+    // A wallet made here shows its first figure when its test dollars are settled (addDollars).
+    if (!account || account === unsettled) return;
     if (isSmartAddress(account)) {
       const balance = await smart.balance(account).catch(() => null);
-      if (balance) dispatch({ type: "BALANCE_READ", balance });
+      if (balance && account !== unsettled) dispatch({ type: "BALANCE_READ", balance });
       return;
     }
     const read = await sdk
       .readBalances({ horizon: horizon(), account, assets: config.pay.assets })
       .catch(() => undefined);
-    if (read === undefined) return;
+    if (read === undefined || account === unsettled) return;
     const balance = read && { USDC: Number(read.USDC ?? 0), XLM: Number(read.XLM ?? 0) };
     dispatch({ type: "BALANCE_READ", balance });
   }
