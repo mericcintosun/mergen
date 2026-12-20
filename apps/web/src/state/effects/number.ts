@@ -85,6 +85,11 @@ export function createNumberEffects(
    * figure would move a moment later, for a reason the person did not cause.
    */
   let unsettled: string | null = null;
+  /**
+   * That wallet, until the faucet has said that its account is there. Stellar has no account
+   * for it before, so asking for one would only answer "not found".
+   */
+  let unfunded: string | null = null;
   /** Waits for the person to show that a number is theirs. */
   let onProof: ((idToken: string | null) => void) | null = null;
 
@@ -124,6 +129,7 @@ export function createNumberEffects(
     const wallet: Wallet = { kind: "passkey", address: made.value.address };
     fresh = wallet.address;
     unsettled = wallet.address;
+    unfunded = wallet.address;
     dispatch({ type: "SETUP_WALLET", wallet });
     // Test money for a smart wallet, now that it is there and known to be this person's: also
     // when it was created by an earlier try whose answer was lost.
@@ -143,15 +149,20 @@ export function createNumberEffects(
     if (isSmartAddress(wallet.address)) return null;
     if (await wallets.onAnotherNetwork(wallet)) return "wrong_network";
     const account = wallet.address;
-    const funds = await sdk.checkPayerFunds({
-      horizon: horizon(),
-      account,
-      amount: LINK_NEEDS_XLM,
-    });
-    if (funds === "ok") return null;
-    if (funds === "not_enough") return "low_funds";
+    // A wallet made here goes to the faucet first: before that there is nothing to ask about.
+    if (account !== unfunded) {
+      const funds = await sdk.checkPayerFunds({
+        horizon: horizon(),
+        account,
+        amount: LINK_NEEDS_XLM,
+      });
+      if (funds === "ok") return null;
+      if (funds === "not_enough") return "low_funds";
+    }
     onStage("money");
-    return (await sdk.fundAccount({ ...faucet, address: account })) ? null : "no_money";
+    if (!(await sdk.fundAccount({ ...faucet, address: account }))) return "no_money";
+    if (unfunded === account) unfunded = null;
+    return null;
   }
 
   /* ----------------------------------------------------------------- set up */
@@ -556,8 +567,14 @@ export function createNumberEffects(
           cache: "no-store",
           signal: AbortSignal.timeout(READER_TIMEOUT_MS),
         });
+        // A number nobody has linked: { "linked": false } with a 200, or a 404 from older hosts.
         if (res.status === 404) return "not-found";
-        if (res.status === 200) return "found";
+        if (res.status === 200) {
+          const body: unknown = await res.json().catch(() => null);
+          const answer =
+            typeof body === "object" && body !== null ? (body as { linked?: unknown }) : {};
+          return answer.linked === false ? "not-found" : "found";
+        }
         return "error";
       }),
     ]);

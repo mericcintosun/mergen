@@ -1,5 +1,5 @@
 import type { RevokeResult } from "@mergenpay/sdk";
-import { Networks } from "@stellar/stellar-sdk";
+import { Keypair, Networks } from "@stellar/stellar-sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChangeFailure, State } from "../machine";
 import {
@@ -191,6 +191,19 @@ describe("the two checks after that", () => {
     expect(await answer(500, broken)).toEqual({ thisApp: "error", walletLookup: "error" });
     const offline = { resolvePhone: () => Promise.reject(new Error("offline")) };
     expect(await answer(404, offline)).toEqual({ thisApp: "error", walletLookup: "not-found" });
+  });
+
+  it("read the service's plain 'not linked', and the 404 that older hosts give", async () => {
+    const answer = async (body: string, status: number) => {
+      const { app, turnOff } = linked({ fetch: async () => new Response(body, { status }) });
+      await turnOff();
+      return readers(app.state()).walletLookup;
+    };
+    expect(await answer(JSON.stringify({ linked: false }), 200)).toBe("not-found");
+    expect(await answer(JSON.stringify({ detail: "not found" }), 404)).toBe("not-found");
+    const owner = Keypair.random().publicKey();
+    const found = { stellar_address: `${OWN}*sandbox.localhost`, account_id: owner };
+    expect(await answer(JSON.stringify(found), 200)).toBe("found");
   });
 
   it("are shown as running until they have answered", async () => {

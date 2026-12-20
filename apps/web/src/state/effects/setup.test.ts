@@ -39,10 +39,12 @@ const tryAgain = async (app: App) => {
 
 describe("a wallet that opens with a passkey", () => {
   it("is made, gets test money, then a number, and the two are linked", async () => {
-    const app = setup({ sdk: { checkPayerFunds: async () => "no_account" } });
+    const app = setup();
     const stages = watch(app.store, setupAt);
     await start(app, "passkey");
 
+    // Stellar has no account for a wallet made just now, so the faucet comes first, unasked.
+    expect(app.sdk.checkPayerFunds).not.toHaveBeenCalled();
     expect(stages).toEqual([
       "wallet",
       "money",
@@ -87,9 +89,12 @@ describe("a wallet that opens with a passkey", () => {
   });
 
   it("asks for no money when it has some", async () => {
-    const app = setup();
+    // Opened again: it was made, and got its test money, on an earlier visit.
+    const opened = { type: "OPENED", address: PASSKEY.address, remembered: true } as const;
+    const app = setup({ state: run(createInitialState(), opened) });
     const stages = watch(app.store, setupAt);
     await start(app, "passkey");
+    expect(app.sdk.checkPayerFunds).toHaveBeenCalled();
     expect(stages).not.toContain("money");
     expect(app.sdk.fundAccount).not.toHaveBeenCalled();
   });

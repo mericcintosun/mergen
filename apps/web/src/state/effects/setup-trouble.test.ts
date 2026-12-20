@@ -120,11 +120,18 @@ describe("what can go wrong", () => {
       [{ checkPayerFunds: () => Promise.reject(new Error("offline")) }, "unavailable"],
     ];
     for (const [sdk, reason] of cases) {
+      // A person's own wallet may have an account already, so it is asked about first.
       const app = setup({ sdk });
-      await start(app, "passkey");
+      await start(app, "own", "demo", THEIRS);
       expect(setupAt(app.state())).toBe(reason);
       expect(app.sdk.claimDemoNumber).not.toHaveBeenCalled();
     }
+    // A wallet made just now has none: it goes to the faucet unasked, and stops without money.
+    const made = setup({ sdk: { fundAccount: async () => false } });
+    await start(made, "passkey");
+    expect(setupAt(made.state())).toBe("no_money");
+    expect(made.sdk.checkPayerFunds).not.toHaveBeenCalled();
+    expect(made.sdk.claimDemoNumber).not.toHaveBeenCalled();
   });
 
   it("keeps the wallet that was made for the next try", async () => {

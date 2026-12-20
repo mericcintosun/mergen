@@ -267,6 +267,18 @@ describe("a move that does not happen", () => {
     const cases: Array<[World, ChangeFailure]> = [
       [{ passkeys: { make: async () => ({ ok: false, reason: "cancelled" }) } }, "cancelled"],
       [{ passkeys: { make: async () => ({ ok: false, reason: "unsupported" }) } }, "wallet_failed"],
+      // Made just now, it has no account: it goes to the faucet unasked.
+      [{ sdk: { fundAccount: async () => false } }, "no_money"],
+    ];
+    for (const [world, reason] of cases) {
+      const { app, move } = linked(TEST, world);
+      await move("passkey");
+      expect(problemOf(app.state())).toEqual({ what: "move", reason });
+      expect(app.sdk.checkPayerFunds).not.toHaveBeenCalled();
+      expect(app.sdk.moveNumber).not.toHaveBeenCalled();
+    }
+    // A person's own wallet may have an account already, so it is asked about first.
+    const asked: Array<[World, ChangeFailure]> = [
       [{ sdk: { checkPayerFunds: async () => "not_enough" } }, "low_funds"],
       [
         { sdk: { checkPayerFunds: async () => "no_account", fundAccount: async () => false } },
@@ -274,9 +286,9 @@ describe("a move that does not happen", () => {
       ],
       [{ sdk: { checkPayerFunds: () => Promise.reject(new Error("offline")) } }, "failed"],
     ];
-    for (const [world, reason] of cases) {
+    for (const [world, reason] of asked) {
       const { app, move } = linked(TEST, world);
-      await move("passkey");
+      await move("own", THEIRS);
       expect(problemOf(app.state())).toEqual({ what: "move", reason });
       expect(app.sdk.moveNumber).not.toHaveBeenCalled();
     }
