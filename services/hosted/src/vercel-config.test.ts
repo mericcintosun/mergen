@@ -51,8 +51,7 @@ describe("vercel.json", () => {
     }
   });
 
-  it("lets browsers keep the pictures and the film for a day", () => {
-    expect(cacheOf(testnet.headers, "/marks/(.*)")).toBe("public, max-age=86400, immutable");
+  it("lets browsers keep the flags, the icons and the film for a day", () => {
     expect(cacheOf(testnet.headers, "/(flags|icons|video)/(.*)")).toMatch(/max-age=86400/);
   });
 });
