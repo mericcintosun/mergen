@@ -155,6 +155,7 @@ A voucher for a demo number is free: the service gives one to any address that a
 | `MANDATE_CONTRACT_ID`   | `.dev.vars` (written by `pnpm dev`) | empty                                 | The contract that keeps standing orders. With it, `POST /v1/orders/run` is there. |
 | `RPC_URL`               | `wrangler.jsonc`                    | `https://soroban-testnet.stellar.org` | Soroban RPC                                                                       |
 | `DEMO_TTL_HOURS`        | `wrangler.jsonc`                    | `168`                                 | How long a demo link lasts: a week                                                |
+| `DEMO_NUMBERS_PER_HOUR` | `wrangler.jsonc`                    | `100`                                 | Made-up numbers for one client in an hour. The hosted bundle gives 30.            |
 | `FRIENDBOT_URL`         | `wrangler.jsonc`                    | `https://friendbot.stellar.org`       | Where `/v1/dev/fund` sends its request                                            |
 | `IDENTIFIER_MODE`       | `wrangler.jsonc`                    | `bls-test-key`                        | How identifiers are derived. `hmac-dev` is a labelled fallback.                   |
 | `AUTH_V2`               | `wrangler.jsonc`                    | `true`                                | Signs vouchers in the address-bound form. `false` selects the older form.         |

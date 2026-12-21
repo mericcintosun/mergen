@@ -30,7 +30,13 @@ import { ensureSample, hasStandIn, signatureOk, standIn, standInView } from "../
 const VOUCHER_BATCHES = [1, 7, 16, 24];
 
 // Stand-in limits, in memory and per running copy. See limits.ts.
-const claimLimit = new WindowLimiter(30, 3600_000);
+let claims = { max: 0, limit: new WindowLimiter(0, 0) };
+/** Made-up numbers for one client in an hour: what the host says, or 30 when that is no count. */
+function claimLimit({ DEMO_NUMBERS_PER_HOUR: said }: Env): WindowLimiter {
+  const max = /^[1-9]\d{0,3}$/.test(said) ? Number(said) : 30;
+  if (claims.max !== max) claims = { max, limit: new WindowLimiter(max, 3600_000) };
+  return claims.limit;
+}
 /** One owner needs one number at a time; a few more leave room for trying again. */
 const ownerLimit = new WindowLimiter(10, 3600_000);
 /** Everyone together: the pool has 999 numbers, and each stays linked for a week. */
@@ -66,7 +72,7 @@ demoRoutes.post("/v1/demo/voucher", async (c) => {
   if (number !== undefined && wanted === null) return c.json({ error: "not_a_demo_number" }, 400);
 
   const wait =
-    claimLimit.take(clientKey(c.req.raw.headers)) ||
+    claimLimit(c.env).take(clientKey(c.req.raw.headers)) ||
     ownerLimit.take(owner) ||
     poolLimit.take("everyone");
   if (wait) return c.json(rateLimited(wait), 429);
@@ -125,7 +131,7 @@ demoRoutes.post("/v1/demo/claim", async (c) => {
   if (!parsed.success) return c.json(INVALID_REQUEST, 400);
   const { owner, ts, sig } = parsed.data;
 
-  const wait = claimLimit.take(clientKey(c.req.raw.headers));
+  const wait = claimLimit(c.env).take(clientKey(c.req.raw.headers));
   if (wait) return c.json(rateLimited(wait), 429);
 
   if (!signatureOk(owner, claimMessage(owner, ts), sig, ts)) {

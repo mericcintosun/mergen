@@ -85,7 +85,9 @@ test("a number from the first press to the last, with nothing leaking", async ({
   expect(await picturesOn(dialog)).toBe(pictures);
   await checkScreen(page, "confirm");
   await holdToSend(page);
-  await expect(dialog.getByRole("heading", { name: "Sent" })).toBeVisible({ timeout: 90_000 });
+  await expect(dialog.getByRole("heading", { name: "Sent", exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
   await expect(dialog.getByText(NOTE, { exact: true })).toBeVisible();
   const payment = await dialog.getByRole("link", { name: /View on Stellar/ }).getAttribute("href");
   expect(payment).toMatch(EXPLORER_TX);

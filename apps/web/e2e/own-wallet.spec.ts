@@ -106,7 +106,7 @@ test("a person links the wallet they already have, is paid in it and turns it of
   await page.getByRole("button", { name: "Change to XLM" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await holdToSend(page);
-  const receipt = page.getByRole("dialog", { name: "Sent" });
+  const receipt = page.getByRole("dialog", { name: "Sent", exact: true });
   await expect(receipt).toBeVisible({ timeout: 120_000 });
   await receipt.getByRole("button", { name: "Done" }).click();
   await page.getByRole("link", { name: "My number" }).click();

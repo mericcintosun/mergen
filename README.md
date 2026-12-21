@@ -124,15 +124,15 @@ The bytes depend on the machine that builds them. On a Mac with Apple silicon th
 
 ### More checks
 
-| Claim                                                                                                                    | How to check it                                                                                               |
-| ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| The contracts do what they say, also when somebody cheats                                                                | `cd contracts && cargo test`                                                                                  |
-| The app, the services and the packages pass their tests                                                                  | `pnpm test`                                                                                                   |
-| In a browser on the test network: the whole journey, a wallet that survives closing the page, and no number or key leaks | `pnpm --filter @mergenpay/web exec playwright install chromium` once, then `pnpm --filter @mergenpay/web e2e` |
-| The examples in the integration guide run as printed                                                                     | `node examples/run.mjs quickstart`                                                                            |
-| A wallet can look a number up in the standard way                                                                        | `curl -s 'https://mergen-pi.vercel.app/address?q=%2B447700900100*mergen-pi.vercel.app&type=name'`             |
-| Types, lint and formatting are clean                                                                                     | `pnpm typecheck && pnpm lint && pnpm exec prettier --check .`                                                 |
-| No dependency has a known vulnerability                                                                                  | `pnpm audit`                                                                                                  |
+| Claim                                                                                                                    | How to check it                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| The contracts do what they say, also when somebody cheats                                                                | `cd contracts && cargo test`                                                                                                     |
+| The app, the services and the packages pass their tests                                                                  | `pnpm test`                                                                                                                      |
+| In a browser on the test network: the whole journey, a wallet that survives closing the page, and no number or key leaks | `pnpm --filter @mergenpay/web exec playwright install chromium` once, then `pnpm --filter @mergenpay/web e2e` (about 20 minutes) |
+| The examples in the integration guide run as printed                                                                     | `node examples/run.mjs quickstart`                                                                                               |
+| A wallet can look a number up in the standard way                                                                        | `curl -s 'https://mergen-pi.vercel.app/address?q=%2B447700900100*mergen-pi.vercel.app&type=name'`                                |
+| Types, lint and formatting are clean                                                                                     | `pnpm typecheck && pnpm lint && pnpm exec prettier --check .`                                                                    |
+| No dependency has a known vulnerability                                                                                  | `pnpm audit`                                                                                                                     |
 
 ## On Stellar's test network
 

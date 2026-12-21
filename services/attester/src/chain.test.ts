@@ -233,6 +233,29 @@ describe("attester with records on Stellar", () => {
     expect(statuses).toEqual([...Array(10).fill(201), 429, 429]);
   });
 
+  it("gives one client 30 numbers an hour, or as many as the host says", async () => {
+    fakeRpc([NOT_FOUND]);
+    const ask = async (perHour: string, times: number, client: string) => {
+      const statuses: number[] = [];
+      for (let i = 0; i < times; i++) {
+        const request = new Request(`${BASE}/v1/demo/voucher`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "cf-connecting-ip": client },
+          body: JSON.stringify({ owner: Keypair.random().publicKey() }),
+        });
+        const host = { ...onStellar, DEMO_NUMBERS_PER_HOUR: perHour };
+        statuses.push((await app.fetch(request, host)).status);
+      }
+      return statuses;
+    };
+    expect(await ask("3", 4, "203.0.113.31")).toEqual([201, 201, 201, 429]);
+    expect(await ask("30", 31, "203.0.113.32")).toEqual([...Array(30).fill(201), 429]);
+    // What is not a count gives nobody more than 30: the same limit as before, still used up.
+    for (const wrong of ["", "0", "-1", "many", "1e9", "99999"]) {
+      expect(await ask(wrong, 1, "203.0.113.32"), `"${wrong}"`).toEqual([429]);
+    }
+  });
+
   it("refuses a voucher request without a valid owner address", async () => {
     expect((await call("/v1/demo/voucher", { owner: "not-an-address" })).status).toBe(400);
     expect((await call("/v1/demo/voucher", {})).status).toBe(400);

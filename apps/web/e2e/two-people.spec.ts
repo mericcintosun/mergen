@@ -73,7 +73,9 @@ test("a number moved to a new wallet stops it too, and is still the same person"
     await review(payer, number);
     const pictures = await picturesOn(tray);
     await holdToSend(payer);
-    await expect(tray.getByRole("heading", { name: "Sent" })).toBeVisible({ timeout: 90_000 });
+    await expect(tray.getByRole("heading", { name: "Sent", exact: true })).toBeVisible({
+      timeout: 90_000,
+    });
     await tray.getByRole("button", { name: "Done" }).click();
 
     // A second one waits at the confirm step while the owner changes wallets.
@@ -100,7 +102,9 @@ test("a number moved to a new wallet stops it too, and is still the same person"
     await payer.getByRole("button", { name: "Continue" }).click();
     await expect(tray.getByText(/It is still the same person\./)).toBeVisible();
     await holdToSend(payer);
-    await expect(tray.getByRole("heading", { name: "Sent" })).toBeVisible({ timeout: 90_000 });
+    await expect(tray.getByRole("heading", { name: "Sent", exact: true })).toBeVisible({
+      timeout: 90_000,
+    });
     await expect(
       owner
         .locator("main")

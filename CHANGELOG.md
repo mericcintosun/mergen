@@ -9,6 +9,7 @@ On the site and in the repository. The packages on npm are still 0.2.1.
 ### 2026-12-21
 
 - **A payment right after another transaction of the same wallet** no longer ends in "The payment did not go through". Stellar's servers can be a ledger apart, and the one that answered next could still give out a number that was used up. `@mergenpay/sdk` now remembers the last number of each account, asks again while a server is behind, and hands over the same signed payment again when a server that is behind refuses it. In the repository and on the site; not on npm yet.
+- The browser tests run from start to finish on one computer. They ask for 33 made-up numbers, and the local service gave out 30 an hour; it gives 100 now, and a host still 30.
 
 ### 2026-12-20, evening
 

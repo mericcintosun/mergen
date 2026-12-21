@@ -670,7 +670,7 @@ Every answer about a number says which wallet it leads to. So the number of answ
 | Triggering a standing order | 12 a minute, and 3 a minute for one order | 60 a minute        |
 | Test money                  | 10 an hour                                | No limit           |
 
-The addresses of one IPv6 /64 count as one client ([services/limits](../services/limits/src/index.ts)). A refusal is a 429 with `retryAfter` in seconds; a wallet that asks `GET /address` gets a 503 instead.
+The Workers on your machine give one client 100 made-up numbers an hour, because the browser tests ask for more than 30. The addresses of one IPv6 /64 count as one client ([services/limits](../services/limits/src/index.ts)). A refusal is a 429 with `retryAfter` in seconds; a wallet that asks `GET /address` gets a 503 instead.
 
 The counters are in the memory of each running copy: they start again when it does, and copies do not share them. On the host all three services are one copy. As Workers on your machine they are three, but only two count: the blind lookup service, and the number service, which also counts what the wallet address service asks.
 

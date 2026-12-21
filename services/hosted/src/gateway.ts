@@ -167,6 +167,7 @@ function testnetProfile(vars: HostedVars, files: DeploymentFiles): Profile | nul
     attester: hostedSettings({
       ...key,
       DEMO_TTL_HOURS: given("DEMO_TTL_HOURS") || "168",
+      DEMO_NUMBERS_PER_HOUR: "30",
       IDENTIFIER_MODE: "bls-test-key",
       FRIENDBOT_URL: given("FRIENDBOT_URL") || "https://friendbot.stellar.org",
       RPC_URL: given("RPC_URL") || deployment?.rpcUrl || "",
@@ -209,6 +210,7 @@ function mainnetProfile(vars: HostedVars): Profile | null {
     MANDATE_CONTRACT_ID: "",
     AUTH_V2: "",
     DEMO_TTL_HOURS: "",
+    DEMO_NUMBERS_PER_HOUR: "",
     FRIENDBOT_URL: "",
     IDENTIFIER_MODE: "",
     SEED_OWNER: "",

@@ -42,7 +42,9 @@ async function bePaid(page: Page): Promise<void> {
   await expect(page.getByText("Their three pictures")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await holdToSend(page);
-  await expect(dialog.getByRole("heading", { name: "Sent" })).toBeVisible({ timeout: 90_000 });
+  await expect(dialog.getByRole("heading", { name: "Sent", exact: true })).toBeVisible({
+    timeout: 90_000,
+  });
   await dialog.getByRole("button", { name: "Done" }).click();
   await tab(page, "My number").click();
   await expectArrived(page);
@@ -85,7 +87,9 @@ for (const { device, secret } of [
       const dialog = page.getByRole("dialog");
       await expect(dialog.getByText(/^That is [\d.]+\sXLM right now\./)).toBeVisible();
       await dialog.getByRole("button", { name: /^Send with/ }).click();
-      await expect(dialog.getByRole("heading", { name: "Sent" })).toBeVisible({ timeout: 90_000 });
+      await expect(dialog.getByRole("heading", { name: "Sent", exact: true })).toBeVisible({
+        timeout: 90_000,
+      });
 
       // The same payment every month, and the way to stop it.
       await dialog.getByRole("button", { name: "Repeat every month" }).click();
