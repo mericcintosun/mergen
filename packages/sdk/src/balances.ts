@@ -2,6 +2,7 @@
 import { Horizon, Networks, TransactionBuilder, type Transaction } from "@stellar/stellar-sdk";
 import type { PayAsset } from "./checked-payment";
 import { INCLUSION_FEE } from "./contract-call";
+import { freshAccount } from "./sequence";
 import { buyTestDollars } from "./testnet";
 
 /**
@@ -46,8 +47,10 @@ export async function prepareTestDollars(opts: {
 }): Promise<Transaction | null> {
   const buy = await buyTestDollars(opts.horizon, opts.account, opts.dollars);
   if (!buy) return null;
-  const source = await opts.horizon.loadAccount(opts.account);
-  return new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase: Networks.TESTNET })
+  const { horizon, account } = opts;
+  const networkPassphrase = Networks.TESTNET;
+  const source = await freshAccount(() => horizon.loadAccount(account), networkPassphrase, account);
+  return new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase })
     .addOperation(buy)
     .setTimeout(180)
     .build();

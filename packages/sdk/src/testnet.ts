@@ -8,6 +8,7 @@ import {
   type xdr,
 } from "@stellar/stellar-sdk";
 import { INCLUSION_FEE } from "./contract-call";
+import { freshAccount } from "./sequence";
 import { classicAsset, type PayAsset } from "./checked-payment";
 import { getFetch, isObject, joinUrl, requestJson } from "./http";
 import { PaymentError, submitPayment } from "./payments";
@@ -190,11 +191,10 @@ export async function createGuestKeys(
     startingBalance: opts.ownerStartXlm ?? "5",
   });
   const submit = async (operations: xdr.Operation[]): Promise<string> => {
-    const source = await horizon.loadAccount(address);
-    const builder = new TransactionBuilder(source, {
-      fee: INCLUSION_FEE,
-      networkPassphrase: Networks.TESTNET,
-    });
+    const networkPassphrase = Networks.TESTNET;
+    const read = () => horizon.loadAccount(address);
+    const source = await freshAccount(read, networkPassphrase, address);
+    const builder = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase });
     for (const operation of operations) builder.addOperation(operation);
     const tx = builder.setTimeout(180).build();
     tx.sign(payer);

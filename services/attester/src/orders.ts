@@ -1,5 +1,5 @@
 import { bytesToHex } from "@mergenpay/core";
-import { contractErrorCode, submitSigned } from "@mergenpay/sdk";
+import { contractErrorCode, freshAccount, submitSigned } from "@mergenpay/sdk";
 import {
   BASE_FEE,
   Contract,
@@ -132,7 +132,7 @@ async function send(
     timeout: RPC_TIMEOUT_MS,
   });
   const runner = await runnerOf(chain.secret);
-  const account = await accountOf(server, runner, friendbotUrl);
+  const account = await accountOf(chain, server, runner, friendbotUrl);
   let prepared: Transaction;
   try {
     prepared = await server.prepareTransaction(
@@ -176,7 +176,12 @@ function gatewayOf(server: rpc.Server): NonNullable<Parameters<typeof submitSign
 }
 
 /** The fee account as Stellar knows it. The first run on a new host asks for test money. */
-async function accountOf(server: rpc.Server, runner: Keypair, friendbotUrl: string) {
+async function accountOf(
+  { networkPassphrase }: Chain,
+  server: rpc.Server,
+  runner: Keypair,
+  friendbotUrl: string,
+) {
   // Asked this way, "there is no such account" and "nobody answered" can be told apart.
   const key = new xdr.LedgerKeyAccount({ accountId: runner.xdrPublicKey() });
   const { entries } = await server.getLedgerEntries(xdr.LedgerKey.account(key));
@@ -185,5 +190,7 @@ async function accountOf(server: rpc.Server, runner: Keypair, friendbotUrl: stri
     url.searchParams.set("addr", runner.publicKey());
     await fetch(url, { signal: AbortSignal.timeout(15_000) });
   }
-  return server.getAccount(runner.publicKey());
+  // One order runs right after the other, so the number has to be newer than the last one's.
+  const address = runner.publicKey();
+  return freshAccount(() => server.getAccount(address), networkPassphrase, address);
 }

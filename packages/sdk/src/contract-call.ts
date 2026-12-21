@@ -15,6 +15,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { MergenError, contractErrorCode, errorFromRpc, type MergenErrorReason } from "./errors";
 import { getFetch, isObject, requestJson } from "./http";
+import { comesNext, freshAccount, markUsed } from "./sequence";
 
 /**
  * Calls to a contract on Stellar, both ways: a simulated read, which needs no key and costs
@@ -202,11 +203,13 @@ export async function prepare(
 ): Promise<Transaction> {
   const rpcServer = server(target.rpcUrl);
   const once = async (): Promise<Transaction> => {
-    const account = await rpcServer.getAccount(source);
-    const tx = new TransactionBuilder(account, {
-      fee: INCLUSION_FEE,
-      networkPassphrase: passphraseOf(target),
-    })
+    const networkPassphrase = passphraseOf(target);
+    const account = await freshAccount(
+      () => rpcServer.getAccount(source),
+      networkPassphrase,
+      source,
+    );
+    const tx = new TransactionBuilder(account, { fee: INCLUSION_FEE, networkPassphrase })
       .addOperation(operation)
       .setTimeout(timeoutSeconds)
       .build();
@@ -228,7 +231,8 @@ export async function prepare(
 
 /** The part of the RPC client `submitSigned` needs. Tests pass a stand-in. */
 export type TransactionGateway = {
-  send(tx: Transaction): Promise<{ status: string }>;
+  /** With "ERROR", `errorResult` says why the network refused it. */
+  send(tx: Transaction): Promise<{ status: string; errorResult?: { result: { type: string } } }>;
   /**
    * `ledgerTime` is when the newest ledger closed, in unix seconds. `returned` is what the
    * call answered, once it has succeeded.
@@ -290,18 +294,25 @@ export async function submitSigned(
   // True once the network has the transaction, or may have it.
   let handedOver = false;
   for (let attempt = 1; attempt <= SEND_ATTEMPTS; attempt++) {
-    let status: string | null = null;
+    let answer: Awaited<ReturnType<TransactionGateway["send"]>> | null = null;
     try {
-      status = (await gateway.send(signed)).status;
+      answer = await gateway.send(signed);
     } catch {
       // The request may have arrived even though the answer did not.
       handedOver = true;
     }
+    const status = answer?.status;
     if (status === "PENDING" || status === "DUPLICATE") {
       handedOver = true;
       break;
     }
-    if (status === "ERROR") {
+    // A server that has not seen this account's last transaction refuses the one after it. A
+    // moment later it takes the same one.
+    const early =
+      attempt < SEND_ATTEMPTS &&
+      answer?.errorResult?.result.type === "txBadSeq" &&
+      comesNext(signed);
+    if (status === "ERROR" && !early) {
       // Refused outright. After a lost answer the refusal can also mean "already taken", and
       // then the look-up below finds it.
       if (!handedOver) throw new MergenError("not_included", null, hash);
@@ -321,6 +332,7 @@ export async function submitSigned(
     } catch {
       // Offline for a moment: ask again.
     }
+    if (seen?.status === "SUCCESS" || seen?.status === "FAILED") markUsed(signed);
     if (seen?.status === "SUCCESS") return { hash, returned: seen.returned };
     if (seen?.status === "FAILED") throw new MergenError("failed", null, hash);
     if (seen?.status === "NOT_FOUND" && seen.ledgerTime > end) {

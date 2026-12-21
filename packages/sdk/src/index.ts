@@ -74,6 +74,7 @@ export {
   type Worth,
 } from "./checked-payment";
 export { submitSigned, type NetworkTarget, type TransactionSigner } from "./contract-call";
+export { freshAccount } from "./sequence";
 
 // ---- Payments that happen later, and what an assistant may spend.
 export {

@@ -1,0 +1,192 @@
+import {
+  Account,
+  BASE_FEE,
+  Keypair,
+  Networks,
+  Operation,
+  StrKey,
+  TransactionBuilder,
+  rpc,
+  type Transaction,
+} from "@stellar/stellar-sdk";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { prepareCheckedPayment } from "./checked-payment";
+import { submitSigned, type TransactionGateway } from "./contract-call";
+import { comesNext, freshAccount, markUsed } from "./sequence";
+
+// One transaction right after another, while Stellar's servers are a ledger apart: the first
+// one is in a ledger, and the next server to answer has not seen it yet.
+
+const RPC_URL = "https://rpc.example";
+const CONTRACT = StrKey.encodeContract(new Uint8Array(32).fill(7));
+
+/** A transaction with the number `sequence`, signed. */
+function txOf(owner: Keypair, sequence: number, networkPassphrase: string = Networks.TESTNET) {
+  const tx = new TransactionBuilder(new Account(owner.publicKey(), String(sequence - 1)), {
+    fee: BASE_FEE,
+    networkPassphrase,
+  })
+    .addOperation(Operation.bumpSequence({ bumpTo: "0" }))
+    .setTimeout(90)
+    .build();
+  tx.sign(owner);
+  return tx;
+}
+
+/** An account as a server answers it: with the last number that this server has seen. */
+const seenBy = (owner: Keypair, ...numbers: number[]) => {
+  const read = vi.fn(async () => {
+    const number = numbers.length > 1 ? numbers.shift()! : numbers[0]!;
+    return new Account(owner.publicKey(), String(number));
+  });
+  return read;
+};
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+/** Runs the pauses out, however many there are. */
+async function through<T>(work: Promise<T>): Promise<T> {
+  const settled = work.then(
+    (value) => ({ value }),
+    (error: unknown) => ({ error }),
+  );
+  await vi.runAllTimersAsync();
+  const outcome = await settled;
+  if ("error" in outcome) throw outcome.error;
+  return outcome.value;
+}
+
+describe("the account for the next transaction", () => {
+  it("is asked for once when nothing was sent before", async () => {
+    const owner = Keypair.random();
+    const read = seenBy(owner, 5);
+    const account = await through(freshAccount(read, Networks.TESTNET, owner.publicKey()));
+    expect(account.sequenceNumber()).toBe("5");
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("is asked for again while the server has not seen the last transaction", async () => {
+    const owner = Keypair.random();
+    markUsed(txOf(owner, 6));
+    const read = seenBy(owner, 5, 5, 6);
+    const account = await through(freshAccount(read, Networks.TESTNET, owner.publicKey()));
+    expect(account.sequenceNumber()).toBe("6");
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it("may be ahead of what this program knows: another device sent something", async () => {
+    const owner = Keypair.random();
+    markUsed(txOf(owner, 6));
+    const read = seenBy(owner, 9);
+    const account = await through(freshAccount(read, Networks.TESTNET, owner.publicKey()));
+    expect(account.sequenceNumber()).toBe("9");
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("is what the server says in the end, because a test network can start anew", async () => {
+    const owner = Keypair.random();
+    markUsed(txOf(owner, 600));
+    const read = seenBy(owner, 2);
+    const account = await through(freshAccount(read, Networks.TESTNET, owner.publicKey()));
+    expect(account.sequenceNumber()).toBe("2");
+    expect(read).toHaveBeenCalledTimes(4);
+  });
+
+  it("is another one on another network", async () => {
+    const owner = Keypair.random();
+    markUsed(txOf(owner, 600));
+    const read = seenBy(owner, 2);
+    await through(freshAccount(read, Networks.PUBLIC, owner.publicKey()));
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(comesNext(txOf(owner, 601))).toBe(true);
+    expect(comesNext(txOf(owner, 601, Networks.PUBLIC))).toBe(false);
+  });
+});
+
+/** A network with one answer per request; the last one repeats. */
+function gatewayOf(answers: string[], status = "SUCCESS") {
+  const send = vi.fn<TransactionGateway["send"]>(async () => {
+    const answer = answers.length > 1 ? answers.shift()! : answers[0]!;
+    return answer === "txBadSeq"
+      ? { status: "ERROR", errorResult: { result: { type: answer } } }
+      : { status: answer };
+  });
+  const gateway: TransactionGateway = {
+    send,
+    status: async () => ({ status, ledgerTime: Math.floor(Date.now() / 1000) }),
+  };
+  return { send, gateway };
+}
+
+describe("a payment right after another one", () => {
+  it("is built with the number after the last one, whichever server answers", async () => {
+    const payer = Keypair.random();
+    await through(
+      submitSigned(RPC_URL, txOf(payer, 6), { gateway: gatewayOf(["PENDING"]).gateway }),
+    );
+    const read = seenBy(payer, 5, 6);
+    vi.spyOn(rpc.Server.prototype, "getAccount").mockImplementation(read);
+    vi.spyOn(rpc.Server.prototype, "prepareTransaction").mockImplementation(
+      async (tx) => tx as Transaction,
+    );
+    const next = await through(
+      prepareCheckedPayment({
+        rpcUrl: RPC_URL,
+        payContractId: CONTRACT,
+        attester: Keypair.random().publicKey(),
+        identifier: "ab".repeat(32),
+        from: payer.publicKey(),
+        to: Keypair.random().publicKey(),
+        assetId: CONTRACT,
+        amount: "1",
+        acceptNewOwner: false,
+      }),
+    );
+    expect(next.sequence).toBe("7");
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("is handed over again when the server has not seen the last one yet", async () => {
+    const payer = Keypair.random();
+    markUsed(txOf(payer, 6));
+    const { send, gateway } = gatewayOf(["txBadSeq", "PENDING"]);
+    const tx = txOf(payer, 7);
+    await expect(through(submitSigned(RPC_URL, tx, { gateway }))).resolves.toMatchObject({});
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls.every(([sent]) => sent === tx)).toBe(true);
+  });
+
+  it("counts a call that failed in a ledger: its number is used up as well", async () => {
+    const payer = Keypair.random();
+    const { gateway } = gatewayOf(["PENDING"], "FAILED");
+    await expect(through(submitSigned(RPC_URL, txOf(payer, 6), { gateway }))).rejects.toMatchObject(
+      { reason: "failed" },
+    );
+    expect(comesNext(txOf(payer, 7))).toBe(true);
+  });
+
+  it("is refused at once when its number is used up", async () => {
+    const payer = Keypair.random();
+    markUsed(txOf(payer, 6));
+    const { send, gateway } = gatewayOf(["txBadSeq"]);
+    await expect(through(submitSigned(RPC_URL, txOf(payer, 6), { gateway }))).rejects.toMatchObject(
+      { reason: "not_included" },
+    );
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("is given up when every server refuses it, and nothing was sent", async () => {
+    const payer = Keypair.random();
+    markUsed(txOf(payer, 6));
+    const { send, gateway } = gatewayOf(["txBadSeq"]);
+    await expect(through(submitSigned(RPC_URL, txOf(payer, 7), { gateway }))).rejects.toMatchObject(
+      { reason: "not_included" },
+    );
+    expect(send).toHaveBeenCalledTimes(4);
+    expect(comesNext(txOf(payer, 7))).toBe(true);
+  });
+});

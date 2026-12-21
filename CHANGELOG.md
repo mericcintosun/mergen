@@ -2,9 +2,13 @@
 
 Every change that a user or a developer can notice, newest first. Dates are in UTC. The commits behind each entry are in the git history.
 
-## v0.2.1
+## Since v0.2.1
 
-On Stellar's main network, and then a review of the documents, the packages, the site and the app.
+On the site and in the repository. The packages on npm are still 0.2.1.
+
+### 2026-12-21
+
+- **A payment right after another transaction of the same wallet** no longer ends in "The payment did not go through". Stellar's servers can be a ledger apart, and the one that answered next could still give out a number that was used up. `@mergenpay/sdk` now remembers the last number of each account, asks again while a server is behind, and hands over the same signed payment again when a server that is behind refuses it. In the repository and on the site; not on npm yet.
 
 ### 2026-12-20, evening
 
@@ -13,6 +17,10 @@ On Stellar's main network, and then a review of the documents, the packages, the
 - On a phone the toast sits where it covers nothing: at the bottom, and at the top on the first screen or while a tray is open.
 - A clean visit prints no failed request in the browser's console. A wallet made in the app is funded before anything reads it, and the app's own question to the address service gets 200 and `{"linked":false}` for a number that is not linked. Wallets that ask with GET still get the standard 404.
 - The films on the landing page show the app as it is now, in English, Spanish and Turkish.
+
+## v0.2.1
+
+On Stellar's main network, and then a review of the documents, the packages, the site and the app.
 
 ### 2026-12-20: a review of the whole project
 

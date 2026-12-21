@@ -13,6 +13,7 @@ import {
 } from "@stellar/stellar-sdk";
 import type { PayAsset } from "./checked-payment";
 import { INCLUSION_FEE } from "./contract-call";
+import { freshAccount, markUsed } from "./sequence";
 
 /**
  * A plain XLM payment on testnet, built for Horizon. Nothing here goes through a contract, so
@@ -25,7 +26,11 @@ export async function buildPayment(opts: {
   amountXlm: string;
   memoText?: string;
 }): Promise<Transaction> {
-  const source = await opts.horizon.loadAccount(opts.from);
+  const source = await freshAccount(
+    () => opts.horizon.loadAccount(opts.from),
+    Networks.TESTNET,
+    opts.from,
+  );
   let builder = new TransactionBuilder(source, {
     fee: INCLUSION_FEE,
     networkPassphrase: Networks.TESTNET,
@@ -69,6 +74,7 @@ export async function submitPayment(
 ): Promise<{ hash: string; ledger: number }> {
   try {
     const res = await horizon.submitTransaction(tx);
+    markUsed(tx);
     if (!res.successful) throw new PaymentError(["tx_failed"]);
     return { hash: res.hash, ledger: res.ledger };
   } catch (err) {
