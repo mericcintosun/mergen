@@ -35,6 +35,8 @@ import { EXPLORER, RPC_URL } from "./lib/settings.mjs";
 import { stellar } from "./lib/stellar.mjs";
 
 const PUBLIC_EXPLORER = "https://stellar.expert/explorer/public";
+/** Builds the contracts on a Mac with Apple silicon and runs this script, for every commit. */
+const CI = "https://github.com/mericcintosun/mergen/actions/workflows/ci.yml";
 const DEPLOYMENTS = [
   { name: "sandbox", title: "the sandbox on Stellar testnet", explorer: EXPLORER },
   { name: "demo", title: "the demo on Stellar testnet", explorer: EXPLORER },
@@ -108,12 +110,15 @@ if (otherOrder.size > 0) {
       `Apple silicon. This machine (${process.platform} ${process.arch}) builds these with the same size and other\n` +
       "bytes from the same source, so their hashes cannot match here. On a Mac with Apple silicon\n" +
       "they do, and CI makes that comparison for every commit:\n" +
-      "https://github.com/mericcintosun/mergen/actions/workflows/ci.yml",
+      CI,
   );
   process.exit(3);
 }
 if (same === 0) {
-  console.log("Nothing to compare with: building the contracts needs Rust and the Stellar CLI.");
+  console.log(
+    "Nothing to compare with: building the contracts needs Rust and the Stellar CLI. CI has both,\n" +
+      `and makes this comparison for every commit:\n${CI}`,
+  );
   process.exit(2);
 }
 const where = checked.join(" and ");

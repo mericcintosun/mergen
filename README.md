@@ -118,7 +118,7 @@ The same proof runs against the public site: `pnpm build && MERGEN_ORIGIN=https:
 pnpm chain:verify
 ```
 
-It builds the contracts from this checkout and compares their SHA-256 with what the network holds, for both test deployments and the main network. It only reads. The build needs Rust and the Stellar CLI; without them it compares with the last local build and says so.
+It builds the contracts from this checkout and compares their SHA-256 with what the network holds, for both test deployments and the main network. It only reads. The build needs Rust and the Stellar CLI. Without them it compares with the last local build, and if there is none it points to the same comparison in CI.
 
 The bytes depend on the machine that builds them. On a Mac with Apple silicon they are the bytes on Stellar, and [CI](.github/workflows/ci.yml) makes this comparison on such a machine for every commit. On Linux, `pay` and `one-per-number` match as well; `directory` and `mandate` come out with the same size and other bytes from the same source, and the script says so.
 
