@@ -4,7 +4,7 @@ Every change that a user or a developer can notice, newest first. Dates are in U
 
 ## v0.2.1
 
-On Stellar's main network, and then a review of everything a reader meets.
+On Stellar's main network, and then a review of the documents, the packages, the site and the app.
 
 ### 2026-12-20, evening
 
@@ -28,7 +28,7 @@ On Stellar's main network, and then a review of everything a reader meets.
 **The site and the app**
 
 - A new wallet shows what is in it once, when the figure is final. Before, the card showed the test XLM first and moved by several hundred dollars a moment later, when part of it had become test dollars.
-- The words, after an editor's read in each language. Spanish: a link "ends by itself", a monthly payment "follows the person", Stellar draws the pictures "at random", and the country list is Latin America's. Turkish: a message that said "go back" now says which account to switch to, "the link" no longer also means the internet connection, and the pictures are drawn by lot. English: no contractions in messages, and one name for each thing.
+- The words, corrected in each language after a review by AI agents. Spanish: a link "ends by itself", a monthly payment "follows the person", Stellar draws the pictures "at random", and the country list is Latin America's. Turkish: a message that said "go back" now says which account to switch to, "the link" no longer also means the internet connection, and the pictures are drawn by lot. English: no contractions in messages, and one name for each thing.
 - A link to a Spanish or a Turkish page is previewed with a picture in that language.
 - An address with capital letters, such as `/Privacy`, shows the not-found page that the host announces. `/favicon.ico` exists.
 - A payment that arrived before the page was opened is not announced a second time, and the guide names the right next step while a number is off.
