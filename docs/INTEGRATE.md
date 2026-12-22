@@ -532,7 +532,7 @@ The demo answers 60 lookups a minute and 2,000 a day from one address, and a mad
 
 |                     | Version or address                                         |
 | ------------------- | ---------------------------------------------------------- |
-| `@mergenpay/*`      | 0.2.2, for Node 22.12 or newer and for browsers            |
+| `@mergenpay/*`      | 0.2.3, for Node 22.12 or newer and for browsers            |
 | Stellar SDK         | `@stellar/stellar-sdk` 17.5, as a peer dependency          |
 | Contracts           | `soroban-sdk` 30                                           |
 | Directory           | `CAYS7RJY5DZUD2HOCENVGOPHNY6HNMEA6LQJDJOOPD72XOX4RVOC2ZZP` |

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+- `mergen pay`, right after it has made its test wallet, goes through even when the server that simulates the payment has not seen the wallet's dollars yet. The fix is in `@mergenpay/sdk` 0.2.3.
+- After a payment that failed in its ledger it says "Not paid": the network fee is gone. Before, it said "Nothing was sent".
+
 ## 0.2.2
 
 - `mergen pay` no longer fails right after it has made its test wallet because a server of Stellar's that is a ledger behind gives out a sequence number that is used up. The fix is in `@mergenpay/sdk` 0.2.2.

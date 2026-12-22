@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.3
+
+- The second of two payments in a row goes through even when the server that simulates it has not seen the first one. Before, a payment out of a budget could end in `failed` with the fee gone, and a wallet that had just got its dollars could end in `no_line`. The SDK now remembers the newest ledger with a transaction of its own, and simulates again while a server is behind it. It waits up to one ledger's time for that, and for the account's number.
+- `submitSigned` knows the last valid second of a transaction whose fee somebody else pays. Before, it could say `not_included` after 90 seconds, while a ledger could still take it.
+- `explain("no_line")` says that one of the two wallets cannot hold the asset. It can be the payer's own.
+- The comment on `PaymentError` says what it means when no answer came: the payment may have gone through.
+
 ## 0.2.2
 
 - A payment right after another transaction of the same account no longer fails because of its sequence number. Stellar's servers can be a ledger apart, and the one that answered next could still give out a number that was used up. The SDK now remembers the last number that a ledger took from each account, and asks again while a server is behind. When a server that is behind refuses a transaction, `submitSigned` hands the same signed one over again.

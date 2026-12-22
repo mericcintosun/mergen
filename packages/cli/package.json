@@ -1,6 +1,6 @@
 {
   "name": "@mergenpay/cli",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Find the person behind a phone number on Stellar from a terminal, and pay the number on the test network.",
   "keywords": [
     "stellar",
