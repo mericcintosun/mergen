@@ -267,8 +267,8 @@ function validUntil(tx: Transaction): number | null {
  * A dropped connection is not an answer. The transaction may have arrived, so this keeps
  * asking for as long as a ledger could still take it, and says "not_included" only when a
  * ledger has closed after that. While no ledger has it, it is handed over again now and then.
- * Sending the same signed transaction again is safe: it has the same hash, and a ledger takes
- * it once.
+ * Sending the same signed transaction again is safe, also in a second call: it has the same
+ * hash, a ledger takes it once, and the answer is what became of it the first time.
  *
  * Throws MergenError: "failed" when a ledger took it and the call failed (the fee was paid
  * and nothing else changed), "not_included" when no ledger took it and none can, "timeout"
@@ -293,6 +293,12 @@ export async function submitSigned(
 
   // True once the network has the transaction, or may have it.
   let handedOver = false;
+  /** Whether a ledger has it already, because an earlier call handed it over. */
+  const taken = () =>
+    gateway.status(hash).then(
+      ({ status }) => status === "SUCCESS" || status === "FAILED",
+      () => false,
+    );
   for (let attempt = 1; attempt <= SEND_ATTEMPTS; attempt++) {
     let answer: Awaited<ReturnType<TransactionGateway["send"]>> | null = null;
     try {
@@ -313,14 +319,16 @@ export async function submitSigned(
       answer?.errorResult?.result.type === "txBadSeq" &&
       comesNext(signed);
     if (status === "ERROR" && !early) {
-      // Refused outright. After a lost answer the refusal can also mean "already taken", and
-      // then the look-up below finds it.
+      // Refused outright. That can also mean "already taken", after a lost answer or an earlier
+      // call with the same transaction, and then the look-up below finds it.
+      handedOver ||= await taken();
       if (!handedOver) throw new MergenError("not_included", null, hash);
       break;
     }
     if (attempt < SEND_ATTEMPTS) await pause(RESEND_PAUSE_MS * attempt);
   }
-  // Too busy to take it, every time: it never left this side.
+  // Too busy to take it, every time: it never left this side, unless in an earlier call.
+  handedOver ||= await taken();
   if (!handedOver) throw new MergenError("unavailable");
 
   let handedOverAt = now();

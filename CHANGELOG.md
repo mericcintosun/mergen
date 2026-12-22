@@ -12,6 +12,7 @@ A fix for payments that follow each other closely, and what changed on the site 
 
 - `@mergenpay/sdk` has the fix below, for a payment right after another transaction of the same wallet. `@mergenpay/cli` and `@mergenpay/mcp` get it from there.
 - `@mergenpay/sdk` exports `freshAccount`, which does the same for a transaction that an app builds itself.
+- `submitSigned` of `@mergenpay/sdk`, called again with a signed transaction that a ledger has already taken, says what became of it. Before, it could answer as if nothing had been sent.
 - `@mergenpay/core` and `@mergenpay/passkey` did not change. The five always have the same version.
 
 **The repository**

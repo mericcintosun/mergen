@@ -7,11 +7,14 @@ import {
   StrKey,
   TransactionBuilder,
   rpc,
+  type Horizon,
   type Transaction,
 } from "@stellar/stellar-sdk";
+import { bytesToHex } from "@mergenpay/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prepareCheckedPayment } from "./checked-payment";
 import { submitSigned, type TransactionGateway } from "./contract-call";
+import { submitPayment } from "./payments";
 import { comesNext, freshAccount, markUsed } from "./sequence";
 
 // One transaction right after another, while Stellar's servers are a ledger apart: the first
@@ -169,10 +172,10 @@ describe("a payment right after another one", () => {
     expect(comesNext(txOf(payer, 7))).toBe(true);
   });
 
-  it("is refused at once when its number is used up", async () => {
+  it("is refused at once when another transaction used its number up", async () => {
     const payer = Keypair.random();
     markUsed(txOf(payer, 6));
-    const { send, gateway } = gatewayOf(["txBadSeq"]);
+    const { send, gateway } = gatewayOf(["txBadSeq"], "NOT_FOUND");
     await expect(through(submitSigned(RPC_URL, txOf(payer, 6), { gateway }))).rejects.toMatchObject(
       { reason: "not_included" },
     );
@@ -182,11 +185,60 @@ describe("a payment right after another one", () => {
   it("is given up when every server refuses it, and nothing was sent", async () => {
     const payer = Keypair.random();
     markUsed(txOf(payer, 6));
-    const { send, gateway } = gatewayOf(["txBadSeq"]);
+    const { send, gateway } = gatewayOf(["txBadSeq"], "NOT_FOUND");
     await expect(through(submitSigned(RPC_URL, txOf(payer, 7), { gateway }))).rejects.toMatchObject(
       { reason: "not_included" },
     );
     expect(send).toHaveBeenCalledTimes(4);
+    expect(comesNext(txOf(payer, 7))).toBe(true);
+  });
+
+  it.each(["txBadSeq", "TRY_AGAIN_LATER"])(
+    "that a ledger took before is reported as what it was, also when the answer is %s",
+    async (answer) => {
+      const payer = Keypair.random();
+      const tx = txOf(payer, 6);
+      const paid = submitSigned(RPC_URL, tx, { gateway: gatewayOf([answer], "SUCCESS").gateway });
+      await expect(through(paid)).resolves.toMatchObject({ hash: bytesToHex(tx.hash()) });
+      const failed = submitSigned(RPC_URL, tx, { gateway: gatewayOf([answer], "FAILED").gateway });
+      await expect(through(failed)).rejects.toMatchObject({ reason: "failed" });
+    },
+  );
+});
+
+describe("a payment whose fee somebody else pays", () => {
+  const sponsored = (payer: Keypair, sequence: number) => {
+    const sponsor = Keypair.random();
+    const inside = txOf(payer, sequence);
+    const tx = TransactionBuilder.buildFeeBumpTransaction(
+      sponsor.publicKey(),
+      String(Number(BASE_FEE) * 2),
+      inside,
+      Networks.TESTNET,
+    );
+    tx.sign(sponsor);
+    // The types ask for a plain transaction, and a program without types can hand this one in.
+    return tx as unknown as Transaction;
+  };
+
+  it("is paid, and uses up the number of the payer", async () => {
+    const payer = Keypair.random();
+    const { gateway } = gatewayOf(["PENDING"]);
+    await expect(
+      through(submitSigned(RPC_URL, sponsored(payer, 6), { gateway })),
+    ).resolves.toHaveProperty("hash");
+    expect(comesNext(txOf(payer, 7))).toBe(true);
+    expect(comesNext(sponsored(payer, 7))).toBe(true);
+  });
+
+  it("is paid through Horizon as well", async () => {
+    const payer = Keypair.random();
+    const submitTransaction = async () => ({ successful: true, hash: "ab", ledger: 9 });
+    const horizon = { submitTransaction } as unknown as Horizon.Server;
+    await expect(submitPayment(horizon, sponsored(payer, 6))).resolves.toEqual({
+      hash: "ab",
+      ledger: 9,
+    });
     expect(comesNext(txOf(payer, 7))).toBe(true);
   });
 });

@@ -465,7 +465,8 @@ describe("submitSigned", () => {
   it("says at once when the network refuses the transaction", async () => {
     const net = network({ send: ["ERROR"], status: [["NOT_FOUND", before]] });
     await expect(net.submit()).rejects.toMatchObject({ reason: "not_included", hash });
-    expect(net.asked.status).toBe(0);
+    // One look, in case an earlier call handed it over.
+    expect(net.asked).toEqual({ send: 1, status: 1 });
   });
 
   it("finds a transaction that arrived although the answer was lost", async () => {
@@ -505,6 +506,6 @@ describe("submitSigned", () => {
   it("says unavailable when the network was too busy to take it", async () => {
     const net = network({ send: ["TRY_AGAIN_LATER"], status: [["NOT_FOUND", before]] });
     await expect(net.submit()).rejects.toMatchObject({ reason: "unavailable", hash: null });
-    expect(net.asked).toEqual({ send: 4, status: 0 });
+    expect(net.asked).toEqual({ send: 4, status: 1 });
   });
 });
