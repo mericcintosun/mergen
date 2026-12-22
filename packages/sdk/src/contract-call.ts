@@ -15,7 +15,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { MergenError, contractErrorCode, errorFromRpc, type MergenErrorReason } from "./errors";
 import { getFetch, isObject, requestJson } from "./http";
-import { comesNext, freshAccount, markUsed } from "./sequence";
+import { comesNext, freshAccount, freshSimulation, markUsed } from "./sequence";
 
 /**
  * Calls to a contract on Stellar, both ways: a simulated read, which needs no key and costs
@@ -213,7 +213,12 @@ export async function prepare(
       .addOperation(operation)
       .setTimeout(timeoutSeconds)
       .build();
-    return rpcServer.prepareTransaction(tx);
+    const simulated = await freshSimulation(
+      () => rpcServer.simulateTransaction(tx),
+      networkPassphrase,
+    );
+    if (rpc.Api.isSimulationError(simulated)) throw new Error(simulated.error);
+    return rpc.assembleTransaction(tx, simulated).build();
   };
 
   for (let attempt = 1; ; attempt++) {
@@ -234,10 +239,15 @@ export type TransactionGateway = {
   /** With "ERROR", `errorResult` says why the network refused it. */
   send(tx: Transaction): Promise<{ status: string; errorResult?: { result: { type: string } } }>;
   /**
-   * `ledgerTime` is when the newest ledger closed, in unix seconds. `returned` is what the
-   * call answered, once it has succeeded.
+   * `ledgerTime` is when the newest ledger closed, in unix seconds. Once a ledger has the
+   * transaction, `ledger` is its number, and `returned` is what the call answered.
    */
-  status(hash: string): Promise<{ status: string; ledgerTime: number; returned?: xdr.ScVal }>;
+  status(hash: string): Promise<{
+    status: string;
+    ledgerTime: number;
+    ledger?: number;
+    returned?: xdr.ScVal;
+  }>;
 };
 
 function gatewayOf(rpcUrl: string): TransactionGateway {
@@ -249,6 +259,7 @@ function gatewayOf(rpcUrl: string): TransactionGateway {
       return {
         status: answer.status,
         ledgerTime: Number(answer.latestLedgerCloseTime),
+        ledger: "ledger" in answer ? answer.ledger : undefined,
         returned: "returnValue" in answer ? answer.returnValue : undefined,
       };
     },
@@ -340,7 +351,7 @@ export async function submitSigned(
     } catch {
       // Offline for a moment: ask again.
     }
-    if (seen?.status === "SUCCESS" || seen?.status === "FAILED") markUsed(signed);
+    if (seen?.status === "SUCCESS" || seen?.status === "FAILED") markUsed(signed, seen.ledger);
     if (seen?.status === "SUCCESS") return { hash, returned: seen.returned };
     if (seen?.status === "FAILED") throw new MergenError("failed", null, hash);
     if (seen?.status === "NOT_FOUND" && seen.ledgerTime > end) {

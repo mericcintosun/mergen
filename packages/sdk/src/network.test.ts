@@ -1,4 +1,12 @@
-import { Account, Keypair, Networks, StrKey, rpc, type Transaction } from "@stellar/stellar-sdk";
+import {
+  Account,
+  Keypair,
+  Networks,
+  SorobanDataBuilder,
+  StrKey,
+  rpc,
+  xdr,
+} from "@stellar/stellar-sdk";
 import { bytesToHex } from "@mergenpay/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as stellar from "@stellar/stellar-sdk";
@@ -50,9 +58,15 @@ describe("the network a transaction is for", () => {
     vi.spyOn(rpc.Server.prototype, "getAccount").mockImplementation(
       async (id) => new Account(id, "7"),
     );
-    vi.spyOn(rpc.Server.prototype, "prepareTransaction").mockImplementation(
-      async (tx) => tx as Transaction,
-    );
+    vi.spyOn(rpc.Server.prototype, "simulateTransaction").mockResolvedValue({
+      _parsed: true,
+      id: "1",
+      latestLedger: 1000,
+      events: [],
+      transactionData: new SorobanDataBuilder(),
+      minResourceFee: "100",
+      result: { auth: [], retval: xdr.ScVal.scvVoid() },
+    });
     const test = await prepareCheckedPayment(PAYMENT);
     const main = await prepareCheckedPayment({ ...PAYMENT, networkPassphrase: Networks.PUBLIC });
     expect(test.networkPassphrase).toBe(Networks.TESTNET);

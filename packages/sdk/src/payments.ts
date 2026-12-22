@@ -74,7 +74,7 @@ export async function submitPayment(
 ): Promise<{ hash: string; ledger: number }> {
   try {
     const res = await horizon.submitTransaction(tx);
-    markUsed(tx);
+    markUsed(tx, res.ledger);
     if (!res.successful) throw new PaymentError(["tx_failed"]);
     return { hash: res.hash, ledger: res.ledger };
   } catch (err) {

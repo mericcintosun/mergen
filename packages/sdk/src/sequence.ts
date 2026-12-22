@@ -9,6 +9,8 @@ import type { FeeBumpTransaction, Transaction } from "@stellar/stellar-sdk";
  * why this program remembers the last number that a ledger took from each account.
  */
 const used = new Map<string, bigint>();
+/** The newest ledger of each network that took a transaction of this program. */
+const newest = new Map<string, number>();
 const keyOf = (networkPassphrase: string, address: string) => `${address} ${networkPassphrase}`;
 
 const ATTEMPTS = 4;
@@ -18,12 +20,16 @@ const PAUSE_MS = 800;
 const inner = (tx: Transaction | FeeBumpTransaction): Transaction =>
   "innerTransaction" in tx ? tx.innerTransaction : tx;
 
-/** A ledger took this transaction, whether its call succeeded or not: its number is used up. */
-export function markUsed(taken: Transaction | FeeBumpTransaction): void {
+/**
+ * A ledger took this transaction, whether its call succeeded or not: its number is used up.
+ * `ledger` says which one, where the server told.
+ */
+export function markUsed(taken: Transaction | FeeBumpTransaction, ledger = 0): void {
   const tx = inner(taken);
   const key = keyOf(tx.networkPassphrase, tx.source);
   const sequence = BigInt(tx.sequence);
   if (sequence > (used.get(key) ?? -1n)) used.set(key, sequence);
+  if (ledger > (newest.get(tx.networkPassphrase) ?? 0)) newest.set(tx.networkPassphrase, ledger);
 }
 
 /** Whether this transaction comes right after the last one that a ledger took. */
@@ -34,19 +40,38 @@ export function comesNext(next: Transaction | FeeBumpTransaction): boolean {
 }
 
 /**
- * An account, ready for its next transaction. `read` asks a server for it, and asks again
- * while the answer is older than what this program knows. The last answer is taken as it is,
- * because a test network can also start anew.
+ * Asks again while the server that answers is behind. The last answer is taken as it is, because
+ * a test network can also start anew.
  */
-export async function freshAccount<T extends { sequenceNumber(): string }>(
+async function upToDate<T>(ask: () => Promise<T>, isBehind: (answer: T) => boolean): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    const answer = await ask();
+    if (attempt === ATTEMPTS || !isBehind(answer)) return answer;
+    await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
+  }
+}
+
+/**
+ * An account, ready for its next transaction. `read` asks a server for it, and asks again
+ * while the answer is older than what this program knows.
+ */
+export function freshAccount<T extends { sequenceNumber(): string }>(
   read: () => Promise<T>,
   networkPassphrase: string,
   address: string,
 ): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    const account = await read();
-    const last = used.get(keyOf(networkPassphrase, address)) ?? -1n;
-    if (attempt === ATTEMPTS || BigInt(account.sequenceNumber()) >= last) return account;
-    await new Promise((resolve) => setTimeout(resolve, PAUSE_MS));
-  }
+  const last = () => used.get(keyOf(networkPassphrase, address)) ?? -1n;
+  return upToDate(read, (account) => BigInt(account.sequenceNumber()) < last());
+}
+
+/**
+ * The simulation of a transaction, on a ledger that has this program's last one in it. An older
+ * ledger does not know the money that a wallet has just got, so it refuses a payment that is
+ * good. Or it accepts one with a cost that is too low by now, and then the payment fails.
+ */
+export function freshSimulation<T extends { latestLedger: number }>(
+  simulate: () => Promise<T>,
+  networkPassphrase: string,
+): Promise<T> {
+  return upToDate(simulate, (seen) => seen.latestLedger < (newest.get(networkPassphrase) ?? 0));
 }

@@ -4,9 +4,11 @@ import {
   Keypair,
   Networks,
   Operation,
+  SorobanDataBuilder,
   StrKey,
   TransactionBuilder,
   rpc,
+  xdr,
   type Horizon,
   type Transaction,
 } from "@stellar/stellar-sdk";
@@ -15,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prepareCheckedPayment } from "./checked-payment";
 import { submitSigned, type TransactionGateway } from "./contract-call";
 import { submitPayment } from "./payments";
-import { comesNext, freshAccount, markUsed } from "./sequence";
+import { comesNext, freshAccount, freshSimulation, markUsed } from "./sequence";
 
 // One transaction right after another, while Stellar's servers are a ledger apart: the first
 // one is in a ledger, and the next server to answer has not seen it yet.
@@ -44,6 +46,20 @@ const seenBy = (owner: Keypair, ...numbers: number[]) => {
   });
   return read;
 };
+
+/** A server's answers to a simulation: the newest ledger it knows, and the error if it refuses. */
+const simulatedBy = (...answers: { ledger: number; error?: string }[]) =>
+  vi.fn(async (): Promise<rpc.Api.SimulateTransactionResponse> => {
+    const { ledger, error } = answers.length > 1 ? answers.shift()! : answers[0]!;
+    const seen = { _parsed: true, id: "1", latestLedger: ledger, events: [] };
+    if (error) return { ...seen, error };
+    return {
+      ...seen,
+      transactionData: new SorobanDataBuilder(),
+      minResourceFee: "100",
+      result: { auth: [], retval: xdr.ScVal.scvVoid() },
+    };
+  });
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -110,8 +126,34 @@ describe("the account for the next transaction", () => {
   });
 });
 
+describe("the simulation of the next transaction", () => {
+  // A network of its own for each test, because what is remembered here is the network's ledger.
+  it("is asked for again while the server has not seen the last transaction", async () => {
+    markUsed(txOf(Keypair.random(), 6, "a network"), 100);
+    const simulate = simulatedBy({ ledger: 99 }, { ledger: 100 });
+    const seen = await through(freshSimulation(simulate, "a network"));
+    expect(seen.latestLedger).toBe(100);
+    expect(simulate).toHaveBeenCalledTimes(2);
+  });
+
+  it("is asked for once when nothing was sent on this network", async () => {
+    markUsed(txOf(Keypair.random(), 6, "a busy network"), 100);
+    const simulate = simulatedBy({ ledger: 7 });
+    await through(freshSimulation(simulate, "a quiet network"));
+    expect(simulate).toHaveBeenCalledTimes(1);
+  });
+
+  it("is what the server says in the end, because a test network can start anew", async () => {
+    markUsed(txOf(Keypair.random(), 6, "an old network"), 5_000_000);
+    const simulate = simulatedBy({ ledger: 12 });
+    const seen = await through(freshSimulation(simulate, "an old network"));
+    expect(seen.latestLedger).toBe(12);
+    expect(simulate).toHaveBeenCalledTimes(4);
+  });
+});
+
 /** A network with one answer per request; the last one repeats. */
-function gatewayOf(answers: string[], status = "SUCCESS") {
+function gatewayOf(answers: string[], status = "SUCCESS", ledger?: number) {
   const send = vi.fn<TransactionGateway["send"]>(async () => {
     const answer = answers.length > 1 ? answers.shift()! : answers[0]!;
     return answer === "txBadSeq"
@@ -120,25 +162,17 @@ function gatewayOf(answers: string[], status = "SUCCESS") {
   });
   const gateway: TransactionGateway = {
     send,
-    status: async () => ({ status, ledgerTime: Math.floor(Date.now() / 1000) }),
+    status: async () => ({ status, ledgerTime: Math.floor(Date.now() / 1000), ledger }),
   };
   return { send, gateway };
 }
 
 describe("a payment right after another one", () => {
-  it("is built with the number after the last one, whichever server answers", async () => {
-    const payer = Keypair.random();
-    await through(
-      submitSigned(RPC_URL, txOf(payer, 6), { gateway: gatewayOf(["PENDING"]).gateway }),
-    );
-    const read = seenBy(payer, 5, 6);
-    vi.spyOn(rpc.Server.prototype, "getAccount").mockImplementation(read);
-    vi.spyOn(rpc.Server.prototype, "prepareTransaction").mockImplementation(
-      async (tx) => tx as Transaction,
-    );
-    const next = await through(
+  const prepareNext = (payer: Keypair, networkPassphrase?: string) =>
+    through(
       prepareCheckedPayment({
         rpcUrl: RPC_URL,
+        networkPassphrase,
         payContractId: CONTRACT,
         attester: Keypair.random().publicKey(),
         identifier: "ab".repeat(32),
@@ -149,8 +183,46 @@ describe("a payment right after another one", () => {
         acceptNewOwner: false,
       }),
     );
+
+  it("is built with the number after the last one, whichever server answers", async () => {
+    const payer = Keypair.random();
+    await through(
+      submitSigned(RPC_URL, txOf(payer, 6), { gateway: gatewayOf(["PENDING"]).gateway }),
+    );
+    const read = seenBy(payer, 5, 6);
+    vi.spyOn(rpc.Server.prototype, "getAccount").mockImplementation(read);
+    vi.spyOn(rpc.Server.prototype, "simulateTransaction").mockImplementation(
+      simulatedBy({ ledger: 1 }),
+    );
+    const next = await prepareNext(payer);
     expect(next.sequence).toBe("7");
     expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("is simulated by a server that has seen the last one, also after a refusal", async () => {
+    const payer = Keypair.random();
+    const { gateway } = gatewayOf(["PENDING"], "SUCCESS", 100);
+    await through(submitSigned(RPC_URL, txOf(payer, 6, "a shared network"), { gateway }));
+    vi.spyOn(rpc.Server.prototype, "getAccount").mockImplementation(seenBy(payer, 6));
+    const simulate = simulatedBy(
+      { ledger: 99, error: "HostError: Error(Contract, #13)" },
+      { ledger: 100 },
+    );
+    vi.spyOn(rpc.Server.prototype, "simulateTransaction").mockImplementation(simulate);
+    const next = await prepareNext(payer, "a shared network");
+    expect(next.sequence).toBe("7");
+    expect(simulate).toHaveBeenCalledTimes(2);
+  });
+
+  it("is refused at once by a server that has seen the last one", async () => {
+    const payer = Keypair.random();
+    const { gateway } = gatewayOf(["PENDING"], "SUCCESS", 100);
+    await through(submitSigned(RPC_URL, txOf(payer, 6, "a strict network"), { gateway }));
+    vi.spyOn(rpc.Server.prototype, "getAccount").mockImplementation(seenBy(payer, 6));
+    const simulate = simulatedBy({ ledger: 100, error: "HostError: Error(Contract, #13)" });
+    vi.spyOn(rpc.Server.prototype, "simulateTransaction").mockImplementation(simulate);
+    await expect(prepareNext(payer, "a strict network")).rejects.toMatchObject({ code: 13 });
+    expect(simulate).toHaveBeenCalledTimes(1);
   });
 
   it("is handed over again when the server has not seen the last one yet", async () => {
@@ -261,5 +333,8 @@ describe("a payment whose fee somebody else pays", () => {
       ledger: 9,
     });
     expect(comesNext(txOf(payer, 7))).toBe(true);
+    const simulate = simulatedBy({ ledger: 8 }, { ledger: 9 });
+    await through(freshSimulation(simulate, Networks.TESTNET));
+    expect(simulate).toHaveBeenCalledTimes(2);
   });
 });

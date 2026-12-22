@@ -4,11 +4,12 @@ Every change that a user or a developer can notice, newest first. Dates are in U
 
 ## Since v0.2.2
 
-On the site and in the repository. Nothing in the packages.
+On the site and in the repository. The packages on npm are still 0.2.2.
 
 ### 2026-12-22, night
 
 - **Two examples with other companies,** for the test network, and a section on the landing page that shows them. In [fystack-payout](examples/fystack-payout), a business pays a list of phone numbers from a custody wallet at Fystack. Its payments can wait for somebody's approval, so the program reads each number again while it waits, and running it again never pays twice. In [gaian-qr](examples/gaian-qr), money that came to a phone number pays a shop's QR code in Brazil through Gaian. The program reads the transaction that Gaian asks for before it signs it. That half has not run against Gaian's sandbox yet, and the example, the guide and the site say so.
+- **The second of two payments in a row** goes through even when the server that simulates it has not seen the first one. Before, an assistant's second payment could fail in its ledger, and the fee was gone. And a wallet that had just got its dollars could hear that the recipient cannot receive them. The SDK in this repository now remembers the newest ledger with a transaction of its own, and simulates again while a server is behind it.
 - `examples/run.mjs` gives the copy that it runs a link to an example's key, and never copies the key.
 
 ## v0.2.2
