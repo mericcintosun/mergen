@@ -168,6 +168,24 @@ export const mainnet: Landing["mainnet"] = {
   },
 };
 
+export const partners: Landing["partners"] = {
+  title: "Adónde puede llegar Mergen.",
+  lead: "Dos ejemplos para quienes crean apps, cada uno con el servicio de otra empresa.",
+  gaian: {
+    title: "Paga con el código QR de una tienda",
+    body: "Con lo que cobras podrías pagar con QR en una tienda de Brasil. Gaian confirma quién eres y paga a la tienda en moneda local.",
+    status: "El pago en la tienda aún no se ha probado. Tampoco está en la app.",
+  },
+  fystack: {
+    title: "Paga a tu equipo desde la billetera de la empresa",
+    body: "Una empresa guarda su dinero en Fystack, donde una persona aprueba cada pago. Mergen encuentra la billetera de cada número y Fystack le envía un pago común.",
+    status:
+      "Ya funciona en el entorno de pruebas de Fystack, con dinero de prueba. Aún no está en la app.",
+  },
+  example: "Ver el ejemplo",
+  view: "Ver en Stellar",
+};
+
 export const privacy: Landing["privacy"] = {
   title: "Privado, y lo desactivas cuando quieras.",
   points: [

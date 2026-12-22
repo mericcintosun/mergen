@@ -1,0 +1,3 @@
+# Your sandbox key, and the sandbox user that setup.mjs made. Neither belongs in git.
+.env
+gaian-user.json

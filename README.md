@@ -242,7 +242,7 @@ const result = await payPhoneNumber({
 | [`@mergenpay/mcp`](packages/mcp)          | Lets an AI assistant pay the people you name, up to a limit that Stellar enforces |
 | [`mergen-interface`](contracts/interface) | The types and the client for other contracts, as a Rust crate                     |
 
-[docs/INTEGRATE.md](docs/INTEGRATE.md) starts with a payment in 60 seconds. [Eight examples](examples) run as they are, one of them in Python without any package of ours.
+[docs/INTEGRATE.md](docs/INTEGRATE.md) starts with a payment in 60 seconds. [Ten examples](examples) show it in use. Eight run as they are, one of them in Python without any package of ours, and two need a sandbox key of another company.
 
 The five packages on npm are published from this repository by a [workflow](.github/workflows/release.yml), without a stored token, and npm shows on each package's page which commit and which run built it (since 0.2.1).
 
@@ -261,6 +261,8 @@ The five packages on npm are published from this repository by a [workflow](.git
 | Limits on how often somebody may ask                           | **Simple**: counted in memory, for each running copy of a service                                                                                                                                                                          |
 | Security review                                                | **None** from outside. [SECURITY.md](SECURITY.md) says what we know                                                                                                                                                                        |
 | Stellar's main network                                         | **Live** since 19 December 2026: the same `directory` and `pay` code, one made-up number, a payment from an ordinary wallet and the proof ([details](#on-stellars-main-network)). The site, the app and `mandate` stay on the test network |
+| Paying numbers from a custody wallet, with Fystack             | **Real** payments on the test network, from a wallet in Fystack's sandbox ([example](examples/fystack-payout)). They skip the pay contract, so the example checks each number itself right before it pays                                  |
+| Spending at a shop's QR code, with Gaian                       | **Not run yet** against Gaian's sandbox, only against a stand-in for it ([example](examples/gaian-qr)). In the sandbox the shop's money and the identity check are **simulated**                                                           |
 | More attesters, and a lookup key split between several parties | **Planned**                                                                                                                                                                                                                                |
 
 ## Privacy, in short
@@ -280,7 +282,7 @@ More in plain words on [the privacy page](https://mergen-pi.vercel.app/privacy),
 | [contracts](contracts) | `directory`, `pay`, `mandate`, the interface crate and an example (Rust, soroban-sdk)   |
 | [packages](packages)   | What other apps use: SDK, core, passkey, command line, assistant                        |
 | [services](services)   | The number service, the blind lookup, the address service, and the bundle the site runs |
-| [examples](examples)   | Eight small programs                                                                    |
+| [examples](examples)   | Ten small programs                                                                      |
 | [api](api)             | The one function behind the services on the hosted site                                 |
 | [scripts](scripts)     | Deploy, verify and prove on the test network, and the launch on the main network        |
 | [docs](docs)           | The integration guide, the architecture, and a guide without code                       |
@@ -301,6 +303,7 @@ Dates are in UTC, and each row can be checked in the git history. [CHANGELOG.md]
 | 19 December, 23:36 | Mergen on Stellar's main network: the contracts, a made-up number, a payment from an ordinary wallet, and the proof                                                                                                     | [`mainnet.json`](contracts/deployments/mainnet.json)                                     |
 | 20 December        | Version 0.2.1, a review of the whole project: the packages, the Spanish, a required check in CI that the code on Stellar is this code, and no known vulnerability in the dependencies                                   | [`v0.2.0...v0.2.1`](https://github.com/mericcintosun/mergen/compare/v0.2.0...v0.2.1)     |
 | 22 December        | Version 0.2.2, a fix for a payment right after another transaction of the same wallet. On the public site a person can prove a number of their own with Telegram                                                        | [`v0.2.1...v0.2.2`](https://github.com/mericcintosun/mergen/compare/v0.2.1...v0.2.2)     |
+| 22 December        | Two examples with other companies on the test network: people paid by number from a custody wallet at Fystack, and a shop's QR code through Gaian, which has not run against its sandbox yet                            | [`v0.2.2...main`](https://github.com/mericcintosun/mergen/compare/v0.2.2...main)         |
 
 ## Licence
 

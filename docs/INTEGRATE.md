@@ -16,6 +16,8 @@ The packages are on npm under [@mergenpay](https://www.npmjs.com/org/mergenpay).
 - [An AI assistant](#an-ai-assistant)
 - [Payments that repeat](#payments-that-repeat)
 - [Your own users' numbers](#your-own-users-numbers)
+- [Pay numbers from a custody wallet, with Fystack](#pay-numbers-from-a-custody-wallet-with-fystack)
+- [Spend it at a local QR code, with Gaian](#spend-it-at-a-local-qr-code-with-gaian)
 - [What your screens should say](#what-your-screens-should-say)
 - [When something goes wrong](#when-something-goes-wrong)
 - [Who you trust, and what this cannot do](#who-you-trust-and-what-this-cannot-do)
@@ -398,6 +400,63 @@ Without numbers of your own, `claimDemoNumber({ owner })` links a made-up one to
 The wallet may be a smart wallet too. Vouch for its address (`C…`), and link with `asContractOwner(wallet, feePayer)` from [`@mergenpay/passkey/smart`](../packages/passkey/README.md#a-smart-wallet-for-the-other-passkeys) as the owner: it approves, and your `feePayer` sends.
 
 To run everything yourself, with your own contracts, services and lookup key, see [services/hosted](../services/hosted/README.md) and [contracts](../contracts/README.md). Then hand your own `deployment` to every call.
+
+## Pay numbers from a custody wallet, with Fystack
+
+A business that keeps its money with a custody service cannot sign a Mergen payment: the service signs only withdrawals of its own. [Fystack](https://fystack.io) is such a service, with MPC wallets whose key is split between several parties. It added Stellar in its version 0.5.0, and its sandbox pays on Stellar's test network. [examples/fystack-payout](../examples/fystack-payout) pays a list of phone numbers from such a wallet: Mergen finds the wallet behind each number, and Fystack sends an ordinary Stellar payment to it. [One of its payments](https://stellar.expert/explorer/testnet/tx/49152c6ed7d349309d31e244c368e7b99a5d1fac79abfde413500d95b6375907) is on Stellar's test network.
+
+That payment does not go through the pay contract, so Stellar does not check the number again inside it. The program looks each number up twice instead, when it reads the list and right before it asks Fystack for the money, and pays only when both found the same person in the same wallet:
+
+<!-- from: examples/fystack-payout/decide.mjs -->
+
+```js
+const known = { mark: first.record.mark, owner: first.destination };
+const person = checkPerson({ mark: second.record.mark, owner: second.destination }, known);
+```
+
+<!-- from: examples/fystack-payout/payout.mjs -->
+
+```js
+// One key for this one withdrawal: asking again with it never pays twice.
+withdrawal = await fystack.requestWithdrawal(
+  walletId,
+  { assetId, amount: entry.amount, recipientAddress: entry.destination },
+  entry.key,
+);
+```
+
+A withdrawal can wait hours for somebody's approval, and a number can change hands in that time. So the program reads the number again every half minute while it waits, and says not to approve the payment once the number leads somewhere else. A gap is left: a number that moves after the last look is paid at the old address. Use this path where the money has to stay in custody, and Mergen's own payment everywhere else.
+
+- Every request to Fystack is signed with the API secret, so it comes from your server, never from a browser. The example signs with `node:crypto` and no package of Fystack's: its SDK 0.2.0 has no Stellar address type.
+- It pays XLM to accounts (`G…`). A smart wallet (`C…`) is skipped, because a classic payment cannot reach it.
+- `npm run setup` makes the MPC wallet, finds its Stellar address and fills it with free test XLM from Friendbot.
+- Keep what you asked for. The example gives every line of its list a reference and writes it down before it asks Fystack, so a second run follows the open payment and never pays twice.
+- Make the `X-Idempotency-Key` from that reference, and do not draw it at random. When an answer is lost, the next run asks with the same key, and Fystack gives back the withdrawal it has. It does that for 24 hours.
+
+## Spend it at a local QR code, with Gaian
+
+Dollars that came by phone number can pay a shop. [Gaian](https://developer.gaian.network) takes dollars on Stellar and pays a local payment QR code, such as PIX in Brazil or VietQR in Vietnam, in the shop's own money. [examples/gaian-qr](../examples/gaian-qr) has both halves for the test network: a payment to a made-up number, and then a PIX code paid with that money in Gaian's sandbox. It needs a sandbox key of Gaian's in `.env`. **The second half has not run against Gaian's sandbox yet**, only against a stand-in made from Gaian's docs.
+
+Gaian's order comes with an unsigned Stellar transaction, and the paid wallet's key signs it. So the example reads it first:
+
+<!-- from: examples/gaian-qr/spend.mjs -->
+
+```js
+const checked = checkDeposit(order.encodedTransaction, {
+  payer: owner.publicKey(),
+  depositAddress: order.depositAddress,
+  amount: order.settlementAmount,
+  memo: order.memo,
+  expiresAt: order.expiresAt,
+});
+```
+
+It signs only exactly one payment of Circle's test dollar, of the order's amount, from that wallet to Gaian's deposit address, with the order's memo, that cannot land after the order expires and has no other condition. The last part matters for every transaction that somebody else builds and your key signs: with a minimum sequence number in it, one small payment can use up all the numbers that the account has left, and the account never sends anything again.
+
+- **Real:** the payment to Gaian's deposit address on the test network, and Gaian's sandbox order and its check of that payment on Stellar.
+- **Simulated by the sandbox:** the payout to the owner of the QR code, and the KYC, which takes made-up details.
+- **Not through Mergen's pay contract.** That half is an ordinary Stellar payment to Gaian's address. Mergen checks the number on the way in; Gaian matches the payment to its order by the memo.
+- Every request to Gaian is signed with your key ([gaian.mjs](../examples/gaian-qr/gaian.mjs), with `node:crypto` and `fetch`). Keep the `=` at the end of the signature: Node's `base64url` drops it, and Gaian answers 401.
 
 ## What your screens should say
 

@@ -1,0 +1,18 @@
+{
+  "name": "mergen-example-gaian-qr",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "node spend.mjs",
+    "setup": "node setup.mjs",
+    "test": "node --test gaian.test.mjs",
+    "check": "node --check spend.mjs && node --check setup.mjs && node --test gaian.test.mjs"
+  },
+  "dependencies": {
+    "@mergenpay/sdk": "^0.2.0",
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}

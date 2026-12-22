@@ -62,6 +62,8 @@ console.log(result.status, result.status === "not_paid" ? result.message : resul
 - [A standing order](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/standing-order/order.mjs)
 - [Linking your own users' numbers](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/own-numbers/vouch.mjs)
 - [Python, without any package of ours](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/python/pay.py)
+- [Paying numbers from a custody wallet, with Fystack](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/fystack-payout/README.md): ordinary payments from a wallet in Fystack's sandbox, on the test network. They skip the pay contract, so nothing checks the number inside the payment. XLM only, and accounts (G...) only. Needs a Fystack sandbox key
+- [Spending at a shop's QR code, with Gaian](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/gaian-qr/README.md): dollars that came to a number pay a PIX code. The payment to Gaian is outside the pay contract. Not run against Gaian's sandbox yet. Needs a Gaian sandbox key
 - [A contract that uses the directory](https://raw.githubusercontent.com/mericcintosun/mergen/main/contracts/examples/one-per-number/src/lib.rs)
 
 ## Optional

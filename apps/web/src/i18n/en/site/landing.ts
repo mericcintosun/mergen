@@ -177,6 +177,29 @@ export const mainnet = {
   },
 } as const;
 
+/**
+ * Two examples for people who build apps, each with another company's service on Stellar's test
+ * network (src/pages/landing/partners.ts). Neither is in the app, and each part says so. A part
+ * says "Works today" only when it has a payment to show. The companies are named in words only:
+ * there is no permission to show their logos.
+ */
+export const partners = {
+  title: "Where Mergen can go next.",
+  lead: "Two examples for people who build apps, each using another company’s service.",
+  gaian: {
+    title: "Spend it at a shop’s QR code",
+    body: "Money that comes to your number could pay a shop’s QR code in Brazil. Gaian checks who you are and pays the shop in local money.",
+    status: "The payment at the shop has not been tried yet. Not in the app yet.",
+  },
+  fystack: {
+    title: "Pay a team from a company wallet",
+    body: "A business keeps its money with Fystack, where a person approves each payment. Mergen finds the wallet behind each number, and Fystack sends it an ordinary payment.",
+    status: "Works today in Fystack’s test setup, with test money. Not in the app yet.",
+  },
+  example: "See the example",
+  view: "View on Stellar",
+} as const;
+
 export const privacy = {
   title: "Private, and yours to turn off.",
   points: [

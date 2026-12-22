@@ -1,0 +1,5 @@
+# Your sandbox key, the wallet that setup.mjs made, and what was paid. None belongs in git.
+.env
+.env.wallet
+payouts.json
+node_modules

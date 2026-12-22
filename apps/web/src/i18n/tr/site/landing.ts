@@ -168,6 +168,24 @@ export const mainnet: Landing["mainnet"] = {
   },
 };
 
+export const partners: Landing["partners"] = {
+  title: "Mergen’le daha neler yapılabilir?",
+  lead: "Uygulama geliştirenler için iki örnek. Her biri başka bir şirketin hizmetini kullanıyor.",
+  gaian: {
+    title: "Dükkânda QR kodla öde",
+    body: "İleride, numarana gelen parayla Brezilya’daki bir dükkânda QR kodla ödeme yapabilirsin. Gaian kimliğini doğrular ve dükkâna yerel parayla öder.",
+    status: "Dükkândaki ödeme henüz denenmedi. Uygulamada da yok.",
+  },
+  fystack: {
+    title: "Şirket cüzdanından ekibine para gönder",
+    body: "Bir şirket, parasını Fystack’te tutar. Her gönderimi bir yetkili onaylar. Mergen her numaranın arkasındaki cüzdanı bulur, Fystack de oraya sıradan bir gönderim yapar.",
+    status:
+      "Şimdilik yalnızca Fystack’in test ortamında, test parasıyla çalışıyor. Uygulamada henüz yok.",
+  },
+  example: "Örneği incele",
+  view: "Stellar’da gör",
+};
+
 export const privacy: Landing["privacy"] = {
   title: "Gizli. Kapatmak da senin elinde.",
   points: [

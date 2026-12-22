@@ -7,9 +7,9 @@
 //   node examples/run.mjs --lint         checks the packed packages the way npm users get them
 
 import { spawnSync } from "node:child_process";
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -22,7 +22,17 @@ const EXAMPLES = [
   "own-numbers",
   "contract-claim",
   "mcp",
+  "gaian-qr",
+  "fystack-payout",
 ];
+/**
+ * What an example keeps for you: a key, a wallet, what was paid. The copy that runs gets links
+ * to these files. So no key is copied, and what the example writes stays in its own folder.
+ */
+const YOURS = {
+  "gaian-qr": [".env", "gaian-user.json"],
+  "fystack-payout": [".env", ".env.wallet", "payouts.json"],
+};
 
 const [name, ...args] = process.argv.slice(2);
 // No example uses the passkey package, so only the check of the packages themselves needs it.
@@ -63,9 +73,12 @@ try {
   /** A copy of the example whose @mergenpay packages are the packed ones. */
   async function install(example) {
     const folder = join(work, example);
+    const left = ["node_modules", "dist", ...(YOURS[example] ?? [])];
+    // Any .env file may hold a key, a backup such as .env.bak too.
+    const secret = /^\.env(?!\.example$)/;
     await cp(join(root, "examples", example), folder, {
       recursive: true,
-      filter: (path) => !/\/(node_modules|dist)(\/|$)/.test(path),
+      filter: (path) => !left.includes(basename(path)) && !secret.test(basename(path)),
     });
     const path = join(folder, "package.json");
     const manifest = JSON.parse(await readFile(path, "utf8"));
@@ -97,7 +110,17 @@ try {
     console.log("\nEvery example installs from the packed packages.");
   } else {
     const { folder } = await install(name);
-    run("npm", ["start", "--silent", "--", ...args], { cwd: folder });
+    for (const file of YOURS[name] ?? []) {
+      await symlink(join(root, "examples", name, file), join(folder, file));
+    }
+    // Ctrl+C ends the example. This program goes on, to clear the folder away.
+    process.once("SIGINT", () => {});
+    // The example's own exit code: gaian-qr, for one, says 2 when it has no key.
+    const done = spawnSync("npm", ["start", "--silent", "--", ...args], {
+      cwd: folder,
+      stdio: "inherit",
+    });
+    process.exitCode = done.status ?? 1;
   }
 } catch (err) {
   console.error(err.message);

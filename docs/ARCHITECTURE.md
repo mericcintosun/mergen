@@ -78,7 +78,7 @@ flowchart TB
 | [packages/cli](../packages/cli)                    | `mergen find` and `mergen pay`, from a terminal                                            | Node                           |
 | [packages/mcp](../packages/mcp)                    | A server that lets an AI assistant pay people, within a budget that Stellar enforces       | Node                           |
 | [apps/web](../apps/web)                            | The site and the app                                                                       | Browser                        |
-| [examples](../examples)                            | Eight small programs that use the packages as an outsider would                            | Wherever you copy them         |
+| [examples](../examples)                            | Ten small programs that use the packages as an outsider would                              | Wherever you copy them         |
 | [scripts](../scripts)                              | Set-up, deployment, the proof, the check of the deployed code, and the main-network launch | Node                           |
 
 Almost every folder has a README with its interface and its tests. This document does not repeat them.
@@ -850,5 +850,5 @@ Only made-up numbers are linked there. The public history keeps every link for g
 - **Notes about the people a person has paid live on one device.** On another one, everybody is "the first time" again.
 - **A standing order waits for somebody to trigger it.** There is no service that watches for due payments.
 - **Browser wallets were tested with a stand-in**, and passkeys with Chromium's virtual device. Real extensions and phones have to be tried by hand.
-- **Contracts are stored for a limited time.** Somebody has to extend it, which `pnpm chain:keepalive` does. The test network is also reset from time to time, and then everything has to be deployed again.
+- **Contracts are stored for a limited time.** Somebody has to extend it, which `pnpm chain:keepalive` does. The test network is also reset from time to time. Then everything has to be deployed again, and the examples with other companies have to run again: the landing page links to a payment of theirs ([partners.ts](../apps/web/src/pages/landing/partners.ts)).
 - **The contracts cannot be changed.** A fix means new contracts, new addresses, and linking again.
