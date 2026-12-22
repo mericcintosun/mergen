@@ -66,6 +66,16 @@ jobs:
               echo "@mergenpay/$name $version is on npm already"
             else
               npm publish "$file" --access public $DRY_RUN
+              # npm takes a moment to show a new version, and the next package may need this one.
+              tries=0
+              until [ -n "$DRY_RUN" ] || npm view "@mergenpay/$name@$version" version > /dev/null 2>&1; do
+                tries=$((tries + 1))
+                if [ "$tries" -ge 60 ]; then
+                  echo "::error::npm does not show @mergenpay/$name $version yet. Run this again."
+                  exit 1
+                fi
+                sleep 5
+              done
             fi
           done
         env:
