@@ -15,7 +15,7 @@ import {
 } from "@stellar/stellar-sdk";
 import { MergenError, contractErrorCode, errorFromRpc, type MergenErrorReason } from "./errors";
 import { getFetch, isObject, requestJson } from "./http";
-import { comesNext, freshAccount, freshSimulation, markUsed } from "./sequence";
+import { comesNext, freshAccount, freshSimulation, inner, markUsed } from "./sequence";
 
 /**
  * Calls to a contract on Stellar, both ways: a simulated read, which needs no key and costs
@@ -268,7 +268,7 @@ function gatewayOf(rpcUrl: string): TransactionGateway {
 
 /** The last second at which a ledger may take the transaction, or null when it has no end. */
 function validUntil(tx: Transaction): number | null {
-  const maxTime = Number(tx.timeBounds?.maxTime ?? 0);
+  const maxTime = Number(inner(tx).timeBounds?.maxTime ?? 0);
   return Number.isFinite(maxTime) && maxTime > 0 ? maxTime : null;
 }
 

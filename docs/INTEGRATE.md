@@ -470,7 +470,7 @@ Once it runs against Gaian's sandbox:
 | `newWallet`, on that payment     | "This number came to this wallet less than 7 days ago."                              |
 | `person` is `moved`              | "The same person as last time. They moved to another wallet."                        |
 | `person` is `someone_else`       | "Careful: somebody else has this number now." Make paying the harder of the two ways |
-| After `not_paid`                 | "Nothing was sent", and why                                                          |
+| After `not_paid`                 | "Nothing was sent", and why. With `failed`, "Not paid": the network fee is gone      |
 | After `unknown`                  | "Sent, and not confirmed yet", with the link. Do not offer to pay again              |
 
 - Show your own users their three pictures next to their number, so that they can answer.
@@ -494,7 +494,7 @@ Once it runs against Gaian's sandbox:
 | `rate_moved`        | 129            | The price moved by more than the payer allowed             | Show the new amount, and ask again                          |
 | `no_rate`           | 127, 128       | The price feed has no fresh price                          | Offer to pay in dollars                                     |
 | `not_enough`        | 10             | The payer does not have this much                          | Say how much is missing                                     |
-| `no_line`           | 13             | The recipient's wallet cannot receive this asset           | Offer XLM                                                   |
+| `no_line`           | 13             | One of the two wallets cannot hold this asset              | Offer XLM                                                   |
 | `no_account`        | 6              | One of the two wallets does not exist on this network      | Check which network the wallet is set to                    |
 | `declined`          |                | The wallet did not sign                                    | Nothing: they may have said no                              |
 | `not_included`      |                | No ledger took the payment, and none can any more          | Offer to try again                                          |

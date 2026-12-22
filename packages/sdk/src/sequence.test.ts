@@ -112,7 +112,7 @@ describe("the account for the next transaction", () => {
     const read = seenBy(owner, 2);
     const account = await through(freshAccount(read, Networks.TESTNET, owner.publicKey()));
     expect(account.sequenceNumber()).toBe("2");
-    expect(read).toHaveBeenCalledTimes(4);
+    expect(read).toHaveBeenCalledTimes(8);
   });
 
   it("is another one on another network", async () => {
@@ -148,7 +148,7 @@ describe("the simulation of the next transaction", () => {
     const simulate = simulatedBy({ ledger: 12 });
     const seen = await through(freshSimulation(simulate, "an old network"));
     expect(seen.latestLedger).toBe(12);
-    expect(simulate).toHaveBeenCalledTimes(4);
+    expect(simulate).toHaveBeenCalledTimes(8);
   });
 });
 

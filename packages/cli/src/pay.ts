@@ -75,7 +75,8 @@ function describe(result: PayResult): string[] {
     case "paid":
       return ["Paid. Stellar checked the link again inside the payment.", result.explorerUrl];
     case "not_paid":
-      return [`Nothing was sent. ${result.message}`];
+      // "failed": a ledger took the payment and refused it, so the fee is gone.
+      return [`${result.reason === "failed" ? "Not paid" : "Nothing was sent"}. ${result.message}`];
     case "unknown":
       return ["The payment was sent, and it is not known how it ended.", result.explorerUrl];
   }

@@ -398,7 +398,7 @@ describe("helpers", () => {
     function market(offers: Array<{ destination_amount: string; path: unknown[] }>, refusals = 0) {
       const sent: Transaction[] = [];
       vi.spyOn(Horizon.Server.prototype, "loadAccount").mockImplementation(
-        async (id) => new Account(id, "7") as never,
+        async (id) => new Account(id, String(7 + sent.length)) as never,
       );
       vi.spyOn(Horizon.Server.prototype, "strictSendPaths").mockReturnValue({
         call: async () => ({ records: offers }),

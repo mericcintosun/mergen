@@ -143,7 +143,7 @@ export function buildPayOperation(payment: CheckedPaymentOptions): xdr.Operation
  *
  * Returns the transaction ready to sign; send it with `submitSigned`. Throws MergenError
  * when the contract already refuses the payment, for example "not_found", "recipient_changed",
- * "new_owner", "rate_moved", "no_line" (the recipient cannot receive this asset) or "not_enough".
+ * "new_owner", "rate_moved", "no_line" (one of the wallets cannot hold this asset) or "not_enough".
  */
 export async function prepareCheckedPayment(
   opts: CheckedPaymentOptions & {

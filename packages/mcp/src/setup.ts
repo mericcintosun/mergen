@@ -209,14 +209,15 @@ export async function stop(folder: string, terminal: Terminal): Promise<void> {
     );
   }
   const secret = await readPayerSecret(folder);
-  if (!secret) {
-    throw new SetupError(
-      `The payer's wallet is your own: stop budget ${file.budgetId} from there, then delete ${folder}.`,
-    );
-  }
-  const payer = Keypair.fromSecret(secret);
+  const payer = secret ? Keypair.fromSecret(secret) : null;
+  // After `--from` there is no key here: the person's own wallet signs, as it did for the setup.
+  // Stellar knows which wallet that is, for as long as the budget is there.
+  const from = payer?.publicKey() ?? (await readBudget({ id: file.budgetId }))?.from;
   try {
-    await stopAssistant({ id: file.budgetId, from: payer.publicKey(), signer: payer });
+    if (from) {
+      const signer = payer ?? signElsewhere(from, terminal);
+      await stopAssistant({ id: file.budgetId, from, signer });
+    }
   } catch (err) {
     // It ran out by itself: there is nothing left to take away.
     if (!(err instanceof MergenError && err.reason === "stopped")) throw err;

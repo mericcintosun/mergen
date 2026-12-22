@@ -41,7 +41,11 @@ export async function buildPayment(opts: {
   return builder.setTimeout(180).build();
 }
 
-/** A failed submission. codes holds Horizon result codes, or ["network"] if Horizon was not reached. */
+/**
+ * A payment that Horizon did not confirm. A refusal has Horizon's result codes in `codes`, such as
+ * "tx_failed" and "op_no_trust". Without one, as in ["network"] or ["http_504"], no answer came
+ * back, and the payment may have gone through all the same: look its hash up before you pay again.
+ */
 export class PaymentError extends Error {
   override readonly name = "PaymentError";
   readonly codes: string[];

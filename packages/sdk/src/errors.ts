@@ -47,8 +47,8 @@ const REASONS = {
     "Pay in dollars, or try again when the price feed is back.",
   ],
   no_line: [
-    "The recipient's wallet cannot receive this asset yet",
-    "Pay in XLM, or ask them to open a line for the asset.",
+    "One of the two wallets cannot hold this asset yet",
+    "Pay in XLM, or open a line for the asset in the wallet that has none.",
   ],
   no_account: [
     "The wallet has no account on this network",

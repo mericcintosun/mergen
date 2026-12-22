@@ -63,9 +63,14 @@ const answer = (text: string, data: Record<string, unknown>): CallToolResult => 
   content: [{ type: "text", text }],
   structuredContent: data,
 });
-/** Nothing was sent. The model sees this as an error and can tell the user why. */
+/**
+ * No payment was made. The model sees this as an error and can tell the user why. "failed": a
+ * ledger took the payment and refused it, so the fee is gone.
+ */
 const refuse = (text: string, reason: string): CallToolResult => ({
-  content: [{ type: "text", text: `Nothing was sent. ${text}` }],
+  content: [
+    { type: "text", text: `${reason === "failed" ? "Not paid" : "Nothing was sent"}. ${text}` },
+  ],
   structuredContent: { status: "not_paid", reason },
   isError: true,
 });
@@ -111,7 +116,7 @@ function refusal(error: MergenError, person: Person): string {
     case "not_enough":
       return "The payer's wallet does not have enough.";
     case "no_line":
-      return `${person.name}'s wallet cannot receive this currency yet.`;
+      return `The payer's wallet or ${person.name}'s cannot hold this currency yet.`;
     default:
       return error.message;
   }

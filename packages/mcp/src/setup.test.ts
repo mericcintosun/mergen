@@ -128,3 +128,36 @@ describe("setup", () => {
     await expect(stop(folder, terminal)).rejects.toThrow("There is no assistant here.");
   });
 });
+
+describe("stop, after --from", () => {
+  const own = Keypair.random().publicKey();
+  const budget = { id: "7", from: own, total: "40" } as sdk.AssistantBudget;
+
+  it("asks the person's own wallet for the signature, and then removes the files", async () => {
+    await setup({ ...options(["Ada=+447700900214"]), from: own }, terminal);
+    vi.mocked(sdk.readBudget).mockResolvedValue(budget);
+    await stop(folder, terminal);
+    expect(stopAssistant).toHaveBeenCalledExactlyOnceWith({
+      id: "7",
+      from: own,
+      signer: expect.any(Function),
+    });
+    expect(await readdir(folder)).toEqual([]);
+  });
+
+  it("keeps the files when the wallet does not sign", async () => {
+    await setup({ ...options(["Ada=+447700900214"]), from: own }, terminal);
+    vi.mocked(sdk.readBudget).mockResolvedValue(budget);
+    stopAssistant.mockRejectedValue(new sdk.MergenError("declined"));
+    await expect(stop(folder, terminal)).rejects.toThrow();
+    expect(await readAssistant(folder)).not.toBeNull();
+  });
+
+  it("only removes the files when Stellar has no such budget any more", async () => {
+    await setup({ ...options(["Ada=+447700900214"]), from: own }, terminal);
+    vi.mocked(sdk.readBudget).mockResolvedValue(null);
+    await stop(folder, terminal);
+    expect(stopAssistant).not.toHaveBeenCalled();
+    expect(await readdir(folder)).toEqual([]);
+  });
+});

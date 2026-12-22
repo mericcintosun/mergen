@@ -13,11 +13,12 @@ const used = new Map<string, bigint>();
 const newest = new Map<string, number>();
 const keyOf = (networkPassphrase: string, address: string) => `${address} ${networkPassphrase}`;
 
-const ATTEMPTS = 4;
+/** A ledger takes five to six seconds: by the last attempt, a server that was one behind has it. */
+const ATTEMPTS = 8;
 const PAUSE_MS = 800;
 
 /** When somebody else pays the fee, the number is that of the transaction inside. */
-const inner = (tx: Transaction | FeeBumpTransaction): Transaction =>
+export const inner = (tx: Transaction | FeeBumpTransaction): Transaction =>
   "innerTransaction" in tx ? tx.innerTransaction : tx;
 
 /**

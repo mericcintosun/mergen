@@ -33,7 +33,7 @@ Then add the server to your assistant:
 
 In Claude Code: `claude mcp add mergen -- npx -y @mergenpay/mcp`. You can add the server first and set it up later: until then its tools say how.
 
-`npx @mergenpay/mcp stop` takes the budget away on Stellar and deletes the assistant's key. After `--from`, it says how to do that from your own wallet.
+`npx @mergenpay/mcp stop` takes the budget away on Stellar and deletes the assistant's key. After `--from`, your own wallet signs that too.
 
 ## What the assistant can do
 

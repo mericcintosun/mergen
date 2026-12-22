@@ -171,7 +171,7 @@ describe("mergen pay", () => {
       payPhoneNumber.mockResolvedValue({ status: "not_paid", reason, message: "Why." });
       const { code: got, text } = await runWith(["pay", NUMBER, "1", "-y"], { env });
       expect(got, reason).toBe(code);
-      expect(text).toBe("Nothing was sent. Why.");
+      expect(text).toBe(reason === "failed" ? "Not paid. Why." : "Nothing was sent. Why.");
     }
   });
 
