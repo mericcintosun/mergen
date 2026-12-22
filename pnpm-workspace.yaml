@@ -16,6 +16,10 @@ ignoredBuiltDependencies:
 overrides:
   # A patched semver for what the wallet kit brings along.
   "semver@>=7.0.0 <7.8.6": "^7.8.6"
+  # Patched versions that Stellar's SDK and WalletConnect do not ask for yet. Exact ones, so that
+  # an install never brings a version that came out an hour ago.
+  "axios@>=1.7.6 <1.21.0": "1.21.1"
+  "es-toolkit@>=1.26.0 <1.53.1": "1.53.1"
   # Wallets of the kit that the app does not offer (apps/web/src/state/wallets/kit.ts).
   "@creit.tech/stellar-wallets-kit>@reown/appkit": "-"
   "@creit.tech/stellar-wallets-kit>@hot-wallet/sdk": "-"
