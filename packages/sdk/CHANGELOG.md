@@ -2,9 +2,9 @@
 
 ## 0.2.2
 
-- A payment right after another transaction of the same account goes through. Stellar's servers can be a ledger apart, and the one that answered next could still give out a number that was used up. The SDK now remembers the last number that a ledger took from each account, asks again while a server is behind, and hands over the same signed transaction again when a server that is behind refuses it.
+- A payment right after another transaction of the same account goes through. Stellar's servers can be a ledger apart, and the one that answered next could still give out a number that was used up. The SDK now remembers the last number that a ledger took from each account, and asks again while a server is behind. When a server that is behind refuses a transaction, `submitSigned` hands the same signed one over again.
 - `submitSigned`, called again with a signed transaction that a ledger has already taken, says what became of it. Before, it could say `not_included`, as if nothing had been sent.
-- New: `freshAccount(read, networkPassphrase, address)` does the same as the first point for a transaction that your app builds itself.
+- New: `freshAccount(read, networkPassphrase, address)` gives your app the account for a transaction that it builds itself, and asks again in the same way. It knows the transactions that this program sent with `submitSigned` or `submitPayment`.
 
 ## 0.2.1
 

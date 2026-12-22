@@ -46,15 +46,15 @@ Remember `{ mark, owner }` of everybody you pay. `payPhoneNumber` takes it as `k
 
 ### Pay
 
-| Function                                  | What it does                                                                                                                        |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `payPhoneNumber({ … })`                   | The whole payment. Never throws: the answer is `paid`, `not_paid` with a reason, or `unknown`                                       |
-| `resolvePhone(number, places?)`           | Finds the person behind a number. `found`, `none`, `expired`, `conflict`, `invalid`, `rate_limited` or `unavailable`                |
-| `prepareCheckedPayment({ … })`            | Builds the payment only, for an app that signs and sends in its own way. `worth` has Stellar check the exchange rate too            |
-| `submitSigned(rpcUrl, transaction)`       | Sends a signed transaction and follows it until the network has decided                                                             |
-| `freshAccount(read, passphrase, address)` | An account for its next transaction. Asks again while the server that answers has not seen the last one                             |
-| `walletSigner(address, signTransaction)`  | Turns a wallet's function into a signer for everything below. Takes only its signature, and only for the transaction that was built |
-| `signWithKey(keypair)`                    | A `signTransaction` for programs without a wallet: a server that pays people, a script, a test                                      |
+| Function                                  | What it does                                                                                                                                                          |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `payPhoneNumber({ … })`                   | The whole payment. Never throws: the answer is `paid`, `not_paid` with a reason, or `unknown`                                                                         |
+| `resolvePhone(number, places?)`           | Finds the person behind a number. `found`, `none`, `expired`, `conflict`, `invalid`, `rate_limited` or `unavailable`                                                  |
+| `prepareCheckedPayment({ … })`            | Builds the payment only, for an app that signs and sends in its own way. `worth` has Stellar check the exchange rate too                                              |
+| `submitSigned(rpcUrl, transaction)`       | Sends a signed transaction and follows it until the network has decided                                                                                               |
+| `freshAccount(read, passphrase, address)` | An account for its next transaction. Asks again while the server that answers has not seen the last one that this program sent with `submitSigned` or `submitPayment` |
+| `walletSigner(address, signTransaction)`  | Turns a wallet's function into a signer for everything below. Takes only its signature, and only for the transaction that was built                                   |
+| `signWithKey(keypair)`                    | A `signTransaction` for programs without a wallet: a server that pays people, a script, a test                                                                        |
 
 A payment in dollars can be made in XLM: give `dollars: "5", asset: "XLM"`. The amount is worked out from a price feed on Stellar, and the pay contract reads the same feed again inside the payment. If the rate has moved by more than 1% (`maxOffPercent`), nothing is sent.
 
