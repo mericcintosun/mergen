@@ -79,7 +79,10 @@ export async function submitPayment(
     return { hash: res.hash, ledger: res.ledger };
   } catch (err) {
     if (err instanceof PaymentError) throw err;
-    throw new PaymentError(resultCodesOf(err));
+    const codes = resultCodesOf(err);
+    // A ledger took it, and the payment inside failed: its number is used up all the same.
+    if (codes[0] === "tx_failed") markUsed(tx);
+    throw new PaymentError(codes);
   }
 }
 

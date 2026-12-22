@@ -206,6 +206,27 @@ describe("a payment right after another one", () => {
   );
 });
 
+describe("a payment that Horizon refuses", () => {
+  const refusing = (transaction: string) =>
+    ({
+      submitTransaction: async () => {
+        throw { response: { status: 400, data: { extras: { result_codes: { transaction } } } } };
+      },
+    }) as unknown as Horizon.Server;
+
+  it("uses its number up when a ledger took it, and leaves it otherwise", async () => {
+    const [failed, refused] = [Keypair.random(), Keypair.random()];
+    await expect(submitPayment(refusing("tx_failed"), txOf(failed, 6))).rejects.toMatchObject({
+      codes: ["tx_failed"],
+    });
+    expect(comesNext(txOf(failed, 7))).toBe(true);
+    await expect(submitPayment(refusing("tx_bad_seq"), txOf(refused, 6))).rejects.toMatchObject({
+      codes: ["tx_bad_seq"],
+    });
+    expect(comesNext(txOf(refused, 7))).toBe(false);
+  });
+});
+
 describe("a payment whose fee somebody else pays", () => {
   const sponsored = (payer: Keypair, sequence: number) => {
     const sponsor = Keypair.random();
