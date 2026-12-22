@@ -2,7 +2,7 @@
 
 ## 0.2.2
 
-- Two payments in a row, and the budget right after the test wallet is made, go through while Stellar's servers are a ledger apart. The fix is in `@mergenpay/sdk` 0.2.2.
+- Two payments in a row, and the budget right after the test wallet is made, no longer fail because a server of Stellar's that is a ledger behind gives out a sequence number that is used up. The fix is in `@mergenpay/sdk` 0.2.2.
 
 ## 0.2.1
 

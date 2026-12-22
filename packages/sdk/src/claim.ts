@@ -15,7 +15,7 @@ import { asMergenError } from "./errors";
 import { errorCodeOf, getFetch, isObject, joinUrl, requestJson, retryAfterOf } from "./http";
 import { linkWithVoucher, parseVoucher, type ClaimResult, type OnNumber } from "./link";
 import { sendAs } from "./contract-owner";
-import { addressOf, type Owner } from "./owner";
+import { addressOf, isKeypair, type Owner } from "./owner";
 
 export type RevokeResult =
   | {
@@ -128,7 +128,7 @@ async function claimInStandIn(
   key: Owner,
   fetchImpl?: typeof fetch,
 ): Promise<ClaimResult> {
-  if (!(key instanceof Keypair)) return { ok: false, error: "unavailable" };
+  if (!isKeypair(key)) return { ok: false, error: "unavailable" };
   const owner = key.publicKey();
   const ts = nowSeconds();
   const res = await requestJson(getFetch(fetchImpl), joinUrl(attesterUrl, "/v1/demo/claim"), {
@@ -187,7 +187,7 @@ async function revokeInStandIn(
   identifier: string,
   fetchImpl?: typeof fetch,
 ): Promise<RevokeResult> {
-  if (!(key instanceof Keypair)) return { ok: false, error: "unavailable" };
+  if (!isKeypair(key)) return { ok: false, error: "unavailable" };
   const owner = key.publicKey();
   const ts = nowSeconds();
   const sig = signMessage(key, revokeMessage(identifier, owner, ts));

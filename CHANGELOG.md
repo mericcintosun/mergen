@@ -13,6 +13,7 @@ A fix for payments that follow each other closely, and what changed on the site 
 - `@mergenpay/sdk` has the fix below, for a payment right after another transaction of the same wallet. `@mergenpay/cli` and `@mergenpay/mcp` get it from there.
 - `@mergenpay/sdk` exports `freshAccount`: the account for a transaction that an app builds itself and sends with `submitSigned` or `submitPayment`.
 - `submitSigned` of `@mergenpay/sdk`, called again with a signed transaction that a ledger has already taken, says what became of it. Before, it could answer as if nothing had been sent.
+- `@mergenpay/sdk` takes the `Keypair` of a program that uses `require()` for a key, as the README promises.
 - `@mergenpay/core` and `@mergenpay/passkey` did not change. The five always have the same version.
 
 **The repository**
@@ -21,7 +22,8 @@ A fix for payments that follow each other closely, and what changed on the site 
 
 ### 2026-12-21
 
-- **A payment right after another transaction of the same wallet** no longer ends in "The payment did not go through". Stellar's servers can be a ledger apart, and the one that answered next could still give out a number that was used up. `@mergenpay/sdk` now remembers the last number of each account, asks again while a server is behind, and hands over the same signed payment again when a server that is behind refuses it.
+- **A payment right after another transaction of the same wallet** no longer ends in "The payment did not go through" because of its sequence number. Stellar's servers can be a ledger apart, and the one that answered next could still give out a number that was used up. `@mergenpay/sdk` now remembers the last number of each account, asks again while a server is behind, and hands over the same signed payment again when a server that is behind refuses it. The service that starts standing orders does the same.
+- `pnpm chain:verify`, on a machine without Rust and without a local build, points to the same comparison in CI.
 - The browser tests run from start to finish on one computer. They ask for 33 made-up numbers, and the local service gave out 30 an hour; it gives 100 now, and a host still 30.
 
 ### 2026-12-20, evening

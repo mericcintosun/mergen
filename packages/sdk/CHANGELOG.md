@@ -2,8 +2,9 @@
 
 ## 0.2.2
 
-- A payment right after another transaction of the same account goes through. Stellar's servers can be a ledger apart, and the one that answered next could still give out a number that was used up. The SDK now remembers the last number that a ledger took from each account, and asks again while a server is behind. When a server that is behind refuses a transaction, `submitSigned` hands the same signed one over again.
+- A payment right after another transaction of the same account no longer fails because of its sequence number. Stellar's servers can be a ledger apart, and the one that answered next could still give out a number that was used up. The SDK now remembers the last number that a ledger took from each account, and asks again while a server is behind. When a server that is behind refuses a transaction, `submitSigned` hands the same signed one over again.
 - `submitSigned`, called again with a signed transaction that a ledger has already taken, says what became of it. Before, it could say `not_included`, as if nothing had been sent.
+- With `require()`, a `Keypair` of your program is taken for a key. Node then loads another build of Stellar's SDK for your program than for this package, and `claimDemoNumber`, `moveNumber` and `revokeNumber` answered with a wrong reason.
 - New: `freshAccount(read, networkPassphrase, address)` gives your app the account for a transaction that it builds itself, and asks again in the same way. It knows the transactions that this program sent with `submitSigned` or `submitPayment`.
 
 ## 0.2.1

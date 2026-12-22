@@ -38,21 +38,29 @@ export type ContractOwner = {
 /** The owner of a record: a key in memory, a wallet that signs, or a contract that approves. */
 export type Owner = Keypair | WalletOwner | ContractOwner;
 
+/**
+ * A key in memory. Not `instanceof`: a program that uses require() gets the other build of
+ * Stellar's SDK, whose Keypair is another class with the same methods.
+ */
+export function isKeypair(owner: Owner | FeePayer): owner is Keypair {
+  return "publicKey" in owner && typeof owner.publicKey === "function";
+}
+
 export function isContractOwner(owner: Owner): owner is ContractOwner {
   return "feePayer" in owner;
 }
 
 export function addressOf(owner: Owner | FeePayer): string {
-  return owner instanceof Keypair ? owner.publicKey() : owner.address;
+  return isKeypair(owner) ? owner.publicKey() : owner.address;
 }
 
 export function signerOf(sender: FeePayer): Keypair | TransactionSigner {
-  return sender instanceof Keypair ? sender : sender.signTransaction;
+  return isKeypair(sender) ? sender : sender.signTransaction;
 }
 
 /** Whether this side can approve without sending the transaction itself. */
 export function canSignEntry(owner: Owner): boolean {
-  return owner instanceof Keypair || owner.signAuthEntry !== undefined;
+  return isKeypair(owner) || owner.signAuthEntry !== undefined;
 }
 
 /** An entry for `address` to sign: one call tree, with a nonce of its own. */
@@ -91,7 +99,7 @@ export async function approveTree(
   const address = addressOf(owner);
   const networkPassphrase = passphraseOf(target);
   const entry = unsignedEntry(address, tree, validUntilLedger);
-  if (owner instanceof Keypair) {
+  if (isKeypair(owner)) {
     return authorizeEntry(entry, owner, validUntilLedger, networkPassphrase);
   }
   return askToSign(owner, entry, { networkPassphrase, validUntilLedger });

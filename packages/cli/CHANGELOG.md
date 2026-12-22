@@ -2,7 +2,7 @@
 
 ## 0.2.2
 
-- `mergen pay` pays right after it has made its test wallet, also while Stellar's servers are a ledger apart. The fix is in `@mergenpay/sdk` 0.2.2.
+- `mergen pay` no longer fails right after it has made its test wallet because a server of Stellar's that is a ledger behind gives out a sequence number that is used up. The fix is in `@mergenpay/sdk` 0.2.2.
 
 ## 0.2.1
 
