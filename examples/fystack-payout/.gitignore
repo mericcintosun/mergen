@@ -2,4 +2,5 @@
 .env
 .env.wallet
 payouts.json
+payouts.json.*
 node_modules

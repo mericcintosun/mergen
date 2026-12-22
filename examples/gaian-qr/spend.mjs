@@ -11,6 +11,7 @@
 // and check of the payment on Stellar. Simulated by Gaian's sandbox: the reais that the owner
 // of the QR code gets, and the KYC, which takes made-up details. The payment to Gaian is an
 // ordinary Stellar payment to Gaian's address, without Mergen's pay contract.
+// Step 3 has not run against Gaian's sandbox yet, only against a stand-in (README.md).
 //
 // Exit codes: 0 done, 1 failed, 2 not set up (no .env: see README.md).
 
@@ -162,7 +163,11 @@ async function main() {
   // Gaian looks for the payment on Stellar. "Not found yet" means: ask again, same hash.
   let verified = null;
   for (let tries = 0; tries < 20 && !verified; tries++) {
-    const answer = await look(gaian.verifyOrder(order.orderId, hash));
+    const answer = await look(gaian.verifyOrder(order.orderId, hash)).catch((err) => {
+      // An answer that was lost may have been a yes: then this is 409, and the order says more.
+      if (err.status === 409 && tries > 0) return { status: 1 };
+      throw err;
+    });
     if (answer?.status === 1) verified = answer;
     else if (answer?.status === 2) {
       const why = [answer.message, answer.reasonCode].filter(Boolean).join(", ");

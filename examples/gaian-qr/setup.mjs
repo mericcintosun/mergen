@@ -43,7 +43,11 @@ function testKyc() {
 }
 
 async function marketOf(gaian, userId) {
-  const { markets } = await gaian.markets(userId);
+  const { markets } = await gaian.markets(userId).catch((err) => {
+    if (!(err instanceof GaianError && err.status === 404)) throw err;
+    const next = "Delete gaian-user.json, and run this again.";
+    throw new Error(`This key's sandbox does not know the user ${userId}. ${next}`, { cause: err });
+  });
   return markets?.[MARKET] ?? { status: "NOT_STARTED" };
 }
 

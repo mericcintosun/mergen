@@ -1,8 +1,8 @@
 /**
- * "Where Mergen can go next." Two examples for people who build apps, each with another
+ * "Where Mergen can go next." Two examples for people who build apps, each made for another
  * company's service on Stellar's test network: a wallet paid by number pays a shop's QR code
  * through Gaian, and a business pays people by number from a Fystack wallet. Neither is in the
- * app, and each part says so in its own quiet line.
+ * app. Each part says so, and whether it has run with that company, in its own quiet line.
  *
  * Each part has a still drawing of the product's own parts (./partner-figures.tsx). The companies
  * are named in words only: there is no permission to show their logos. Each part links to its

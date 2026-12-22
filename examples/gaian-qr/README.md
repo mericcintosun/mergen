@@ -24,7 +24,7 @@ From a checkout of this repository: `node examples/gaian-qr/setup.mjs` once, the
 5. [check.mjs](check.mjs) reads that transaction before anything is signed. It has to be exactly one payment of Circle's test dollar, of the order's amount, from the first wallet to Gaian's deposit address, with the order's memo. It must not be able to land after the order expires, and it may have no other condition: one of them could leave the wallet unable to send anything ever again. Otherwise nothing is signed.
 6. The first wallet signs it and sends it to Stellar. Gaian checks the payment on Stellar, and the program waits until the order is completed or has failed.
 
-Every step prints one line, with a link to each transaction on stellar.expert.
+Every step prints one line, with a link to each of the two payments on stellar.expert.
 
 ## What is real, and what is simulated
 

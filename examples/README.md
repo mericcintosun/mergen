@@ -23,4 +23,4 @@ From a checkout of this repository you can run them against the code as it is he
 node examples/run.mjs node-payout --dry-run
 ```
 
-`run.mjs` packs the packages as npm would, installs them into a copy of the example in a temporary folder, and runs it there. CI does the same on every push, so an example that stops working is noticed.
+`run.mjs` packs the packages as npm would, installs them into a copy of the example in a temporary folder, and runs it there. CI does the same on every push, so an example that stops working is noticed. gaian-qr and fystack-payout need a key of another company, so CI runs only their tests.

@@ -209,6 +209,8 @@ test("a payment that waits for approval is not to be approved once the number mo
 
 test("a line that was asked for is followed, never asked for twice", () => {
   assert.equal(nextStep(undefined), "ask");
+  // A refused request: only the number of its tries is kept.
+  assert.equal(nextStep({ tries: 1 }), "ask");
   assert.equal(nextStep({ withdrawal: "w1", status: "PENDING_APPROVAL" }), "follow");
   assert.equal(nextStep({ withdrawal: "w1", status: "EXECUTED" }), "follow");
   assert.equal(nextStep({ withdrawal: "w1", status: "SUCCESS" }), "done");
@@ -225,15 +227,15 @@ test("a line that was asked for is followed, never asked for twice", () => {
   assert.equal(nextStep({ withdrawal: "w1", status: "FAILED" }), "ask");
 });
 
-test("a line has one key, and another try after a failed payment has another", () => {
+test("a line has one key, and another try after a final answer has another", () => {
   const key = keyFor(WALLET, "2026-12-alice");
   assert.match(key, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.equal(keyFor(WALLET, "2026-12-alice"), key);
   const others = [
     keyFor(WALLET, "2027-01-alice"),
     keyFor("another wallet", "2026-12-alice"),
-    keyFor(WALLET, "2026-12-alice", "w1"),
-    keyFor(WALLET, "2026-12-alice", "w2"),
+    keyFor(WALLET, "2026-12-alice", 1),
+    keyFor(WALLET, "2026-12-alice", 2),
   ];
   assert.equal(new Set([key, ...others]).size, 5);
 });

@@ -403,7 +403,7 @@ To run everything yourself, with your own contracts, services and lookup key, se
 
 ## Pay numbers from a custody wallet, with Fystack
 
-A business that keeps its money with a custody service cannot sign a Mergen payment: the service signs only withdrawals of its own. [Fystack](https://fystack.io) is such a service, with MPC wallets whose key is split between several parties. It added Stellar in its version 0.5.0, and its sandbox pays on Stellar's test network. [examples/fystack-payout](../examples/fystack-payout) pays a list of phone numbers from such a wallet: Mergen finds the wallet behind each number, and Fystack sends an ordinary Stellar payment to it. [One of its payments](https://stellar.expert/explorer/testnet/tx/49152c6ed7d349309d31e244c368e7b99a5d1fac79abfde413500d95b6375907) is on Stellar's test network.
+A business that keeps its money with a custody service often cannot sign a Mergen payment, because the service signs only withdrawals of its own. On Stellar, [Fystack](https://fystack.io) is such a service, with MPC wallets whose key is split between several parties. It added Stellar in its version 0.5.0, and its sandbox pays on Stellar's test network. [examples/fystack-payout](../examples/fystack-payout) pays a list of phone numbers from such a wallet: Mergen finds the wallet behind each number, and Fystack sends an ordinary Stellar payment to it. [A payment of the example](https://stellar.expert/explorer/testnet/tx/49152c6ed7d349309d31e244c368e7b99a5d1fac79abfde413500d95b6375907) is on Stellar's test network.
 
 That payment does not go through the pay contract, so Stellar does not check the number again inside it. The program looks each number up twice instead, when it reads the list and right before it asks Fystack for the money, and pays only when both found the same person in the same wallet:
 
@@ -419,7 +419,7 @@ const person = checkPerson({ mark: second.record.mark, owner: second.destination
 ```js
 // One key for this one withdrawal: asking again with it never pays twice.
 withdrawal = await fystack.requestWithdrawal(
-  walletId,
+  entry.wallet ?? walletId,
   { assetId, amount: entry.amount, recipientAddress: entry.destination },
   entry.key,
 );
@@ -431,7 +431,7 @@ A withdrawal can wait hours for somebody's approval, and a number can change han
 - It pays XLM to accounts (`G…`). A smart wallet (`C…`) is skipped, because a classic payment cannot reach it.
 - `npm run setup` makes the MPC wallet, finds its Stellar address and fills it with free test XLM from Friendbot.
 - Keep what you asked for. The example gives every line of its list a reference and writes it down before it asks Fystack, so a second run follows the open payment and never pays twice.
-- Make the `X-Idempotency-Key` from that reference, and do not draw it at random. When an answer is lost, the next run asks with the same key, and Fystack gives back the withdrawal it has. It does that for 24 hours.
+- Make the `X-Idempotency-Key` from that reference, and do not draw it at random. When an answer is lost, the next run asks with the same key, and Fystack gives back the withdrawal it has. It does that for 24 hours. It keeps a refusal in the same way, so after a refusal ask with a new key: the example counts the final answers and puts that count into the key.
 
 ## Spend it at a local QR code, with Gaian
 
@@ -452,6 +452,8 @@ const checked = checkDeposit(order.encodedTransaction, {
 ```
 
 It signs only exactly one payment of Circle's test dollar, of the order's amount, from that wallet to Gaian's deposit address, with the order's memo, that cannot land after the order expires and has no other condition. The last part matters for every transaction that somebody else builds and your key signs: with a minimum sequence number in it, one small payment can use up all the numbers that the account has left, and the account never sends anything again.
+
+Once it runs against Gaian's sandbox:
 
 - **Real:** the payment to Gaian's deposit address on the test network, and Gaian's sandbox order and its check of that payment on Stellar.
 - **Simulated by the sandbox:** the payout to the owner of the QR code, and the KYC, which takes made-up details.

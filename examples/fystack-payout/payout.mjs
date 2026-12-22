@@ -78,7 +78,8 @@ for (const { name, number, amount } of people) {
 }
 if (dryRun) {
   console.log("\nNothing was sent.");
-  process.exit(0);
+  const unanswered = ({ status }) => status === "unavailable" || status === "rate_limited";
+  process.exit(first.some(unanswered) ? 1 : 0);
 }
 
 try {
@@ -102,7 +103,10 @@ let waiting = false;
  * that it asked for and got no answer about.
  */
 async function ask({ reference, name, number, amount }, before, earlier) {
-  const open = earlier && !earlier.withdrawal ? earlier : null;
+  const open = earlier?.asked && !earlier.withdrawal ? earlier : null;
+  // The final answers so far: a payment that failed, or a request that was refused. Fystack
+  // wants a new key after each of them.
+  const tries = (earlier?.tries ?? 0) + (earlier?.withdrawal ? 1 : 0);
   const then = open ? lookupOf(open) : before;
   const decision = decide(then, then.status === "found" ? await resolvePhone(number) : then);
   if (!decision.pay) {
@@ -118,7 +122,9 @@ async function ask({ reference, name, number, amount }, before, earlier) {
   console.log(`${name}: checked again just now. The same person, in the same wallet.`);
   // A payment without an answer is asked for again exactly as it was.
   const entry = open ?? {
-    key: keyFor(walletId, reference, earlier?.withdrawal),
+    key: keyFor(walletId, reference, tries),
+    tries,
+    wallet: walletId,
     asked: new Date().toISOString(),
     number,
     amount,
@@ -131,7 +137,7 @@ async function ask({ reference, name, number, amount }, before, earlier) {
   try {
     // One key for this one withdrawal: asking again with it never pays twice.
     withdrawal = await fystack.requestWithdrawal(
-      walletId,
+      entry.wallet ?? walletId,
       { assetId, amount: entry.amount, recipientAddress: entry.destination },
       entry.key,
     );
@@ -140,10 +146,18 @@ async function ask({ reference, name, number, amount }, before, earlier) {
     failed = true;
     if (err.maybeMade || open) {
       console.log(`${name}: not known. ${err.message} Run this again: it never pays twice.`);
-    } else {
-      // A refusal is final, and nothing was made.
+    } else if (err.status === 422 && /idempotency/i.test(err.message)) {
+      // Fystack knows this line with another amount or address, and payouts.json has lost it.
       if (earlier) await journal.set(reference, earlier);
       else await journal.remove(reference);
+      console.log(
+        `${name}: nothing was asked now. An earlier run asked for "${reference}" with another ` +
+          `amount or address, and ${JOURNAL_FILE} does not have it any more. Look in the ` +
+          `dashboard. A new payment needs a new reference.\n  ${DASHBOARD}`,
+      );
+    } else {
+      // A refusal is final, and nothing was made.
+      await journal.set(reference, { tries: tries + 1 });
       console.log(`${name}: nothing was sent. ${err.message}`);
     }
     return null;
@@ -153,32 +167,27 @@ async function ask({ reference, name, number, amount }, before, earlier) {
     console.log(`${name}: Fystack's answer names no withdrawal. Look in the dashboard.`);
     return null;
   }
-  const asked = {
-    ...entry,
-    withdrawal: withdrawal.id,
-    status: withdrawal.status,
-    // For a key that it knows, Fystack answers with what was asked for the first time.
-    ...(Number(withdrawal.amount ?? entry.amount) !== Number(entry.amount) && {
-      amount: withdrawal.amount,
-    }),
-    destination: withdrawal.recipient_address ?? entry.destination,
-  };
+  const asked = { ...entry, withdrawal: withdrawal.id, status: withdrawal.status };
   await journal.set(reference, asked);
   console.log(`${name}: Fystack withdrawal ${asked.withdrawal}: ${asked.status}`);
   return asked;
 }
 
 /** Follows a withdrawal until it ends, or for FOLLOW_MS. Reads the number while it waits. */
-async function follow({ reference, name, number }, entry) {
+async function follow({ reference, name, number: listed }, entry) {
+  // The number that was looked up for this payment, whatever the line says now.
+  const number = entry.number ?? listed;
   let now = entry;
   let said = null;
   let readAgain = 0;
   for (const until = Date.now() + FOLLOW_MS; ; await sleep(4000)) {
-    const answer = await fystack.withdrawal(walletId, entry.withdrawal).catch((err) => {
-      // One look that failed says nothing about the payment: look again.
-      if (err instanceof FystackError && Date.now() < until) return null;
-      throw err;
-    });
+    const answer = await fystack
+      .withdrawal(entry.wallet ?? walletId, entry.withdrawal)
+      .catch((err) => {
+        // One look that failed says nothing about the payment: look again.
+        if (err instanceof FystackError && Date.now() < until) return null;
+        throw err;
+      });
     if (!answer) continue;
     const hash = answer.transaction?.tx_hash ?? answer.tx_hash;
     if (answer.status !== now.status || hash !== now.hash) {
@@ -210,13 +219,15 @@ for (const [index, person] of people.entries()) {
       `${name}: this line was changed after "${reference}" was asked for. That was ` +
         `${entry.amount} XLM to ${entry.destination}. A new payment needs a new reference.`,
     );
+    if (step === "done") continue;
   }
   if (step === "look") {
     failed = true;
     console.log(
       `${name}: not known. A run more than 23 hours ago asked for this and got no answer. Look ` +
-        `in the dashboard. Only if it is not there, take "${reference}" out of ${JOURNAL_FILE} ` +
-        `and run this again. Nothing was asked now.\n  ${DASHBOARD}`,
+        `in the dashboard. If it is there, write its id as "withdrawal" into "${reference}" in ` +
+        `${JOURNAL_FILE}. Only if it is not there, take "${reference}" out. Then run this again. ` +
+        `Nothing was asked now.\n  ${DASHBOARD}`,
     );
     continue;
   }
@@ -247,7 +258,17 @@ for (const [index, person] of people.entries()) {
 // 3. What an earlier run asked for and the list does not have any more: it can still be paid.
 const listed = new Set(people.map((person) => person.reference));
 for (const [reference, entry] of await journal.all()) {
-  if (listed.has(reference) || FINAL_STATUSES.has(entry.status)) continue;
+  if (listed.has(reference) || !(entry.asked || entry.withdrawal)) continue;
+  if (FINAL_STATUSES.has(entry.status)) continue;
+  const now = entry.withdrawal
+    ? await fystack.withdrawal(entry.wallet ?? walletId, entry.withdrawal).catch(() => null)
+    : null;
+  if (FINAL_STATUSES.has(now?.status)) {
+    const hash = now.transaction?.tx_hash ?? now.tx_hash;
+    await journal.set(reference, { ...entry, status: now.status, hash });
+    console.log(`"${reference}" is not in people.csv any more. It ended: ${now.status}.`);
+    continue;
+  }
   waiting = true;
   console.log(
     `"${reference}" is not in people.csv any more, and still open: ${entry.amount} XLM to ` +
