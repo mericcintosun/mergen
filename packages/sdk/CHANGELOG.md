@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- A payment right after another transaction of the same account goes through. Stellar's servers can be a ledger apart, and the one that answered next could still give out a number that was used up. The SDK now remembers the last number that a ledger took from each account, asks again while a server is behind, and hands over the same signed transaction again when a server that is behind refuses it.
+- New: `freshAccount(read, networkPassphrase, address)` does the same for a transaction that your app builds itself.
+
 ## 0.2.1
 
 No change in the code.

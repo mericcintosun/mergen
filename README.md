@@ -300,6 +300,7 @@ Dates are in UTC, and each row can be checked in the git history. [CHANGELOG.md]
 | 17 to 19 December  | Version 0.2, the person behind the number: marks and moves, live prices, standing orders, limits for assistants, wallets that open with a fingerprint, the languages, a new app and site, the packages and the examples | [`d37cb7f...v0.2.0`](https://github.com/mericcintosun/mergen/compare/d37cb7f...v0.2.0)   |
 | 19 December, 23:36 | Mergen on Stellar's main network: the contracts, a made-up number, a payment from an ordinary wallet, and the proof                                                                                                     | [`mainnet.json`](contracts/deployments/mainnet.json)                                     |
 | 20 December        | Version 0.2.1, a review of the whole project: the packages, the Spanish, a required check in CI that the code on Stellar is this code, and no known vulnerability in the dependencies                                   | [`v0.2.0...v0.2.1`](https://github.com/mericcintosun/mergen/compare/v0.2.0...v0.2.1)     |
+| 22 December        | Version 0.2.2, a fix for a payment right after another transaction of the same wallet. On the public site a person can prove a number of their own with Telegram                                                        | [`v0.2.1...v0.2.2`](https://github.com/mericcintosun/mergen/compare/v0.2.1...v0.2.2)     |
 
 ## Licence
 

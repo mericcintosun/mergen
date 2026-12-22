@@ -2,13 +2,25 @@
 
 Every change that a user or a developer can notice, newest first. Dates are in UTC. The commits behind each entry are in the git history.
 
-## Since v0.2.1
+## v0.2.2
 
-On the site and in the repository. The packages on npm are still 0.2.1.
+A fix for payments that follow each other closely, and what changed on the site since 0.2.1.
+
+### 2026-12-22: the packages
+
+**Packages** (0.2.2, on npm), published from this repository by its release workflow, as 0.2.1 was
+
+- `@mergenpay/sdk` has the fix below, for a payment right after another transaction of the same wallet. `@mergenpay/cli` and `@mergenpay/mcp` get it from there.
+- `@mergenpay/sdk` exports `freshAccount`, which does the same for a transaction that an app builds itself.
+- `@mergenpay/core` and `@mergenpay/passkey` did not change. The five always have the same version.
+
+**The repository**
+
+- `pnpm audit` is clean again: axios and es-toolkit have the patched versions for two advisories of this day. Neither is part of the five packages.
 
 ### 2026-12-21
 
-- **A payment right after another transaction of the same wallet** no longer ends in "The payment did not go through". Stellar's servers can be a ledger apart, and the one that answered next could still give out a number that was used up. `@mergenpay/sdk` now remembers the last number of each account, asks again while a server is behind, and hands over the same signed payment again when a server that is behind refuses it. In the repository and on the site; not on npm yet.
+- **A payment right after another transaction of the same wallet** no longer ends in "The payment did not go through". Stellar's servers can be a ledger apart, and the one that answered next could still give out a number that was used up. `@mergenpay/sdk` now remembers the last number of each account, asks again while a server is behind, and hands over the same signed payment again when a server that is behind refuses it.
 - The browser tests run from start to finish on one computer. They ask for 33 made-up numbers, and the local service gave out 30 an hour; it gives 100 now, and a host still 30.
 
 ### 2026-12-20, evening

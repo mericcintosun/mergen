@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- Two payments in a row, and the budget right after the test wallet is made, go through while Stellar's servers are a ledger apart. The fix is in `@mergenpay/sdk` 0.2.2.
+
 ## 0.2.1
 
 - The help and the messages name the command as people type it: `npx @mergenpay/mcp`.

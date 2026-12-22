@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+No change. The five packages always have the same version.
+
 ## 0.2.1
 
 - The Spanish name of 🥐 is "croissant".

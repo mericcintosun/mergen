@@ -5,7 +5,7 @@
 What to know before writing code with it:
 
 - The demo and the packages' defaults run on Stellar's test network, with test money and made-up numbers (+44 7700 900000 to +44 7700 900999). The number +447700900100 is always linked there, so it can be paid at any time. The directory and the pay contract also run on Stellar's main network, with one made-up number (see Main network under Guides).
-- The npm packages are `@mergenpay/sdk`, `@mergenpay/core`, `@mergenpay/passkey`, `@mergenpay/cli` and `@mergenpay/mcp`, version 0.2.1: ES modules with types, for Node 22.12 or newer and for browsers. `@stellar/stellar-sdk` 17.5 is a peer dependency. The npm package named `mergen`, without a scope, belongs to somebody else.
+- The npm packages are `@mergenpay/sdk`, `@mergenpay/core`, `@mergenpay/passkey`, `@mergenpay/cli` and `@mergenpay/mcp`, version 0.2.2: ES modules with types, for Node 22.12 or newer and for browsers. `@stellar/stellar-sdk` 17.5 is a peer dependency. The npm package named `mergen`, without a scope, belongs to somebody else.
 - No settings are needed. Without an address every function uses the public demo, `TESTNET_DEPLOYMENT`. For another deployment, pass `deployment` as a whole.
 - For a payment use `payPhoneNumber`. It does not throw when a payment goes wrong. Check `status`: "paid"; "not_paid", with a `reason`; or "unknown", which means it was sent and its outcome is not known yet. After "unknown", look `hash` up and do not simply pay again.
 - `signTransaction` is the standard function of Stellar wallets (SEP-43), for example the one of Stellar Wallets Kit. For a key on a server use `signWithKey(keypair)`.
