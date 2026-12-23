@@ -341,7 +341,7 @@ In Claude Code, this does the same:
 claude mcp add mergen -- npx -y @mergenpay/mcp
 ```
 
-Ask it "Who can you pay?", then "Pay Sample 1.50 for coffee." To take the budget away: `npx @mergenpay/mcp stop`. A budget is for real phone numbers or for made-up ones, because it goes by one attester. The version on npm (0.2.3) does not find [a real number](#real-phone-numbers) that was linked with a proof, so use made-up ones with it.
+Ask it "Who can you pay?", then "Pay Sample 1.50 for coffee." To take the budget away: `npx @mergenpay/mcp stop`. A budget is for real phone numbers or for made-up ones, because it goes by one attester. [A real number](#real-phone-numbers) needs version 0.3.0 or newer.
 
 To give a budget to a program of your own, use `allowAssistant` and `spendAsAssistant` from [the SDK](../packages/sdk/README.md#later-and-again).
 
@@ -368,15 +368,13 @@ const { id } = await createOrder({
 });
 ```
 
-`attester` is new. Version 0.2.3 on npm does not know it and goes by the demo's number service, so leave that line out there.
-
 The money stays in the payer's wallet. When a payment is due, anybody can trigger it (`runOrder`, or `askToRunOrder` to have the number service do it), and it can go to nobody else. If somebody else gets the number, the order pays nobody. The last payment has to be within 160 days. The whole program is [examples/standing-order](../examples/standing-order).
 
 ## Real phone numbers
 
 People can link the number that they really have, and nobody has to take our word for it. They log in with [Telegram](https://core.telegram.org/bots/telegram-login), and Telegram signs an answer that names their number. Their own device makes a zero-knowledge proof about that answer, and a contract on Stellar checks the signature and the proof. Nobody has a key to that contract. No server of ours gets the number for this, and we can neither link a real number nor change one. [How it works](ARCHITECTURE.md#proving-a-real-number) has every step.
 
-**This needs the packages as they are in this repository. They are not on npm yet.** They are to be version 0.3.0, and until that release their version number still says 0.2.3. The 0.2.3 on npm does not find a number that was linked this way, and it still goes by our word for real numbers.
+**This needs version 0.3.0 of the packages or newer.** An older one does not find a number that was linked this way, and it still goes by our word for real numbers.
 
 Paying one needs nothing new: `payPhoneNumber` and `resolvePhone` go by the number. `record.attester` then says who vouches for it. Hand that on as `attester` when you do more with the number: `prepareCheckedPayment`, `createOrder`, `allowAssistant`, `moveNumber` and `revokeNumber` take it.
 
@@ -583,7 +581,7 @@ Functions that send one transaction (`createOrder`, `submitSigned` and others) t
 
 ## Who you trust, and what this cannot do
 
-- **For a real number, you trust Telegram.** It says who has the number, and a contract without a key checks that. Our word does not count for it, and we cannot take one offline. That is true of the packages in this repository. Version 0.2.3 on npm still goes by our word for every number, real ones too. [What this does not do](#what-it-does-not-do), and why it is only for trying out today, is a list worth reading.
+- **For a real number, you trust Telegram.** It says who has the number, and a contract without a key checks that. Our word does not count for it, and we cannot take one offline. That is true since version 0.3.0. An older one still goes by our word for every number, real ones too. [What this does not do](#what-it-does-not-do), and why it is only for trying out today, is a list worth reading.
 - **For a made-up number, you trust our number service.** It hands them out to whoever asks, so they say nothing about anybody. When it links one to the wrong wallet, the link is wrong. It cannot take a linked number and give it to somebody else at once: it can take the number offline, and then the number is kept for its owner for up to 7 days. The same is true of anybody else [who vouches with a key](#your-own-users-numbers).
 - **The pictures protect you from the second payment on.** They stay with a person, and a new owner of the number has other ones. For the first payment, ask the person what they see.
 - **Anybody who knows a number can find its wallet.** That is what it is for. The lookup service is asked blind and counts how often one address asks, which makes it slow to try out many numbers, and not impossible. It is ours, and it can refuse to answer. A wrong answer is noticed.
@@ -609,18 +607,18 @@ Opening a line for dollars holds back 0.5 XLM of the owner's own, which is part 
 
 A made-up number of the demo stays linked for a week, and a real one for 30 days. The demo answers 60 lookups a minute and 2,000 a day from one address. Past that it answers 429 with `retryAfter`, the seconds to wait, and the SDK passes them on.
 
-|                     | Version or address                                                                                |
-| ------------------- | ------------------------------------------------------------------------------------------------- |
-| `@mergenpay/*`      | 0.2.3, for Node 22.12 or newer and for browsers. Real numbers need 0.3.0, which is not on npm yet |
-| Stellar SDK         | `@stellar/stellar-sdk` 17.5, as a peer dependency                                                 |
-| Contracts           | `soroban-sdk` 30                                                                                  |
-| Directory           | `CAYS7RJY5DZUD2HOCENVGOPHNY6HNMEA6LQJDJOOPD72XOX4RVOC2ZZP`                                        |
-| Pay                 | `CC5SE2YCUM22JPMCK6Q26RYWRGCDRXTWGZOUEE2GOIIQFYDYCPMG6SJA`                                        |
-| Orders and budgets  | `CBW7KNQKOINWN42LY53T7Z3ZQF5ARDYPMMOFXCP7LSSXHSZJ55OXRAD6`                                        |
-| One gift per number | `CCFAR7KDAY6UNHH6QMPK6GTOYW3EOX6LU24P6Z6PUGZ66ZQFJ36VFZVY`                                        |
-| Made-up numbers     | `GDNNW4FTXVVXTPFDT5JJTPXPCGMP6U6QGOSRQAO3XYCQTZASL6YW4Z25`                                        |
-| Real numbers        | `CANRMO3V424M4JO2TXWJSSIQFP7F2DE6IABME7B6S7HM4LJ4SC3KP73Z`                                        |
+|                     | Version or address                                         |
+| ------------------- | ---------------------------------------------------------- |
+| `@mergenpay/*`      | 0.3.0, for Node 22.12 or newer and for browsers            |
+| Stellar SDK         | `@stellar/stellar-sdk` 17.5, as a peer dependency          |
+| Contracts           | `soroban-sdk` 30                                           |
+| Directory           | `CAYS7RJY5DZUD2HOCENVGOPHNY6HNMEA6LQJDJOOPD72XOX4RVOC2ZZP` |
+| Pay                 | `CC5SE2YCUM22JPMCK6Q26RYWRGCDRXTWGZOUEE2GOIIQFYDYCPMG6SJA` |
+| Orders and budgets  | `CBW7KNQKOINWN42LY53T7Z3ZQF5ARDYPMMOFXCP7LSSXHSZJ55OXRAD6` |
+| One gift per number | `CCFAR7KDAY6UNHH6QMPK6GTOYW3EOX6LU24P6Z6PUGZ66ZQFJ36VFZVY` |
+| Made-up numbers     | `GDNNW4FTXVVXTPFDT5JJTPXPCGMP6U6QGOSRQAO3XYCQTZASL6YW4Z25` |
+| Real numbers        | `CANRMO3V424M4JO2TXWJSSIQFP7F2DE6IABME7B6S7HM4LJ4SC3KP73Z` |
 
-In code all of these are in `TESTNET_DEPLOYMENT` (the one for real numbers not in 0.2.3), and as data in [contracts/deployments/demo.json](../contracts/deployments/demo.json). Stellar resets its test network from time to time. Then the addresses change, and a new version of the packages follows.
+In code all of these are in `TESTNET_DEPLOYMENT` (the one for real numbers since 0.3.0), and as data in [contracts/deployments/demo.json](../contracts/deployments/demo.json). Stellar resets its test network from time to time. Then the addresses change, and a new version of the packages follows.
 
 Does something not work in your app or wallet? Open an [issue](https://github.com/mericcintosun/mergen/issues).

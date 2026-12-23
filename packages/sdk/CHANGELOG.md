@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (not released yet)
+## 0.3.0
 
 **A contract vouches for real phone numbers now, in place of our number service.** The person logs in with Telegram, their device makes a zero-knowledge proof about the answer that Telegram has signed, and a contract on Stellar checks both. No server gets the number for this. It is on the test network, not audited, and only for trying out: see [Real phone numbers](https://github.com/mericcintosun/mergen/blob/main/packages/sdk/README.md#real-phone-numbers).
 

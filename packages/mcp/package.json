@@ -1,6 +1,6 @@
 {
   "name": "@mergenpay/mcp",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "Lets an AI assistant pay people by phone number on Stellar's test network, within a budget that Stellar itself enforces.",
   "keywords": [
     "mcp",

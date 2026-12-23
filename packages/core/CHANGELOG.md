@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (not released yet)
+## 0.3.0
 
 - A number has a second identifier, with the number itself inside: `deriveNumberIdentifier(e164, pepper, keyVersion)`. Real phone numbers are stored under it, now that a contract vouches for them in our place. `identifierForNumber` makes it with `2` as its last argument (`IdentifierVersion`). `deriveIdentifier` is as it was, and stays right for made-up numbers and for an attester of your own.
 - A record can say who vouches for it: `RecordView.attester`.

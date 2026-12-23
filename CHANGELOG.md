@@ -2,7 +2,9 @@
 
 Every change that a user or a developer can notice, newest first. Dates are in UTC. The commits behind each entry are in the git history.
 
-## Since v0.2.3
+## v0.3.0
+
+A contract vouches for real phone numbers, in place of our number service, and the packages know it.
 
 ### 2026-12-23: real phone numbers
 
@@ -20,9 +22,9 @@ Every change that a user or a developer can notice, newest first. Dates are in U
 - `pnpm chain:telegram` shows the whole way on the test network, with a pretend Telegram, and what the contract refuses. `pnpm circuit:check` compares the circuit in this repository with the one that the contract checks, and CI does that for every commit.
 - The example [real-number](examples/real-number) links a number with a pretend login, and somebody else pays it. It runs in this repository only.
 
-**Packages** (not released yet)
+**Packages** (0.3.0, on npm), published from this repository by its release workflow, as 0.2.3 was
 
-- The packages on npm (0.2.3) do not know the new way. They do not find a number that was linked like this, and they still go by our word for real numbers.
+- Older versions do not know the new way. They do not find a number that was linked like this, and they still go by our word for real numbers.
 - `@mergenpay/sdk`: `startNumberProof` asks nobody any more and gives a `salt`. `claimProvenNumber` takes that and a function that makes the proof (`makeProof`), and can end with `no_proof`. `Deployment.telegram` names the contract, and `vouchingFor` says whose word counts for a number. With an `attester` of your own, everything stays as it was.
 - `@mergenpay/core`: a record says who vouches for it (`RecordView.attester`), and `deriveNumberIdentifier` makes the identifier that has the number inside.
 - `@mergenpay/mcp`: real and made-up numbers cannot share a budget, because a budget goes by one attester. The setup says so before it makes anything.

@@ -21,7 +21,7 @@ This makes a key for the assistant, a new wallet with free test money to pay fro
 | `--asset XLM`            | Pays in XLM and not in dollars (USDC)                                                     |
 | `--from <address>`       | Pays from a test wallet of your own. It signs the budget, and `stop`; its key stays in it |
 
-Real phone numbers need version 0.3.0, which is not on npm yet. A budget is for real phone numbers or for made-up ones, and not for both: different ones vouch for them, and a budget on Stellar goes by one. For a second budget, set `MERGEN_ASSISTANT_DIR` to another folder, for `setup` and for the server.
+Real phone numbers need version 0.3.0 or newer. A budget is for real phone numbers or for made-up ones, and not for both: different ones vouch for them, and a budget on Stellar goes by one. For a second budget, set `MERGEN_ASSISTANT_DIR` to another folder, for `setup` and for the server.
 
 Then add the server to your assistant:
 

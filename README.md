@@ -281,7 +281,7 @@ const result = await payPhoneNumber({
 
 [docs/INTEGRATE.md](docs/INTEGRATE.md) starts with a payment in 60 seconds. [Eleven examples](examples) show it in use. Eight run as they are, one of them in Python without any package of ours. One [links a real number](examples/real-number) with a pretend login, and runs in this repository only. Two need a sandbox key of another company.
 
-The five packages on npm are published from this repository by a [workflow](.github/workflows/release.yml), without a stored token, and npm shows on each package's page which commit and which run built it (since 0.2.1). Version 0.2.3 does not know the new way for real numbers yet.
+The five packages on npm are published from this repository by a [workflow](.github/workflows/release.yml), without a stored token, and npm shows on each package's page which commit and which run built it (since 0.2.1). Real numbers need version 0.3.0 or newer.
 
 ## What is real, simulated and planned
 
@@ -344,7 +344,7 @@ Dates are in UTC, and each row can be checked in the git history. [CHANGELOG.md]
 | 22 December        | Version 0.2.2, a fix for a payment right after another one. On the public site a person can link their own number, with Telegram and our word                                                                           | [`v0.2.1...v0.2.2`](https://github.com/mericcintosun/mergen/compare/v0.2.1...v0.2.2)                                                  |
 | 22 and 23 December | Version 0.2.3, the rest of that fix, and two examples with other companies on the test network, Fystack and Gaian                                                                                                       | [`v0.2.2...v0.2.3`](https://github.com/mericcintosun/mergen/compare/v0.2.2...v0.2.3)                                                  |
 | 23 December        | The example with Gaian ran in Gaian's sandbox: dollars that came to a phone number paid a PIX code in Brazil. The shop's money and the identity check are simulated                                                     | [the payment on Stellar](https://stellar.expert/explorer/testnet/tx/77cab984363b3534a7506dc375cd5e9b5053af15b2c125b3cdbb8c010585e7f5) |
-| 23 December        | A real number without our word: a circuit, a contract that checks Telegram's signature and the proof, and a prover for the person's own device                                                                          | [`v0.2.3...main`](https://github.com/mericcintosun/mergen/compare/v0.2.3...main)                                                      |
+| 23 December        | A real number without our word: a circuit, a contract that checks Telegram's signature and the proof, and a prover for the person's own device                                                                          | [`v0.2.3...v0.3.0`](https://github.com/mericcintosun/mergen/compare/v0.2.3...v0.3.0)                                                  |
 
 ## Licence
 

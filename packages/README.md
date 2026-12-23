@@ -29,7 +29,7 @@ A published version can never be replaced, so a maintainer decides about every r
 
 1. Give the five packages the same new version, and write it up in each `CHANGELOG.md`.
 2. On GitHub, run the workflow "Release the packages" on `main`. It is a dry run unless you untick the box: read the list of files, then run it again without the box. It leaves out every package whose version is on npm already, and it refuses to publish from any other branch. If a run stops half way, use "Re-run failed jobs" on that run, so that all five come from one commit.
-3. Tag the commit that went out, such as `v0.2.3`, push the tag, and write the release on GitHub.
+3. Tag the commit that went out, such as `v0.3.0`, push the tag, and write the release on GitHub.
 
 Once npm has been told about that workflow (step 4 below, [trusted publishing](https://docs.npmjs.com/trusted-publishers)), a release needs no token, and npm shows that a package was built from this repository. Version 0.2.0 went out by hand and has no such mark. Version 0.2.1, on 20 December 2026, was the first from the workflow, and has it.
 

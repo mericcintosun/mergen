@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (not released yet)
+## 0.3.0
 
 - The assistant can pay real phone numbers, now that a contract vouches for them in our place. Version 0.2.3 does not find those.
 - `setup` makes the budget by whoever vouches for its people. Real and made-up numbers have different ones, so it refuses a mix, before a key or a wallet is made.

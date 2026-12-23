@@ -12,6 +12,6 @@
     "check": "node --check fystack.mjs && node --check setup.mjs && node --check payout.mjs && node --test && node payout.mjs --help"
   },
   "dependencies": {
-    "@mergenpay/sdk": "^0.2.0"
+    "@mergenpay/sdk": "^0.3.0"
   }
 }

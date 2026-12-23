@@ -12,7 +12,7 @@
     "check": "node --check spend.mjs && node --check setup.mjs && node --test gaian.test.mjs"
   },
   "dependencies": {
-    "@mergenpay/sdk": "^0.2.0",
+    "@mergenpay/sdk": "^0.3.0",
     "@stellar/stellar-sdk": "^17.5.0"
   }
 }

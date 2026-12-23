@@ -40,7 +40,7 @@ How each part works is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). In short
 | copies the files of a person's browser                      | read their number, or open their wallet                                      | The app keeps one sealed note and the name of a passkey. The passkey opens both, and it asks for the person                                                                                                                                       |
 | writes something nasty into a payment's note                | run it on a screen                                                           | A note is shown as plain text, without marks that reorder it, and never as a link                                                                                                                                                                 |
 
-What this table says about real numbers is how it is built. It holds as long as the contract lets no false proof through, and [today we cannot promise that](#known-and-not-solved-yet). It is also about the code in this repository. The packages on npm (0.2.3) do not know the contract yet: they still go by our attester's key for every number, real ones too.
+What this table says about real numbers is how it is built. It holds as long as the contract lets no false proof through, and [today we cannot promise that](#known-and-not-solved-yet). The packages know the contract since version 0.3.0. Older ones still go by our attester's key for every number, real ones too.
 
 ## What is not protected
 
