@@ -122,6 +122,18 @@ describe("payPhoneNumber", () => {
     );
   });
 
+  it("has Stellar hold the payment against whoever vouched for the number that was found", async () => {
+    await pay();
+    const { attester, telegram } = TESTNET_DEPLOYMENT;
+    expect(prepare).toHaveBeenLastCalledWith(expect.objectContaining({ attester }));
+    // A real number: the contract that has seen Telegram's signature.
+    found(recordOf({ attester: telegram!.contractId }));
+    await pay();
+    expect(prepare).toHaveBeenLastCalledWith(
+      expect.objectContaining({ attester: telegram!.contractId }),
+    );
+  });
+
   it("works a price in dollars out in XLM, and has Stellar hold the payment against it", async () => {
     await pay({ amount: undefined, dollars: "5", asset: "XLM" });
     expect(prepare).toHaveBeenLastCalledWith(
