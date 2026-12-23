@@ -1,37 +1,41 @@
 /**
- * Makes the proof in Node, for tests and scripts. It uses `@aztec/bb.js` as it is, with a few
- * threads, and the points that `scripts/files.mjs` has checked.
+ * Makes the proof in Node, for tests and scripts, with `@aztec/bb.js` as it is.
  */
-import { UltraHonkBackend } from "@aztec/bb.js";
+import { readFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
+import { gunzipSync } from "node:zlib";
+import { Barretenberg } from "@aztec/bb.js";
 import type { MakeProof } from "@mergenpay/sdk";
 import { Noir, type CompiledCircuit } from "@noir-lang/noir_js";
-import { readFile } from "node:fs/promises";
-import { availableParallelism } from "node:os";
-import { fileURLToPath } from "node:url";
-import { makeFiles } from "../scripts/files.mjs";
-import { proofInputs } from "./inputs.ts";
+import { FILES_FOLDER, makeFiles } from "./files.ts";
+import { proofIn, proofInputs } from "./inputs.ts";
 
-/** More threads than these make it hardly faster. */
+/** With more threads it is hardly faster. */
 const MOST_THREADS = 4;
 
+/** `circuits/telegram-number`, compiled by scripts/circuit.mjs. */
+export const circuit = JSON.parse(
+  readFileSync(new URL("../circuit/telegram-number.json", import.meta.url), "utf8"),
+) as CompiledCircuit;
+
+/** What Barretenberg takes: the steps of the circuit, unpacked. */
+export const bytecode: Uint8Array = gunzipSync(Buffer.from(circuit.bytecode, "base64"));
+
 /**
- * A `MakeProof`. It takes a few seconds, and frees its memory and its threads at the end, so
- * there is nothing to close. The first call on a machine fetches the points (8 MB).
+ * A `MakeProof`: it takes a few seconds. It ends its threads and frees its memory each time,
+ * so there is nothing to close. The first call on a computer fetches the prover's points (8 MB).
  */
 export const proveInNode: MakeProof = async (request) => {
   const inputs = await proofInputs(request);
-  const circuit = JSON.parse(
-    await readFile(new URL("../circuit/telegram-number.json", import.meta.url), "utf8"),
-  ) as CompiledCircuit;
-  await makeFiles();
   const { witness } = await new Noir(circuit).execute(inputs);
-  const backend = new UltraHonkBackend(circuit.bytecode, {
-    threads: Math.min(availableParallelism(), MOST_THREADS),
-    crsPath: fileURLToPath(new URL("../files", import.meta.url)),
-  });
+
+  await makeFiles();
+  const threads = Math.min(availableParallelism(), MOST_THREADS);
+  const prover = await Barretenberg.new({ threads, crsPath: FILES_FOLDER });
   try {
-    return (await backend.generateProof(witness, { keccakZK: true })).proof;
+    await prover.acirInitSRS(bytecode, false, true);
+    return proofIn(await prover.acirProveUltraKeccakZKHonk(bytecode, gunzipSync(witness)), inputs);
   } finally {
-    await backend.destroy();
+    await prover.destroy();
   }
 };

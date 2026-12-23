@@ -1,61 +1,62 @@
 /**
- * Runs the program that makes the proofs: Barretenberg, by Aztec, in its one-thread form.
+ * Runs the program that makes the proofs in a browser: Barretenberg, by Aztec, in its form for
+ * one thread. It is the program inside `@aztec/bb.js`, which Node uses as it is (node.ts).
  *
- * `@aztec/bb.js` has classes for this, and Node uses them. Their browser build is not used,
- * because it holds two copies of the program as text (3.4 MB each), tries out `new Function`,
- * which a strict content security policy forbids, and wants another program on a page with
- * shared memory. The program itself asks for six things and gets two calls, which are here.
+ * The browser build of that package is left out. It holds two copies of the program as text
+ * (3.4 MB each), tries out `new Function`, which a strict content security policy forbids and
+ * reports, and asks for another program where the page has shared memory. The program itself
+ * wants six things from outside and gets two calls, and those are here.
  */
 
-type Exports = {
+/** What is called in the program. Every argument is a place in its memory. */
+type Program = {
   _initialize(): void;
   bbmalloc(length: number): number;
   bbfree(place: number): void;
   srs_init_srs(points: number, count: number, g2: number): void;
-  acir_prove_ultra_keccak_zk_honk(circuit: number, witness: number, out: number): void;
+  acir_prove_ultra_keccak_zk_honk(circuit: number, witness: number, output: number): void;
 };
 
-/** One point of the curve, as the points file has it. */
+/** One of the points in `bn254_g1.dat`. */
 const POINT_BYTES = 64;
-/** Pages of 64 KiB. The program begins with 2 MB and takes more when it needs more. */
+/** Memory in pages of 64 KiB: it begins with 2 MB and grows as far as a program can reach. */
 const [FIRST_PAGES, MOST_PAGES] = [32, 65_536];
-/** The most that `crypto.getRandomValues` fills at once. */
+/** `crypto.getRandomValues` gives no more at once. */
 const RANDOM_BYTES = 65_536;
-
-export type Points = { g1: Uint8Array; g2: Uint8Array };
 
 export type Barretenberg = {
   /**
-   * The public values and the proof behind them (`keccakZK` in bb.js). Both arguments are
-   * unpacked: the circuit's bytecode, and the witness that solves it.
+   * The public values and the proof behind them, as `keccakZK` in bb.js makes it. It takes the
+   * circuit's bytecode and the witness that solves it, both unpacked.
    */
-  prove(circuit: Uint8Array, witness: Uint8Array): Uint8Array<ArrayBuffer>;
+  prove(bytecode: Uint8Array, witness: Uint8Array): Uint8Array<ArrayBuffer>;
 };
 
+/** Starts the program and gives it its points. It is of no use any more after an error. */
 export async function startBarretenberg(
-  program: BufferSource,
-  points: Points,
+  code: BufferSource,
+  points: { g1: Uint8Array; g2: Uint8Array },
 ): Promise<Barretenberg> {
   const memory = new WebAssembly.Memory({ initial: FIRST_PAGES, maximum: MOST_PAGES });
-  // Made anew every time: the buffer is another one after the memory has grown.
+  // Asked for anew every time: when the memory grows, what was there before is gone.
   const bytes = () => new Uint8Array(memory.buffer);
   const view = () => new DataView(memory.buffer);
 
-  const { instance } = await WebAssembly.instantiate(program, {
+  const { instance } = await WebAssembly.instantiate(code, {
     env: {
       memory,
-      // What it has to say goes nowhere: a log could hold what is being proved.
-      logstr: () => {},
       env_hardware_concurrency: () => 1,
+      // It is not written down: a log could tell what is being proved.
+      logstr() {},
     },
     wasi_snapshot_preview1: {
-      // The proof hides what it is about only because of these. They have to be real ones.
+      // These hide what the proof is about, so they have to be good ones.
       random_get(place: number, length: number) {
-        const target = new Uint8Array(length);
+        const random = new Uint8Array(length);
         for (let i = 0; i < length; i += RANDOM_BYTES) {
-          crypto.getRandomValues(target.subarray(i, i + RANDOM_BYTES));
+          crypto.getRandomValues(random.subarray(i, i + RANDOM_BYTES));
         }
-        bytes().set(target, place >>> 0);
+        bytes().set(random, place >>> 0);
         return 0;
       },
       clock_time_get(_clock: number, _precision: bigint, place: number) {
@@ -63,17 +64,16 @@ export async function startBarretenberg(
         return 0;
       },
       proc_exit() {
-        throw new Error("The prover has stopped");
+        throw new Error("The prover has given up.");
       },
     },
   });
-  const run = instance.exports as unknown as Exports;
-  run._initialize();
+  const program = instance.exports as unknown as Program;
+  program._initialize();
 
-  const given: number[] = [];
-  const give = (...parts: Uint8Array[]): number => {
-    const place = run.bbmalloc(parts.reduce((sum, part) => sum + part.length, 0)) >>> 0;
-    given.push(place);
+  /** Puts something into the memory for one call, and tells where. */
+  const put = (...parts: Uint8Array[]): number => {
+    const place = program.bbmalloc(parts.reduce((sum, part) => sum + part.length, 0)) >>> 0;
     let next = place;
     for (const part of parts) {
       bytes().set(part, next);
@@ -81,30 +81,32 @@ export async function startBarretenberg(
     }
     return place;
   };
-  const takeBack = () => {
-    for (const place of given.splice(0)) run.bbfree(place);
-  };
-  const number = (value: number) => {
+  const uint32 = (value: number) => {
     const out = new Uint8Array(4);
     new DataView(out.buffer).setUint32(0, value);
     return out;
   };
-  /** Bytes with their length before them. */
-  const list = (value: Uint8Array) => give(number(value.length), value);
+  const free = (...places: number[]) => places.forEach((place) => program.bbfree(place));
 
-  run.srs_init_srs(give(points.g1), give(number(points.g1.length / POINT_BYTES)), give(points.g2));
-  takeBack();
+  const g1 = put(points.g1);
+  const count = put(uint32(points.g1.length / POINT_BYTES));
+  const g2 = put(points.g2);
+  program.srs_init_srs(g1, count, g2);
+  free(g1, count, g2);
 
   return {
-    prove(circuit, witness) {
-      const out = give(new Uint8Array(4));
-      run.acir_prove_ultra_keccak_zk_honk(list(circuit), list(witness), out);
-      const place = view().getUint32(out, true);
-      given.push(place);
-      // The length of what follows, twice: it is a list that is handed over as a list.
-      const proof = bytes().slice(place + 8, place + 4 + view().getUint32(place));
-      takeBack();
-      return proof;
+    prove(bytecode, witness) {
+      const circuit = put(uint32(bytecode.length), bytecode);
+      const solution = put(uint32(witness.length), witness);
+      const answer = put(uint32(0));
+      program.acir_prove_ultra_keccak_zk_honk(circuit, solution, answer);
+      // At `answer` stands where the output is. Its length stands before it, and once more
+      // before that, with the four bytes of the first one counted in.
+      const place = view().getUint32(answer, true);
+      const length = view().getUint32(place + 4);
+      const output = bytes().slice(place + 8, place + 8 + length);
+      free(circuit, solution, answer, place);
+      return output;
     },
   };
 }

@@ -1,69 +1,74 @@
 /**
- * Makes proofs beside the page, so that the page can be used meanwhile. `browser.ts` starts it
- * and talks to it: it is given the circuit's inputs and answers with the proof or with an error.
+ * Makes proofs beside the page, so that the page can be used meanwhile (see browser.ts).
  *
- * It needs `'wasm-unsafe-eval'` and `connect-src 'self'` of a content security policy, and no
- * shared memory. Nothing in here is logged or stored.
+ * It fetches what it needs as soon as it is started, from the site itself. A content security
+ * policy has to allow `'wasm-unsafe-eval'` for scripts, and nothing more than `'self'` for the
+ * rest. Nothing in here is logged or stored.
  */
 import initSolver from "@noir-lang/acvm_js";
-import solverUrl from "@noir-lang/acvm_js/web/acvm_js_bg.wasm?url";
 import { Noir, type CompiledCircuit } from "@noir-lang/noir_js";
 import initReader from "@noir-lang/noirc_abi";
-import readerUrl from "@noir-lang/noirc_abi/web/noirc_abi_wasm_bg.wasm?url";
 import circuitUrl from "../circuit/telegram-number.json?url";
-import programUrl from "../files/barretenberg.wasm.gz?url";
+import solverUrl from "../files/acvm_js_bg.wasm.gz?url";
+import barretenbergUrl from "../files/barretenberg.wasm.gz?url";
 import g1Url from "../files/bn254_g1.dat?url";
-// Never inside the script: the policy does not allow a `data:` address.
+// Inside the script it would be a `data:` address, which the policy does not allow.
 import g2Url from "../files/bn254_g2.dat?url&no-inline";
+import readerUrl from "../files/noirc_abi_wasm_bg.wasm.gz?url";
 import { startBarretenberg } from "./barretenberg.ts";
 import type { Answered, Asked } from "./messages.ts";
 
 declare const self: DedicatedWorkerGlobalScope;
 
-async function get(url: string): Promise<Response> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`A file of the prover did not arrive (${response.status})`);
-  return response;
-}
-
 const bytesOf = async (response: Response) => new Uint8Array(await response.arrayBuffer());
 
-/** Some servers unpack a file on the way, because its name ends in ".gz". */
-async function unpack(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-  if (data[0] !== 0x1f || data[1] !== 0x8b) return data;
-  const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"));
-  return bytesOf(new Response(stream));
+/** Unpacks what is packed. Some servers have done it already when a file ends in ".gz". */
+function unpack(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
+  const isPacked = data[0] === 0x1f && data[1] === 0x8b;
+  if (!isPacked) return Promise.resolve(data);
+  const unpacked = new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return bytesOf(new Response(unpacked));
 }
 
-async function load() {
-  const [circuit, program, g1, g2] = await Promise.all([
-    get(circuitUrl).then((response) => response.json() as Promise<CompiledCircuit>),
-    get(programUrl).then(bytesOf).then(unpack),
-    get(g1Url).then(bytesOf),
-    get(g2Url).then(bytesOf),
-    initSolver({ module_or_path: get(solverUrl) }),
-    initReader({ module_or_path: get(readerUrl) }),
+async function get(url: string): Promise<Uint8Array<ArrayBuffer>> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`A file of the prover did not arrive: ${response.status}.`);
+  return unpack(await bytesOf(response));
+}
+
+async function getReady() {
+  const [circuitText, barretenberg, g1, g2] = await Promise.all([
+    get(circuitUrl),
+    get(barretenbergUrl),
+    get(g1Url),
+    get(g2Url),
+    // Noir would look for these two by itself, under names that the finished site does not have.
+    get(solverUrl).then((module_or_path) => initSolver({ module_or_path })),
+    get(readerUrl).then((module_or_path) => initReader({ module_or_path })),
   ]);
-  const packed = Uint8Array.from(atob(circuit.bytecode), (letter) => letter.charCodeAt(0));
+  const circuit = JSON.parse(new TextDecoder().decode(circuitText)) as CompiledCircuit;
+  const bytecode = Uint8Array.from(atob(circuit.bytecode), (letter) => letter.charCodeAt(0));
   return {
     noir: new Noir(circuit),
-    bytecode: await unpack(packed),
-    prover: await startBarretenberg(program, { g1, g2 }),
+    bytecode: await unpack(bytecode),
+    prover: await startBarretenberg(barretenberg, { g1, g2 }),
   };
 }
 
-const loaded = load();
-// Whoever asks for a proof hears about it.
-loaded.catch(() => {});
+const say = (answer: Answered) => self.postMessage(answer);
+const sayError = (error: unknown) =>
+  say({ error: error instanceof Error ? error.message : String(error) });
 
-self.onmessage = async ({ data }: MessageEvent<Asked>) => {
-  let answer: Answered;
+const ready = getReady();
+ready.catch(sayError);
+
+self.onmessage = async ({ data: inputs }: MessageEvent<Asked>) => {
+  const tools = await ready.catch(() => null);
+  if (!tools) return; // it has been said
   try {
-    const { noir, bytecode, prover } = await loaded;
-    const { witness } = await noir.execute(data);
-    answer = { proof: prover.prove(bytecode, await unpack(Uint8Array.from(witness))) };
+    const { witness } = await tools.noir.execute(inputs);
+    say({ output: tools.prover.prove(tools.bytecode, await unpack(Uint8Array.from(witness))) });
   } catch (error) {
-    answer = { error: error instanceof Error ? error.message : String(error) };
+    sayError(error);
   }
-  self.postMessage(answer);
 };
