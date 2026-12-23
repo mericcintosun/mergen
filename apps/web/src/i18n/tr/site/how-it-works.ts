@@ -15,8 +15,8 @@ export const howItWorks: SiteWords["howItWorks"] = {
     {
       id: "number",
       title: "Bir numara al",
-      body: "Mergen bir telefon numarasını cüzdanına bağlar.",
-      note: "Denemede numara uydurmadır ve bağlantı 7 gün sürer.",
+      body: "Cüzdanına bir telefon numarası bağla. Uydurma bir numara al ya da kendininkini kullan.",
+      note: "Uydurma numara 7 gün bağlı kalır. Kendi numaran, Telegram senin olduğunu onaylayınca 30 gün kalır.",
     },
     {
       id: "paid",
@@ -68,11 +68,19 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "Telefonumu kaybedersem ya da cüzdanı silersem ne olur?",
-      a: "Cüzdanını cihazın bir geçiş kaydı (passkey) olarak saklar. Birçok cihaz bunları yeni telefonuna kendiliğinden taşır. Kaydı silersen cüzdan gider ve kimse geri getiremez. Numaranın bağlantısı da 7 gün sonra kendiliğinden biter.",
+      a: "Cüzdanını cihazın bir geçiş kaydı (passkey) olarak saklar. Birçok cihaz bunları yeni telefonuna kendiliğinden taşır. Kaydı silersen cüzdan gider ve kimse geri getiremez. Numaranın bağlantısı da kendiliğinden biter. Bu en çok 7 gün sürer, kendi numaransa 30 gün.",
     },
     {
       q: "Gerçek numaramı kullanabilir miyim?",
-      a: "Deneme sana uydurma bir numara verir. Açık olduğu yerlerde gerçek numaranın senin olduğunu Telegram ile kanıtlayabilirsin. Mergen numaranı kontrol eder, saklamaz.",
+      a: "Evet. Telegram ile giriş yaparsın, numaranın senin olduğunu o onaylar. Sonra cihazın bunun doğru olduğunu Stellar’a kanıtlar, numarayı göstermeden. Bağlantı 30 gün sürer. Sonra yeniden giriş yaparsın, çünkü numaralar el değiştirir.",
+    },
+    {
+      q: "Mergen’e güvenmem gerekiyor mu?",
+      a: "Kendi numaran için hayır. Senin olduğunu Telegram onaylar, Stellar da bunu kendisi kontrol eder. Sen olmadan onu bağlayamayız, taşıyamayız. Ama numaranı bizim sayfamızda bağlarsın ve o sayfanın dürüst olması gerekir. Uydurma numaralarda bizim sözümüze güvenirsin.",
+    },
+    {
+      q: "Kendi numaramı bağlarken cihazımdan ne çıkar?",
+      a: "Telegram, Mergen kullandığını öğrenir. Numaran onda zaten var. Numaran bizim sunucularımıza gelmez. Stellar’da cüzdanını, Telegram’ın onayını ve numaranın karıştırılmış hâlini herkes görebilir. Telegram bunlara bakıp hangi cüzdanın senin olduğunu bulabilir.",
     },
     {
       q: "Numaramı başkası alabilir mi?",
@@ -80,7 +88,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "Numaramı kim görebilir?",
-      a: "Mergen numaraları hiçbir yerde listelemez, Stellar’ın herkese açık kaydı da göstermez. O kayıt cüzdanları, tutarları ve notları herkese gösterir.",
+      a: "Mergen numaraları hiçbir yerde listelemez, Stellar’ın herkese açık kaydı da göstermez. O kayıt cüzdanları, tutarları ve notları herkese gösterir. Numaranı bilen biri cüzdanını bulabilir.",
     },
     {
       q: "Kapatınca ne olur?",

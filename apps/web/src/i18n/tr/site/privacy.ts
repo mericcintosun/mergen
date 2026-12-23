@@ -7,9 +7,9 @@ export const privacy: SiteWords["privacy"] = {
 
   keeps: {
     title: "Mergen neyi saklar",
-    body: "Numaranla cüzdanın arasındaki tek bir bağlantıyı. Numaran saklanmadan önce karıştırılır.",
+    body: "Numaranla cüzdanın arasındaki tek bir bağlantıyı. Numaran saklanmadan önce karıştırılır. Uydurma numara 7 gün bağlı kalır, kendi numaran 30 gün.",
     card: {
-      label: "7 gün sürer",
+      label: "7 ya da 30 gün sürer",
       number: "Numaran, karıştırılmış hâlde",
       wallet: "Hangi cüzdana gittiği",
     },
@@ -17,7 +17,7 @@ export const privacy: SiteWords["privacy"] = {
 
   never: {
     title: "Mergen neyi asla saklamaz",
-    body: "Mergen adını ya da rehberini sormaz. Numaran adres çubuğunda hiç görünmez.",
+    body: "Mergen adını ya da rehberini sormaz. Numaran adres çubuğunda hiç görünmez. Kendi numaranı bağladığında, numaran sunucularımıza gelmez.",
     card: {
       label: "Asla saklanmaz",
       items: ["Adın", "Rehberin", "Numaranın kendisi"],
@@ -41,8 +41,8 @@ export const privacy: SiteWords["privacy"] = {
 
   everyone: {
     title: "Herkes neyi görebilir",
-    body: "Stellar’ın test ağı herkese açıktır. Hangi cüzdanın hangisine, ne kadar ve hangi notla gönderdiğini herkes görebilir. Telefon numaraları orada hiç görünmez.",
-    note: "Bu kayıt silinmez. Bağlantı bittikten sonra da kalır.",
+    body: "Stellar’ın test ağı herkese açıktır. Hangi cüzdanın hangisine, ne kadar ve hangi notla gönderdiğini herkes görebilir. Telefon numaraları orada hiç görünmez. Yine de seninkini bilen biri cüzdanını bulabilir.",
+    note: "Bu kayıt silinmez. Bağlantı bittikten sonra da kalır. Kendi numaranı bağlarsan Telegram’ın onayı da orada durur, numaran durmaz. Telegram buna bakıp hangi cüzdanın senin olduğunu bulabilir.",
   },
 
   notReal: {
@@ -51,13 +51,13 @@ export const privacy: SiteWords["privacy"] = {
       "Para test parasıdır. Değeri yoktur.",
       "Deneme numaraları uydurmadır.",
       "Bağlantı Stellar’ın gerçek ağında değil, test ağında saklanır.",
-      "Numaranı gizleme yöntemi yeni. Dışarıdan bir uzman henüz incelemedi.",
+      "Numaranı gizleme ve senin olduğunu kanıtlama yöntemi yeni. Dışarıdan bir uzman henüz incelemedi.",
     ],
   },
 
   questions: {
     title: "Sorular",
-    body: "Sık sorulanların cevabı Nasıl çalışır sayfasında.",
+    body: "Cihazından ne çıkar? Kime güvenmen gerekir? Cevapları Nasıl çalışır sayfasında.",
     link: "Cevapları oku",
   },
 };

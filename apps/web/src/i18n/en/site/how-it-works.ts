@@ -31,8 +31,8 @@ export const howItWorks = {
     {
       id: "number",
       title: "Get a number",
-      body: "Mergen links a phone number to your wallet.",
-      note: "In the demo the number is made up, and the link lasts 7 days.",
+      body: "Link a phone number to your wallet. Take a made-up one, or use your own.",
+      note: "A made-up number stays linked for 7 days. Your own stays for 30, once Telegram confirms that it is yours.",
     },
     {
       id: "paid",
@@ -84,11 +84,19 @@ export const howItWorks = {
     },
     {
       q: "What happens if I lose my phone or delete the wallet?",
-      a: "Your device keeps the wallet as a passkey. Many devices copy passkeys to your next phone by themselves. If you delete the passkey, the wallet is gone. No one can bring it back. The link to your number then ends by itself after 7 days.",
+      a: "Your device keeps the wallet as a passkey. Many devices copy passkeys to your next phone by themselves. If you delete the passkey, the wallet is gone. No one can bring it back. The link to your number then ends by itself. That takes up to 7 days, or 30 for your own number.",
     },
     {
       q: "Can I use my real number?",
-      a: "The demo gives you a made-up number. Where it is switched on, you can prove a real one through Telegram. Mergen checks your number and does not keep it.",
+      a: "Yes. You log in with Telegram, which confirms that the number is yours. Your device then shows Stellar that this is true, without showing the number. The link lasts 30 days. Then you log in again, because numbers change hands.",
+    },
+    {
+      q: "Do I have to trust Mergen?",
+      a: "Not for your own number. Telegram confirms that it is yours, and Stellar checks that by itself. We cannot link it or move it without you. But you link it on our page, and that page has to be honest. For made-up numbers you take our word.",
+    },
+    {
+      q: "What leaves my device when I link my own number?",
+      a: "Telegram learns that you use Mergen. It has your number already. Our servers do not get the number. On Stellar, everyone can see your wallet, Telegram’s confirmation and a scrambled form of the number. From that, Telegram could find out which wallet is yours.",
     },
     {
       q: "Can someone else take my number?",
@@ -96,7 +104,7 @@ export const howItWorks = {
     },
     {
       q: "Who can see my number?",
-      a: "Mergen never lists numbers, and Stellar’s public record does not show them. It does show wallets, amounts and notes, to anyone.",
+      a: "Mergen never lists numbers, and Stellar’s public record does not show them. It does show wallets, amounts and notes, to anyone. Someone who knows your number can find your wallet.",
     },
     {
       q: "What happens when I turn it off?",

@@ -205,6 +205,7 @@ export const privacy = {
   title: "Private, and yours to turn off.",
   points: [
     "Stellar’s public record never shows your number.",
+    "When you link your own number, Telegram confirms it. Our servers do not get it.",
     "You can turn the link off at any moment.",
   ],
   more: "See what Mergen keeps",

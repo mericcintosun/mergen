@@ -191,6 +191,7 @@ export const privacy: Landing["privacy"] = {
   title: "Privado, y lo desactivas cuando quieras.",
   points: [
     "El historial público de Stellar nunca muestra tu número.",
+    "Cuando vinculas tu propio número, lo confirma Telegram. Nuestros servidores no lo reciben.",
     "Puedes desactivar el vínculo en cualquier momento.",
   ],
   more: "Mira qué guarda Mergen",

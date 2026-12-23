@@ -191,6 +191,7 @@ export const privacy: Landing["privacy"] = {
   title: "Gizli. Kapatmak da senin elinde.",
   points: [
     "Stellar’ın herkese açık kaydı numaranı hiç göstermez.",
+    "Kendi numaranı bağlarken onu Telegram onaylar. Numaran bizim sunucularımıza gelmez.",
     "Bağlantıyı istediğin an kapatabilirsin.",
   ],
   more: "Mergen neyi saklıyor, gör",

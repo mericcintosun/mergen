@@ -15,8 +15,8 @@ export const howItWorks: SiteWords["howItWorks"] = {
     {
       id: "number",
       title: "Consigue un número",
-      body: "Mergen vincula un número de teléfono a tu billetera.",
-      note: "En la demo el número es inventado y el vínculo dura 7 días.",
+      body: "Vincula un número de teléfono a tu billetera. Usa uno inventado o el tuyo.",
+      note: "Un número inventado queda vinculado 7 días. El tuyo queda 30, cuando Telegram confirma que es tuyo.",
     },
     {
       id: "paid",
@@ -68,11 +68,19 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "¿Qué pasa si pierdo mi teléfono o borro la billetera?",
-      a: "Tu dispositivo guarda la billetera. Muchos dispositivos la copian solos a tu próximo teléfono. Si la borras del dispositivo, la billetera desaparece. Nadie puede recuperarla. Después, el vínculo con tu número termina por sí solo a los 7 días.",
+      a: "Tu dispositivo guarda la billetera. Muchos dispositivos la copian solos a tu próximo teléfono. Si la borras del dispositivo, la billetera desaparece. Nadie puede recuperarla. Después, el vínculo con tu número termina por sí solo. Tarda hasta 7 días, o 30 si es tu propio número.",
     },
     {
       q: "¿Puedo usar mi número real?",
-      a: "La demo te da un número inventado. Donde está activado, puedes confirmar uno real con Telegram. Mergen comprueba tu número y no lo guarda.",
+      a: "Sí. Entras con Telegram, que confirma que el número es tuyo. Luego tu dispositivo le demuestra a Stellar que es cierto, sin mostrar el número. El vínculo dura 30 días. Después entras de nuevo, porque los números cambian de dueño.",
+    },
+    {
+      q: "¿Tengo que confiar en Mergen?",
+      a: "Para tu propio número, no. Telegram confirma que es tuyo, y Stellar lo comprueba por su cuenta. No podemos vincularlo ni moverlo sin ti. Pero lo vinculas en nuestra página, y esa página tiene que ser honesta. Con los números inventados confías en nuestra palabra.",
+    },
+    {
+      q: "¿Qué sale de mi dispositivo cuando vinculo mi propio número?",
+      a: "Telegram se entera de que usas Mergen. Tu número ya lo tiene. Nuestros servidores no reciben el número. En Stellar, cualquiera puede ver tu billetera, la confirmación de Telegram y tu número en forma ilegible. Con eso, Telegram podría descubrir cuál es tu billetera.",
     },
     {
       q: "¿Otra persona puede quedarse con mi número?",
@@ -80,7 +88,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "¿Quién puede ver mi número?",
-      a: "Mergen nunca publica listas de números, y el historial público de Stellar no los muestra. Sí muestra billeteras, montos y notas, a cualquiera.",
+      a: "Mergen nunca publica listas de números, y el historial público de Stellar no los muestra. Sí muestra billeteras, montos y notas, a cualquiera. Quien sabe tu número puede encontrar tu billetera.",
     },
     {
       q: "¿Qué pasa cuando lo desactivo?",

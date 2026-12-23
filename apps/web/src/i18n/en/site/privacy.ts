@@ -1,7 +1,7 @@
 /**
  * The words of /privacy. Plain words, short sentences, and only what is true of the demo
- * today (see docs/ARCHITECTURE.md, "What is real, what is a stand-in"). Technical detail
- * lives in docs/, not here.
+ * today (see README.md, "What is real, simulated and planned", and docs/ARCHITECTURE.md,
+ * "Proving a real number"). Technical detail lives in docs/, not here.
  */
 
 export const privacy = {
@@ -10,9 +10,9 @@ export const privacy = {
 
   keeps: {
     title: "What Mergen keeps",
-    body: "One link between your number and your wallet. Your number is scrambled before it is saved.",
+    body: "One link between your number and your wallet. Your number is scrambled before it is saved. A made-up number stays linked for 7 days, your own for 30.",
     card: {
-      label: "Lasts 7 days",
+      label: "Lasts 7 or 30 days",
       number: "Your number, scrambled",
       wallet: "Which wallet it leads to",
     },
@@ -20,7 +20,7 @@ export const privacy = {
 
   never: {
     title: "What Mergen never keeps",
-    body: "Mergen does not ask for your name or your contacts. Your number never shows in the address bar.",
+    body: "Mergen does not ask for your name or your contacts. Your number never shows in the address bar. When you link your own number, our servers do not get it.",
     card: {
       label: "Never kept",
       items: ["Your name", "Your contacts", "The number itself"],
@@ -44,8 +44,8 @@ export const privacy = {
 
   everyone: {
     title: "What everyone can see",
-    body: "Stellar’s test network is public. Anyone can see which wallet paid which, how much, and the note. Phone numbers are never shown there.",
-    note: "That record stays for good, even after a link has ended.",
+    body: "Stellar’s test network is public. Anyone can see which wallet paid which, how much, and the note. Phone numbers are never shown there. Someone who knows yours can still find your wallet.",
+    note: "That record stays for good, even after a link has ended. If you link your own number, Telegram’s confirmation is in it, without the number. From that, Telegram could find out which wallet is yours.",
   },
 
   notReal: {
@@ -54,13 +54,13 @@ export const privacy = {
       "The money is test money. It has no value.",
       "The demo numbers are made up.",
       "The link is saved on the Stellar test network, not the real one.",
-      "Hiding your number is new work. No outside expert has checked it yet.",
+      "Hiding your number, and proving that it is yours, is new work. No outside expert has checked it yet.",
     ],
   },
 
   questions: {
     title: "Questions",
-    body: "The common ones are answered on the How it works page.",
+    body: "What leaves your device? Whom do you have to trust? The answers are on the How it works page.",
     link: "Read the answers",
   },
 } as const;
