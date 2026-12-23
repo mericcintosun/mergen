@@ -15,8 +15,13 @@ NUMBER_SERVICE = "https://mergen-pi.vercel.app/svc/attester"
 RPC = "https://soroban-testnet.stellar.org"
 # From contracts/deployments/demo.json in the Mergen repository.
 PAY = "CC5SE2YCUM22JPMCK6Q26RYWRGCDRXTWGZOUEE2GOIIQFYDYCPMG6SJA"
-ATTESTER = "GDNNW4FTXVVXTPFDT5JJTPXPCGMP6U6QGOSRQAO3XYCQTZASL6YW4Z25"
 XLM = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+# Whose word counts that a number belongs to a wallet. For the demo's made-up numbers it is the
+# demo's, and for a real one that of the contract that checks what Telegram has signed. Say it
+# here, by the number: whoever answers the lookup should not choose who is believed.
+MADE_UP = "GDNNW4FTXVVXTPFDT5JJTPXPCGMP6U6QGOSRQAO3XYCQTZASL6YW4Z25"
+REAL = "CDASFWCLHTUFTF3CAFOZWIKBSOMUCYR3ON4RXY2PJP4R2DJMQUPXTOOW"
+ATTESTER = MADE_UP if NUMBER.startswith("+447700900") else REAL
 
 
 # 1. Who is behind the number? It travels in the body of the request, never in the address.
@@ -36,7 +41,7 @@ payment = ContractClient(PAY, RPC, Network.TESTNET_NETWORK_PASSPHRASE).invoke(
     [
         scval.to_address(payer.public_key),  # from
         scval.to_bytes(bytes.fromhex(record["identifier"])),
-        scval.to_vec([scval.to_address(ATTESTER)]),  # whose word counts
+        scval.to_vec([scval.to_address(ATTESTER)]),
         scval.to_uint64(0),  # max_age: any link that has not ended
         scval.to_address(XLM),
         scval.to_int128(10_000_000),  # 1 XLM

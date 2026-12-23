@@ -21,4 +21,6 @@ The contract is [contracts/examples/one-per-number](../../contracts/examples/one
 mergen-interface = { git = "https://github.com/mericcintosun/mergen" }
 ```
 
-What it counts is **numbers, not people**, and it can only be as good as the service that vouches for them. On the demo the numbers are made up, so anybody can have another one. With numbers that people had to prove, a second gift takes a second phone.
+What it counts is **numbers, not people**, and it can only be as good as whoever vouches for them. On the demo the numbers are made up, so anybody can have another one.
+
+**Give a contract like this an attester with a key,** who works out the identifier of each number. Not the contract that vouches for [real phone numbers](../../docs/INTEGRATE.md#real-phone-numbers): it knows that a number is somebody's, and not that the number has only one identifier. One person could come with another one again and again. That harms no payment, because nobody looks for those, but a gift for each of them would be given.
