@@ -66,29 +66,29 @@ flowchart TB
   directory -- "asks before it links a real number" --> attester
 ```
 
-| Path                                                        | What it is                                                                                     | Where it runs                      |
-| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------- |
-| [contracts/directory](../contracts)                         | Which wallet a number leads to, and who holds it                                               | Stellar                            |
-| [contracts/pay](../contracts)                               | Pays a number, and checks it again inside the payment                                          | Stellar                            |
-| [contracts/mandate](../contracts)                           | Payments later: standing orders, and a budget for an assistant                                 | Stellar                            |
-| [contracts/telegram-attester](../contracts)                 | Vouches for real numbers. It checks what Telegram has signed, and nobody has a key to it       | Stellar                            |
-| [contracts/vendor/ultrahonk](../contracts/vendor/ultrahonk) | Checks zero-knowledge proofs. Not ours, copied in                                              | Inside that contract               |
-| [circuits/telegram-number](../circuits/telegram-number)     | What such a proof shows about Telegram's answer                                                | Built into that contract, as a key |
-| [contracts/interface](../contracts)                         | The types, errors and clients that another contract needs                                      | Any contract                       |
-| [services/attester](../services/attester)                   | The number service: vouches for made-up numbers, answers lookups, keeps rates, triggers orders | A Cloudflare Worker, or hosted     |
-| [services/pepper](../services/pepper)                       | The blind lookup service: helps to find a number without learning it                           | A Cloudflare Worker, or hosted     |
-| [services/bridge](../services/bridge)                       | The wallet address service: Stellar's standard address lookup (SEP-0002)                       | A Cloudflare Worker, or hosted     |
-| [services/hosted](../services/hosted)                       | The same three behind one handler, for a deployment on one origin                              | One Node function                  |
-| [services/limits](../services/limits/src/index.ts)          | How often a caller may ask, for two of the services                                            | Wherever they run                  |
-| [packages/core](../packages/core)                           | Phone numbers, the blind evaluation, identifiers, pictures. No network code                    | Browser, services, scripts         |
-| [packages/sdk](../packages/sdk)                             | Everything an app needs: pay, look up, link, move, unlink, orders, budgets, rates              | Browser, services, scripts         |
-| [packages/passkey](../packages/passkey)                     | A Stellar account that opens with a fingerprint, a face or a screen lock                       | Browser                            |
-| [packages/telegram-proof](../packages/telegram-proof)       | Makes the proof for a real number, on the person's device                                      | Browser, Node                      |
-| [packages/cli](../packages/cli)                             | `mergen find` and `mergen pay`, from a terminal                                                | Node                               |
-| [packages/mcp](../packages/mcp)                             | A server that lets an AI assistant pay people, within a budget that Stellar enforces           | Node                               |
-| [apps/web](../apps/web)                                     | The site and the app                                                                           | Browser                            |
-| [examples](../examples)                                     | Eleven small programs that use the packages as an outsider would                               | Wherever you copy them             |
-| [scripts](../scripts)                                       | Set-up, deployment, the proof, the check of the deployed code, and the main-network launch     | Node                               |
+| Path                                                                                           | What it is                                                                                     | Where it runs                      |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------- |
+| [contracts/directory](../contracts)                                                            | Which wallet a number leads to, and who holds it                                               | Stellar                            |
+| [contracts/pay](../contracts)                                                                  | Pays a number, and checks it again inside the payment                                          | Stellar                            |
+| [contracts/mandate](../contracts)                                                              | Payments later: standing orders, and a budget for an assistant                                 | Stellar                            |
+| [contracts/telegram-attester](../contracts)                                                    | Vouches for real numbers. It checks what Telegram has signed, and nobody has a key to it       | Stellar                            |
+| [ultrahonk_soroban_verifier](https://crates.io/crates/ultrahonk_soroban_verifier/0.2.0-beta.1) | Checks zero-knowledge proofs. Not ours: a published Rust library                               | Inside that contract               |
+| [circuits/telegram-number](../circuits/telegram-number)                                        | What such a proof shows about Telegram's answer                                                | Built into that contract, as a key |
+| [contracts/interface](../contracts)                                                            | The types, errors and clients that another contract needs                                      | Any contract                       |
+| [services/attester](../services/attester)                                                      | The number service: vouches for made-up numbers, answers lookups, keeps rates, triggers orders | A Cloudflare Worker, or hosted     |
+| [services/pepper](../services/pepper)                                                          | The blind lookup service: helps to find a number without learning it                           | A Cloudflare Worker, or hosted     |
+| [services/bridge](../services/bridge)                                                          | The wallet address service: Stellar's standard address lookup (SEP-0002)                       | A Cloudflare Worker, or hosted     |
+| [services/hosted](../services/hosted)                                                          | The same three behind one handler, for a deployment on one origin                              | One Node function                  |
+| [services/limits](../services/limits/src/index.ts)                                             | How often a caller may ask, for two of the services                                            | Wherever they run                  |
+| [packages/core](../packages/core)                                                              | Phone numbers, the blind evaluation, identifiers, pictures. No network code                    | Browser, services, scripts         |
+| [packages/sdk](../packages/sdk)                                                                | Everything an app needs: pay, look up, link, move, unlink, orders, budgets, rates              | Browser, services, scripts         |
+| [packages/passkey](../packages/passkey)                                                        | A Stellar account that opens with a fingerprint, a face or a screen lock                       | Browser                            |
+| [packages/telegram-proof](../packages/telegram-proof)                                          | Makes the proof for a real number, on the person's device                                      | Browser, Node                      |
+| [packages/cli](../packages/cli)                                                                | `mergen find` and `mergen pay`, from a terminal                                                | Node                               |
+| [packages/mcp](../packages/mcp)                                                                | A server that lets an AI assistant pay people, within a budget that Stellar enforces           | Node                               |
+| [apps/web](../apps/web)                                                                        | The site and the app                                                                           | Browser                            |
+| [examples](../examples)                                                                        | Eleven small programs that use the packages as an outsider would                               | Wherever you copy them             |
+| [scripts](../scripts)                                                                          | Set-up, deployment, the proof, the check of the deployed code, and the main-network launch     | Node                               |
 
 Almost every folder has a README with its interface and its tests. This document does not repeat them.
 
@@ -446,14 +446,14 @@ On the test network a person can link their own phone number, and nobody has to 
 
 Before there was this contract, our number service looked at Telegram's answer and vouched for the number with its key. Everybody had to believe that it had looked. Now a contract looks, and nobody has a key to it. It never gets the answer itself: the number is in there, and everybody can read the ledger. It gets Telegram's signature and a **zero-knowledge proof**, which the person's own device makes. The proof shows that the answer says what it has to say, and shows nothing else that is in it.
 
-| Part                                                                                | What it is                                                                                                                                              |
-| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [circuits/telegram-number](../circuits/telegram-number/src/main.nr)                 | The **circuit**: the rules that a proof shows to be kept, written in Noir ([its README](../circuits/README.md))                                         |
-| [packages/telegram-proof](../packages/telegram-proof)                               | The **prover**: makes the proof, in a browser or in Node. Also the pretend Telegram, for the tests ([its README](../packages/telegram-proof/README.md)) |
-| [packages/sdk/src/proof.ts](../packages/sdk/src/proof.ts)                           | Starts the login, reads the answer on the device, and links                                                                                             |
-| [contracts/telegram-attester](../contracts/telegram-attester/src/lib.rs)            | The **contract** that vouches for real numbers                                                                                                          |
-| [contracts/telegram-attester/src/rsa.rs](../contracts/telegram-attester/src/rsa.rs) | Checks Telegram's signature. Stellar has no function of its own for this kind                                                                           |
-| [contracts/vendor/ultrahonk](../contracts/vendor/ultrahonk/NOTICE)                  | The **checker**: decides whether a proof is good. Other people's work, copied in                                                                        |
+| Part                                                                                           | What it is                                                                                                                                              |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [circuits/telegram-number](../circuits/telegram-number/src/main.nr)                            | The **circuit**: the rules that a proof shows to be kept, written in Noir ([its README](../circuits/README.md))                                         |
+| [packages/telegram-proof](../packages/telegram-proof)                                          | The **prover**: makes the proof, in a browser or in Node. Also the pretend Telegram, for the tests ([its README](../packages/telegram-proof/README.md)) |
+| [packages/sdk/src/proof.ts](../packages/sdk/src/proof.ts)                                      | Starts the login, reads the answer on the device, and links                                                                                             |
+| [contracts/telegram-attester](../contracts/telegram-attester/src/lib.rs)                       | The **contract** that vouches for real numbers                                                                                                          |
+| [contracts/telegram-attester/src/rsa.rs](../contracts/telegram-attester/src/rsa.rs)            | Checks Telegram's signature. Stellar has no function of its own for this kind                                                                           |
+| [ultrahonk_soroban_verifier](https://crates.io/crates/ultrahonk_soroban_verifier/0.2.0-beta.1) | The **checker**: decides whether a proof is good. Other people's work, a published Rust library in exactly the version 0.2.0-beta.1                     |
 
 ### How a real number is linked
 
@@ -480,7 +480,7 @@ sequenceDiagram
 ```
 
 1. `startNumberProof` makes the **nonce**, a word that Telegram will sign together with the number. It asks nobody.
-2. The app opens Telegram's own window. The person sees what is asked for, and agrees. Telegram hands the page an **id token**: a text that says who signed it, for which bot, when, with which nonce and for which phone number, and an RSA signature under that text (RS256). No script of Telegram's runs in the app.
+2. The app opens Telegram's own window. The person sees what is asked for, and agrees. Telegram hands the page an **id token**: a text that says who signed it, for which bot, when, with which nonce and for which phone number, and an RSA signature under that text (RS256). No script of Telegram's runs in the app. Where the browser opens no window, which an ad blocker can cause, the app shows a link that opens Telegram in a new tab. It then takes the answer by Telegram's origin alone, since it has no window to compare with; an answer for another wallet still fails, because of its nonce.
 3. `claimProvenNumber` reads the answer on the device. It stops when the answer is for another bot or another nonce, when it is too old, when it names no number, or when the signature does not fit the key that the contract holds. So no proof is made for nothing.
 4. The blind lookup service helps to work the identifier out, and does not learn the number. If the number leads to another wallet already, it ends here.
 5. The device makes the proof. A device that cannot do it gets the error `no_proof`. No server does it instead, because that server would see the number.
@@ -511,7 +511,7 @@ A number has two identifiers. Which one is used depends on who vouches for it:
 
 The **pepper** is what is left of [the blind answer](#how-an-identifier-is-made): 32 bytes that belong to this one number. Nobody can work them out without the lookup service.
 
-The proof does not show where the pepper comes from. That would take arithmetic on another curve inside the circuit, and it does not fit into the 9,459 steps that are left there. So whoever makes the proof can put in any 32 bytes. In version 1 that would be an attack: anybody can ask for the pepper of anybody's number, put it into the proof about their own login, and link somebody else's number to their own wallet. In version 2 the number that Telegram signed goes in as well. A wrong pepper then gives another identifier for the person's _own_ number, and nobody ever looks for that one.
+The proof does not show where the pepper comes from. That would take arithmetic on another curve inside the circuit, which would make it many times larger. So whoever makes the proof can put in any 32 bytes. In version 1 that would be an attack: anybody can ask for the pepper of anybody's number, put it into the proof about their own login, and link somebody else's number to their own wallet. In version 2 the number that Telegram signed goes in as well. A wrong pepper then gives another identifier for the person's _own_ number, and nobody ever looks for that one.
 
 ### What the circuit shows
 
@@ -527,7 +527,7 @@ The proof is about these public values. The contract has every one of them witho
 
 The first three are two numbers each, because 32 bytes can be larger than the field that the proof counts in. That makes eight.
 
-**Private values**, which nobody gets to see: the answer itself, up to 768 letters, and its length; where in it each claim stands; the salt; the tie, as bytes; the pepper and the version of its key.
+**Private values**, which nobody gets to see: the answer itself, up to 1,792 letters, and its length; where in it each claim stands; the salt; the tie, as bytes; the pepper and the version of its key.
 
 **What it checks:**
 
@@ -545,7 +545,7 @@ A claim is found by its text, such as `"iat":`, with both quotes. That is safe: 
 The contract was created with three things that never change: the directory, the bot, and Telegram's public key. When the directory asks for its approval, it checks:
 
 1. **It is one `register` call, of its own directory, with itself as the attester.** Everything else is refused with `NotALink`: deleting a record, moving money, anything.
-2. **Telegram's answer is fresh.** At most 15 minutes old, and at most 60 seconds ahead of the ledger's clock (`NotFresh`).
+2. **Telegram's answer is fresh.** At most 15 minutes old, and at most 60 seconds ahead of the ledger's clock (`NotFresh`). Telegram itself writes that its answer is good for 30 seconds (`exp` is `iat` plus 30). The contract does not read `exp`, because making the proof and sending it can take longer than that on a slow device. So for 15 minutes, and not for 30 seconds, it is [the tie](#what-ties-an-answer-to-one-wallet) that makes an answer worthless to another wallet.
 3. **The link ends in time.** At most 31 days after the answer (`TooLong`). The SDK asks for 30.
 4. **Telegram signed it.** RSA with 2048 bits and SHA-256, under the key that the contract holds (`BadSignature`).
 5. **The proof is good** for the values above, which the contract puts together itself (`BadProof`).
@@ -573,14 +573,14 @@ Measured on 23 December 2026, on the test network.
 
 | What                  | How much                                                                                                                                                                                                                                 |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Time on the device    | On a laptop with an M4, 5 to 6 seconds for the proof in Chromium and 8 to 9 in WebKit, the engine of Safari. We have not measured a phone. It runs in one thread: more would need a header that cuts the page off from Telegram's window |
-| Memory on the device  | About 375 MB while it runs                                                                                                                                                                                                               |
-| Files that it fetches | [About 13 MB](../packages/telegram-proof/README.md#what-a-browser-fetches), once                                                                                                                                                         |
-| Work on Stellar       | About 165 million instructions, 41% of what one transaction may use. Telegram's signature takes about 24 million of them, and the proof most of the rest                                                                                 |
-| Fee                   | About 0.04 XLM                                                                                                                                                                                                                           |
-| Size                  | The proof has 16,224 bytes, the whole transaction about 18 KB. The network takes 132 KB                                                                                                                                                  |
-| The circuit           | 121,613 of 131,072 steps                                                                                                                                                                                                                 |
-| The contract          | 35,759 bytes                                                                                                                                                                                                                             |
+| Time on the device    | On a laptop with an M4, 5 to 6 seconds for the proof in Chromium and 6 to 7 in WebKit, the engine of Safari. We have not measured a phone. It runs in one thread: more would need a header that cuts the page off from Telegram's window |
+| Memory on the device  | About 310 MB while it runs                                                                                                                                                                                                               |
+| Files that it fetches | [About 23 MB](../packages/telegram-proof/README.md#what-a-browser-fetches), once. 16.8 MB of them are the public points                                                                                                                  |
+| Work on Stellar       | For one link the network counted 158 million instructions. The transaction had set 165 million aside, 41% of what one may use. One check of a proof alone takes about 81 million in the tests, which run outside the network             |
+| Fee                   | About 0.06 XLM, of which 0.05 is rent for the record. The price of storage on testnet moves: earlier on that day it was 0.04                                                                                                             |
+| Size                  | The proof has 9,536 bytes, the whole transaction 12,092. The network takes 132,096                                                                                                                                                       |
+| The circuit           | 210,661 of 262,144 steps                                                                                                                                                                                                                 |
+| The contract          | 36,426 bytes                                                                                                                                                                                                                             |
 
 ### Who can still cheat, and who cannot any more
 
@@ -590,7 +590,7 @@ Measured on 23 December 2026, on the test network.
 - **Whoever takes over somebody's Telegram account.** They can link the number while it is free. While it is linked, they cannot take it ([why](#what-we-decided-against)).
 - **A dishonest page, at the moment of linking.** It could show the person one wallet and ask Telegram for an answer for another, or send the number away. Telegram answers only to the addresses that are registered for our bot, so this would have to be our own page, or somebody who took it over. What the page should do is in this repository. That it does so at that moment is something the person has to believe.
 - **Whoever publishes the page and the packages, which is us.** They name the contract whose word counts, and a dishonest version could name another one. Everybody can see which one a version names, and `pnpm chain:verify` shows what is there.
-- **A mistake** in the circuit, in the checker or in the contract. It could let a wrong proof through, and then anybody who knows how could link a number that is still free. The circuit and the contract are not audited, and the checker only in part. **The proof tools are from 2025 and have known mistakes, and the curve that they use is in doubt**: [what is known, and what it takes](../SECURITY.md#known-and-not-solved-yet).
+- **A mistake** in the circuit, in the checker or in the contract. It could let a wrong proof through, and then anybody who knows how could link a number that is still free. Nobody outside has checked the circuit, the contract, or the parts of the checker that our proofs go through. **And the curve that the proofs stand on has been called insecure**: [what is known, and what it takes](../SECURITY.md#known-and-not-solved-yet).
 - **Everybody who took part in Ignition, together.** The proofs need numbers from this public ceremony, which Aztec held in 2019. They are sound as long as one of its many participants threw their secret away.
 
 **Who cannot any more,** as long as the contract lets no false proof through:
@@ -620,9 +620,9 @@ Measured on 23 December 2026, on the test network.
 
 The contract has one key of Telegram's and one circuit, for good. Whoever could change them could put in a key of their own.
 
-So when Telegram signs with a new key, nobody can link or renew a number with this contract any more. The links that are there go on until they end. A maintainer then writes the new key's name into [settings.mjs](../scripts/lib/settings.mjs) and runs `pnpm chain:deploy demo --only telegram`. That makes a new contract with the key as Telegram publishes it, and the page and the packages have to name it. Links that the old contract approved do not count with the new one: people log in once more. The same is true of a new circuit, and of newer proof tools, which this contract [needs before it can be more than a trial](../SECURITY.md#known-and-not-solved-yet).
+So when Telegram signs with a new key, nobody can link or renew a number with this contract any more. The links that are there go on until they end. A maintainer then writes the new key's name into [settings.mjs](../scripts/lib/settings.mjs) and runs `pnpm chain:deploy demo --only telegram`. That makes a new contract with the key as Telegram publishes it, and the page and the packages have to name it. Links that the old contract approved do not count with the new one: people log in once more. The same is true of a new circuit, and of other proof tools. That has happened once: on 23 December 2026 [newer tools took the place of the first set](../SECURITY.md#known-and-not-solved-yet), and a new contract the place of the first two.
 
-A new circuit is also needed when Telegram writes its answers in another way. The circuit reads them as they are today: without spaces, with the slashes in Telegram's own address escaped, with the time as a bare number, and in at most 768 letters. If one of these changes, no device can make a proof, and nobody can link or renew a number until the new contract is there.
+A new circuit is also needed when Telegram writes its answers in another way. The circuit reads them as they are today: without spaces, with the slashes in Telegram's own address escaped, with the time as a bare number, and in at most 1,792 letters. If one of these changes, no device can make a proof, and nobody can link or renew a number until the new contract is there.
 
 ### A site of your own
 
@@ -640,7 +640,7 @@ Whoever pays the numbers that are linked there has to name that contract. Our ap
 - **[zkLogin](https://docs.sui.io/concepts/cryptography/zklogin)** on Sui made the pattern known: a login that somebody else has signed, a nonce that ties it to a key, a salt, and a zero-knowledge proof.
 - **[libID](https://github.com/libid-org/libID-circuits)** checks Telegram's RS256 answers in a circuit, for networks like Ethereum. Its proof shows the user's id and name at Telegram. Ours shows neither, and is about the phone number.
 - **On Stellar** we found [a login demo](https://stellar-zklogin-demo.pages.dev) in which a server checks the login, and a contract checks a proof about what the server said. We found none in which a contract checks the signature of the login itself, and none that links phone numbers this way. We looked on 23 December 2026 and can have missed one.
-- **The checker** is [Nethermind's](https://github.com/NethermindEth/rs-soroban-ultrahonk). The part that lets it check proofs which hide something is from [Perch](https://github.com/stellar-registry/perch).
+- **The checker** is [Nethermind's](https://github.com/NethermindEth/rs-soroban-ultrahonk), as the crate [`ultrahonk_soroban_verifier`](https://crates.io/crates/ultrahonk_soroban_verifier/0.2.0-beta.1).
 
 ### Check it yourself
 
@@ -809,7 +809,7 @@ When the words, the code of the page and the code that moves things are there, R
 
 ### Loading
 
-Every page is a chunk of its own, and the site's pages carry neither the Stellar SDK nor the app's state. The code that talks to browser wallets, the passkey package and the other languages load when they are needed. What makes [the proof for a real number](#proving-a-real-number), about 13 MB, loads when somebody chooses to link their own.
+Every page is a chunk of its own, and the site's pages carry neither the Stellar SDK nor the app's state. The code that talks to browser wallets, the passkey package and the other languages load when they are needed. What makes [the proof for a real number](#proving-a-real-number), about 23 MB, loads when somebody chooses to link their own.
 
 ## HTTP interfaces
 
@@ -883,7 +883,7 @@ Every answer about a number says which wallet it leads to. So the number of answ
 | Triggering a standing order | 12 a minute, and 3 a minute for one order | 60 a minute        |
 | Test money                  | 10 an hour                                | No limit           |
 
-The Workers on your machine give one client 100 made-up numbers an hour, because the browser tests ask for more than 30. The addresses of one IPv6 /64 count as one client ([services/limits](../services/limits/src/index.ts)). A refusal is a 429 with `retryAfter` in seconds; a wallet that asks `GET /address` gets a 503 instead.
+The Workers on your machine give one client 100 made-up numbers an hour, because the browser tests ask for more than 30. The addresses of one IPv6 /64 count as one client, and all the clients of one /48 together get what ten clients get ([services/limits](../services/limits/src/index.ts)). A refusal is a 429 with `retryAfter` in seconds; a wallet that asks `GET /address` gets a 503 instead.
 
 The counters are in the memory of each running copy: they start again when it does, and copies do not share them. On the host all three services are one copy. As Workers on your machine they are three, but only two count: the blind lookup service, and the number service, which also counts what the wallet address service asks.
 
@@ -1034,14 +1034,14 @@ The launch spent 30.38 XLM for good, nearly all of it on storing the code: 15.69
 
 What is different there:
 
-|                       | Test network                                          | Main network                                                                                                          |
-| --------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Who can link a number | Anybody                                               | Only the maintainers, by hand                                                                                         |
-| The attester's key    | On the host, in its secret settings                   | On a maintainer's machine, never on a server                                                                          |
-| The host              | The site, the app and the services                    | Lookups only. No app, no test money, no vouchers                                                                      |
-| Real numbers          | [A contract](#proving-a-real-number) vouches for them | None. That contract is not audited, and its proofs are [not safe enough yet](../SECURITY.md#known-and-not-solved-yet) |
-| The address lookup    | Answers with the memo `TESTNET`                       | Answers without a memo                                                                                                |
-| A missing setting     | Some parts answer 503                                 | Everything answers 503. It never falls back to the test network or to the test key                                    |
+|                       | Test network                                          | Main network                                                                                                                 |
+| --------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Who can link a number | Anybody                                               | Only the maintainers, by hand                                                                                                |
+| The attester's key    | On the host, in its secret settings                   | On a maintainer's machine, never on a server                                                                                 |
+| The host              | The site, the app and the services                    | Lookups only. No app, no test money, no vouchers                                                                             |
+| Real numbers          | [A contract](#proving-a-real-number) vouches for them | None. Nothing there uses proofs: real numbers are [a trial, and not for real money](../SECURITY.md#known-and-not-solved-yet) |
+| The address lookup    | Answers with the memo `TESTNET`                       | Answers without a memo                                                                                                       |
+| A missing setting     | Some parts answer 503                                 | Everything answers 503. It never falls back to the test network or to the test key                                           |
 
 Only made-up numbers are linked there. The public history keeps every link for good, so a real person's number does not belong in it.
 
@@ -1060,9 +1060,9 @@ Only made-up numbers are linked there. The public history keeps every link for g
 
 **What this prototype does not do yet:**
 
-- **Nothing of ours is audited**: not the contracts, not the circuit, not the cryptography around them. The checker of the proofs was audited [without the part that we need most](../SECURITY.md#what-is-audited-and-what-is-not).
-- **The proofs for real numbers are not safe enough for anything of value.** Their tools have [known mistakes](../SECURITY.md#known-and-not-solved-yet) that only newer versions correct, and our contract cannot check those.
-- **A real number needs a device that can make the proof**, with about 375 MB of memory to spare. There is no other way in.
+- **Nothing of ours is audited**: not the contracts, not the circuit, not the cryptography around them. The checker of the proofs was audited [in an earlier version only](../SECURITY.md#what-is-audited-and-what-is-not).
+- **Real numbers are a trial, and not for real money.** Nobody outside has checked their proofs, and the curve under them [has been called insecure](../SECURITY.md#known-and-not-solved-yet).
+- **A real number needs a device that can make the proof**, with about 310 MB of memory to spare. There is no other way in.
 - **One server holds the lookup key.** Whoever gets it can work out which numbers are linked, by trying them. Somebody without it can only ask our services about one number after the other. [The limits](#limits-on-callers) make that slow, and not impossible for somebody with many networks.
 - **The lookup key cannot be changed.** A new key means a new directory, and every number has to be linked again.
 - **Limits on callers are kept in memory**, in each copy of a service. They start again when it restarts.

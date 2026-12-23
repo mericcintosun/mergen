@@ -110,7 +110,7 @@ No. It goes straight from one wallet to the other.
 Mergen never lists numbers, and the public record of Stellar does not show them. When you link your own number, our servers do not get it. Somebody who knows your number can find your wallet, because that is what it is for.
 
 **Do I have to trust Mergen?**
-Not for your own number. Telegram confirms it, and Stellar checks it. Once it is linked, nobody can move it without you. But [our page has to be honest](#your-own-number) when you link it, and the check is new and [still has gaps](../SECURITY.md#known-and-not-solved-yet). For the made-up numbers of the demo, you take our word.
+Not for your own number. Telegram confirms it, and Stellar checks it. Once it is linked, nobody can move it without you. But [our page has to be honest](#your-own-number) when you link it, and the check is new: [nobody from outside has examined it yet](../SECURITY.md#known-and-not-solved-yet). For the made-up numbers of the demo, you take our word.
 
 **What can others see?**
 Stellar is public. Anybody can see which wallet paid which, how much, and the note.
@@ -125,6 +125,6 @@ Yes, from many Stellar wallets. The text behind **Share** tells them what to typ
 A link is for one payment. A username works for people who have the same app. A number works from the wallets people already have, again and again, and it stays when you change yours.
 
 **What is not finished?**
-The app you can try uses test money, on Stellar's test network. The same code also runs on Stellar's main network, with one made-up number of ours. Linking your own number is the newest part. It is on the test network only, because the check behind it still has gaps. Nobody from outside has examined our work yet. Until that has happened, it is for trying out and not for your real money.
+The app you can try uses test money, on Stellar's test network. The same code also runs on Stellar's main network, with one made-up number of ours. Linking your own number is the newest part. It is a trial on the test network only: experts have warned about the mathematics that the check behind it rests on. Nobody from outside has examined our work yet. Until that has happened, it is for trying out and not for your real money.
 
 More detail, for people who like it: [how it is built](ARCHITECTURE.md), and [what is protected and what is not](../SECURITY.md).

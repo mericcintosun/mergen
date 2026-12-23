@@ -110,7 +110,7 @@ No. Va directo de una billetera a la otra.
 Mergen no publica números en ninguna parte, y el historial público de Stellar no los muestra. Cuando vinculas tu propio número, nuestros servidores no lo reciben. Quien sabe tu número puede encontrar tu billetera: para eso sirve.
 
 **¿Tengo que confiar en Mergen?**
-Para tu propio número, no. Telegram lo confirma, y Stellar lo comprueba. Una vez vinculado, nadie puede moverlo sin ti. Pero [nuestra página tiene que ser honesta](#tu-propio-número) cuando lo vinculas, y la comprobación es nueva y [todavía tiene fallas](../SECURITY.md#known-and-not-solved-yet). Con los números inventados de la demo confías en nuestra palabra.
+Para tu propio número, no. Telegram lo confirma, y Stellar lo comprueba. Una vez vinculado, nadie puede moverlo sin ti. Pero [nuestra página tiene que ser honesta](#tu-propio-número) cuando lo vinculas, y la comprobación es nueva: [nadie de afuera la ha revisado todavía](../SECURITY.md#known-and-not-solved-yet). Con los números inventados de la demo confías en nuestra palabra.
 
 **¿Qué pueden ver los demás?**
 Stellar es público. Cualquiera puede ver qué billetera le pagó a cuál, cuánto y con qué nota.
@@ -125,6 +125,6 @@ Sí, desde muchas billeteras Stellar. El texto de **Compartir** le dice qué esc
 Un enlace sirve para un solo pago. Un nombre de usuario funciona para quienes tienen la misma app. Un número funciona desde las billeteras que la gente ya tiene, una y otra vez. Y se queda cuando cambias la tuya.
 
 **¿Qué falta terminar?**
-La app que puedes probar usa dinero de prueba, en la red de prueba de Stellar. El mismo código también funciona en la red principal de Stellar, con un número inventado nuestro. Vincular tu propio número es la parte más nueva. Solo está en la red de prueba, porque la comprobación que hay detrás todavía tiene fallas. Nadie de afuera ha revisado nuestro trabajo todavía. Hasta que eso pase, es para probar y no para tu dinero real.
+La app que puedes probar usa dinero de prueba, en la red de prueba de Stellar. El mismo código también funciona en la red principal de Stellar, con un número inventado nuestro. Vincular tu propio número es la parte más nueva. Es un ensayo y solo está en la red de prueba: hay expertos que advierten sobre las matemáticas en las que se apoya la comprobación que hay detrás. Nadie de afuera ha revisado nuestro trabajo todavía. Hasta que eso pase, es para probar y no para tu dinero real.
 
 Más detalle, para quien lo quiera (en inglés): [cómo está hecho](ARCHITECTURE.md) y [qué está protegido y qué no](../SECURITY.md).
