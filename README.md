@@ -20,6 +20,8 @@ A wallet address belongs to a wallet. Change wallets, and everybody who saved th
 
 Other Stellar wallets can pay the number too, with a plain payment: that one has [no second check and no pictures](docs/ARCHITECTURE.md#a-wallet-that-has-never-heard-of-mergen).
 
+**New: for a real phone number, nobody has to trust us.** Whoever says whose number it is could send your money elsewhere, and for real numbers that was us. Now a contract on Stellar checks what Telegram itself has signed, with a proof that the person's own device makes. The number is shown neither to that contract nor to us. [How it works, and what is left to trust](#a-real-number-without-our-word).
+
 - **Try it:** [mergen-pi.vercel.app/app](https://mergen-pi.vercel.app/app). One press, a fingerprint, free test money, no sign-up. In English, Spanish and Turkish.
 - **Build with it:** [docs/INTEGRATE.md](docs/INTEGRATE.md). One function call for an app, one line for a contract, one settings entry for an AI assistant.
 - **Run it:** `pnpm install && pnpm dev`, in [How to run](#how-to-run).
@@ -27,7 +29,7 @@ Other Stellar wallets can pay the number too, with a plain payment: that one has
 - **Read it without code:** [docs/GUIDE.md](docs/GUIDE.md), also [in Spanish](docs/GUIDE.es.md) and [in Turkish](docs/GUIDE.tr.md).
 - **News:** [@GetMergen](https://x.com/GetMergen) on X.
 
-The app is a working prototype on **Stellar's test network**, with made-up phone numbers and test money. Two of its contracts, `directory` and `pay`, also run on [Stellar's main network](#on-stellars-main-network), with real XLM and one made-up number. [What is real, simulated and planned](#what-is-real-simulated-and-planned) lists every part.
+The app is a working prototype on **Stellar's test network**, with test money. You get a made-up number there, or link your own. Two of its contracts, `directory` and `pay`, also run on [Stellar's main network](#on-stellars-main-network), with real XLM and one made-up number. [What is real, simulated and planned](#what-is-real-simulated-and-planned) lists every part.
 
 ## The problem, in one story
 
@@ -44,6 +46,7 @@ With Mergen, Dani gives clients a number. In March, Dani moves it to the new wal
 | In the app                                                                  | What Stellar does                                                                                                               | Where to look                                                            |
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | **Get a number** with one press, and a wallet that opens with a fingerprint | The owner's own transaction writes one record: this number leads to this wallet                                                 | [directory](contracts/directory/src/lib.rs), [passkey](packages/passkey) |
+| **Link your own number,** by logging in with Telegram                       | A contract that nobody has a key to checks Telegram's signature, and a proof that does not show the number                      | [telegram-attester](contracts/telegram-attester/src/lib.rs)              |
 | **Pay a number** from any Stellar wallet, in dollars or XLM, with a note    | The pay contract reads the record again inside the payment, and compares the amount with a live price                           | [pay](contracts/pay/src/lib.rs)                                          |
 | **See who it is:** three pictures, the same on both phones                  | It draws a random mark when a person first gets a number. The mark stays when they move it, and is another one for anybody else | [pictures](packages/core/src/pictures.ts)                                |
 | **Change wallets, keep the number**                                         | A move needs the old and the new wallet, and nobody else. No service is asked                                                   | [directory](contracts/directory/src/lib.rs)                              |
@@ -51,6 +54,57 @@ With Mergen, Dani gives clients a number. In March, Dani moves it to the new wal
 | **Turn the number off**                                                     | One transaction by the owner. A payment that was signed before it fails                                                         | [the proof](scripts/chain-proof.mjs)                                     |
 | **Come back tomorrow:** the wallet and the number are still there           | The passkey opens the wallet again. The device keeps one note, sealed for that wallet                                           | [device.ts](apps/web/src/state/device.ts)                                |
 | **Let an AI assistant pay,** up to a limit (the [MCP server](packages/mcp)) | The limit, the people and the end date are rules of a contract. The money stays in the person's wallet until each payment       | [mandate](contracts/mandate/src/lib.rs)                                  |
+
+## A real number, without our word
+
+Whoever vouches for numbers can link them to any wallet, and everybody who pays has to trust that word. For real numbers it is not ours any more: a contract looks at what Telegram has signed. Nobody has a key to it, and nobody can change it.
+
+```mermaid
+flowchart LR
+  telegram["Telegram"]
+  device["The person's own device"]
+
+  subgraph stellar["Stellar"]
+    directory["directory"]
+    attester["telegram-attester"]
+  end
+
+  device -- "(1) a login for this wallet" --> telegram
+  telegram -- "(2) a signed answer, with the number" --> device
+  device -- "(4) the signature and a proof, without the number" --> directory
+  directory -- "(5) is this number theirs?" --> attester
+```
+
+1. **The person logs in** in Telegram's own window. Their device has made a word for this login, the nonce, which stands for one wallet, one network and one contract.
+2. **Telegram signs an answer** (an id token, RS256) with the phone number and the nonce in it. Only the person's device gets it.
+3. **The device makes a zero-knowledge proof,** in 5 to 15 seconds: this answer names the number behind this identifier, and was made for this wallet. It shows nothing else.
+4. **The wallet sends the link** with the answer's SHA-256, Telegram's signature and the proof.
+5. **The contract checks** that the answer is at most 15 minutes old, that Telegram signed it, and that the proof fits this identifier, this wallet and our bot. Only then the directory takes the link.
+6. **After 30 days** the person logs in again, because numbers change hands.
+
+**The code:** the [circuit](circuits/telegram-number/src/main.nr) says what a proof shows (Noir). The [prover](packages/telegram-proof) makes it, the [contract](contracts/telegram-attester/src/lib.rs) checks it with a [checker](contracts/vendor/ultrahonk/NOTICE) by Nethermind and Perch, and the [SDK](packages/sdk/src/proof.ts) does the rest.
+
+**On the test network:** [`CDASFWCL…XTOOW`](https://stellar.expert/explorer/testnet/contract/CDASFWCLHTUFTF3CAFOZWIKBSOMUCYR3ON4RXY2PJP4R2DJMQUPXTOOW) has the real Telegram's key and is for the public site. [`CAOZWYWS…GDQ2I`](https://stellar.expert/explorer/testnet/contract/CAOZWYWSYCFBKKRDCLAYENOL45MIOMY63YKZUT22RNLO2X4VCEZGDQ2I) has a pretend Telegram's and is for tests.
+
+**One link** takes about 165 million instructions (41% of what a transaction may use) and 0.04 test XLM. The device fetches about 12 MB of files, once.
+
+```sh
+pnpm circuit:check        # the circuit in this repository is the one that the contract checks
+pnpm chain:telegram       # the whole way on the test network, and what Stellar refuses, with links
+pnpm chain:verify         # the contract on Stellar is the code in this repository
+cd contracts && cargo test -p mergen-telegram-attester    # real proofs count, copied or changed ones do not
+```
+
+**What is left to trust, and what to know:**
+
+- **Telegram** says who has which number. We took our own word out, not Telegram's. It can also find out which wallet its user linked, because it knows the answer that it signed. Nobody else can, except with our lookup key and by trying every number.
+- **Our page** has to be honest at the moment of linking. It could have the answer made for another wallet.
+- **Nobody has audited** our circuit and our contract. OpenZeppelin audited the checker, without the part that lets a proof hide something. So all of this is on the test network only.
+- **Our blind lookup service** can still refuse to answer. It cannot give a wrong answer unnoticed, and it never sees a number.
+- **One number can have several identifiers.** That is harmless for a payment. A contract that gives something once for each number must not take this contract's word.
+- **A new key at Telegram** takes a new contract, and the links have to be made again.
+
+The whole design, what we decided against, and similar work by others: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#proving-a-real-number).
 
 ## How it differs
 
@@ -64,22 +118,23 @@ Paying a name or a number is not new. Each way is good at something:
 | Can the person switch it off    | No                         | Depends on the app       | Until it is opened        | At once, without asking anybody                   |
 | Best for                        | Moving your own money      | Friends in the same app  | Somebody without a wallet | Being paid again and again                        |
 
-It builds on earlier work: Stellar's standard for `name*domain` addresses ([SEP-0002](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0002.md)), wallets that let their own users pay a phone number, and Celo's [ODIS](https://docs.celo.org/build/tools/libraries-sdks/contractkit/odis) and [Social Connect](https://github.com/celo-org/Social-Connect), whose blind lookup ours follows. What Mergen adds is the person behind the number: a mark that the network draws, a move that needs no service, and payments and permissions that name a person instead of an address.
+It builds on earlier work: Stellar's standard for `name*domain` addresses ([SEP-0002](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0002.md)), wallets that let their own users pay a phone number, and Celo's [ODIS](https://docs.celo.org/build/tools/libraries-sdks/contractkit/odis) and [Social Connect](https://github.com/celo-org/Social-Connect), whose blind lookup ours follows. [zkLogin](https://docs.sui.io/concepts/cryptography/zklogin) and [libID](https://github.com/libid-org/libID-circuits) prove a login in the way that ours does. What Mergen adds is the person behind the number: a mark that the network draws, a move that needs no service, and payments and permissions that name a person instead of an address. On Stellar we also found no other contract that checks the signature of a login itself.
 
 ## How it uses Stellar
 
-| Building block                                                 | What it does here                                                                                                                                              | File                                                                              |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Three Soroban contracts, none of them with an admin            | `directory` keeps the records, `pay` pays them, `mandate` holds standing orders and limits. Nobody can replace their code                                      | [contracts](contracts)                                                            |
-| Authorization by two parties in one transaction                | A link needs the number service's voucher and the owner. A move needs the old wallet and the new one                                                           | [directory](contracts/directory/src/lib.rs)                                       |
-| The network's own randomness                                   | Draws the mark of a person                                                                                                                                     | [directory](contracts/directory/src/lib.rs)                                       |
-| [Reflector](https://reflector.network)'s price feed (SEP-0040) | Inside a payment, the pay contract compares the XLM with the dollars that the payer typed. More than 1% off, or a price older than 15 minutes: nothing is paid | [pay](contracts/pay/src/lib.rs)                                                   |
-| Token contracts and `approve`                                  | XLM and Circle's test dollar. A standing order takes each payment from the payer's own wallet; no contract holds the money                                     | [mandate](contracts/mandate/src/lib.rs)                                           |
-| Passkeys                                                       | A wallet that opens with a fingerprint and is a classic account, so that every other wallet can pay it                                                         | [passkey](packages/passkey)                                                       |
-| [Smart wallets](https://github.com/stellar/smart-account-kit)  | The same wallet where a passkey gives no secret: OpenZeppelin's smart account, a contract that checks the passkey's signature                                  | [passkey/smart](packages/passkey/README.md#a-smart-wallet-for-the-other-passkeys) |
-| [Stellar Wallets Kit](https://stellarwalletskit.dev)           | Link, pay, move and turn off with the wallet somebody already has                                                                                              | [kit.ts](apps/web/src/state/wallets/kit.ts)                                       |
-| Federation (SEP-0002)                                          | A wallet that takes `name*domain` pays a number today, without a change                                                                                        | [bridge](services/bridge)                                                         |
-| BLS12-381                                                      | The blind lookup: the service that helps to find a record does not learn the number                                                                            | [core](packages/core)                                                             |
+| Building block                                                 | What it does here                                                                                                                                                       | File                                                                              |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Four Soroban contracts, none of them with an admin             | `directory` keeps the records, `pay` pays them, `mandate` holds standing orders and limits, `telegram-attester` vouches for real numbers. Nobody can replace their code | [contracts](contracts)                                                            |
+| Authorization by two parties in one transaction                | A link needs the owner and whoever vouches. A move needs the old wallet and the new one                                                                                 | [directory](contracts/directory/src/lib.rs)                                       |
+| A contract that approves (`__check_auth`), and BN254           | Telegram's signature and a zero-knowledge proof stand where a signature with a key would                                                                                | [telegram-attester](contracts/telegram-attester/src/lib.rs)                       |
+| The network's own randomness                                   | Draws the mark of a person                                                                                                                                              | [directory](contracts/directory/src/lib.rs)                                       |
+| [Reflector](https://reflector.network)'s price feed (SEP-0040) | Inside a payment, the pay contract compares the XLM with the dollars that the payer typed. More than 1% off, or a price older than 15 minutes: nothing is paid          | [pay](contracts/pay/src/lib.rs)                                                   |
+| Token contracts and `approve`                                  | XLM and Circle's test dollar. A standing order takes each payment from the payer's own wallet; no contract holds the money                                              | [mandate](contracts/mandate/src/lib.rs)                                           |
+| Passkeys                                                       | A wallet that opens with a fingerprint and is a classic account, so that every other wallet can pay it                                                                  | [passkey](packages/passkey)                                                       |
+| [Smart wallets](https://github.com/stellar/smart-account-kit)  | The same wallet where a passkey gives no secret: OpenZeppelin's smart account, a contract that checks the passkey's signature                                           | [passkey/smart](packages/passkey/README.md#a-smart-wallet-for-the-other-passkeys) |
+| [Stellar Wallets Kit](https://stellarwalletskit.dev)           | Link, pay, move and turn off with the wallet somebody already has                                                                                                       | [kit.ts](apps/web/src/state/wallets/kit.ts)                                       |
+| Federation (SEP-0002)                                          | A wallet that takes `name*domain` pays a number today, without a change                                                                                                 | [bridge](services/bridge)                                                         |
+| BLS12-381                                                      | The blind lookup: the service that helps to find a record does not learn the number                                                                                     | [core](packages/core)                                                             |
 
 ## How to run
 
@@ -124,9 +179,7 @@ The same proof runs against the public site: `pnpm build && MERGEN_ORIGIN=https:
 pnpm chain:verify
 ```
 
-It builds the contracts from this checkout and compares their SHA-256 with what the network holds, for both test deployments and the main network. It only reads. The build needs Rust and the Stellar CLI. Without them it compares with the last local build, and if there is none it points to the same comparison in CI.
-
-The bytes depend on the machine that builds them. On a Mac with Apple silicon they are the bytes on Stellar, and [CI](.github/workflows/ci.yml) makes this comparison on such a machine for every commit. On Linux, `pay` and `one-per-number` match as well; `directory` and `mandate` come out with the same size and other bytes from the same source, and the script says so.
+It builds the contracts from this checkout and compares their SHA-256 with what the network holds, for both test deployments and the main network. That needs Rust and the Stellar CLI, and a Mac with Apple silicon, on which they were built: on Linux some come out with other bytes of the same size, and the script says which. [CI](.github/workflows/ci.yml) makes the comparison on such a Mac for every commit.
 
 ### More checks
 
@@ -137,19 +190,19 @@ The bytes depend on the machine that builds them. On a Mac with Apple silicon th
 | In a browser on the test network: the whole journey, a wallet that survives closing the page, and no number or key leaks | `pnpm --filter @mergenpay/web exec playwright install chromium` once, then `pnpm --filter @mergenpay/web e2e` (about 20 minutes) |
 | The examples in the integration guide run as printed                                                                     | `node examples/run.mjs quickstart`                                                                                               |
 | A wallet can look a number up in the standard way                                                                        | `curl -s 'https://mergen-pi.vercel.app/address?q=%2B447700900100*mergen-pi.vercel.app&type=name'`                                |
-| Types, lint and formatting are clean                                                                                     | `pnpm typecheck && pnpm lint && pnpm exec prettier --check .`                                                                    |
-| No dependency has a known vulnerability                                                                                  | `pnpm audit`                                                                                                                     |
+| Types, lint and formatting are clean, and no dependency has a known vulnerability                                        | `pnpm typecheck && pnpm lint && pnpm exec prettier --check . && pnpm audit`                                                      |
 
 ## On Stellar's test network
 
-The same code is there twice ([contracts/deployments](contracts/deployments)). The public site uses `demo`, whose lookup key is a secret. `pnpm dev`, the tests and contributors use `sandbox`, whose lookup key is published and hides nothing.
+The same code is there twice ([contracts/deployments](contracts/deployments)). The public site uses `demo`, with a secret lookup key and the real Telegram. `pnpm dev`, the tests and contributors use `sandbox`, with a published lookup key, which hides nothing, and a pretend Telegram.
 
-| Contract         | Demo                                                                                                                          | Sandbox                                                                                                                       |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `directory`      | [`CAYS7RJY…C2ZZP`](https://stellar.expert/explorer/testnet/contract/CAYS7RJY5DZUD2HOCENVGOPHNY6HNMEA6LQJDJOOPD72XOX4RVOC2ZZP) | [`CCRHZCUZ…BQA3H`](https://stellar.expert/explorer/testnet/contract/CCRHZCUZCWW3DNSWSDAWPCJXPYHUSCLWOZCGQP5VVKAUMKMACGWBQA3H) |
-| `pay`            | [`CC5SE2YC…G6SJA`](https://stellar.expert/explorer/testnet/contract/CC5SE2YCUM22JPMCK6Q26RYWRGCDRXTWGZOUEE2GOIIQFYDYCPMG6SJA) | [`CCCYDQJA…76ZSX`](https://stellar.expert/explorer/testnet/contract/CCCYDQJAD2ASYR5LDYQJWHFNWIIWAMBNXJCMNBUYUJCTKA2Q73D76ZSX) |
-| `mandate`        | [`CBW7KNQK…XRAD6`](https://stellar.expert/explorer/testnet/contract/CBW7KNQKOINWN42LY53T7Z3ZQF5ARDYPMMOFXCP7LSSXHSZJ55OXRAD6) | [`CB5EKXQS…NYJUM`](https://stellar.expert/explorer/testnet/contract/CB5EKXQSJCD2F3CLCQDZKLVWERCUV2AFY6CFDXMQKDSE2OLGYOPNYJUM) |
-| `one-per-number` | [`CCFAR7KD…VFZVY`](https://stellar.expert/explorer/testnet/contract/CCFAR7KDAY6UNHH6QMPK6GTOYW3EOX6LU24P6Z6PUGZ66ZQFJ36VFZVY) | [`CDTOVZJZ…VQXB5`](https://stellar.expert/explorer/testnet/contract/CDTOVZJZLIRZIQLHX63PVWTHWSXY3ELNCDC7EHME3COHL3MOVUUVQXB5) |
+| Contract            | Demo                                                                                                                          | Sandbox                                                                                                                       |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `directory`         | [`CAYS7RJY…C2ZZP`](https://stellar.expert/explorer/testnet/contract/CAYS7RJY5DZUD2HOCENVGOPHNY6HNMEA6LQJDJOOPD72XOX4RVOC2ZZP) | [`CCRHZCUZ…BQA3H`](https://stellar.expert/explorer/testnet/contract/CCRHZCUZCWW3DNSWSDAWPCJXPYHUSCLWOZCGQP5VVKAUMKMACGWBQA3H) |
+| `pay`               | [`CC5SE2YC…G6SJA`](https://stellar.expert/explorer/testnet/contract/CC5SE2YCUM22JPMCK6Q26RYWRGCDRXTWGZOUEE2GOIIQFYDYCPMG6SJA) | [`CCCYDQJA…76ZSX`](https://stellar.expert/explorer/testnet/contract/CCCYDQJAD2ASYR5LDYQJWHFNWIIWAMBNXJCMNBUYUJCTKA2Q73D76ZSX) |
+| `mandate`           | [`CBW7KNQK…XRAD6`](https://stellar.expert/explorer/testnet/contract/CBW7KNQKOINWN42LY53T7Z3ZQF5ARDYPMMOFXCP7LSSXHSZJ55OXRAD6) | [`CB5EKXQS…NYJUM`](https://stellar.expert/explorer/testnet/contract/CB5EKXQSJCD2F3CLCQDZKLVWERCUV2AFY6CFDXMQKDSE2OLGYOPNYJUM) |
+| `telegram-attester` | [`CDASFWCL…XTOOW`](https://stellar.expert/explorer/testnet/contract/CDASFWCLHTUFTF3CAFOZWIKBSOMUCYR3ON4RXY2PJP4R2DJMQUPXTOOW) | [`CAOZWYWS…GDQ2I`](https://stellar.expert/explorer/testnet/contract/CAOZWYWSYCFBKKRDCLAYENOL45MIOMY63YKZUT22RNLO2X4VCEZGDQ2I) |
+| `one-per-number`    | [`CCFAR7KD…VFZVY`](https://stellar.expert/explorer/testnet/contract/CCFAR7KDAY6UNHH6QMPK6GTOYW3EOX6LU24P6Z6PUGZ66ZQFJ36VFZVY) | [`CDTOVZJZ…VQXB5`](https://stellar.expert/explorer/testnet/contract/CDTOVZJZLIRZIQLHX63PVWTHWSXY3ELNCDC7EHME3COHL3MOVUUVQXB5) |
 
 `one-per-number` is an example of another contract that uses the directory. None of them has an admin, so nobody can replace their code. The sample number **+44 7700 900 100** is always linked: there is always somebody to pay.
 
@@ -193,10 +246,11 @@ flowchart LR
     directory["directory"]
     pay["pay"]
     mandate["mandate"]
+    attester["telegram-attester"]
     feed["Reflector price feed"]
   end
 
-  app -- "a voucher, once" --> numbers
+  app -- "a voucher for a made-up number" --> numbers
   app -- "a blinded point" --> blind
   other -- "a blinded point" --> blind
   wallet -- "SEP-0002" --> addresses --> numbers
@@ -208,14 +262,15 @@ flowchart LR
   pay -- "inside the payment" --> directory
   pay -- "inside the payment" --> feed
   mandate -- "inside the payment" --> directory
+  directory -- "for a real number" --> attester
   feed ~~~ room[" "]
   style room fill:none,stroke:none
 ```
 
-1. **Link.** The number service vouches for a number and an owner, once. The owner's own transaction writes the record. It holds an identifier instead of the number, and a mark that the network draws.
+1. **Link.** Our number service vouches for a made-up number, and [a contract](#a-real-number-without-our-word) for a real one. The owner's own transaction writes the record: an identifier instead of the number, and a mark that the network draws.
 2. **Look up.** The app works the identifier out with a blind evaluation, so the service that helps does not learn the number, and reads the record from Stellar.
-3. **Pay.** The pay contract reads the record again in the same step that moves the money. If the number has moved, ended or gone to somebody else since the payer looked, nothing moves.
-4. **Move and turn off.** Between the owner's wallets and Stellar. The number service is not asked, so it can neither refuse nor delay it.
+3. **Pay.** The pay contract reads the record again in the same step that moves the money. If it has changed since the payer looked, nothing moves.
+4. **Move and turn off.** Between the owner's wallets and Stellar. No service can refuse or delay it.
 
 Every function, the sequence of each flow, who sees what, and the known weaknesses are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -239,60 +294,63 @@ const result = await payPhoneNumber({
 });
 ```
 
-| Package                                   | What it is                                                                        |
-| ----------------------------------------- | --------------------------------------------------------------------------------- |
-| [`@mergenpay/sdk`](packages/sdk)          | Pay, look up, link, move and unlink a number; standing orders and budgets         |
-| [`@mergenpay/core`](packages/core)        | Number formats, the blind lookup, identifiers and the three pictures              |
-| [`@mergenpay/passkey`](packages/passkey)  | A Stellar wallet that opens with a passkey                                        |
-| [`@mergenpay/cli`](packages/cli)          | Find and pay a number from a terminal                                             |
-| [`@mergenpay/mcp`](packages/mcp)          | Lets an AI assistant pay the people you name, up to a limit that Stellar enforces |
-| [`mergen-interface`](contracts/interface) | The types and the client for other contracts, as a Rust crate                     |
+| Package                                     | What it is                                                                        |
+| ------------------------------------------- | --------------------------------------------------------------------------------- |
+| [`@mergenpay/sdk`](packages/sdk)            | Pay, look up, link, move and unlink a number; standing orders and budgets         |
+| [`@mergenpay/core`](packages/core)          | Number formats, the blind lookup, identifiers and the three pictures              |
+| [`@mergenpay/passkey`](packages/passkey)    | A Stellar wallet that opens with a passkey                                        |
+| [`@mergenpay/cli`](packages/cli)            | Find and pay a number from a terminal                                             |
+| [`@mergenpay/mcp`](packages/mcp)            | Lets an AI assistant pay the people you name, up to a limit that Stellar enforces |
+| [`telegram-proof`](packages/telegram-proof) | Makes the proof for a real number. Not on npm                                     |
+| [`mergen-interface`](contracts/interface)   | The types and the client for other contracts, as a Rust crate                     |
 
 [docs/INTEGRATE.md](docs/INTEGRATE.md) starts with a payment in 60 seconds. [Ten examples](examples) show it in use. Eight run as they are, one of them in Python without any package of ours, and two need a sandbox key of another company.
 
-The five packages on npm are published from this repository by a [workflow](.github/workflows/release.yml), without a stored token, and npm shows on each package's page which commit and which run built it (since 0.2.1).
+The five packages on npm are published from this repository by a [workflow](.github/workflows/release.yml), without a stored token, and npm shows on each package's page which commit and which run built it (since 0.2.1). Version 0.2.3 does not know the new way for real numbers yet.
 
 ## What is real, simulated and planned
 
-| Part                                                           | Status                                                                                                                                                                                                                                                 |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Links, payments, moves, standing orders, limits, turning off   | **Real** transactions on Stellar's test network                                                                                                                                                                                                        |
-| Money                                                          | **Test money**: the test network's XLM and Circle's test dollar. It has no value                                                                                                                                                                       |
-| Phone numbers                                                  | **Made up**, from +44 7700 900 000 to 999, a range reserved for fiction. Where a host has it switched on, a person can prove a number of their own with Telegram; the public site has it since 20 December 2026                                        |
-| Who vouches for a number                                       | **One** attester, ours. Every reader chooses whom to believe, and two attesters that disagree block a payment                                                                                                                                          |
-| Exchange rates                                                 | **Real**, from Reflector's feeds on Stellar                                                                                                                                                                                                            |
-| Wallets that open with a fingerprint                           | **Real**, and new: nobody outside has audited them. A deleted passkey is a lost wallet                                                                                                                                                                 |
-| Hiding the number                                              | **Real** on the public site, with a secret lookup key that we hold. The sandbox uses a published test key, which hides nothing                                                                                                                         |
-| Starting a payment that is due                                 | The app asks for it while it is open, and our service does on request. Anybody may: the contract decides whether it is due                                                                                                                             |
-| Limits on how often somebody may ask                           | **Simple**: counted in memory, for each running copy of a service                                                                                                                                                                                      |
-| Security review                                                | **None** from outside. [SECURITY.md](SECURITY.md) says what we know                                                                                                                                                                                    |
-| Stellar's main network                                         | **Live** since 19 December 2026: the same `directory` and `pay` code, one made-up number, a payment from an ordinary wallet and the proof ([details](#on-stellars-main-network)). The site, the app and `mandate` stay on the test network             |
-| Paying numbers from a custody wallet, with Fystack             | **Real** payments on the test network, from a wallet in Fystack's sandbox ([example](examples/fystack-payout)). They skip the pay contract, so the example checks each number itself: right before it asks Fystack to pay, and while the payment waits |
-| Spending at a shop's QR code, with Gaian                       | **Real** payment to Gaian on the test network, and Gaian's sandbox found it there and completed the order ([example](examples/gaian-qr)). The shop's money and the identity check are **simulated**, and that payment skips the pay contract           |
-| More attesters, and a lookup key split between several parties | **Planned**                                                                                                                                                                                                                                            |
+| Part                                                           | Status                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Links, payments, moves, standing orders, limits, turning off   | **Real** transactions on Stellar's test network                                                                                                                                                                                                         |
+| Money                                                          | **Test money**: the test network's XLM and Circle's test dollar. It has no value                                                                                                                                                                        |
+| Phone numbers                                                  | **Made up**, from +44 7700 900 000 to 999, a range reserved for fiction. Or a person's **own**, which they prove with Telegram, on the test network only                                                                                                |
+| Who vouches for a number                                       | For a real one **a contract,** by Telegram's signature and a proof from the person's device. Our tests of that use a **pretend Telegram** and made-up numbers. For a made-up number **our service,** with its key. Every reader chooses whom to believe |
+| Exchange rates                                                 | **Real**, from Reflector's feeds on Stellar                                                                                                                                                                                                             |
+| Wallets that open with a fingerprint                           | **Real**, and new: nobody outside has audited them. A deleted passkey is a lost wallet                                                                                                                                                                  |
+| Hiding the number                                              | **Real** on the public site, with a secret lookup key. We hold it, so we could work out which numbers are linked. The sandbox uses a published test key, which hides nothing                                                                            |
+| Starting a payment that is due                                 | The app asks for it while it is open, and our service does on request. Anybody may: the contract decides whether it is due                                                                                                                              |
+| Limits on how often somebody may ask                           | **Simple**: counted in memory, for each running copy of a service                                                                                                                                                                                       |
+| Security review                                                | **None** from outside for anything that we wrote. The checker of the proofs is audited, without the part that we need most ([SECURITY.md](SECURITY.md#what-is-audited-and-what-is-not))                                                                 |
+| Stellar's main network                                         | **Live** since 19 December 2026, with `directory`, `pay` and one made-up number ([details](#on-stellars-main-network)). The site, the app, `mandate` and real numbers stay on the test network                                                          |
+| Paying numbers from a custody wallet, with Fystack             | **Real** payments on the test network, from a wallet in Fystack's sandbox ([example](examples/fystack-payout)). They skip the pay contract, so the example checks each number itself, right before the payment and while it waits                       |
+| Spending at a shop's QR code, with Gaian                       | **Real** payment to Gaian on the test network, and Gaian's sandbox found it there and completed the order ([example](examples/gaian-qr)). The shop's money and the identity check are **simulated**, and that payment skips the pay contract            |
+| More attesters, and a lookup key split between several parties | **Planned**                                                                                                                                                                                                                                             |
 
 ## Privacy, in short
 
 - A phone number is never written to Stellar, and never put in an address, a page title or a log.
 - Wallets, amounts, notes and the mark of a person are public, like everything on Stellar. The history of the network keeps a link after it was turned off.
 - The device keeps the id of the wallet's passkey and one sealed note. Only that wallet can open the note.
+- When a person links their own number, no server of ours gets it. Telegram has it already, and can find out which wallet it leads to.
 - Whoever knows a number can look it up and see which wallet it leads to. That is what it is for.
 
 More in plain words on [the privacy page](https://mergen-pi.vercel.app/privacy), and in detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Where things are
 
-| Folder                 | What is in it                                                                           |
-| ---------------------- | --------------------------------------------------------------------------------------- |
-| [apps/web](apps/web)   | The site and the app (Vite, React, shadcn/ui, Motion), in three languages               |
-| [contracts](contracts) | `directory`, `pay`, `mandate`, the interface crate and an example (Rust, soroban-sdk)   |
-| [packages](packages)   | What other apps use: SDK, core, passkey, command line, assistant                        |
-| [services](services)   | The number service, the blind lookup, the address service, and the bundle the site runs |
-| [examples](examples)   | Ten small programs                                                                      |
-| [api](api)             | The one function behind the services on the hosted site                                 |
-| [scripts](scripts)     | Deploy, verify and prove on the test network, and the launch on the main network        |
-| [docs](docs)           | The integration guide, the architecture, and a guide without code                       |
-| [design](design)       | The design language and the pictures                                                    |
+| Folder                 | What is in it                                                                                              |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------- |
+| [apps/web](apps/web)   | The site and the app (Vite, React, shadcn/ui, Motion), in three languages                                  |
+| [contracts](contracts) | `directory`, `pay`, `mandate`, `telegram-attester`, the interface crate and an example (Rust, soroban-sdk) |
+| [circuits](circuits)   | What a proof about a real number shows (Noir)                                                              |
+| [packages](packages)   | What other apps use: SDK, core, passkey, command line, assistant. And the prover                           |
+| [services](services)   | The number service, the blind lookup, the address service, and the bundle the site runs                    |
+| [examples](examples)   | Ten small programs                                                                                         |
+| [api](api)             | The one function behind the services on the hosted site                                                    |
+| [scripts](scripts)     | Deploy, verify and prove on the test network, and the launch on the main network                           |
+| [docs](docs)           | The integration guide, the architecture, and a guide without code                                          |
+| [design](design)       | The design language and the pictures                                                                       |
 
 The working rules for people and coding agents are in [AGENTS.md](AGENTS.md), and how to contribute in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -307,10 +365,11 @@ Dates are in UTC, and each row can be checked in the git history. [CHANGELOG.md]
 | 15 December        | The launch on Stellar's main network, written and rehearsed                                                                                                                                                             | [`c92f0c8...d37cb7f`](https://github.com/mericcintosun/mergen/compare/c92f0c8...d37cb7f)                                              |
 | 17 to 19 December  | Version 0.2, the person behind the number: marks and moves, live prices, standing orders, limits for assistants, wallets that open with a fingerprint, the languages, a new app and site, the packages and the examples | [`d37cb7f...v0.2.0`](https://github.com/mericcintosun/mergen/compare/d37cb7f...v0.2.0)                                                |
 | 19 December, 23:36 | Mergen on Stellar's main network: the contracts, a made-up number, a payment from an ordinary wallet, and the proof                                                                                                     | [`mainnet.json`](contracts/deployments/mainnet.json)                                                                                  |
-| 20 December        | Version 0.2.1, a review of the whole project: the packages, the Spanish, a required check in CI that the code on Stellar is this code, and no known vulnerability in the dependencies                                   | [`v0.2.0...v0.2.1`](https://github.com/mericcintosun/mergen/compare/v0.2.0...v0.2.1)                                                  |
-| 22 December        | Version 0.2.2, a fix for a payment right after another transaction of the same wallet. On the public site a person can prove a number of their own with Telegram                                                        | [`v0.2.1...v0.2.2`](https://github.com/mericcintosun/mergen/compare/v0.2.1...v0.2.2)                                                  |
-| 22 and 23 December | Version 0.2.3, the rest of that fix. Two examples with other companies on the test network: people paid by number from a custody wallet at Fystack, and a shop's QR code through Gaian                                  | [`v0.2.2...v0.2.3`](https://github.com/mericcintosun/mergen/compare/v0.2.2...v0.2.3)                                                  |
-| 23 December        | The example with Gaian ran in Gaian's sandbox, from start to end: dollars that came to a phone number paid a PIX code in Brazil. The shop's money and the identity check are simulated                                  | [the payment on Stellar](https://stellar.expert/explorer/testnet/tx/77cab984363b3534a7506dc375cd5e9b5053af15b2c125b3cdbb8c010585e7f5) |
+| 20 December        | Version 0.2.1, a review of the whole project, and a required check in CI that the code on Stellar is this code                                                                                                          | [`v0.2.0...v0.2.1`](https://github.com/mericcintosun/mergen/compare/v0.2.0...v0.2.1)                                                  |
+| 22 December        | Version 0.2.2, a fix for a payment right after another one. On the public site a person can link their own number, with Telegram and our word                                                                           | [`v0.2.1...v0.2.2`](https://github.com/mericcintosun/mergen/compare/v0.2.1...v0.2.2)                                                  |
+| 22 and 23 December | Version 0.2.3, the rest of that fix, and two examples with other companies on the test network, Fystack and Gaian                                                                                                       | [`v0.2.2...v0.2.3`](https://github.com/mericcintosun/mergen/compare/v0.2.2...v0.2.3)                                                  |
+| 23 December        | The example with Gaian ran in Gaian's sandbox: dollars that came to a phone number paid a PIX code in Brazil. The shop's money and the identity check are simulated                                                     | [the payment on Stellar](https://stellar.expert/explorer/testnet/tx/77cab984363b3534a7506dc375cd5e9b5053af15b2c125b3cdbb8c010585e7f5) |
+| 23 December        | A real number without our word: a circuit, a contract that checks Telegram's signature and the proof, and a prover for the person's own device                                                                          | [`v0.2.3...main`](https://github.com/mericcintosun/mergen/compare/v0.2.3...main)                                                      |
 
 ## Licence
 
