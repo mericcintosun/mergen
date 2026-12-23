@@ -24,8 +24,8 @@ use soroban_sdk::{
 };
 use std::slice::from_ref;
 use world::{
-    context, contract_at, identifier_of, Link, World, APP, CONTRACT, FIRST, NUMBER, SECOND,
-    TELEGRAM_KEY,
+    context, contract_at, identifier_of, Link, World, APP, CONTRACT, FIRST, FIRST_NOT_HIDING,
+    NUMBER, SECOND, TELEGRAM_KEY,
 };
 
 /// The same bytes with one bit of them turned.
@@ -360,6 +360,44 @@ fn a_proof_of_another_length_is_refused() {
         };
         w.assert_refused(&w.link_of(&FIRST), &evidence, Error::BadProof);
     }
+}
+
+#[test]
+fn a_proof_that_hides_nothing_is_refused() {
+    let w = World::new();
+    let good = w.evidence_of(&FIRST);
+    let open = w.evidence_in(&FIRST_NOT_HIDING);
+    // The same answer of Telegram's with the same signature: the proof alone is another.
+    assert_eq!(
+        (&open.digest, &open.signature, open.made_at),
+        (&good.digest, &good.signature, good.made_at)
+    );
+    assert_eq!(open.proof.len(), 32 * 265);
+
+    // It is a real proof of this circuit, for this number and this wallet. The checker takes it
+    // with the contract's own key and the values that the contract gives, when it is asked
+    // for the kind that hides nothing. Only that makes the refusal below show anything: a proof
+    // of another circuit, or an old file, would be refused whatever the contract is like.
+    let mut public = Bytes::new(&w.env);
+    push_halves(&mut public, &open.digest);
+    push_halves(&mut public, &w.identifier());
+    push_halves(&mut public, &w.client().tie(&w.owner.address));
+    push_number(&mut public, APP);
+    push_number(&mut public, open.made_at);
+    let key = Bytes::from_slice(&w.env, CIRCUIT);
+    let checker = |kind| UltraHonkVerifier::new(&w.env, kind, &key).unwrap();
+    assert_eq!(checker(Flavour::NonZk).verify(&open.proof, &public), Ok(()));
+    assert_eq!(checker(Flavour::Zk).verify(&good.proof, &public), Ok(()));
+
+    // The contract does not: such a proof could give away something of the number, on a ledger
+    // that everybody reads.
+    let (identifier, owner) = (w.identifier(), w.owner.address.clone());
+    let asked = w.client().try_check(&identifier, &owner, &open);
+    assert_eq!(asked, Err(Ok(Error::BadProof)));
+    w.assert_refused(&w.link_of(&FIRST), &open, Error::BadProof);
+    assert_eq!(w.record(), None);
+    // And the one that hides it links the number, as before.
+    assert!(w.link(&w.link_of(&FIRST), &good).is_ok());
 }
 
 #[test]
