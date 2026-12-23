@@ -1,0 +1,19 @@
+[package]
+name = "mergen-telegram-attester"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+# `alloc`: the proof checker allocates, and only this feature brings an allocator.
+soroban-sdk = { workspace = true, features = ["alloc"] }
+ultrahonk_soroban_verifier = { path = "../vendor/ultrahonk" }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+mergen-directory = { workspace = true }
+mergen-interface = { workspace = true }

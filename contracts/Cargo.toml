@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["interface", "directory", "pay", "mandate", "examples/one-per-number", "testkit"]
+members = ["interface", "directory", "pay", "mandate", "telegram-attester", "examples/one-per-number", "testkit"]
+exclude = ["vendor"]
 
 [workspace.package]
 edition = "2021"

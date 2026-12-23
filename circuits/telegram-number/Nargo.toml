@@ -1,0 +1,9 @@
+[package]
+name = "telegram_number"
+type = "bin"
+authors = ["Mergen"]
+compiler_version = ">=1.0.0"
+
+[dependencies]
+# Not called `sha256`: with that name the compiler looks for its files in the wrong folder.
+sha2 = { path = "../vendor/sha256" }
