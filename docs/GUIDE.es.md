@@ -52,13 +52,13 @@ Presiona **Usar mi propio número de teléfono** en la primera pantalla. Necesit
 
 1. Crea tu billetera, como arriba.
 2. Presiona **Continuar con Telegram** y acepta ahí que comparta tu número con esta página.
-3. Tu teléfono o tu computadora trabaja entonces un momento. Una laptop tarda unos diez segundos, y un teléfono puede tardar más. Quizá te pida tu huella una vez más, y el número queda vinculado.
+3. Tu teléfono o tu computadora trabaja entonces un momento. En una laptop nueva tarda de 5 a 10 segundos. La primera vez también descarga unos 23 MB. Un teléfono tarda más y puede que no lo logre. Quizá tu dispositivo te pida tu huella una vez más, y el número queda vinculado.
 
 Telegram confirma que el número es tuyo, y Stellar lo comprueba por su cuenta. No tienes que confiar en nuestra palabra, y nuestros servidores no reciben tu número.
 
 El vínculo dura 30 días. Después entras de nuevo, porque los números cambian de dueño.
 
-Conviene saber dos cosas. Telegram podría descubrir cuál es tu billetera. Y nuestra página tiene que ser honesta en el momento en que vinculas el número, porque es ella la que le pregunta a Telegram.
+Conviene saber dos cosas. Telegram podría descubrir cuál es tu billetera, y nosotros también, probando todos los números posibles. Y nuestra página tiene que ser honesta en el momento en que vinculas el número, porque es ella la que le pregunta a Telegram.
 
 ## Las tres imágenes
 

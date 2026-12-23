@@ -99,7 +99,7 @@ Rule one: an ordinary person must understand every screen in five seconds and ne
 
 ## Phone numbers in this repository
 
-- Use only fictional numbers from +44 7700 900 000 to +44 7700 900 999. The sample payee is +44 7700 900 100. A test of another country's format uses that country's own numbers for fiction, such as +1 212 555 0100 to 0199.
+- Use only fictional numbers from +44 7700 900 000 to +44 7700 900 999. Only the tests of where that range ends also name the number just before it and the one just after it. The sample payee is +44 7700 900 100. A test of another country's format uses that country's own numbers for fiction, such as +1 212 555 0100 to 0199.
 - No real person's phone number anywhere: not in code, tests, fixtures, screenshots or docs.
 - A person may link a number of their own on the test network. They log in with Telegram, their own device makes a proof, and a contract that nobody has a key to checks it. **No service of ours sees a real number when it is linked, and none can vouch for one.** Keep it that way: no route takes Telegram's answer, no key of ours signs for a number outside the demo's range, and where a device cannot make the proof, no server makes it instead.
 - A test of that way uses the American numbers above. The demo's range never takes it: nobody has a Telegram account with those, so our number service vouches for them.

@@ -41,7 +41,7 @@ The answer itself, with the phone number and the person's Telegram id, and its l
 
 `signed` does not give the number away either. Whoever wanted to try all numbers against it would need the nonce, and to work that out they would need the salt.
 
-One party can tell who is behind a proof: Telegram. It knows the answer that it signed, so it can look for the hash on the ledger and find the wallet.
+Two parties can tell who is behind a proof. Telegram knows the answer that it signed, so it can look for the hash on the ledger and find the wallet. Whoever has the lookup key, which in the demo is us, can try every number until one gives the public `identifier`.
 
 ### What it does not prove
 
@@ -58,7 +58,7 @@ pnpm circuit:build   # the same, and writes the files
 pnpm --filter @mergenpay/telegram-proof test   # what the circuit accepts and refuses, and real proofs
 ```
 
-They need the installed packages and nothing else, so no `nargo` and no `bb`. The first two take about 6 seconds on a laptop, and the tests about 15. The first one on a computer also fetches 16 MB of [points](../packages/telegram-proof/README.md#what-a-browser-fetches) from Aztec's server.
+They need the installed packages and nothing else, so no `nargo` and no `bb`. The first two take about 6 seconds on a laptop, and the tests about 15. The first one on a computer also fetches 16.8 MB of [points](../packages/telegram-proof/README.md#what-a-browser-fetches) from Aztec's server.
 
 | File                                                                            | What it is                                                | SHA-256                                                            |
 | ------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -77,7 +77,7 @@ The key stands for the circuit: a proof fits it only when it was made with this 
 | Making it         | On a laptop with an M4: about 5 seconds in Chromium, 6 to 7 in WebKit, both in one thread, and 2 in Node with four         |
 | Memory for that   | About 310 MB in a browser                                                                                                  |
 
-Telegram tells the person's name in its answer, three times over, and writes every letter outside ASCII as six. So the room is for a full name of about 420 letters, or of about 70 that are not ASCII. A longer answer cannot be proved, and the prover says so before it tries.
+Telegram's answer has the person's full name, and then the first and the last name again. So each letter of it stands there twice, and every letter outside ASCII is written as six. The room is for a full name of about 420 letters, or of about 70 that are not ASCII. A longer answer cannot be proved, and the prover says so before it tries.
 
 ## The versions belong together
 

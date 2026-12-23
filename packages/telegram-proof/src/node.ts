@@ -30,7 +30,7 @@ export const key: Uint8Array = Buffer.from(circuit.key, "base64");
 /**
  * A `MakeProof`: it takes a few seconds. It ends its threads and frees its memory each time,
  * so there is nothing to close. The first call on a computer fetches the prover's points
- * (16 MB).
+ * (16.8 MB).
  */
 export const proveInNode: MakeProof = async (request) => {
   const inputs = await proofInputs(request);

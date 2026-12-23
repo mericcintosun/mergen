@@ -28,7 +28,7 @@ npx @mergenpay/cli pay +447700900100 1 --test-wallet
 
 `--test-wallet` makes a new wallet with free test money, pays from it and forgets it. You see who you are paying and answer yes or no. The payment goes through the pay contract, so Stellar checks inside the payment that the number still leads to the wallet you were shown.
 
-A real phone number works in the same way once its owner has linked it. With `--json`, `record.attester` says who vouches for a link: a contract (`C…`) for a real number, and the demo's number service (`G…`) for a made-up one.
+A real phone number works in the same way once its owner has linked it. This needs version 0.3.0, which is not on npm yet: the 0.2.3 there does not find such a number, and its `--json` has no `record.attester`. In the new version, with `--json`, `record.attester` says who vouches for a link: a contract (`C…`) for a real number, and the demo's number service (`G…`) for a made-up one.
 
 To pay from a test wallet of your own, put its secret key into the environment variable `MERGEN_SECRET`. Never type a key into a command: your shell remembers it.
 

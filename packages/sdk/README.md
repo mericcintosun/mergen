@@ -74,6 +74,8 @@ A **contract account** (`C…`), such as [a smart wallet](../passkey/README.md#a
 
 ### Real phone numbers
 
+**This needs version 0.3.0, which is not on npm yet.** The 0.2.3 on npm has older functions with the same names, which do not work any more. It does not find a number that was linked this way, and it still goes by our word for real numbers.
+
 A person logs in with Telegram, and Telegram signs an answer with their number in it. Their own device makes a zero-knowledge proof about that answer, and a contract on Stellar checks both. So nobody has to take a company's word for a real number, and no server gets the number for this.
 
 ```ts

@@ -52,7 +52,7 @@ The directory contract never stores a phone number. It stores an identifier, der
    | 1       | `SHA-256("mergen/v1/id" ‖ u32be(keyVersion) ‖ pepper)`                 | Somebody with a key: the demo's number service, or your own attester                            |
    | 2       | `SHA-256("mergen/v2/id" ‖ u32be(keyVersion) ‖ pepper ‖ u56be(digits))` | The contract that checks [what Telegram has signed](../../docs/INTEGRATE.md#real-phone-numbers) |
 
-   `digits` is the number without its plus, read as a whole number and written in 7 bytes, the highest first.
+   `digits` is the number without its plus, read as a whole number and written in 7 bytes, the highest first. Version 2 and `deriveNumberIdentifier` come with 0.3.0, which is not on npm yet.
 
 In version 1, whoever vouches says which number an identifier belongs to. In version 2 the number is inside, so a zero-knowledge proof can show it. That matters because anybody can ask for the pepper of anybody's number: without the number in it, a person could prove a login of their own and link somebody else's identifier. `deriveIdentifier` makes version 1 and `deriveNumberIdentifier` version 2. In `@mergenpay/sdk`, `vouchingFor` says which one counts.
 

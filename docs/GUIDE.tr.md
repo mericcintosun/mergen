@@ -52,13 +52,13 @@ Kimseyi beklemeden görmek istersen **Test cüzdanımızdan $1 al** düğmesine 
 
 1. Cüzdanını yukarıdaki gibi oluştur.
 2. **Telegram ile devam et** düğmesine bas ve orada numaranın bu sayfayla paylaşılmasına izin ver.
-3. Telefonun ya da bilgisayarın bir süre çalışır. Dizüstü bilgisayarda yaklaşık on saniye sürer, telefonda daha uzun sürebilir. Parmak izini bir kez daha isteyebilir, sonra numaran bağlanır.
+3. Telefonun ya da bilgisayarın bir süre çalışır. Yeni bir dizüstü bilgisayarda 5 ila 10 saniye sürer. İlk seferde ayrıca yaklaşık 23 MB indirir. Telefonda daha uzun sürer ve tamamlanamayabilir. Cihazın parmak izini bir kez daha isteyebilir, sonra numaran bağlanır.
 
 Numaranın senin olduğunu Telegram onaylar, Stellar da bunu kendisi kontrol eder. Bizim sözümüze güvenmen gerekmez, numaran da sunucularımıza gelmez.
 
 Bağlantı 30 gün sürer. Sonra yeniden giriş yaparsın, çünkü numaralar el değiştirir.
 
-İki şeyi bilmende fayda var. Telegram hangi cüzdanın senin olduğunu bulabilir. Numaranı bağladığın anda da sayfamızın dürüst olması gerekir, çünkü Telegram'a soran odur.
+İki şeyi bilmende fayda var. Telegram hangi cüzdanın senin olduğunu bulabilir. Biz de olası bütün numaraları deneyerek bunu bulabiliriz. Numaranı bağladığın anda da sayfamızın dürüst olması gerekir, çünkü Telegram'a soran odur.
 
 ## Üç resim
 
