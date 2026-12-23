@@ -6,6 +6,7 @@ Every change that a user or a developer can notice, newest first. Dates are in U
 
 ### 2026-12-23
 
+- **The first screen says what is new here.** Its heading was about paying a phone number. It now says that you get paid by phone number even after you change wallets, and that payments with Mergen never go to your old wallet. The three languages, the pictures for shared links and the opening of the README say the same.
 - **[gaian-qr](examples/gaian-qr) has run in Gaian's sandbox,** from start to end. Ten test dollars came to a made-up number, and the wallet behind it paid a PIX code with 4.79 of them: [the payment on Stellar](https://stellar.expert/explorer/testnet/tx/77cab984363b3534a7506dc375cd5e9b5053af15b2c125b3cdbb8c010585e7f5). Gaian found it there and completed the order. The landing page, the README and the guide say so. The shop's money is simulated.
 
 ## v0.2.3
