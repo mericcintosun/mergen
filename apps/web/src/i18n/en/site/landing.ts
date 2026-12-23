@@ -5,8 +5,8 @@
  */
 
 export const hero = {
-  title: "Pay a phone number from the Stellar wallet you already have.",
-  lead: "Give people your number, not an address. It stays the same when you change wallets.",
+  title: "Get paid by phone number, even after you change wallets.",
+  lead: "Give people your number, not an address. Payments with Mergen never go to your old wallet.",
   primary: "Try the demo",
   secondary: "How it works",
   note: "A free demo with test money. No sign-up.",

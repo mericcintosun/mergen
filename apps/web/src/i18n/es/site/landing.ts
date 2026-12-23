@@ -4,8 +4,8 @@ import type { SiteWords } from "../../words";
 type Landing = SiteWords["landing"];
 
 export const hero: Landing["hero"] = {
-  title: "Paga a un número de teléfono desde la billetera Stellar que ya tienes.",
-  lead: "Dale a la gente tu número, no una dirección. Sigue igual cuando cambias de billetera.",
+  title: "Cobra con tu número de teléfono, aunque cambies de billetera.",
+  lead: "Dale a la gente tu número, no una dirección. Ningún pago con Mergen llega a tu billetera anterior.",
   primary: "Probar la demo",
   secondary: "Cómo funciona",
   note: "Una demo gratis con dinero de prueba. Sin registrarte.",

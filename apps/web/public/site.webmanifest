@@ -1,7 +1,7 @@
 {
   "name": "Mergen",
   "short_name": "Mergen",
-  "description": "Pay a phone number from the Stellar wallet you already have.",
+  "description": "Get paid by phone number, even after you change wallets.",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",

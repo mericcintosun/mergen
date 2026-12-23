@@ -10,10 +10,10 @@ export const seo = {
   siteName: "Mergen",
 
   /** One line for places that show the site as a whole, such as the web manifest. */
-  tagline: "Pay a phone number from the Stellar wallet you already have.",
+  tagline: "Get paid by phone number, even after you change wallets.",
 
   /** The picture in a link preview, described for people who cannot see it. */
-  imageAlt: "Mergen: pay a phone number from the Stellar wallet you already have.",
+  imageAlt: "Mergen: get paid by phone number, even after you change wallets.",
 
   pages: {
     home: {

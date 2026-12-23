@@ -217,8 +217,8 @@ An app icon made of paper, seen straight from above. The whole square is warm pa
 - **ChatGPT size:** 1536×1024.
 - **Crop and export:** a centred 1536×806 band, then 1200×630 PNG.
   `sips --cropToHeightWidth 806 1536 ~/Downloads/og-bg.png --out /tmp/og-crop.png && sips --resampleHeightWidth 630 1200 /tmp/og-crop.png --out design/images/og-background.png`
-- **Target path:** `design/images/og-background.png`. Add "Mergen" and "Pay a phone number from the Stellar wallet you already have." on the left in an editor, then export to `apps/web/public/og.png` only if it is clearly better than the code card.
-- **Alt text:** "Mergen: pay a phone number from the Stellar wallet you already have."
+- **Target path:** `design/images/og-background.png`. Add "Mergen" and "Get paid by phone number, even after you change wallets." on the left in an editor, then export to `apps/web/public/og.png` only if it is clearly better than the code card.
+- **Alt text:** "Mergen: get paid by phone number, even after you change wallets."
 - **Code fallback:** `apps/web/public/og.png`, rendered from an HTML template: paper, the logo and wordmark, the promise, a number card joined by the arc to a "Stellar wallet" chip.
 
 **Prompt (complete: paste it as it is):**
@@ -287,7 +287,7 @@ A 16:9 top-down still life on warm paper #F5F3EE with a strong, simple silhouett
 - **Crop and export:** a centred 1536×864 band, then 1920×1080 PNG. The small upscale is fine for a soft photographic image.
   `sips --cropToHeightWidth 864 1536 ~/Downloads/cover.png --out /tmp/cover-crop.png && sips --resampleHeightWidth 1080 1920 /tmp/cover-crop.png --out design/images/cover-1920x1080.png`
 - **Target path:** `design/images/cover-1920x1080.png`
-- **Alt text:** "Mergen: pay a phone number from the Stellar wallet you already have."
+- **Alt text:** "Mergen: get paid by phone number, even after you change wallets."
 - **Code fallback:** `apps/web/public/og.png` scaled onto a 1920×1080 paper canvas, or a screenshot of the landing page hero.
 
 **Prompt (complete: paste it as it is):**

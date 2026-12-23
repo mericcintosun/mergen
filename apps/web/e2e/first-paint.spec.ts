@@ -34,13 +34,13 @@ test.describe("without scripts", () => {
   test.use({ javaScriptEnabled: false });
 
   for (const [path, heading] of [
-    ["/", "Pay a phone number from the Stellar wallet you already have."],
+    ["/", "Get paid by phone number, even after you change wallets."],
     ["/how-it-works", "How Mergen works"],
     ["/privacy", "Privacy, in plain words"],
-    ["/tr", "Stellar cüzdanından bir telefon numarasına para gönder."],
+    ["/tr", "Telefon numaranla para al, cüzdan değiştirsen bile."],
     ["/tr/how-it-works", "Mergen nasıl çalışır"],
     ["/tr/privacy", "Sade sözlerle gizlilik"],
-    ["/es", "Paga a un número de teléfono desde la billetera Stellar que ya tienes."],
+    ["/es", "Cobra con tu número de teléfono, aunque cambies de billetera."],
     ["/es/how-it-works", "Cómo funciona Mergen"],
     ["/es/privacy", "Privacidad, en palabras simples"],
     ["/app", "Get paid by phone number"],

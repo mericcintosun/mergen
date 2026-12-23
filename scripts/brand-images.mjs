@@ -32,8 +32,8 @@ const monoFile = `${modules}@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-
 
 // The same words as the site: the hero's title in apps/web/src/i18n/en/site/landing.ts and the
 // footer's line in site/shell.ts.
-const PROMISE = "Pay a phone number from the Stellar wallet you already have.";
-const SHORT = "Pay a phone number.";
+const PROMISE = "Get paid by phone number, even after you change wallets.";
+const SHORT = "Get paid by phone number.";
 const NOTE = "A demo on the Stellar test network";
 
 // The social card says it in each language of the site, in the words of that language's own
@@ -42,13 +42,13 @@ const NOTE = "A demo on the Stellar test network";
 const SOCIAL = {
   en: { promise: PROMISE, note: NOTE, number: "Phone number", wallet: "Stellar wallet" },
   es: {
-    promise: "Paga a un número de teléfono desde la billetera Stellar que ya tienes.",
+    promise: "Cobra con tu número de teléfono, aunque cambies de billetera.",
     note: "Una demo en la red de prueba de Stellar",
     number: "Teléfono",
     wallet: "Billetera Stellar",
   },
   tr: {
-    promise: "Stellar cüzdanından bir telefon numarasına para gönder.",
+    promise: "Telefon numaranla para al, cüzdan değiştirsen bile.",
     note: "Stellar test ağında bir deneme",
     number: "Telefon numarası",
     wallet: "Stellar cüzdanı",

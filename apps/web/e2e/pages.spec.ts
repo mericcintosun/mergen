@@ -10,16 +10,20 @@
 import { expect, test } from "@playwright/test";
 
 const PAGES = [
-  { path: "/", title: /^Mergen: pay a phone number/, shows: "Pay a phone number from the" },
+  {
+    path: "/",
+    title: /^Mergen: pay a phone number/,
+    shows: "Get paid by phone number, even after",
+  },
   { path: "/how-it-works", title: "How it works \u00b7 Mergen", shows: "How Mergen works" },
   { path: "/privacy", title: "Privacy \u00b7 Mergen", shows: "Privacy, in plain words" },
   { path: "/app", title: "Mergen", shows: "Get paid by phone number" },
   { path: "/app/pay", title: "Mergen", shows: "Continue" },
   { path: "/app/activity", title: "Mergen", shows: "Activity" },
-  { path: "/tr", title: /^Mergen: Stellar cüzdanından/, shows: "Stellar cüzdanından" },
+  { path: "/tr", title: /^Mergen: Stellar cüzdanından/, shows: "Telefon numaranla para al" },
   { path: "/tr/how-it-works", title: "Nasıl çalışır \u00b7 Mergen", shows: "Mergen nasıl çalışır" },
   { path: "/tr/privacy", title: "Gizlilik \u00b7 Mergen", shows: "Sade sözlerle gizlilik" },
-  { path: "/es", title: /^Mergen: paga a un número/, shows: "Paga a un número de teléfono" },
+  { path: "/es", title: /^Mergen: paga a un número/, shows: "Cobra con tu número de teléfono" },
   { path: "/es/how-it-works", title: "Cómo funciona \u00b7 Mergen", shows: "Cómo funciona Mergen" },
   {
     path: "/es/privacy",

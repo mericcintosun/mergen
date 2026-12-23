@@ -6,8 +6,8 @@ import type { SeoWords } from "./en.ts";
 
 export const seo: SeoWords = {
   siteName: "Mergen",
-  tagline: "Paga a un número de teléfono desde la billetera Stellar que ya tienes.",
-  imageAlt: "Mergen: paga a un número de teléfono desde la billetera Stellar que ya tienes.",
+  tagline: "Cobra con tu número de teléfono, aunque cambies de billetera.",
+  imageAlt: "Mergen: cobra con tu número de teléfono, aunque cambies de billetera.",
   pages: {
     home: {
       title: "Mergen: paga a un número de teléfono con Stellar",

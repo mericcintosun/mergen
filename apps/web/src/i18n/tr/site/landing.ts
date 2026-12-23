@@ -4,8 +4,8 @@ import type { SiteWords } from "../../words";
 type Landing = SiteWords["landing"];
 
 export const hero: Landing["hero"] = {
-  title: "Stellar cüzdanından bir telefon numarasına para gönder.",
-  lead: "Adres değil, numaranı ver. Cüzdan değiştirsen de numaran aynı kalır.",
+  title: "Telefon numaranla para al, cüzdan değiştirsen bile.",
+  lead: "Adres değil, numaranı ver. Mergen’le gönderilen para eski cüzdanına gitmez.",
   primary: "Dene",
   secondary: "Nasıl çalışır",
   note: "Test parasıyla ücretsiz bir deneme. Kayıt yok.",
