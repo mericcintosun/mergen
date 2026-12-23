@@ -86,6 +86,7 @@ export type DirectoryRecord = {
 };
 
 export type DirectoryRead =
+  /** `attester` is the one that was asked for: no other answer is taken. */
   | { status: "found"; attester: string; record: DirectoryRecord }
   | { status: "none" | "conflict" }
   /** The record is still stored but stopped resolving at `expiredAt` (unix seconds). */
@@ -306,6 +307,9 @@ function canBePaid(record: DirectoryRecord): boolean {
  * shown, and it names no customer inside a shared account. Every other record reads as "none".
  * The owner can be a contract account (C...). The pay contract reaches it like any other; a
  * classic payment operation cannot.
+ *
+ * The record is that of `cfg.attester` and of nobody else. An answer that names another one is
+ * "unavailable": anybody may be an attester, so a server could name one of its own.
  */
 export async function readDirectory(
   identifier: string,
@@ -342,10 +346,10 @@ export async function readDirectory(
   }
 
   const native = answer.value;
-  if (!isObject(native) || typeof native.attester !== "string") return { status: "unavailable" };
+  if (!isObject(native) || native.attester !== cfg.attester) return { status: "unavailable" };
   const record = parseRecord(native.record);
   if (!record || !canBePaid(record)) return { status: "none" };
-  return { status: "found", attester: native.attester, record };
+  return { status: "found", attester: cfg.attester, record };
 }
 
 const isUnixTime = (value: number) => Number.isSafeInteger(value) && value > 0;

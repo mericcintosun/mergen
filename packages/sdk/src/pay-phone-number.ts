@@ -6,7 +6,7 @@
 import type { CountryCode, RecordView } from "@mergenpay/core";
 import { prepareCheckedPayment, noteFits, type PayAsset, type Worth } from "./checked-payment";
 import { submitSigned } from "./contract-call";
-import { TESTNET_DEPLOYMENT, type Deployment } from "./deployment";
+import { TESTNET_DEPLOYMENT, vouchingFor, type Deployment } from "./deployment";
 import { MergenError, asMergenError, explain, type MergenErrorReason } from "./errors";
 import { checkPerson, isNewWallet, type KnownPerson, type PersonCheck } from "./people";
 import { amountForDollars, readPrice } from "./rates";
@@ -166,12 +166,15 @@ export async function payPhoneNumber(opts: PayPhoneNumberOptions): Promise<PayRe
   }
 
   const { rpcUrl, networkPassphrase } = deployment;
+  // Whose word Stellar holds the payment against is worked out here, from the number. It is
+  // never taken from an answer: a server could name an attester who vouches for its own wallet.
+  const { attester } = vouchingFor(found.e164, deployment);
   try {
     const transaction = await prepareCheckedPayment({
       rpcUrl,
       networkPassphrase,
       payContractId: deployment.pay,
-      attester: record.attester ?? deployment.attester,
+      attester,
       identifier: record.identifier,
       from: opts.from,
       to: found.destination,

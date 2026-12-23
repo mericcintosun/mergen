@@ -8,7 +8,7 @@ import { Contract, Keypair, nativeToScVal, scValToNative, xdr } from "@stellar/s
 import { bytesToHex } from "@mergenpay/core";
 import { send, simulate, type Simulated, type TransactionSigner } from "./contract-call";
 import { sendAs } from "./contract-owner";
-import { mandateOf, settlePlaces, type Places } from "./deployment";
+import { mandateOf, settlePlaces, withAttester, type Places } from "./deployment";
 import type { DirectoryTarget } from "./directory";
 import { MergenError } from "./errors";
 import { isObject } from "./http";
@@ -21,6 +21,7 @@ export type MandatePlaces = Places & {
   /**
    * Who vouches for the numbers of a new rule: `attester` of their records. That of the places
    * if left out. A rule has one, so real and made-up numbers do not go into the same budget.
+   * One that the places do not name is refused as "unavailable", before anything is signed.
    */
   attester?: string;
   fetch?: typeof fetch;
@@ -35,8 +36,19 @@ function target(opts: MandatePlaces): { mandate: string; directory: DirectoryTar
   return { mandate: mandateOf(opts, directory), directory };
 }
 
-export const attesterOf = (opts: MandatePlaces): string =>
-  opts.attester ?? target(opts).directory.attester;
+/**
+ * The attester that a new rule names. A rule pays by it for months, so one that came out of a
+ * server's answer, and that the places know nothing of, must not get into it. Throws
+ * MergenError("unavailable").
+ */
+export function attesterOf(opts: MandatePlaces): string {
+  const record = withAttester(target(opts).directory, opts.attester);
+  if (!record) {
+    const cause = new TypeError("attester is none that these places name.");
+    throw new MergenError("unavailable", null, null, { cause });
+  }
+  return record.attester;
+}
 
 /**
  * Stellar keeps a rule until its last payment and charges for that in advance: 0.2 XLM for

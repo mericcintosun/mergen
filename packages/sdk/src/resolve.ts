@@ -100,7 +100,7 @@ async function resolveBlind(
     const { attester, version } = vouchingFor(e164, directory);
     const identifier = identifierOf(e164, found, version);
     const read = await readDirectory(identifier, { ...directory, attester, fetch: fetchImpl });
-    return fromDirectory(read, e164, identifier);
+    return fromDirectory(read, e164, identifier, attester);
   }
   // Without a directory only the service knows who vouches for real numbers, so it is asked for
   // both identifiers that one can have: the one of a proof first, and then the one of a key.
@@ -115,10 +115,16 @@ async function resolveBlind(
   return answer;
 }
 
-function fromDirectory(read: DirectoryRead, e164: string, identifier: string): ResolveResult {
+/** `attester` is the one that was asked for, by the rule. No answer says who vouches. */
+function fromDirectory(
+  read: DirectoryRead,
+  e164: string,
+  identifier: string,
+  attester: string,
+): ResolveResult {
   switch (read.status) {
     case "found": {
-      const record = toRecordView(identifier, read.record, read.attester);
+      const record = toRecordView(identifier, read.record, attester);
       return { status: "found", path: "blind", e164, record, destination: record.owner };
     }
     case "none":

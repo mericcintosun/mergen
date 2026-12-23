@@ -110,7 +110,7 @@ export async function readBack(
     const read = await readDirectory(identifier, directory);
     if (read.status !== "found" || read.record.owner !== owner) continue;
     if (expiresAt !== undefined && read.record.expiresAt !== expiresAt) continue;
-    return toRecordView(identifier, read.record, read.attester);
+    return toRecordView(identifier, read.record, directory.attester);
   }
   return null;
 }

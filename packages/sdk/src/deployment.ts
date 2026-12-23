@@ -164,9 +164,19 @@ export function vouchingFor(
     : { attester, version: 1 };
 }
 
-/** The same directory with the attester of one record (`RecordView.attester`), if it is known. */
-export const withAttester = (directory: DirectoryTarget, attester?: string): DirectoryTarget =>
-  attester ? { ...directory, attester } : directory;
+/**
+ * The same directory for one record, whose attester the caller names (`RecordView.attester`).
+ * Only two can be named: the attester of these places, and the contract for real numbers beside
+ * it. Null for any other. So an attester that came out of a server's answer, and that these
+ * places know nothing of, never gets into a transaction.
+ */
+export function withAttester(
+  directory: DirectoryTarget,
+  attester?: string,
+): DirectoryTarget | null {
+  if (!attester || attester === directory.attester) return directory;
+  return attester === telegramOf(directory)?.contractId ? { ...directory, attester } : null;
+}
 
 /**
  * The mandate contract of a call: standing orders and permissions for an assistant. The

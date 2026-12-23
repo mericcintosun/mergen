@@ -160,7 +160,10 @@ export async function revokeNumber(
   opts: Places & {
     owner: Owner;
     identifier: string;
-    /** Who vouches for the number: `attester` of its record. That of the places if left out. */
+    /**
+     * Who vouches for the number: `attester` of its record. That of the places if left out. One
+     * that the places do not name is "unavailable", and nothing is signed.
+     */
     attester?: string;
     fetch?: typeof fetch;
   },
@@ -168,11 +171,13 @@ export async function revokeNumber(
   if (!isIdentifier(opts.identifier)) return { ok: false, error: "not_found" };
   const { directory, attesterUrl } = settlePlaces(opts);
   if (!directory) return revokeInStandIn(attesterUrl, opts.owner, opts.identifier, opts.fetch);
+  const record = withAttester(directory, opts.attester);
+  if (!record) return { ok: false, error: "unavailable" };
 
   try {
     const { identifier } = opts;
     const revoke = buildRevokeOperation({
-      ...withAttester(directory, opts.attester),
+      ...record,
       identifier,
       owner: addressOf(opts.owner),
     });

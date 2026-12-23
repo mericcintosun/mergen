@@ -17,13 +17,7 @@
 import { bytesToHex, concatBytes, isDemoNumber, utf8ToBytes } from "@mergenpay/core";
 import { Address, hash, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { passphraseOf, simulate } from "./contract-call";
-import {
-  settlePlaces,
-  telegramOf,
-  withAttester,
-  type Places,
-  type TelegramAttester,
-} from "./deployment";
+import { settlePlaces, telegramOf, type Places, type TelegramAttester } from "./deployment";
 import {
   ledgerClock,
   readDirectory,
@@ -243,7 +237,7 @@ export async function claimProvenNumber(
   const telegram = named && telegramOf(named);
   if (!telegram) return { ok: false, error: "unavailable" };
   // Every record that the contract vouches for has the contract as its attester.
-  const directory = withAttester(named, telegram.contractId);
+  const directory = { ...named, attester: telegram.contractId };
   const reader = { ...directory, fetch: opts.fetch };
 
   const { salt } = opts;

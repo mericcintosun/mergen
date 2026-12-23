@@ -90,7 +90,10 @@ function senderOf(from: Owner, to: Owner): Exclude<Owner, ContractOwner> | null 
 export async function moveNumber(
   opts: Places & {
     identifier: string;
-    /** Who vouches for the number: `attester` of its record. That of the places if left out. */
+    /**
+     * Who vouches for the number: `attester` of its record. That of the places if left out. One
+     * that the places do not name is "unavailable", and nothing is signed.
+     */
     attester?: string;
     from: Owner;
     to: Owner;
@@ -98,8 +101,8 @@ export async function moveNumber(
   },
 ): Promise<MoveResult> {
   const { directory: named, pay } = settlePlaces(opts);
-  if (!named || !isIdentifier(opts.identifier)) return { ok: false, error: "unavailable" };
-  const directory = withAttester(named, opts.attester);
+  const directory = named && withAttester(named, opts.attester);
+  if (!directory || !isIdentifier(opts.identifier)) return { ok: false, error: "unavailable" };
   const { identifier, from, to } = opts;
   const oldWallet = addressOf(from);
   const newWallet = addressOf(to);
@@ -121,7 +124,7 @@ export async function moveNumber(
     if (read.status !== "found" || read.record.owner !== oldWallet) {
       return { ok: false, error: "not_found" };
     }
-    before = toRecordView(identifier, read.record, read.attester);
+    before = toRecordView(identifier, read.record, directory.attester);
 
     // A contract account needs no line for dollars, and cannot have one.
     const lines = isContractOwner(to) ? undefined : pay;
