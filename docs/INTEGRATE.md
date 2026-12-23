@@ -2,7 +2,7 @@
 
 For developers of an app, a wallet, a contract or an assistant on Stellar. Your user types a phone number, sees who it is, and pays. The money goes straight from their wallet to the other person's, and Stellar checks inside the payment that the number still leads there.
 
-Everything on this page is on the **test network**, with test money, against the public demo at https://mergen-pi.vercel.app. The number in the examples, **+44 7700 900 100**, is always linked, so you can pay it at any time. It is made up, from a range that is reserved for fiction.
+Everything on this page is on the **test network**, with test money, against the public demo at https://mergen-pi.vercel.app. The number in the examples, **+44 7700 900 100**, is always linked, so you can pay it at any time. It is made up, from a range that is reserved for fiction. People can link [a number that they really have](#real-phone-numbers) as well.
 
 The packages are on npm under [@mergenpay](https://www.npmjs.com/org/mergenpay). To try a change of your own, clone this repository and start any example with `node examples/run.mjs quickstart`: it packs the packages of the checkout the way npm would and installs them into a copy of the example.
 
@@ -15,6 +15,7 @@ The packages are on npm under [@mergenpay](https://www.npmjs.com/org/mergenpay).
 - [A contract](#a-contract)
 - [An AI assistant](#an-ai-assistant)
 - [Payments that repeat](#payments-that-repeat)
+- [Real phone numbers](#real-phone-numbers)
 - [Your own users' numbers](#your-own-users-numbers)
 - [Pay numbers from a custody wallet, with Fystack](#pay-numbers-from-a-custody-wallet-with-fystack)
 - [Spend it at a local QR code, with Gaian](#spend-it-at-a-local-qr-code-with-gaian)
@@ -59,9 +60,10 @@ npx @mergenpay/cli pay +447700900100 1 --test-wallet
 | [An app in any other language](#any-other-language)                          | One HTTP request and one contract call                      | Yes                                               |
 | [A contract](#a-contract)                                                    | One Rust crate and one call                                 | You decide                                        |
 | [An AI assistant](#an-ai-assistant)                                          | One entry in its settings                                   | Yes, and a spending limit too                     |
+| [An app where people link their own number](#real-phone-numbers)             | A login with Telegram, and a proof made on their device     | Yes                                               |
 | [An app that knows its users' numbers](#your-own-users-numbers)              | A key of your own, to link those numbers for others to find | Yes                                               |
 
-Every program on this page is a copy of a file that runs, in [examples](../examples) or in [contracts/examples](../contracts/examples). On every push CI compares the two, and installs the examples from the packed packages.
+Every program on this page is a copy of a file that runs, in [examples](../examples) or in [contracts/examples](../contracts/examples). On every push CI compares the two, and installs the examples from the packed packages, all but [real-number](../examples/real-number), which only runs in this repository.
 
 ## A payment in 60 seconds
 
@@ -254,22 +256,22 @@ stellar contract invoke --network testnet --source-account payer \
 <details>
 <summary>What each argument means</summary>
 
-| Argument     | What it is                                                                                                                                                                   |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `from`       | The account that pays. Only it signs                                                                                                                                         |
-| `identifier` | From the lookup. It does not show the number                                                                                                                                 |
-| `attesters`  | Whose word you accept that a number belongs to a wallet. This is the number service of the demo                                                                              |
-| `max_age`    | How old its check may be, in seconds. 0 takes any link that has not ended                                                                                                    |
-| `token`      | The contract of the asset: XLM above, or USDC, `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`                                                                    |
-| `amount`     | In the smallest unit, 7 places down: 10000000 is 1                                                                                                                           |
-| `to`         | The wallet the payer was shown. If the number leads somewhere else when the payment runs, nothing moves                                                                      |
-| `accept_new` | `true` only after you told the payer that the number came to this wallet less than 7 days ago (`ownerSince`). With `false` the contract refuses such a payment               |
-| `note`       | Up to 64 bytes, public, or nothing                                                                                                                                           |
-| `worth`      | Nothing, or what the payer was told the payment is worth: `{"dollars":"50000000","max_off_bps":100}` is 5 dollars, give or take 1%. The contract checks it with a price feed |
+| Argument     | What it is                                                                                                                                                                                                                          |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `from`       | The account that pays. Only it signs                                                                                                                                                                                                |
+| `identifier` | From the lookup. It does not show the number                                                                                                                                                                                        |
+| `attesters`  | Whose word you accept that a number belongs to a wallet. Above it is the demo's number service, for a made-up number. A real one has [another](#which-attester-counts). Decide it by the number, and do not take it from the answer |
+| `max_age`    | How old its check may be, in seconds. 0 takes any link that has not ended                                                                                                                                                           |
+| `token`      | The contract of the asset: XLM above, or USDC, `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`                                                                                                                           |
+| `amount`     | In the smallest unit, 7 places down: 10000000 is 1                                                                                                                                                                                  |
+| `to`         | The wallet the payer was shown. If the number leads somewhere else when the payment runs, nothing moves                                                                                                                             |
+| `accept_new` | `true` only after you told the payer that the number came to this wallet less than 7 days ago (`ownerSince`). With `false` the contract refuses such a payment                                                                      |
+| `note`       | Up to 64 bytes, public, or nothing                                                                                                                                                                                                  |
+| `worth`      | Nothing, or what the payer was told the payment is worth: `{"dollars":"50000000","max_off_bps":100}` is 5 dollars, give or take 1%. The contract checks it with a price feed                                                        |
 
 </details>
 
-In this lookup the number service sees the number. It keeps nothing, but your users may not want that. The other way, which the SDK takes, sends only a blinded point: [how an identifier is derived](../packages/core/README.md#how-an-identifier-is-derived) has the five steps, for any language with a BLS12-381 library.
+In this lookup the number service sees the number, and you believe it that the identifier belongs to that number. It keeps nothing, but your users may not want that. The other way, which the SDK takes, sends only a blinded point and works the identifier out on the device: [how an identifier is derived](../packages/core/README.md#how-an-identifier-is-derived) has the five steps, for any language with a BLS12-381 library.
 
 ## A contract
 
@@ -298,9 +300,10 @@ if found.record.owner != who || found.record.muxed_id.is_some() {
 
 [The contract](../contracts/examples/one-per-number/src/lib.rs) is on the test network, and [examples/contract-claim](../examples/contract-claim) claims a gift from it and is refused the second one. When the directory has no answer, the call fails with the directory's own code, for example 100: the number is not linked.
 
-Four rules worth copying:
+Five rules worth copying:
 
-- **Fix the attester, or let the payer name it.** Never take it from the person who gains something: anybody can vouch for themselves.
+- **Fix the attester, or let the payer name it.** Never take it from the person who gains something: anybody can vouch for themselves. Real and made-up numbers have [different ones](#which-attester-counts).
+- **To count numbers, take an attester with a key,** as this contract does. The one for real numbers does not say that a number has [only one identifier](#what-it-does-not-do).
 - **Pin the recipient the payer saw,** and compare it with the record inside your call.
 - **To pay the same person later, keep the `mark`,** and refuse when it differs. The wallet may change; the person may not.
 - **Mind shared accounts.** A record with a `muxed_id` is one customer inside an exchange's account. Pay both parts, or refuse.
@@ -338,7 +341,7 @@ In Claude Code, this does the same:
 claude mcp add mergen -- npx -y @mergenpay/mcp
 ```
 
-Ask it "Who can you pay?", then "Pay Sample 1.50 for coffee." To take the budget away: `npx @mergenpay/mcp stop`.
+Ask it "Who can you pay?", then "Pay Sample 1.50 for coffee." To take the budget away: `npx @mergenpay/mcp stop`. A budget is for real phone numbers or for made-up ones, because it goes by one attester.
 
 To give a budget to a program of your own, use `allowAssistant` and `spendAsAssistant` from [the SDK](../packages/sdk/README.md#later-and-again).
 
@@ -355,6 +358,7 @@ const { id } = await createOrder({
   signer: payer,
   identifier: record.identifier,
   mark: record.mark, // this person, whichever wallet they move the number to
+  attester: record.attester, // whoever says that the number is theirs
   assetId: xlm.contractId,
   amount: "5",
   everySeconds: 7 * 86_400,
@@ -365,6 +369,73 @@ const { id } = await createOrder({
 ```
 
 The money stays in the payer's wallet. When a payment is due, anybody can trigger it (`runOrder`, or `askToRunOrder` to have the number service do it), and it can go to nobody else. If somebody else gets the number, the order pays nobody. The last payment has to be within 160 days. The whole program is [examples/standing-order](../examples/standing-order).
+
+## Real phone numbers
+
+People can link the number that they really have, and nobody has to take our word for it. They log in with [Telegram](https://core.telegram.org/bots/telegram-login), and Telegram signs an answer that names their number. Their own device makes a zero-knowledge proof about that answer, and a contract on Stellar checks the signature and the proof. Nobody has a key to that contract. No server of ours gets the number for this, and we can neither link a real number nor change one. [How it works](ARCHITECTURE.md#proving-a-real-number) has every step.
+
+**This needs version 0.3.0 of the packages, which is in this repository and not on npm yet.** Version 0.2.3 does not find a number that was linked this way.
+
+Paying one needs nothing new: `payPhoneNumber` and `resolvePhone` go by the number. `record.attester` then says who vouches for it. Hand that on as `attester` when you do more with the number: `prepareCheckedPayment`, `createOrder`, `allowAssistant`, `moveNumber` and `revokeNumber` take it.
+
+### Which attester counts
+
+A contract, and a call that you put together yourself, has to name whose word it accepts. A number has two identifiers, and its record stands under the one that belongs to its attester:
+
+| The number                       | Its attester                                                                                                  | Its identifier                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Made up: +44 7700 900 000 to 999 | The demo's number service, which has a key: `GDNNW4FTXVVXTPFDT5JJTPXPCGMP6U6QGOSRQAO3XYCQTZASL6YW4Z25`        | Version 1                             |
+| Real: any other                  | The contract that checks what Telegram has signed: `CDASFWCLHTUFTF3CAFOZWIKBSOMUCYR3ON4RXY2PJP4R2DJMQUPXTOOW` | Version 2, which has the number in it |
+
+- **Take the identifier that fits.** `resolvePhone` gives it as `record.identifier`, and [the core package](../packages/core/README.md#how-an-identifier-is-derived) says how both are made.
+- **If your contract takes both kinds,** put both attesters into the list that you give to `resolve` or `pay`. A call asks for one identifier, and only one of the two has a record under it. But a contract cannot see which kind of identifier it was given. So with both in the list you also accept our word, because a key can vouch for any identifier.
+- **To accept only what Telegram has signed,** name the contract and nobody else. In the SDK that is a `deployment` with `attester: TESTNET_DEPLOYMENT.telegram.contractId`. Made-up numbers are not found then.
+
+### Let people link theirs in your app
+
+<!-- from: examples/real-number/link.mjs -->
+
+```js
+// 1. The word for the login. It is made here, for this wallet alone, and nobody is asked for it.
+const { clientId, nonce, salt } = startNumberProof({ deployment, owner: owner.publicKey() });
+
+// 2. The person logs in. Telegram signs an answer with their number and that word in it.
+const idToken = await logIn({ clientId, nonce });
+
+// 3. Their device makes the proof, which takes some seconds, and their wallet links the number.
+const linked = await claimProvenNumber({
+  deployment,
+  owner,
+  salt,
+  idToken,
+  makeProof: proveInNode, // in a page: browserProver().prove
+  onNumber: (number) => console.log(`Making the proof that ${number} is theirs…`),
+});
+```
+
+[The whole program](../examples/real-number) runs with a pretend login, so you can try it without a phone. Your app brings three things:
+
+- **The login window.** Open `https://oauth.telegram.org/auth` with `client_id`, `nonce`, `response_type=post_message`, `scope=openid phone` and your page as `redirect_uri`. It gives your page the signed answer with `postMessage`. [Our site](../apps/web/src/features/onboarding/telegram.ts) does this without any script of Telegram's. Open the window straight from the press, or the browser blocks it: `startNumberProof` asks nobody, so there is nothing to wait for.
+- **The program that makes the proof,** [packages/telegram-proof](../packages/telegram-proof). It is in this repository and not on npm yet. `browserProver()` fetches about 12 MB once, which `prepare()` can do while the person logs in. A proof then takes 5 to 15 seconds and about 375 MB of memory. Never make it on a server: that server would see the number.
+- **A bot and a contract of your own.** Telegram opens this login only on the pages that its bot knows, and a contract takes the answers for one bot. The demo's are for our page. So make a bot with [@BotFather](https://t.me/BotFather), create [the contract](../contracts/telegram-attester/src/lib.rs) with the directory, the bot's client ID and Telegram's public key, and put both into your `deployment`: `telegram: { contractId, app, insteadOf: attester }`. Whoever pays those numbers has to name that contract too. The short way is to send people to https://mergen-pi.vercel.app: what they link there is found by every app that goes by the demo.
+
+`claimProvenNumber` answers `{ ok: true, … }` or `{ ok: false, error }`:
+
+| `error`       | What happened                                                                                     | What helps the person                           |
+| ------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `not_proven`  | The answer names no number, is for another wallet or older than 15 minutes, or Stellar refused it | Log in again                                    |
+| `no_proof`    | This device could not make the proof                                                              | Another device, or a browser that is up to date |
+| `taken`       | The number leads to another wallet                                                                | Unlink it or move it there, or wait for its end |
+| `unavailable` | A service or the network could not be asked, or your `deployment` names no such contract          | Try again in a moment                           |
+
+### What it does not do
+
+- **It still rests on Telegram.** Telegram says who has which number: we took our own word out, and not theirs. It can also find out which wallet its user linked, because it knows the answer that it signed.
+- **It does not help against a dishonest page.** While somebody links their number, the page could ask Telegram for an answer for a wallet of its own.
+- **It is not for "one gift for each number".** The proof does not show that a number has only one identifier. With a wrong secret, a person gets another one for their own number. Nobody ever looks for that one, so no payment goes wrong. But a contract that gives something once for each number must not take this contract's word: the same person could come again and again. [Ours](#a-contract) stays with an attester that has a key.
+- **It does not last.** Numbers change hands, so a link ends after 30 days and the person logs in again. In the same wallet they stay the same person, with the same pictures. Until it ends, only that wallet can unlink the number or move it, and somebody who has lost the wallet has to wait.
+- **It does not outlive Telegram's key.** When Telegram signs with a new one, a new contract is needed, and people link their numbers again.
+- **It is not audited, and it is on the test network only.** Nobody from outside has looked at the circuit, which says what a proof has to show. OpenZeppelin has audited the code that checks proofs, without the part that lets them hide something.
 
 ## Your own users' numbers
 
@@ -393,7 +464,7 @@ const voucher = await vouchForNumber({
 const linked = await linkNumber({ number, voucher, owner, deployment });
 ```
 
-Records of different keys are kept apart, and whoever pays chooses whose word counts. An app that hands this `deployment` to `payPhoneNumber` finds your users; every other app goes on as before. [examples/own-numbers](../examples/own-numbers) does all of it, with a payment at the end.
+Records of different keys are kept apart, and whoever pays chooses whose word counts. An app that hands this `deployment` to `payPhoneNumber` finds your users; every other app goes on as before. It then goes by your word for every number, so it does not find the ones that people have linked [with Telegram](#real-phone-numbers). [examples/own-numbers](../examples/own-numbers) does all of it, with a payment at the end.
 
 Without numbers of your own, `claimDemoNumber({ owner })` links a made-up one to any wallet of the test network, for trying things out. `moveNumber` takes a number to another wallet with both wallets' approval, and `revokeNumber` unlinks it with the owner's signature alone.
 
@@ -496,7 +567,7 @@ What is real in it, and what is not:
 | `not_enough`        | 10             | The payer does not have this much                          | Say how much is missing                                     |
 | `no_line`           | 13             | One of the two wallets cannot hold this asset              | Offer XLM                                                   |
 | `no_account`        | 6              | One of the two wallets does not exist on this network      | Check which network the wallet is set to                    |
-| `declined`          |                | The wallet did not sign                                    | Nothing: they may have said no                              |
+| `declined`          |                | The wallet did not sign, or an approval was refused        | Nothing: they may have said no                              |
 | `not_included`      |                | No ledger took the payment, and none can any more          | Offer to try again                                          |
 | `failed`            |                | A ledger took it and refused it. Only the fee was paid     | Look the number up again                                    |
 | `rate_limited`      |                | Too many lookups from this address                         | Wait a minute; `resolvePhone` says how long in `retryAfter` |
@@ -506,21 +577,23 @@ Functions that send one transaction (`createOrder`, `submitSigned` and others) t
 
 ## Who you trust, and what this cannot do
 
-- **The number service says which wallet a number belongs to when it is first linked.** If it is wrong, so is the link. It cannot take a linked number and give it to somebody else at once: it can take the number offline, and then the number is kept for its owner for up to 7 days. After that a new owner has new pictures. The pictures protect you from the second payment on; for the first one, ask the person what they see.
-- **On the demo nobody proves anything.** Its numbers are made up and handed out. A deployment can also let people prove a real number by logging in with Telegram (`startNumberProof`, test network only), and `GET /svc/attester/v1/options` says whether it does.
-- **Anybody who knows a number can find its wallet.** That is what it is for. The lookup service is asked blind and counts how often one address asks, which makes it slow to try out many numbers, and not impossible.
+- **For a real number, you trust Telegram.** It says who has the number, and a contract without a key checks that. We cannot link a real number, and we cannot take one offline. [What this does not do](#what-it-does-not-do) is a list worth reading.
+- **For a made-up number, you trust our number service.** It hands them out to whoever asks, so they say nothing about anybody. When it links one to the wrong wallet, the link is wrong. It cannot take a linked number and give it to somebody else at once: it can take the number offline, and then the number is kept for its owner for up to 7 days. The same is true of anybody else [who vouches with a key](#your-own-users-numbers).
+- **The pictures protect you from the second payment on.** They stay with a person, and a new owner of the number has other ones. For the first payment, ask the person what they see.
+- **Anybody who knows a number can find its wallet.** That is what it is for. The lookup service is asked blind and counts how often one address asks, which makes it slow to try out many numbers, and not impossible. It is ours, and it can refuse to answer. A wrong answer is noticed.
 - **Payments on Stellar are public:** the amount, the note and both wallets.
 - **The contracts are not audited.** They have no administrator, so nobody can change them, and a fix means new addresses.
 - **Nothing on this page uses the main network.** What runs there is in the [README](../README.md#on-stellars-main-network), and how it got there in [scripts/mainnet](../scripts/mainnet/README.md).
 
 ## Costs, limits and versions
 
-Mergen takes no fee. This is what Stellar charged on the test network on 2026-12-17:
+Mergen takes no fee. This is what Stellar charged on the test network on 2026-12-17, and for real numbers on 2026-12-23:
 
 | What                                       | Who pays      | XLM           |
 | ------------------------------------------ | ------------- | ------------- |
 | A payment                                  | The payer     | 0.001         |
 | Linking a number for a week                | Its owner     | 0.032         |
+| Linking a real one, and once more later    | Its owner     | 0.038, 0.009  |
 | Moving or unlinking it                     | Its owner     | 0.002, 0.0005 |
 | A standing order for 4 weeks, for 5 months | The payer     | 0.20, 0.98    |
 | A budget for an assistant, for 30 days     | The payer     | 0.19          |
@@ -528,18 +601,19 @@ Mergen takes no fee. This is what Stellar charged on the test network on 2026-12
 
 Opening a line for dollars holds back 0.5 XLM of the owner's own, which is part of Stellar's rules and comes back when the line is closed.
 
-The demo answers 60 lookups a minute and 2,000 a day from one address, and a made-up number stays linked for a week. Past that it answers 429 with `retryAfter`, the seconds to wait, and the SDK passes them on.
+A made-up number of the demo stays linked for a week, and a real one for 30 days. The demo answers 60 lookups a minute and 2,000 a day from one address. Past that it answers 429 with `retryAfter`, the seconds to wait, and the SDK passes them on.
 
-|                     | Version or address                                         |
-| ------------------- | ---------------------------------------------------------- |
-| `@mergenpay/*`      | 0.2.3, for Node 22.12 or newer and for browsers            |
-| Stellar SDK         | `@stellar/stellar-sdk` 17.5, as a peer dependency          |
-| Contracts           | `soroban-sdk` 30                                           |
-| Directory           | `CAYS7RJY5DZUD2HOCENVGOPHNY6HNMEA6LQJDJOOPD72XOX4RVOC2ZZP` |
-| Pay                 | `CC5SE2YCUM22JPMCK6Q26RYWRGCDRXTWGZOUEE2GOIIQFYDYCPMG6SJA` |
-| Orders and budgets  | `CBW7KNQKOINWN42LY53T7Z3ZQF5ARDYPMMOFXCP7LSSXHSZJ55OXRAD6` |
-| One gift per number | `CCFAR7KDAY6UNHH6QMPK6GTOYW3EOX6LU24P6Z6PUGZ66ZQFJ36VFZVY` |
-| The demo's attester | `GDNNW4FTXVVXTPFDT5JJTPXPCGMP6U6QGOSRQAO3XYCQTZASL6YW4Z25` |
+|                     | Version or address                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------------- |
+| `@mergenpay/*`      | 0.2.3, for Node 22.12 or newer and for browsers. Real numbers need 0.3.0, which is not on npm yet |
+| Stellar SDK         | `@stellar/stellar-sdk` 17.5, as a peer dependency                                                 |
+| Contracts           | `soroban-sdk` 30                                                                                  |
+| Directory           | `CAYS7RJY5DZUD2HOCENVGOPHNY6HNMEA6LQJDJOOPD72XOX4RVOC2ZZP`                                        |
+| Pay                 | `CC5SE2YCUM22JPMCK6Q26RYWRGCDRXTWGZOUEE2GOIIQFYDYCPMG6SJA`                                        |
+| Orders and budgets  | `CBW7KNQKOINWN42LY53T7Z3ZQF5ARDYPMMOFXCP7LSSXHSZJ55OXRAD6`                                        |
+| One gift per number | `CCFAR7KDAY6UNHH6QMPK6GTOYW3EOX6LU24P6Z6PUGZ66ZQFJ36VFZVY`                                        |
+| Made-up numbers     | `GDNNW4FTXVVXTPFDT5JJTPXPCGMP6U6QGOSRQAO3XYCQTZASL6YW4Z25`                                        |
+| Real numbers        | `CDASFWCLHTUFTF3CAFOZWIKBSOMUCYR3ON4RXY2PJP4R2DJMQUPXTOOW`                                        |
 
 In code all of these are in `TESTNET_DEPLOYMENT`, and as data in [contracts/deployments/demo.json](../contracts/deployments/demo.json). Stellar resets its test network from time to time. Then the addresses change, and a new version of the packages follows.
 

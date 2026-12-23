@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.0 (not released yet)
+
+**A contract vouches for real phone numbers now, and not a company.** The person logs in with Telegram, their device makes a zero-knowledge proof about the answer that Telegram has signed, and a contract on Stellar checks both. No server gets the number for this. Test network only, and not audited: see [Real phone numbers](https://github.com/mericcintosun/mergen/blob/main/packages/sdk/README.md#real-phone-numbers).
+
+What you have to change:
+
+- `startNumberProof` asks nobody any more. It answers at once, without a promise, with `{ clientId, nonce, salt }`, or with `null` where there is no such contract. `expiresAt` is gone: what counts is that Telegram's answer is at most 15 minutes old when the number is linked.
+- `claimProvenNumber` takes that `salt` and no `nonce`, and `makeProof`, a function that makes the proof. New is the error `no_proof`: this device could not make it.
+- Version 0.2.3 does not find a real number that was linked in the new way. Its record stands under another identifier and another attester. This version, in turn, does not go by our word for a real number any more: whoever linked one between 20 and 23 December 2026 has to link it again. Made-up numbers stay as they are, and so does everything with an `attester` of your own.
+- `Deployment` has a new field, `telegram`: the contract, or `null` where there is none. You only notice it if you write a deployment out yourself.
+- If you do more with a number that you have found, hand `record.attester` on. `moveNumber`, `revokeNumber`, `createOrder` and `allowAssistant` take it as `attester`. Without it they go by the deployment's, which is right for made-up numbers only.
+
+What else is new:
+
+- `vouchingFor(number, deployment)` says whose word counts for a number, and under which of its identifiers it is stored.
+- `resolvePhone` says in `record.attester` who vouches for the record, and `payPhoneNumber` pays by it.
+- `attester: TESTNET_DEPLOYMENT.telegram.contractId` in a deployment accepts nothing but what Telegram has signed.
+- `MergenError.refusedBy` says whose approval was refused, when Stellar told. Such an error is `declined`, or `no_account` when the account that has to approve does not exist. Before, the number that another contract gave as its reason could be read as one of ours.
+- A link that is made longer is read back with its new end. Before, a server that was behind could answer with the old one.
+- With a blind lookup service and no directory contract, `resolvePhone` asks the number service for both identifiers that a real number can have.
+- A read asks as nobody. So `readContractBalances` does not need its `attester` any more, and ignores it.
+
 ## 0.2.3
 
 - The second of two payments in a row goes through even when the server that simulates it has not seen the first one. Before, a payment out of a budget could end in `failed` with the fee gone, and a wallet that had just got its dollars could end in `no_line`. The SDK now remembers the newest ledger with a transaction of its own, and simulates again while a server is behind it. It waits up to one ledger's time for that, and for the account's number.
