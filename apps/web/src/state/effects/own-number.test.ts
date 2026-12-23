@@ -237,6 +237,26 @@ describe("what makes the proof", () => {
     expect(app.state()).toBe(left);
     expect(app.passkeys.sign).not.toHaveBeenCalled();
   });
+
+  it("is not started any more when the person stopped before it", async () => {
+    const reading = deferred<null>();
+    const { app, done } = await answered({
+      sdk: {
+        // The SDK reads the contract and the directory first, and asks for the proof then.
+        claimProvenNumber: async (asked) => {
+          await reading.promise;
+          await asked.makeProof(PROOF_REQUEST).catch(() => undefined);
+          return { ok: false, error: "no_proof" };
+        },
+      },
+    });
+    await vi.waitFor(() => expect(setupAt(app.state())).toBe("proof"));
+    app.effects.stopChange();
+    reading.resolve(null);
+    await done;
+    expect(app.prover.prove).not.toHaveBeenCalled();
+    expect(setupAt(app.state())).toBe("stopped");
+  });
 });
 
 describe("a wallet that has closed again in the meantime", () => {

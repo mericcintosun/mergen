@@ -332,6 +332,8 @@ export function createNumberEffects(
           }
           onStage("proof");
           const makeProof: MakeProof = async (request) => {
+            // Whoever has left needs no proof, and asking for one would start the prover again.
+            if (!current()) throw new Error("left");
             const made = await prover.make(request).catch((error: unknown) => {
               tooLong = isTooLong(error);
               throw error;
