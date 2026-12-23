@@ -63,11 +63,19 @@ if (!saved) {
 // A file with a key in it is nobody else's to read, on a shared computer either.
 if (((await stat(attesterVars)).mode & 0o077) !== 0) await chmod(attesterVars, 0o600);
 
-/** Points the number service and the web app at the sandbox and at this machine's attester. */
-async function writeSettings() {
+/**
+ * Points the number service and the web app at the sandbox and at this machine's attester.
+ * `sample`: the sample payee, when it has just been linked.
+ */
+async function writeSettings(sample = {}) {
   await writeVars(attesterVars, {
     DIRECTORY_CONTRACT_ID: deployment.directory,
     MANDATE_CONTRACT_ID: deployment.mandate,
+    ...sample,
+    // Whose word counts for real numbers, if the sandbox has such a contract. It comes last: a
+    // file that is older than this setting gets it at its end, and the order has to be the same
+    // everywhere (see services/attester/wrangler.jsonc).
+    TELEGRAM_ATTESTER: deployment.telegram?.contractId ?? null,
   });
   await writeVars(webVars, {
     VITE_DIRECTORY_ATTESTER: attester.publicKey(),
@@ -97,11 +105,7 @@ try {
   const days = SAMPLE_DAYS;
   const { hash } = await linkNumber(ledger, deployment, { attester, owner, identifier, days });
 
-  await writeSettings();
-  await writeVars(attesterVars, {
-    SEED_OWNER: owner.publicKey(),
-    SEED_AT: new Date().toISOString(),
-  });
+  await writeSettings({ SEED_OWNER: owner.publicKey(), SEED_AT: new Date().toISOString() });
   console.log(`Ready. This machine's records on Stellar testnet:
   Directory      ${EXPLORER}/contract/${deployment.directory}
   Attester       ${EXPLORER}/account/${attester.publicKey()}
