@@ -1,8 +1,11 @@
-/** What the page and its worker say to each other. */
+/** What the page (browser.ts) and its worker (worker.ts) say to each other. */
 import type { CircuitInputs } from "./inputs.ts";
 
-/** One proof, please. */
+/** To the worker: make a proof of this. */
 export type Asked = CircuitInputs;
 
-/** The public values with the proof behind them, or why there is none. */
-export type Answered = { proof: Uint8Array<ArrayBuffer> } | { error: string };
+/**
+ * From the worker: the public values and the proof behind them, or why there is none. An error
+ * also comes without being asked, when the worker could not even get ready.
+ */
+export type Answered = { output: Uint8Array<ArrayBuffer> } | { error: string };
