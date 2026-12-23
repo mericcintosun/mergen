@@ -54,7 +54,7 @@ A client calls `POST /v1/evaluate` through `resolvePhone` in [`@mergenpay/sdk`](
 | `LOOKUP_KEY_VERSION` | empty                                               | The version of that key, a whole number from 1                                |
 | `MERGEN_NETWORK`     | empty                                               | `mainnet`: the host must have a key of its own                                |
 
-- The number of answers is what keeps somebody from working through all phone numbers there are. One client gets 60 a minute and 2,000 a day, where the addresses of one IPv6 /64 count as one client; everybody together gets 6,000 a minute. Lookups by number count against the same allowance when both services run in one process. The counters ([services/limits](../limits/src/index.ts)) are in memory: they reset when the process restarts and are not shared between instances.
+- The number of answers is what keeps somebody from working through all phone numbers there are. One client gets 60 a minute and 2,000 a day, where the addresses of one IPv6 /64 count as one client, and all the clients of one /48 together get what ten clients get; everybody together gets 6,000 a minute. Lookups by number count against the same allowance when both services run in one process. The counters ([services/limits](../limits/src/index.ts)) are in memory: they reset when the process restarts and are not shared between instances.
 - Nothing is logged, and observability is off in `wrangler.jsonc`.
 
 ## Test
