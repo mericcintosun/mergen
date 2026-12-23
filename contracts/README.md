@@ -11,9 +11,8 @@ Mergen's contracts on Stellar (Rust, `soroban-sdk` 30.0.0), in one Cargo workspa
 | [examples/one-per-number](examples/one-per-number) | A small contract of an outside developer: one gift for each phone number                                                                                         |
 | [interface](interface/src/lib.rs)                  | The crate `mergen-interface`: types, error codes and clients, for [a contract of your own](#build-your-own-contract-on-it)                                       |
 | [testkit](testkit)                                 | Tests only: classic accounts with real ed25519 signatures                                                                                                        |
-| [vendor/ultrahonk](vendor/ultrahonk/NOTICE)        | The checker of those proofs. Other people's work, copied in                                                                                                      |
 
-No contract ever sees a phone number: an identifier is 32 bytes that do not show it. None of them has an admin, so nobody can replace their code, not even us. The directory has no function that lists records or finds a number from an address. None holds a payer's money: it goes straight from the payer's account to the recipient's. (The example holds the gifts it gives.) They are not audited, except for [a part of the checker](#what-it-rests-on) that was copied in.
+No contract ever sees a phone number: an identifier is 32 bytes that do not show it. None of them has an admin, so nobody can replace their code, not even us. The directory has no function that lists records or finds a number from an address. None holds a payer's money: it goes straight from the payer's account to the recipient's. (The example holds the gifts it gives.) They are not audited, and neither is [the checker of the proofs](#what-it-rests-on) in the version that the contract for real numbers uses.
 
 ## A person and their mark
 
@@ -41,7 +40,7 @@ Two deployments run the same code. Their addresses are in [deployments/](deploym
 | Directory      | [`CCRHZCUZCWW3DNSWSDAWPCJXPYHUSCLWOZCGQP5VVKAUMKMACGWBQA3H`](https://stellar.expert/explorer/testnet/contract/CCRHZCUZCWW3DNSWSDAWPCJXPYHUSCLWOZCGQP5VVKAUMKMACGWBQA3H) | [`CAYS7RJY5DZUD2HOCENVGOPHNY6HNMEA6LQJDJOOPD72XOX4RVOC2ZZP`](https://stellar.expert/explorer/testnet/contract/CAYS7RJY5DZUD2HOCENVGOPHNY6HNMEA6LQJDJOOPD72XOX4RVOC2ZZP) |
 | Pay            | [`CCCYDQJAD2ASYR5LDYQJWHFNWIIWAMBNXJCMNBUYUJCTKA2Q73D76ZSX`](https://stellar.expert/explorer/testnet/contract/CCCYDQJAD2ASYR5LDYQJWHFNWIIWAMBNXJCMNBUYUJCTKA2Q73D76ZSX) | [`CC5SE2YCUM22JPMCK6Q26RYWRGCDRXTWGZOUEE2GOIIQFYDYCPMG6SJA`](https://stellar.expert/explorer/testnet/contract/CC5SE2YCUM22JPMCK6Q26RYWRGCDRXTWGZOUEE2GOIIQFYDYCPMG6SJA) |
 | Mandate        | [`CB5EKXQSJCD2F3CLCQDZKLVWERCUV2AFY6CFDXMQKDSE2OLGYOPNYJUM`](https://stellar.expert/explorer/testnet/contract/CB5EKXQSJCD2F3CLCQDZKLVWERCUV2AFY6CFDXMQKDSE2OLGYOPNYJUM) | [`CBW7KNQKOINWN42LY53T7Z3ZQF5ARDYPMMOFXCP7LSSXHSZJ55OXRAD6`](https://stellar.expert/explorer/testnet/contract/CBW7KNQKOINWN42LY53T7Z3ZQF5ARDYPMMOFXCP7LSSXHSZJ55OXRAD6) |
-| Real numbers   | [`CAOZWYWSYCFBKKRDCLAYENOL45MIOMY63YKZUT22RNLO2X4VCEZGDQ2I`](https://stellar.expert/explorer/testnet/contract/CAOZWYWSYCFBKKRDCLAYENOL45MIOMY63YKZUT22RNLO2X4VCEZGDQ2I) | [`CDASFWCLHTUFTF3CAFOZWIKBSOMUCYR3ON4RXY2PJP4R2DJMQUPXTOOW`](https://stellar.expert/explorer/testnet/contract/CDASFWCLHTUFTF3CAFOZWIKBSOMUCYR3ON4RXY2PJP4R2DJMQUPXTOOW) |
+| Real numbers   | [`CBMBFHZ23LKCG2OVP4G4DHXOWQ3MYXDJS5ANADNCVX3ITKWOK6G6NPVO`](https://stellar.expert/explorer/testnet/contract/CBMBFHZ23LKCG2OVP4G4DHXOWQ3MYXDJS5ANADNCVX3ITKWOK6G6NPVO) | [`CANRMO3V424M4JO2TXWJSSIQFP7F2DE6IABME7B6S7HM4LJ4SC3KP73Z`](https://stellar.expert/explorer/testnet/contract/CANRMO3V424M4JO2TXWJSSIQFP7F2DE6IABME7B6S7HM4LJ4SC3KP73Z) |
 | One per number | [`CDTOVZJZLIRZIQLHX63PVWTHWSXY3ELNCDC7EHME3COHL3MOVUUVQXB5`](https://stellar.expert/explorer/testnet/contract/CDTOVZJZLIRZIQLHX63PVWTHWSXY3ELNCDC7EHME3COHL3MOVUUVQXB5) | [`CCFAR7KDAY6UNHH6QMPK6GTOYW3EOX6LU24P6Z6PUGZ66ZQFJ36VFZVY`](https://stellar.expert/explorer/testnet/contract/CCFAR7KDAY6UNHH6QMPK6GTOYW3EOX6LU24P6Z6PUGZ66ZQFJ36VFZVY) |
 
 They differ in two things. One is the **lookup key** that turns a number into its identifier:
@@ -59,7 +58,7 @@ The rest is the same in both. Nobody can change any of it:
 - They pay in XLM, through the network's own contract `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`, and in USDC, Circle's test dollar, through `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`. Anyone can get some at https://faucet.circle.com.
 - The price of XLM comes from [Reflector](https://reflector.network)'s feed for crypto assets, `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63`. One USDC counts as one dollar.
 
-Earlier versions from 2026-12-11, 2026-12-14 and 2026-12-17 are still on testnet and are not used any more. On the main network only the directory and the pay contract run, since 2026-12-19: see [deployments/mainnet.json](deployments/mainnet.json) and [scripts/mainnet](../scripts/mainnet/README.md).
+Earlier versions from 2026-12-11, 2026-12-14 and 2026-12-17 are still on testnet and are not used any more. Neither are the first two contracts for real numbers, from earlier on 2026-12-23: they check the proofs of older tools. On the main network only the directory and the pay contract run, since 2026-12-19: see [deployments/mainnet.json](deployments/mainnet.json) and [scripts/mainnet](../scripts/mainnet/README.md).
 
 ### Check that the deployed code is this source
 
@@ -74,7 +73,7 @@ pnpm chain:verify
 | Directory      | 13,383 bytes | `582088d6b01f2de2c87b625e04c6493b02566905be807fe1fe33009e068a87da` |
 | Pay            | 10,961 bytes | `b24f28c6e1a449886ac261e1e9e6ba571ab3f0abbb5998bf8fe3b5c0e32db785` |
 | Mandate        | 20,620 bytes | `b4a81034979c7eff43f5aa1280811a8fcb266f995232707e55929457ec674090` |
-| Real numbers   | 35,759 bytes | `4ed02c0431fbebaf26a2de9cf356c0db866acd06b532e1ade79d999b8e45e495` |
+| Real numbers   | 36,426 bytes | `4172baf31c3e404805d33dc7e7040f173afee42fc50b7c017286660dd683966a` |
 | One per number | 3,641 bytes  | `ccfd1afe093f5938c1d04b675e5562ecedfeb2605fa4b40e3c55548039ac8a27` |
 
 The build needs Rust 1.96.0 with the `wasm32v1-none` target, and the Stellar CLI. Without them the script compares with the last local build, if there is one, and says so. A build from scratch in another folder gave the same hashes, with Stellar CLI 30.0.1 on macOS. CI makes the same comparison on a Mac with Apple silicon for every commit, and it has to pass. On Linux, `pay` and `one-per-number` are the same bytes, while `directory` and `mandate` have the same size and other bytes, from the same source; the script then says which ones it confirmed. How the one for real numbers comes out on Linux is not known yet. Other versions of the toolchain have not been tried and may produce other bytes.
@@ -327,7 +326,7 @@ It never gets Telegram's answer itself, because the phone number is in there and
 pub struct Evidence {           // what stands in place of a signature
     pub digest: BytesN<32>,     // SHA-256 of the answer that Telegram signed
     pub made_at: u64,           // when Telegram made it, in seconds
-    pub proof: Bytes,           // 16,224 bytes
+    pub proof: Bytes,           // 9,536 bytes
     pub signature: BytesN<256>, // Telegram's
 }
 ```
@@ -364,8 +363,8 @@ This attester cannot take a number offline, because nobody can ask it to. A real
 - **Telegram.** It says who has which number. Our word is not needed for that any more, and Telegram's is. It can also find out which wallet its user linked, because it knows the answer that it signed.
 - **Telegram's key stays the same.** When it changes, a new contract is needed, and people have to link again.
 - **The page is honest at the moment of linking.** One that is not could ask Telegram for an answer for another wallet than the one it shows. No contract can see that.
-- **The code is right, and most of it is not audited.** Nobody has audited this contract or the [circuit](../circuits/telegram-number/src/main.nr). The [checker](vendor/ultrahonk/NOTICE) is by Nethermind, and OpenZeppelin audited it for proofs that hide nothing. The part for proofs that hide something, `src/zk.rs`, is by the project Perch and was not audited. It does what needs hiding here, so all of this is for the test network only.
-- **The tools and the curve behind the proofs.** The checker fits one version of the proof tools, from 2025. That version has known mistakes, and the curve is in doubt as well. So a link of this contract is for trying out, and nothing of value should depend on it: [what is known, and what it takes](../SECURITY.md#known-and-not-solved-yet).
+- **The code is right, and none of it is audited as it is used here.** Nobody has audited this contract or the [circuit](../circuits/telegram-number/src/main.nr). The checker is the crate [`ultrahonk_soroban_verifier`](https://crates.io/crates/ultrahonk_soroban_verifier/0.2.0-beta.1) by Nethermind, in exactly the version 0.2.0-beta.1, which is a beta. OpenZeppelin audited its version 0.1, which was for older proof tools and for proofs that hide nothing. [What came after that](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/f5b60dde0eee88506598aaea8b5a2881d6666129/audits/README.md) is outside the audit, and it is what this contract uses: the move to the present tools, and the part for proofs that hide something. So all of this is for the test network only.
+- **The tools and the curve behind the proofs.** The checker fits one version of the proof tools and no other: Noir 1.0.0 and Barretenberg 6.1.0. The curve that the proofs stand on is in doubt. So a link of this contract is for trying out, and nothing of value should depend on it: [what is known, and what it takes](../SECURITY.md#known-and-not-solved-yet).
 
 And what it does not say: **that a number has only one identifier.** Whoever makes the proof can put a wrong secret into it, and gets another identifier for their own number. Nobody ever looks for that one, so it does no harm when somebody pays a number they know. But a contract that gives something once for each number must not take this contract's word. [one-per-number](examples/one-per-number) names an attester that has a key and works out the identifier itself.
 
@@ -376,12 +375,12 @@ pnpm chain:telegram    # the whole way on testnet in about a minute, with a pret
 pnpm circuit:check     # makes the circuit's key from its source, and compares it with circuit/vk.bin
 stellar contract invoke --network testnet --send no \
   --source-account GAHB4NJZPQZ4N74SNJHGTJPOD7LAHBGTEWYDVQEHTTNDB6NFYXJHKPZB \
-  --id CDASFWCLHTUFTF3CAFOZWIKBSOMUCYR3ON4RXY2PJP4R2DJMQUPXTOOW -- config
+  --id CANRMO3V424M4JO2TXWJSSIQFP7F2DE6IABME7B6S7HM4LJ4SC3KP73Z -- config
 ```
 
 - [scripts/chain-telegram.mjs](../scripts/chain-telegram.mjs) links a made-up number, pays it as somebody else and unlinks it. In between it takes the evidence from the ledger and tries it again for another wallet, for another number, with another signature and for 90 days. It prints a link to each transaction, the refused ones included.
 - `config` is a reading: any account's address will do, and nobody signs. It gives the key that the demo's contract has for Telegram. [Telegram publishes its keys](https://oauth.telegram.org/.well-known/jwks.json), and this one is called `oidc-1` there.
-- `circuit` instead of `config` gives the SHA-256 of `circuit/vk.bin`: `4731199108ebebad089360713eaa18bb62f77e32d547efa802818234234aaf18`.
+- `circuit` instead of `config` gives the SHA-256 of `circuit/vk.bin`: `68d2cfbcfe17f17edc5ea0bd7e72a6d5de908fb3e06c60f2e060722e59aef20f`.
 - [Comparing the code](#check-that-the-deployed-code-is-this-source) works for this contract as for the others. CI does that and `pnpm circuit:check` for every commit.
 
 ## Build your own contract on it
@@ -420,7 +419,7 @@ pnpm chain:keepalive
 
 [scripts/chain-keepalive.mjs](../scripts/chain-keepalive.mjs) extends all contracts of both deployments to the longest the network allows, from a throwaway account that Friendbot funds. It needs no key of this project, so anyone can run it. For each contract it prints the date it was stored until before and after, and a link to the transaction.
 
-It was last run on 2026-12-18, for the eight contracts that were there then. They are stored until about 2027-06-16 (ledger 9,432,889). The two for real numbers came on 2026-12-23, and testnet stores a new contract for a week: they are stored until about 2026-12-30 (ledger 6,516,256) and need it before that. The dates are estimates from the pace of the network, one ledger in five seconds.
+It was last run on 2026-12-23, for the contracts that were there then. The eight of them that are in use are stored until about 2027-06-21 (ledger 9,515,339). The two for real numbers came later on that day, and testnet stores a new contract for a week: they are stored until about 2026-12-30 (ledger 6,527,227) and need it before that. The dates are estimates from the pace of the network, one ledger in five seconds.
 
 ## What it costs
 
@@ -429,12 +428,12 @@ Stellar charges for storage by size and time, and for almost nothing else here. 
 | Call                           | On testnet | On the main network, as charged in the launch |
 | ------------------------------ | ---------- | --------------------------------------------- |
 | Link a number for 90 days      | 0.34 XLM   | 0.08 XLM                                      |
-| Link a real number for 30 days | 0.04 XLM   | It is not there                               |
+| Link a real number for 30 days | 0.06 XLM   | It is not there                               |
 | Move it to another wallet      | 0.002 XLM  | 0.002 XLM                                     |
 | Pay, with or without `worth`   | 0.001 XLM  | 0.001 XLM                                     |
 | Unlink                         | 0.0004 XLM | 0.0004 XLM                                    |
 
-A real number needs more work than all the rest: about 165 million instructions, which is 41% of what one transaction may use, and 18 KB for the transaction. A link that is refused costs about 0.01 XLM. The price of storage on testnet moves: on 2026-12-23 the first line would have been about 0.1 XLM.
+A real number needs more work than all the rest. For [one link](https://stellar.expert/explorer/testnet/tx/5255ba229f11dc7b5100585e8b11b0de2b54813a67cc7b22068e8098339e9474) the network counted 158 million instructions and 7 MB of memory, where a transaction may take 400 million and 41.9 MB. The transaction had set 165 million instructions aside, which is 41% of that limit, and it has 12,092 bytes of the 132,096 that one may have. Of the 0.06 XLM, 0.05 is rent for the record. The rest is about 0.008 XLM, and that is also what a link that is refused costs. The price of storage on testnet moves, also within a day: earlier on 2026-12-23 a link of a real number cost 0.04 XLM, and the first line would have been about 0.1 XLM then.
 
 The right column is what the main network charged for the transactions that the README links. Putting the code of the directory and the pay contract there cost 30.06 XLM (15.69 and 14.37), and creating the two contracts 0.16 XLM.
 
@@ -444,7 +443,7 @@ That is why the code is kept small. One thing is easy to miss: a `///` comment o
 
 ```sh
 cd contracts
-cargo test                                               # 201 tests: directory 65, pay 50, mandate 44, real numbers 38, one per number 4
+cargo test                                               # 202 tests: directory 65, pay 50, mandate 44, real numbers 39, one per number 4
 cargo fmt --all -- --check
 cargo clippy --all-targets --locked -- -D warnings
 stellar contract build                                   # the wasm files, in target/wasm32v1-none/release

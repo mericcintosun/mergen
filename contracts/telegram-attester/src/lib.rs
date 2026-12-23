@@ -15,8 +15,9 @@
 //! 3. This contract checks Telegram's signature and the proof. So the ledger never sees the
 //!    number, and neither does a server of ours.
 //!
-//! What it rests on: Telegram checks numbers, this circuit, its checker, and SHA-256. The
-//! checker of the proofs is partly unaudited (see `vendor/ultrahonk/NOTICE`): test network only.
+//! What it rests on: Telegram checks numbers, this circuit, its checker, and SHA-256. Nobody
+//! has audited the circuit or this contract. The checker is a beta, and the audit of its older
+//! version does not cover what is used here (see the README): test network only.
 //!
 //! What it does not say: that a number has one identifier only. A person who puts a wrong secret
 //! into the proof gets another identifier for their own number, which nobody will ever look for.
@@ -36,13 +37,16 @@ use soroban_sdk::{
     xdr::ToXdr,
     Address, Bytes, BytesN, Env, Symbol, TryFromVal, Val, Vec,
 };
-use ultrahonk_soroban_verifier::{UltraHonkZkVerifier, ZK_PROOF_BYTES};
+use ultrahonk_soroban_verifier::{Flavour, UltraHonkVerifier};
 
 pub mod rsa;
 
 /// The circuit this contract checks proofs of: `circuits/telegram-number`. Built in, so a
 /// contract with another circuit is another contract.
 const CIRCUIT: &[u8] = include_bytes!("../circuit/vk.bin");
+/// How long a proof of it is, in bytes: 82 numbers of 32 bytes, and 12 more for each of the 18
+/// rounds that a circuit of 2^18 rows takes. The checker works out the same from the key.
+pub const PROOF_BYTES: u32 = 32 * (82 + 12 * 18);
 
 /// How old Telegram's answer may be. It is used right after the login.
 pub const MAX_AGE_SECS: u64 = 15 * 60;
@@ -178,10 +182,13 @@ impl TelegramAttester {
         push_number(&mut public, config.app);
         push_number(&mut public, evidence.made_at);
 
-        if evidence.proof.len() as usize != ZK_PROOF_BYTES {
+        if evidence.proof.len() != PROOF_BYTES {
             return Err(Error::BadProof);
         }
-        UltraHonkZkVerifier::new(&env, &Bytes::from_slice(&env, CIRCUIT))
+        // Only a proof that hides the answer counts (`Zk`). The same key fits proofs that hide
+        // nothing, and such a proof could give away something of the number.
+        // The checker has a code of its own for each thing that can be wrong. Here they are one.
+        UltraHonkVerifier::new(&env, Flavour::Zk, &Bytes::from_slice(&env, CIRCUIT))
             .map_err(|_| Error::BadProof)?
             .verify(&evidence.proof, &public)
             .map_err(|_| Error::BadProof)

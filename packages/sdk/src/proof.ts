@@ -33,7 +33,7 @@ import { addressOf, type Owner } from "./owner";
 /** The first word of what ties an answer to a wallet. The contract has the same one. */
 const TIE = "mergen/telegram-link/v1";
 const SALT_BYTES = 16;
-const PROOF_BYTES = 16_224;
+const PROOF_BYTES = 9_536;
 /** The contract takes an answer for 15 minutes, and none from more than a minute ahead. */
 const FRESH_SECONDS = 15 * 60;
 const AHEAD_SECONDS = 60;
@@ -64,7 +64,7 @@ export type ProofRequest = {
 };
 
 /**
- * Makes the zero-knowledge proof of `circuits/telegram-number`: its 16,224 bytes, without the
+ * Makes the zero-knowledge proof of `circuits/telegram-number`: its 9,536 bytes, without the
  * public values. It should throw when this device cannot do it.
  */
 export type MakeProof = (request: ProofRequest) => Promise<Uint8Array>;

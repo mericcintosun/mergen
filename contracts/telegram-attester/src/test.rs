@@ -16,7 +16,10 @@ use soroban_sdk::{
     testutils::{storage::Instance as _, Ledger as _},
     token::TokenClient,
     vec,
-    xdr::{AccountId, PublicKey, ScAddress},
+    xdr::{
+        AccountId, HostFunction, InvokeHostFunctionOp, Limits, PublicKey, ScAddress,
+        SorobanAuthorizedFunction, WriteXdr,
+    },
     IntoVal,
 };
 use std::slice::from_ref;
@@ -277,22 +280,24 @@ fn the_proof_has_to_be_about_this_answer() {
 }
 
 /// The parts of a proof, in fields of 32 bytes: the first field of each, how many there are, and
-/// whether they are points (4 fields each) or numbers. `vendor/ultrahonk/src/zk.rs` reads them in
-/// this order.
-const PARTS: [(usize, usize, bool); 13] = [
-    (0, 16, false),   // the pairing object
-    (16, 36, true),   // what the prover fixes first, and the first of the hiding part
-    (52, 1, false),   // the sum of the hiding part
-    (53, 252, false), // 28 rounds of 9 values
-    (305, 40, false), // what the polynomials are at the end of the rounds
-    (345, 1, false),  // the same for the hiding part
-    (346, 12, true),  // three more points of the hiding part
-    (358, 1, false),  // the masking value
-    (359, 108, true), // 27 folded polynomials
-    (467, 28, false), // their values
-    (495, 4, false),  // four values of the hiding part
-    (499, 4, true),   // the last two points
-    (503, 4, true),
+/// whether they are points (2 fields each) or numbers. The checker reads them in this order
+/// (`load_proof` in its src/proof.rs). How many rounds there are depends on the circuit: ours has
+/// 2^18 rows, so 18.
+const PARTS: [(usize, usize, bool); 14] = [
+    (0, 8, false),  // the pairing object: nothing but zeros, as the circuit checks no proof
+    (8, 2, true),   // the point of the masking
+    (10, 18, true), // what the prover fixes first, and the first of the hiding part
+    (28, 1, false), // the sum of the hiding part
+    (29, 162, false), // 18 rounds of 9 values
+    (191, 1, false), // the masking value
+    (192, 41, false), // what the polynomials are at the end of the rounds
+    (233, 1, false), // the same for the hiding part
+    (234, 4, true), // two more points of the hiding part
+    (238, 34, true), // 17 folded polynomials
+    (272, 18, false), // their values
+    (290, 4, false), // four values of the hiding part
+    (294, 2, true), // the last two points
+    (296, 2, true),
 ];
 
 #[test]
@@ -300,8 +305,12 @@ fn a_proof_with_anything_changed_in_it_is_refused() {
     let w = World::new();
     let good = w.evidence_of(&FIRST);
     let bytes: std::vec::Vec<u8> = good.proof.iter().collect();
-    let last = PARTS[PARTS.len() - 1];
-    assert_eq!((last.0 + last.1) * 32, bytes.len());
+    // The parts lie one after the other, and together they are the whole proof.
+    let end = PARTS.iter().fold(0, |end, (first, count, _)| {
+        assert_eq!(*first, end);
+        end + count
+    });
+    assert_eq!(end * 32, bytes.len());
     let check = |proof: &[u8]| {
         let proof = Bytes::from_slice(&w.env, proof);
         let evidence = Evidence {
@@ -321,13 +330,13 @@ fn a_proof_with_anything_changed_in_it_is_refused() {
         }
         if points {
             // Another good point in its place, so that it is not refused for being none.
-            let at = |field: usize| 32 * field..32 * (field + 4);
-            let from = if first == 16 { 20 } else { 16 };
+            let at = |field: usize| 32 * field..32 * (field + 2);
+            let from = if first == 8 { 10 } else { 8 };
             let mut swapped = bytes.clone();
             swapped.copy_within(at(from), 32 * first);
             assert_eq!(check(&swapped), Err(Ok(Error::BadProof)), "point {first}");
             swapped.clone_from(&bytes);
-            swapped.copy_within(at(from), 32 * (first + count - 4));
+            swapped.copy_within(at(from), 32 * (first + count - 2));
             assert_eq!(check(&swapped), Err(Ok(Error::BadProof)), "last of {first}");
         }
     }
@@ -534,20 +543,41 @@ fn nobody_can_give_it_a_number() {
 #[test]
 fn a_link_fits_into_a_transaction_with_room_to_spare() {
     let w = World::new();
-    let linked = w.link(&w.link_of(&FIRST), &w.evidence_of(&FIRST));
+    let link = w.link_of(&FIRST);
+    let call = w.register_call(&link);
+    let approvals = [
+        w.approve(&w.telegram, w.evidence_of(&FIRST), call.clone()),
+        w.sign(&w.owner, call.clone()),
+    ];
+    let linked = w.register(&link, &approvals);
     let cost = w.env.cost_estimate().resources();
     assert!(linked.is_ok());
-    // 97 million. That is what the network does for the contract: hashes, and the points of the
-    // proof. A test does not count the contract's own work, the RSA among it. With that the
-    // network counts about 165 million (scripts/chain-telegram.mjs prints it), of the 400
-    // million that a transaction may take.
-    let instructions = 60_000_000..150_000_000;
+    // What the network does for the contract: hashes, and the arithmetic and the points of the
+    // proof. Here that is 97 million instructions: 81 for the proof, and 15 for drawing the mark
+    // of somebody new. A test does not count the contract's own work, the RSA among it. Testnet
+    // counted 158 million for a link (scripts/chain-telegram.mjs makes one), and a transaction
+    // may take 400 million.
+    let instructions = 90_000_000..110_000_000;
     assert!(instructions.contains(&cost.instructions), "{cost:?}");
+    // 3.9 MB of memory here, and 7 on testnet. A transaction may take 41.9.
+    assert!(cost.mem_bytes < 5_000_000, "{cost:?}");
     // The number's record and the two approvals, which work once. The proof is stored nowhere.
     assert_eq!(cost.write_entries, 3);
     assert!(cost.write_bytes < 1_500, "{cost:?}");
     // The owner's account. All else is in the network's memory.
     assert!(cost.disk_read_bytes < 500, "{cost:?}");
+
+    // What is sent: the call with its two approvals, 10,884 bytes here. The proof is 9,536 of
+    // them. On testnet the whole transaction had 12,092 bytes, and it may have 132,096.
+    let SorobanAuthorizedFunction::ContractFn(function) = call.function else {
+        panic!("not a call to a contract");
+    };
+    let sent = InvokeHostFunctionOp {
+        host_function: HostFunction::InvokeContract(function),
+        auth: approvals.to_vec().try_into().unwrap(),
+    };
+    let bytes = sent.to_xdr(Limits::none()).unwrap().len();
+    assert!(bytes < 11_500, "{bytes}");
 }
 
 // ---------------------------------------------------------------- the contract itself
@@ -586,11 +616,26 @@ fn it_says_what_it_was_made_with() {
     );
     // `CIRCUIT_KEY_SHA256` in packages/telegram-proof is the same.
     let circuit = [
-        0x47, 0x31, 0x19, 0x91, 0x08, 0xeb, 0xeb, 0xad, 0x08, 0x93, 0x60, 0x71, 0x3e, 0xaa, 0x18,
-        0xbb, 0x62, 0xf7, 0x7e, 0x32, 0xd5, 0x47, 0xef, 0xa8, 0x02, 0x81, 0x82, 0x34, 0x23, 0x4a,
-        0xaf, 0x18,
+        0x68, 0xd2, 0xcf, 0xbc, 0xfe, 0x17, 0xf1, 0x7e, 0xdc, 0x5e, 0xa0, 0xbd, 0x7e, 0x72, 0xa6,
+        0xd5, 0xde, 0x90, 0x8f, 0xb3, 0xe0, 0x6c, 0x60, 0xf2, 0xe0, 0x60, 0x72, 0x2e, 0x59, 0xae,
+        0xf2, 0x0f,
     ];
     assert_eq!(w.client().circuit().to_array(), circuit);
+}
+
+#[test]
+fn the_key_is_of_a_circuit_with_2_18_rows_and_8_public_values() {
+    // A key of the new tools: three numbers of 32 bytes, then 28 points. The first number is how
+    // many rounds a proof has, and the second how many public values.
+    assert_eq!(CIRCUIT.len(), 3 * 32 + 28 * 64);
+    let number = |at: usize| {
+        let (rest, last) = CIRCUIT[32 * at..32 * (at + 1)].split_last_chunk().unwrap();
+        assert!(rest.iter().all(|byte| *byte == 0));
+        u64::from_be_bytes(*last)
+    };
+    // `PROOF_BYTES` counts on the rounds, and `check` names 8 public values. The key counts 8
+    // more, which every proof brings along: its pairing object.
+    assert_eq!((number(0), number(1)), (18, 8 + 8));
 }
 
 #[test]
