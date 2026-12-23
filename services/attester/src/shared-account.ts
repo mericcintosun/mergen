@@ -10,13 +10,17 @@ import { readContract, Refused } from "./contract-read";
  * reach it and nobody in it. A wallet that uses the standard address lookup can be told the
  * customer's number as a memo, so for that question alone the record is read once more here.
  */
-export type SharedRecord = { owner: string; muxedId: string };
+export type SharedRecord = { owner: string; attester: string; muxedId: string };
 
 const TIMEOUT_MS = 2_000;
 
 /** The record when it is one of these, else null. Throws NoAnswer when Stellar stays silent. */
-export async function readShared(chain: Chain, identifier: string): Promise<SharedRecord | null> {
-  const { contractId, networkPassphrase, rpcUrl, fallbackRpcUrl, attester } = chain;
+export async function readShared(
+  chain: Chain,
+  identifier: string,
+  attester: string,
+): Promise<SharedRecord | null> {
+  const { contractId, networkPassphrase, rpcUrl, fallbackRpcUrl } = chain;
   const rpcUrls = fallbackRpcUrl ? [rpcUrl, fallbackRpcUrl] : [rpcUrl];
   let resolved: unknown;
   try {
@@ -39,5 +43,5 @@ export async function readShared(chain: Chain, identifier: string): Promise<Shar
   // An owner who asked not to be found is not found this way either.
   if (discoverable !== true || typeof customer !== "bigint") return null;
   if (typeof owner !== "string" || !StrKey.isValidEd25519PublicKey(owner)) return null;
-  return { owner, muxedId: customer.toString() };
+  return { owner, attester, muxedId: customer.toString() };
 }

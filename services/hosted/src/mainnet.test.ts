@@ -190,6 +190,19 @@ describe("the main network's host", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  it("goes by its attester for every number: Telegram's contract is not for this network", async () => {
+    servers({ [FIRST]: RECORD });
+    const settings = { ...vars, TELEGRAM_ATTESTER: SANDBOX.telegram.contractId };
+    const real = "+12125550123"; // made up, like every number here
+    const found = await ask("/svc/attester/v1/lookup", { number: real }, settings);
+    expect(await found.json()).toMatchObject({
+      record: { attester, identifier: identifierForNumber(real, key.secretKey, 1, "bls") },
+    });
+    const health = async (with_: HostedVars) =>
+      (await ask("/svc/attester/health", undefined, with_)).json();
+    expect(await health(settings)).toEqual(await health(vars));
+  });
+
   it("answers 503 on every service path until it is fully set up", async () => {
     const asked = servers({});
     const broken: Array<[string, string | undefined]> = [

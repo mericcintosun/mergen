@@ -5,7 +5,7 @@ import { identifierForNumber, lookupKeyFromHex, newLookupSecret } from "@mergenp
 import { afterEach, describe, expect, it, vi } from "vitest";
 import app from "./app";
 import { chainOf } from "./chain";
-import { EXPIRED, NOT_FOUND, fakeRpcs, found, recordVal } from "./fake-rpc";
+import { EXPIRED, NOT_FOUND, fakeRpcs, found, recordVal, type Invocation } from "./fake-rpc";
 import { lookupKeyOf, passphraseOf, type Settings } from "./settings";
 
 // The main network, and a lookup key of this host's own. Every answer comes from a fake RPC:
@@ -108,6 +108,30 @@ describe("a host on the main network", () => {
     expect(read).not.toHaveBeenCalled();
     // The key alone is not enough to say whose records to read.
     expect(chainOf({ ...settings, ATTESTER_ADDRESS: "" })).toBeNull();
+  });
+
+  it("goes by its attester for every number, also when a contract for real ones is set", async () => {
+    // That contract is for the test network: parts of what it checks with are not audited.
+    const real = "+12125550123"; // made up, like every number here
+    for (const set of [StrKey.encodeContract(new Uint8Array(32).fill(8)), "no contract"]) {
+      const settings = { ...mainnet, TELEGRAM_ATTESTER: set };
+      expect(chainOf(settings)).toEqual(chainOf(mainnet));
+      const health = await (await call("/health", undefined, settings)).json();
+      expect(health).toEqual(await (await call("/health")).json());
+
+      const asked: unknown[] = [];
+      const simulate = ({ args }: Invocation) => {
+        asked.push(args[1]);
+        return hit;
+      };
+      fakeRpcs({ [FIRST]: { simulate } });
+      const identifier = identifierForNumber(real, key.secretKey, 1, "bls");
+      const byNumber = await call("/v1/lookup", { number: real }, settings);
+      expect(await byNumber.json()).toMatchObject({ record: { identifier, attester } });
+      const byIdentifier = await call(`/v1/records/${identifier}`, undefined, settings);
+      expect(await byIdentifier.json()).toMatchObject({ record: { identifier, attester } });
+      expect(asked).toEqual([[attester], [attester]]);
+    }
   });
 
   it("answers 503 instead of falling back to the test key or the stand-in store", async () => {

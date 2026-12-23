@@ -2,7 +2,14 @@ import { claimMessage, revokeMessage, type LookupKey } from "@mergenpay/core";
 import { Hono } from "hono";
 import { z } from "zod";
 import { canSign, chainOf, readChain, signVoucher, type Chain } from "../chain";
-import { demoNumber, demoTtlMs, randomSlots, slotIdentifier, slotOf } from "../demo-numbers";
+import {
+  demoNumber,
+  demoTtlMs,
+  randomSlots,
+  slotIdentifier,
+  slotOf,
+  type Slot,
+} from "../demo-numbers";
 import { modeOfKey, standInMode } from "../derive";
 import {
   accountSchema,
@@ -84,8 +91,8 @@ demoRoutes.post("/v1/demo/voucher", async (c) => {
   if (slot === null) return c.json({ error: "pool_exhausted" }, 409);
 
   const issuedAt = unixNow();
-  const voucher = await signVoucher(chain, {
-    identifier: slotIdentifier(slot, modeOfKey(key), key),
+  const voucher = await signVoucher(chain, key, {
+    slot,
     owner,
     issuedAt,
     expiresAt: issuedAt + Math.floor(demoTtlMs(c.env) / 1000),
@@ -95,7 +102,7 @@ demoRoutes.post("/v1/demo/voucher", async (c) => {
 });
 
 /** A random demo number with no live record in the contract, or null when none was found. */
-async function freeSlot(chain: Chain, key: LookupKey): Promise<number | null | "unavailable"> {
+async function freeSlot(chain: Chain, key: LookupKey): Promise<Slot | null | "unavailable"> {
   const slots = randomSlots(VOUCHER_BATCHES.reduce((a, b) => a + b, 0));
   for (const size of VOUCHER_BATCHES) {
     const batch = slots.splice(0, size);
@@ -113,9 +120,9 @@ async function freeSlot(chain: Chain, key: LookupKey): Promise<number | null | "
 async function slotFor(
   chain: Chain,
   key: LookupKey,
-  slot: number,
+  slot: Slot,
   owner: string,
-): Promise<number | "taken" | "unavailable"> {
+): Promise<Slot | "taken" | "unavailable"> {
   const read = await readChain(chain, slotIdentifier(slot, modeOfKey(key), key));
   if (read.status === "unavailable") return "unavailable";
   if (read.status === "none" || read.status === "expired") return slot;

@@ -27,13 +27,10 @@ export type Settings = Env & {
    */
   MANDATE_CONTRACT_ID?: string;
   /**
-   * The Client ID of the site's own Telegram bot, a number that BotFather shows. It is public.
-   * With it, people can prove a real number (see routes/telegram.ts).
+   * The contract that vouches for real numbers (C...), on the test network only. With it, this
+   * host's own attester counts for made-up numbers and for nothing else.
    */
-  TELEGRAM_CLIENT_ID?: string;
-  /** For tests only: an issuer that takes Telegram's place, and where its keys are. */
-  TELEGRAM_ISSUER?: string;
-  TELEGRAM_KEYS_URL?: string;
+  TELEGRAM_ATTESTER?: string;
 };
 
 export type Network = "testnet" | "mainnet";

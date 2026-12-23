@@ -201,11 +201,6 @@ describe("attester", () => {
     });
   });
 
-  it("says which numbers it offers: demo numbers, and no real ones without a bot", async () => {
-    const res = await exports.default.fetch(`${BASE}/v1/options`);
-    expect(await res.json()).toEqual({ demo: true, telegram: false });
-  });
-
   it("validates lookup input", async () => {
     expect((await post("/v1/lookup", { number: "447700900214" })).status).toBe(400);
     expect((await post("/v1/lookup", {})).status).toBe(400);

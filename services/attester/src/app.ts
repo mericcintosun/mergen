@@ -1,28 +1,29 @@
 import { Hono } from "hono";
-import { canSign, chainInfo, chainOf } from "./chain";
+import { chainInfo, chainOf } from "./chain";
 import { COMMON_HEADERS, NOT_FOUND, UNAVAILABLE, type AppEnv } from "./http";
 import { demoRoutes } from "./routes/demo";
 import { lookupRoutes } from "./routes/lookup";
 import { orderRoutes } from "./routes/orders";
 import { rateRoutes } from "./routes/rates";
-import { telegramRoutes, telegramSetup } from "./routes/telegram";
 import { lookupKeyOf, networkOf } from "./settings";
-import { hasStandIn } from "./stand-in";
 
 /**
- * The number service: it vouches that a number belongs to a wallet, and answers lookups.
+ * The number service: it vouches for made-up numbers, and answers who a number leads to.
  *
- *   routes/demo.ts      made-up numbers (+44 7700 900 000-999) and free test money
- *   routes/telegram.ts  a person's real number, proved with "Log in with Telegram"
- *   routes/lookup.ts    who a number leads to, by the number or by its identifier
- *   routes/rates.ts     what XLM and some currencies are worth in dollars
- *   routes/orders.ts    triggers a standing order that is due
+ *   routes/demo.ts    made-up numbers (+44 7700 900 000-999) and free test money
+ *   routes/lookup.ts  who a number leads to, by the number or by its identifier
+ *   routes/rates.ts   what XLM and some currencies are worth in dollars
+ *   routes/orders.ts  triggers a standing order that is due
+ *
+ * It cannot vouch for a REAL number: it signs vouchers for the made-up ones and for nothing
+ * else (see signVoucher in chain.ts). For real numbers a contract does that, and nobody has a
+ * key to it (contracts/telegram-attester). Nothing of such a link passes through here.
  *
  * Records live in one of two places, chosen by configuration (see chain.ts):
  *
  * - On Stellar, in the directory contract. This service signs a voucher that lets one wallet
- *   register one number, and the wallet sends the transaction. Unlinking, and moving a number
- *   to another wallet, are the owner's own transactions and do not pass through here.
+ *   register one made-up number, and the wallet sends the transaction. Unlinking, and moving a
+ *   number to another wallet, are the owner's own transactions and do not pass through here.
  * - In a local record store that stands in for the contract (a Durable Object). Claim and
  *   revoke requests are signed by the owner's Stellar key and handled here.
  *
@@ -67,16 +68,7 @@ app.get("/health", (c) => {
   return c.json({ ok: true, service: "attester", network, keyVersion, ...chainInfo(chain) });
 });
 
-/** Which ways of getting a number this host offers, so that an app can leave out the others. */
-app.get("/v1/options", (c) =>
-  c.json({
-    demo: canSign(chainOf(c.env)) || hasStandIn(c.env),
-    telegram: telegramSetup(c.env) !== null,
-  }),
-);
-
 app.route("/", demoRoutes);
-app.route("/", telegramRoutes);
 app.route("/", lookupRoutes);
 app.route("/", rateRoutes);
 app.route("/", orderRoutes);

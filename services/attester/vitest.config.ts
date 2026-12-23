@@ -13,6 +13,7 @@ export default defineConfig({
           SEED_AT: "2026-12-01T00:00:00.000Z",
           DIRECTORY_CONTRACT_ID: "",
           ATTESTER_SECRET: "",
+          TELEGRAM_ATTESTER: "",
         },
       },
     }),

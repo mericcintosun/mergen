@@ -13,16 +13,20 @@ export const EXPIRED = { error: "HostError: Error(Contract, #101)" };
 export type RpcCall = { url: string; method: string; body: string };
 
 /** One simulated contract call, taken out of the transaction it arrived in. */
-export type Invocation = { contractId: string; method: string; args: unknown[] };
+export type Invocation = {
+  /** The account that the transaction is made as. */
+  source: string;
+  contractId: string;
+  method: string;
+  args: unknown[];
+};
 
-/** What one address does: answer simulated calls, hand out a file, or fail. */
+/** What one address does: answer simulated calls, or fail. */
 export type FakeRpc = {
   /** The answers to simulated calls, in order (the last one repeats), or made for each call. */
   simulate?: unknown[] | ((call: Invocation) => unknown);
   /** Answers to other methods, by name. */
   methods?: Record<string, unknown>;
-  /** What a plain request gets, for an address that is not an RPC. */
-  json?: unknown;
   /** "down" answers with an error page; "silent" never answers until the caller gives up. */
   fails?: "down" | "silent";
 };
@@ -35,7 +39,9 @@ function invocationOf(body: string): Invocation {
   if (operation?.type !== "invokeHostFunction") throw new Error("not a contract call");
   if (operation.func.type !== "hostFunctionTypeInvokeContract") throw new Error("not a call");
   const { contractAddress, functionName, args } = operation.func.invokeContract;
+  if (!("source" in tx)) throw new Error("not a plain transaction");
   return {
+    source: tx.source,
     contractId: Address.fromScAddress(contractAddress).toString(),
     method: functionName.toString(),
     args: args.map((arg) => scValToNative(arg)),
@@ -64,7 +70,6 @@ export function fakeRpcs(rpcs: Record<string, FakeRpc>) {
         init?.signal?.addEventListener("abort", () => reject(new Error("gave up")));
       });
     }
-    if (rpc!.json !== undefined) return Response.json(rpc!.json);
     return Response.json({ jsonrpc: "2.0", id: 1, result: answer(rpc!, method, body, asked(url)) });
   });
   const asked = (url: string) =>

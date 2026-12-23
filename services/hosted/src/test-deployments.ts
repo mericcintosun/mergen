@@ -12,6 +12,7 @@ const file = (byte: number) => ({
   pay: contract(byte + 1),
   mandate: contract(byte + 2),
   attester: Keypair.random().publicKey(),
+  telegram: { contractId: contract(byte + 3), app: "1234567890" },
   deployedAt: "2026-12-17T00:00:00.000Z",
 });
 
