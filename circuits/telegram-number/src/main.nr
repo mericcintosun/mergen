@@ -23,9 +23,19 @@
 use sha2::{digest, sha256_var};
 
 /// The longest answer: header, dot and payload, as they are signed (base64url).
-global TEXT: u32 = 768;
-/// The payload is read in groups of four letters, which are three bytes.
-global GROUPS: u32 = 186;
+///
+/// Telegram also puts the person's name into its answer, three times over, with a link to
+/// their picture and their user name, and it writes every letter outside ASCII as six. One real
+/// answer, for a short name, had 676 letters. With room for 768, a name of more than about six
+/// such letters (Turkish, Cyrillic, Arabic, Chinese) did not fit, and its owner could not have
+/// linked a number at all. 1,792 letters are a payload of up to 1,301 bytes behind Telegram's
+/// header: a full name of about 70 such letters, or of about 420 of ASCII. They are 28 blocks
+/// of SHA-256, and with them the circuit still fits into 2^18 steps, the size that the prover's
+/// points and the proof are made for.
+global TEXT: u32 = 1792;
+/// The payload is read in groups of four letters, which are three bytes. There are as many
+/// groups as the whole text has, so every letter behind the dot is read, wherever the dot is.
+global GROUPS: u32 = TEXT / 4;
 global BODY: u32 = GROUPS * 3;
 
 global QUOTE: u8 = 34;
@@ -76,7 +86,7 @@ fn main(
     pepper: [u8; 32],
     key_version: [u8; 4],
 ) {
-    assert(halves(sha256_var(text, length as u64)) == signed, "not what was signed");
+    assert(halves(sha256_var(text, length)) == signed, "not what was signed");
     // Behind the signed letters nothing may stand. Otherwise anybody could add a claim there.
     only_zeros_from(text, length);
 
