@@ -21,6 +21,7 @@ Unlinked.
 
 - **The login is a pretend one,** and the number is made up, so nobody needs a phone for this. The [pretend Telegram](../../packages/telegram-proof/src/pretend-telegram.ts) has a key that everybody can read, and the contract used here goes by that key. So its word means nothing. The contract of the public demo has the key of the real Telegram. The rest is the same.
 - **No server sees the number.** The lookup service gets a blinded point, and Stellar gets Telegram's signature and the proof. Neither shows the number.
+- **It is for trying out.** Nobody has audited the contract or the circuit, and the tools that make the proofs have [known mistakes](../../SECURITY.md#known-and-not-solved-yet).
 - **In a page,** the login is a window of Telegram's, and `browserProver()` makes the proof. [The guide](../../docs/INTEGRATE.md#real-phone-numbers) says what an app has to do, and what this does not promise.
 - **Linking cost 0.04 XLM,** and doing it again before the link ends 0.01. Both were measured on the test network on 2026-12-23. The proof took 3 seconds in Node on a laptop; a browser needs 5 to 15.
 - **The first run may take longer.** On a computer that has never made such a proof, it fetches 8 MB of points from a public ceremony that Aztec held in 2019.

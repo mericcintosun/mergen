@@ -94,7 +94,7 @@ const linked = await claimProvenNumber({
 
 **Whose word counts** depends on the number. `vouchingFor(number, deployment)` has the rule, and `resolvePhone` follows it: the contract (`deployment.telegram`) for real numbers, and `deployment.attester` for the demo's made-up ones. Each found record says who it was in `record.attester`. Hand that on as `attester` to `moveNumber`, `revokeNumber`, `createOrder`, `allowAssistant` and `prepareCheckedPayment`; `payPhoneNumber` does it by itself. With an `attester` of your own, your word counts for every number.
 
-[The integration guide](../../docs/INTEGRATE.md#real-phone-numbers) has the login window, what a contract has to name, and what all this does not promise. [examples/real-number](../../examples/real-number) does it with a pretend login.
+**Only for trying out.** The contract and the circuit are not audited, and the tools that make the proofs have [known mistakes](../../SECURITY.md#known-and-not-solved-yet). [The integration guide](../../docs/INTEGRATE.md#real-phone-numbers) has the login window, what a contract has to name, and what all this does not promise. [examples/real-number](../../examples/real-number) does it with a pretend login.
 
 ### Later, and again
 
