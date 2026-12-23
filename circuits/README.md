@@ -100,13 +100,13 @@ The circuit is frozen. The contract on Stellar has the key built in, and nobody 
 
 **Not audited.** We wrote the circuit, and nobody outside has looked for mistakes in it. A mistake could let somebody link a number that is not theirs. Of the checker in the contract, the part that all our proofs go through [has not been audited either](../contracts/vendor/ultrahonk/NOTICE).
 
-**What the tests show.** [circuit.test.ts](../packages/telegram-proof/src/circuit.test.ts) gives the circuit answers that it has to accept, of every kind and length that we could think of. It then tries 48 things that have to fail, and looks at the reason each time: a number that is added behind the signed text, one inside a person's name, an answer for another wallet, and so on. [prove.test.ts](../packages/telegram-proof/src/prove.test.ts) makes real proofs and checks them with the key in the contract.
+**What the tests show.** [circuit.test.ts](../packages/telegram-proof/src/circuit.test.ts) gives the circuit answers that it has to accept, of every kind and length that we could think of. It then tries 53 things that have to fail, and looks at the reason each time: a number that is added behind the signed text, one inside a person's name, an answer for another wallet, and so on. [prove.test.ts](../packages/telegram-proof/src/prove.test.ts) makes real proofs and checks them with the key in the contract.
 
 **What they cannot show.** They put false inputs into the program that solves the circuit, and that program works everything else out honestly. A real cheat would not use it. They could choose every value in between as well, and would look for one that the circuit forgets to check. Tests do not find such a gap. An audit might.
 
-**The compiler has four warnings,** all called `UncheckedBrilligCall` and all about `vendor/sha256`. That library lets a helper cut the text into blocks outside of the proof, which saves steps, and compares the blocks with the text afterwards. The compiler does not see the comparison. We think that the warnings are false alarms, for two reasons:
+**The compiler has no warnings.** `pnpm circuit:check` counts them. One thing in `vendor/sha256` still deserves a look. That library lets two helpers work outside of the proof, which saves steps: `build_msg_block_helper` cuts the text into blocks, and `encode_len` writes the length of the text as two numbers. What a helper gives is not proved, so the library has to compare it with the text inside the proof.
 
-- We read the code. `verify_msg_block` and `verify_msg_len` compare each word of each block. A helper gives one thing more, the number of letters it has copied, and the library never uses that.
-- We tried it. In texts of six lengths we changed the words that the helpers give, one bit at a time, 2,592 times. The circuit refused every one. This was done once, by hand, and is not among the tests.
+- We read the code. `build_msg_block` makes each word of each block again from the letters, with zeros from the length on, and compares it with the helper's. `attach_len_to_msg_block` compares the two numbers with the length.
+- We did not try it by hand with this version. With version 0.1.4, which stood here before, we changed the words that its helpers gave, one bit at a time, 2,592 times, and the circuit refused every one. Version 0.3.0 has other helpers, so that trial shows nothing about today's code.
 
 That was our own look at it, and it does not replace somebody else's.
