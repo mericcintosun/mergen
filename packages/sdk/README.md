@@ -85,14 +85,16 @@ const linked = await claimProvenNumber({
   owner,
   salt: started.salt, // keep it on this device
   idToken,
-  makeProof, // 5 to 15 seconds in a browser
+  makeProof, // takes seconds: what was measured is below
   onNumber: showTheNumber, // before the proof is made
 });
 ```
 
-`makeProof` comes from [packages/telegram-proof](../telegram-proof), which is not on npm yet. `claimProvenNumber` looks at everything that can be wrong before it asks for a proof. The errors of its own are `not_proven`, when the answer is not Telegram's, is for another wallet, is older than 15 minutes or was refused by the contract, and `no_proof`, when this device could not make the proof. A link lasts 30 days, and the same call makes it longer: the person keeps their mark.
+`makeProof` comes from [packages/telegram-proof](../telegram-proof), which is not on npm yet. A proof took 5.3 seconds in Chromium, 8.8 in WebKit and about 3 in Node, measured on one new laptop with an M4 chip. No phone has been measured. `claimProvenNumber` looks at everything that can be wrong before it asks for a proof. The errors of its own are `not_proven`, when the answer is not Telegram's, is for another wallet, is older than 15 minutes or was refused by the contract, and `no_proof`, when this device could not make the proof. A link lasts 30 days, and the same call makes it longer: the person keeps their mark.
 
-**Whose word counts** depends on the number. `vouchingFor(number, deployment)` has the rule, and `resolvePhone` follows it: the contract (`deployment.telegram`) for real numbers, and `deployment.attester` for the demo's made-up ones. Each found record says who it was in `record.attester`. Hand that on as `attester` to `moveNumber`, `revokeNumber`, `createOrder`, `allowAssistant` and `prepareCheckedPayment`; `payPhoneNumber` does it by itself. With an `attester` of your own, your word counts for every number.
+**Whose word counts** depends on the number, and this package works it out on the device: no answer of a server says it. `vouchingFor(number, deployment)` has the rule: the contract (`deployment.telegram`) for real numbers, and `deployment.attester` for the demo's made-up ones. `resolvePhone` reads by it, `payPhoneNumber` pays by it, and `record.attester` of a found record is what the rule said. `moveNumber`, `revokeNumber`, `createOrder` and `allowAssistant` take it as `attester`, and answer `unavailable` to one that your deployment does not name. `prepareCheckedPayment` and `readDirectory` go by the attester that you give them, so give them the rule's; `readDirectory` is `unavailable` when the answer names another one. With an `attester` of your own, your word counts for every number.
+
+A `+number*domain` address (`toFederationAddress`) trusts the server of that domain: a wallet that pays one takes that server's word for the wallet behind the number, and no contract looks the number up again, for a real number either.
 
 **Only for trying out.** The contract and the circuit are not audited, and the tools that make the proofs have [known mistakes](../../SECURITY.md#known-and-not-solved-yet). [The integration guide](../../docs/INTEGRATE.md#real-phone-numbers) has the login window, what a contract has to name, and what all this does not promise. [examples/real-number](../../examples/real-number) does it with a pretend login.
 
@@ -135,19 +137,19 @@ The money stays in the payer's wallet until a payment is made. A payment that is
 | `not_included`                                            | No ledger took it, and none can any more                                                         |
 | `timeout`                                                 | It was sent and nobody could say how it ended. Look `hash` up before you send anything again     |
 | `fee_too_high`                                            | The server asked for far more than the call costs. Nothing was signed                            |
-| `rejected`, `unavailable`                                 | Any other refusal, or a network that could not be asked                                          |
+| `rejected`, `unavailable`                                 | Any other refusal, or a network that could not be asked, or places that cannot do this safely    |
 
 `explain(reason)` gives the same as `{ means, hint }`, for logs.
 
 ## Another deployment, another network
 
-Every function takes the places it works with. Give none and it uses `TESTNET_DEPLOYMENT`. Give `deployment` for another one as a whole, or single places (`attesterUrl`, `pepperUrl`, `directory`, `pay`, `lookupKey`). Then nothing is filled in for you, so a service of your own is never mixed with a contract of the demo's.
+Every function takes the places it works with. Give none and it uses `TESTNET_DEPLOYMENT`. Give `deployment` for another one as a whole, or single places (`attesterUrl`, `pepperUrl`, `directory`, `pay`, `lookupKey`). Then nothing is filled in for you, so a service of your own is never mixed with a contract of the demo's. A `lookupKey` that is left out stands for the published test key, which hides nothing. Linking a real number does not go on with that: with single places that name a contract for real numbers (`directory.telegram`), `startNumberProof` gives `null` and `claimProvenNumber` answers `unavailable` until you name the key.
 
 A target with `networkPassphrase: MAINNET.networkPassphrase` and an RPC server of the main network works there. Nothing in this package uses the main network unless it is told to.
 
 ## What leaves the device
 
-With a blind lookup service (the demo has one) only a blinded point: nobody is told which number was looked up, and the answer is checked against the deployment's public key. Without one, the number goes to the number service in the body of a request. It is never in a URL, and nothing here logs.
+With a blind lookup service (the demo has one) only a blinded point: nobody is told which number was looked up, and the answer is checked against the deployment's public key. Without one, the number goes to the number service in the body of a request, and what that service answers is taken on trust. It is never in a URL, and nothing here logs. A real number that a contract vouches for is not looked up in that way: `resolvePhone` answers `unavailable`, so `payPhoneNumber` pays nothing, and the number is not sent.
 
 Not audited.
 

@@ -10,12 +10,15 @@ What you have to change:
 - `claimProvenNumber` takes that `salt` and no `nonce`, and `makeProof`, a function that makes the proof. New is the error `no_proof`: this device could not make it.
 - Version 0.2.3 does not find a real number that was linked in the new way. Its record stands under another identifier and another attester. This version, in turn, does not go by our word for a real number any more: whoever linked one between 20 and 23 December 2026 has to link it again. Made-up numbers stay as they are, and so does everything with an `attester` of your own.
 - `Deployment` has a new field, `telegram`: the contract, or `null` where there is none. You only notice it if you write a deployment out yourself.
-- If you do more with a number that you have found, hand `record.attester` on. `moveNumber`, `revokeNumber`, `createOrder` and `allowAssistant` take it as `attester`. Without it they go by the deployment's, which is right for made-up numbers only.
+- If you do more with a number that you have found, hand `record.attester` on. `moveNumber`, `revokeNumber`, `createOrder` and `allowAssistant` take it as `attester`. Without it they go by the deployment's, which is right for made-up numbers only. An `attester` that the deployment does not name, as its own or as the contract in `telegram`, is `unavailable`, and nothing is signed.
+- Without a blind lookup service, `resolvePhone` does not find a real number that a contract vouches for. It answers `unavailable` and does not send the number, and `payPhoneNumber` pays nothing. The number service would have to say which record is the number's, and the device could not check that. Made-up numbers are found as before, and so is every number where the `attester` is your own.
+- With single places in place of a `deployment`, a real number is linked only when `lookupKey` is among them. Without it `startNumberProof`, which takes `lookupKey` now, gives `null`, and `claimProvenNumber` answers `unavailable`. Everywhere else the published test key stands in for a key that is left out, and that key hides no number. A `deployment` as a whole has its key.
 
 What else is new:
 
 - `vouchingFor(number, deployment)` says whose word counts for a number, and under which of its identifiers it is stored.
-- `resolvePhone` says in `record.attester` who vouches for the record, and `payPhoneNumber` pays by it.
+- `resolvePhone` says in `record.attester` who vouches for the record. That is what `vouchingFor` gives for the number, and never what a server answered. `payPhoneNumber` names the same one in the payment.
+- `readDirectory` answers `unavailable` when Stellar's server names another attester than the one that it was asked for. Before, it handed that one on in `attester`. Anybody can be an attester, so a server could name one of its own.
 - `attester: TESTNET_DEPLOYMENT.telegram.contractId` in a deployment accepts nothing but what Telegram has signed.
 - `MergenError.refusedBy` says whose approval was refused, when Stellar told. Such an error is `declined`, or `no_account` when the account that has to approve does not exist. Before, the number that another contract gave as its reason could be read as one of ours.
 - A link that is made longer is read back with its new end. Before, a server that was behind could answer with the old one.
