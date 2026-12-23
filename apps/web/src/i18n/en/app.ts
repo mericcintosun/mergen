@@ -134,7 +134,8 @@ export const en = {
       no_money: "The test money did not arrive. Nothing was linked.",
       pool_exhausted: "Every demo number is taken right now. Try again later.",
       rate_limited: "Too many tries from here. Wait {{remaining}}.",
-      taken: "This number already leads to another wallet. Turn it off there first.",
+      taken:
+        "This number already leads to another wallet. Turn it off there first, or wait until that link ends.",
       not_proven: "Telegram did not confirm the number. Nothing was linked.",
       no_proof:
         "This device could not finish the check. Nothing was linked. Try again, or use another device or browser.",
