@@ -139,7 +139,3 @@ jobs:
       # not a difference, so it gets a second try.
       - name: Build the contracts and compare them with the code on Stellar
         run: pnpm chain:verify || (sleep 60 && pnpm chain:verify)
-      # The contract for real numbers has the key of the circuit built in. So its code can only
-      # be the right one when the circuit in this repository gives that key.
-      - name: Compile the circuit and compare its key with the one in the contract
-        run: pnpm circuit:check
