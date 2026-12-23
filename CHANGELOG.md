@@ -4,6 +4,21 @@ Every change that a user or a developer can notice, newest first. Dates are in U
 
 ## Since v0.2.3
 
+### 2026-12-23: real phone numbers
+
+- **Nobody has to trust us for a real phone number any more.** The person logs in with Telegram, and their own device makes a zero-knowledge proof about the answer that Telegram has signed. A new contract on Stellar checks Telegram's signature and the proof. The number gets neither to the ledger nor to a server of ours, and no key of ours counts for it. [How it works, what it costs and what is still trusted](docs/ARCHITECTURE.md#proving-a-real-number). It is on the test network only, and nobody from outside has audited it.
+- **Real numbers that were linked since 20 December have to be linked again.** Our number service vouched for those, and its word does not count for a real number any more. Made-up numbers stay as they are.
+- **The number service cannot vouch for a real number.** `GET /v1/options`, `POST /v1/numbers/telegram/start` and `POST /v1/numbers/telegram` are gone, and so is the setting `TELEGRAM_CLIENT_ID`. It signs vouchers for made-up numbers and for nothing else.
+- After an unlink, the app asks the number service and the wallet address service about made-up numbers only. It looks a person's own number up without telling anybody which one it is.
+- The page "How it works" answers two more questions, in three languages: whether anybody has to trust us, and what leaves the device. The guides have a section about a number of your own.
+- `pnpm chain:telegram` shows the whole way on the test network, with a pretend Telegram, and what the contract refuses. `pnpm circuit:check` compares the circuit in this repository with the one that the contract checks.
+
+**Packages** (not released yet)
+
+- The packages on npm (0.2.3) do not know the new way. They do not find a number that was linked like this, and they still go by our word for real numbers.
+- `@mergenpay/sdk`: `startNumberProof` asks nobody any more and gives a `salt`. `claimProvenNumber` takes that and a function that makes the proof (`makeProof`), and can end with `no_proof`. `Deployment.telegram` names the contract, and `vouchingFor` says whose word counts for a number. With an `attester` of your own, everything stays as it was.
+- `@mergenpay/core`: a record says who vouches for it (`RecordView.attester`), and `deriveNumberIdentifier` makes the identifier that has the number inside.
+
 ### 2026-12-23
 
 - **The first screen says what is new here.** Its heading was about paying a phone number. It now says that you get paid by phone number even after you change wallets, and that payments with Mergen never go to your old wallet. The three languages, the pictures for shared links and the opening of the README say the same.

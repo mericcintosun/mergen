@@ -6,7 +6,7 @@
 
 Mergen, telefon numaranı cüzdanına bağlar. Sana para göndermek isteyen kişi numaranı yazar, para o gün kullandığın cüzdana gelir. Kopyalanacak uzun bir adres yoktur. Cüzdan değiştirdiğinde numaran aynı kalır, sana para gönderenlerin yapması gereken bir şey olmaz.
 
-Hepsini **https://mergen-pi.vercel.app/tr** adresinde deneyebilirsin. Bu bir deneme: para hiçbir değeri olmayan test parası, numaralar uydurma. Kayıt olman gerekmiyor.
+Hepsini **https://mergen-pi.vercel.app/tr** adresinde deneyebilirsin. Bu bir deneme: para hiçbir değeri olmayan test parası. Uydurma bir numara alırsın ya da kendininkini kullanırsın. Kayıt olman gerekmiyor.
 
 ## Kimin işine yarar
 
@@ -29,7 +29,7 @@ Başlamanın başka yolları da düğmenin altında:
 - Bu tarayıcıda bir Stellar cüzdanı kullanıyorsan **Zaten bir Stellar cüzdanım var**.
 - Yeni bir telefonla geri geldiysen **Daha önce burada cüzdan oluşturdum**.
 - Yalnızca göndereceksen **Yalnızca para göndermek istiyorum**. Bunun için numara gerekmez.
-- Açık olduğu yerlerde **Kendi numaramı kullan**. Numaranın senin olduğunu Telegram onaylar, Mergen numaranı saklamaz.
+- Kendi numaranı bağlayacaksan **Kendi numaramı kullan**. Senin olduğunu Telegram onaylar. [Nasıl olduğu](#kendi-numaran) aşağıda.
 
 ### 2. Para al
 
@@ -45,6 +45,20 @@ Kimseyi beklemeden görmek istersen **Test cüzdanımızdan $1 al** düğmesine 
 4. **Devam et** düğmesine bas, son bir kez bak, parmak izinle ya da düğmeyi basılı tutarak onayla.
 
 **Hareketler** sekmesi bu ziyarette gönderdiklerini ve aldıklarını gösterir.
+
+## Kendi numaran
+
+İlk ekranda **Kendi numaramı kullan** düğmesine bas. Bu numaranın kayıtlı olduğu Telegram hesabı gerekir.
+
+1. Cüzdanını yukarıdaki gibi oluştur.
+2. **Telegram ile devam et** düğmesine bas ve orada numaranın bu sayfayla paylaşılmasına izin ver.
+3. Telefonun ya da bilgisayarın yaklaşık on saniye çalışır. Eski bir telefonda bu bir dakikayı bulabilir. Parmak izini bir kez daha isteyebilir, sonra numaran bağlanır.
+
+Numaranın senin olduğunu Telegram onaylar, Stellar da bunu kendisi kontrol eder. Bizim sözümüze güvenmen gerekmez, numaran da sunucularımıza gelmez.
+
+Bağlantı 30 gün sürer. Sonra yeniden giriş yaparsın, çünkü numaralar el değiştirir.
+
+İki şeyi bilmende fayda var. Telegram hangi cüzdanın senin olduğunu bulabilir. Numaranı bağladığın anda da sayfamızın dürüst olması gerekir, çünkü Telegram'a soran odur.
 
 ## Üç resim
 
@@ -93,7 +107,10 @@ Bu bir deneme olduğu için değerli bir şey kaybolmaz. Gerçek parayla, geçeb
 Hayır. Bir cüzdandan ötekine doğrudan gider.
 
 **Numaramı kim görebilir?**
-Mergen numaraları hiçbir yerde listelemez, Stellar'ın herkese açık kaydı da göstermez. Numaranı bilen biri cüzdanını bulabilir, çünkü numara bunun için var.
+Mergen numaraları hiçbir yerde listelemez, Stellar'ın herkese açık kaydı da göstermez. Kendi numaranı bağladığında, numaran sunucularımıza gelmez. Numaranı bilen biri cüzdanını bulabilir, çünkü numara bunun için var.
+
+**Mergen'e güvenmem gerekiyor mu?**
+Kendi numaran için hayır. Telegram onaylar, Stellar kontrol eder, biz de sen olmadan onu bağlayamayız, taşıyamayız. Yalnızca bağladığın anda [sayfamızın dürüst olması](#kendi-numaran) gerekir. Denemedeki uydurma numaralarda bizim sözümüze güvenirsin.
 
 **Başkaları ne görebilir?**
 Stellar herkese açıktır. Hangi cüzdanın hangisine, ne kadar ve hangi notla gönderdiğini herkes görebilir.
@@ -108,6 +125,6 @@ Evet, birçok Stellar cüzdanından. Ne yazacağını **Paylaş** düğmesinin v
 Bağlantı tek bir gönderim içindir. Kullanıcı adı, aynı uygulamayı kullananlar arasında çalışır. Numara, insanların zaten kullandığı cüzdanlardan, tekrar tekrar çalışır ve sen cüzdan değiştirince de aynı kalır.
 
 **Henüz bitmemiş olan ne?**
-Deneyebildiğin uygulama, Stellar'ın test ağında test parasıyla çalışıyor. Aynı kod Stellar'ın ana ağında da çalışıyor; orada bizim uydurma bir numaramız var. Dışarıdan kimse henüz incelemedi. O yapılana kadar denemek için, gerçek paran için değil.
+Deneyebildiğin uygulama, Stellar'ın test ağında test parasıyla çalışıyor. Aynı kod Stellar'ın ana ağında da çalışıyor; orada bizim uydurma bir numaramız var. Kendi numaranı bağlamak en yeni kısım ve yalnızca test ağında var. Yaptıklarımızı dışarıdan kimse henüz incelemedi. O yapılana kadar denemek için, gerçek paran için değil.
 
 Merak edenlere ayrıntı (İngilizce): [nasıl yapıldı](ARCHITECTURE.md), [neler korunuyor, neler korunmuyor](../SECURITY.md).

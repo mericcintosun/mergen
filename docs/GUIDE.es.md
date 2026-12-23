@@ -6,7 +6,7 @@
 
 Mergen une tu número de teléfono con tu billetera. Quien quiera pagarte escribe tu número. El dinero llega a la billetera que usas hoy. No hay una dirección larga que copiar. Cuando cambias de billetera, tu número se queda. Quienes te pagan no tienen que hacer nada.
 
-Puedes probarlo todo en **https://mergen-pi.vercel.app/es**. Es una demo: el dinero es dinero de prueba sin ningún valor, y los números son inventados. No tienes que registrarte.
+Puedes probarlo todo en **https://mergen-pi.vercel.app/es**. Es una demo: el dinero es dinero de prueba sin ningún valor. Recibes un número inventado o usas el tuyo. No tienes que registrarte.
 
 ## A quién le sirve
 
@@ -29,7 +29,7 @@ Debajo del botón hay otras formas de empezar:
 - **Ya tengo una billetera Stellar**, si usas una en este navegador.
 - **Ya creé una billetera aquí**, si vuelves con un teléfono nuevo.
 - **Solo quiero pagarle a alguien.** Para eso no necesitas un número.
-- **Usar mi propio número de teléfono** aparece donde está activado. Telegram confirma entonces que el número es tuyo, y Mergen no lo guarda.
+- **Usar mi propio número de teléfono.** Telegram confirma que es tuyo. Más abajo está [cómo funciona](#tu-propio-número).
 
 ### 2. Recibe pagos
 
@@ -45,6 +45,20 @@ Para verlo funcionar sin ayuda de nadie, presiona **Recibe US$ 1 de nuestra bill
 4. Presiona **Continuar**, revisa una vez más y confirma con tu huella, o manteniendo presionado el botón.
 
 **Actividad** muestra lo que enviaste y recibiste en esta visita.
+
+## Tu propio número
+
+Presiona **Usar mi propio número de teléfono** en la primera pantalla. Necesitas la cuenta de Telegram que tiene ese número.
+
+1. Crea tu billetera, como arriba.
+2. Presiona **Continuar con Telegram** y acepta ahí que comparta tu número con esta página.
+3. Tu teléfono o tu computadora trabaja entonces unos diez segundos. En un teléfono antiguo puede tardar un minuto. Quizá te pida tu huella una vez más, y el número queda vinculado.
+
+Telegram confirma que el número es tuyo, y Stellar lo comprueba por su cuenta. No tienes que confiar en nuestra palabra, y nuestros servidores no reciben tu número.
+
+El vínculo dura 30 días. Después entras de nuevo, porque los números cambian de dueño.
+
+Conviene saber dos cosas. Telegram podría descubrir cuál es tu billetera. Y nuestra página tiene que ser honesta en el momento en que vinculas el número, porque es ella la que le pregunta a Telegram.
 
 ## Las tres imágenes
 
@@ -93,7 +107,10 @@ Esto es una demo, así que no se pierde nada de valor. Con dinero real, conviene
 No. Va directo de una billetera a la otra.
 
 **¿Quién puede ver mi número?**
-Mergen no publica números en ninguna parte, y el historial público de Stellar no los muestra. Quien sabe tu número puede encontrar tu billetera: para eso sirve.
+Mergen no publica números en ninguna parte, y el historial público de Stellar no los muestra. Cuando vinculas tu propio número, nuestros servidores no lo reciben. Quien sabe tu número puede encontrar tu billetera: para eso sirve.
+
+**¿Tengo que confiar en Mergen?**
+Para tu propio número, no. Telegram lo confirma, Stellar lo comprueba, y nosotros no podemos vincularlo ni moverlo sin ti. Solo [nuestra página tiene que ser honesta](#tu-propio-número) cuando lo vinculas. Con los números inventados de la demo confías en nuestra palabra.
 
 **¿Qué pueden ver los demás?**
 Stellar es público. Cualquiera puede ver qué billetera le pagó a cuál, cuánto y con qué nota.
@@ -108,6 +125,6 @@ Sí, desde muchas billeteras Stellar. El texto de **Compartir** le dice qué esc
 Un enlace sirve para un solo pago. Un nombre de usuario funciona para quienes tienen la misma app. Un número funciona desde las billeteras que la gente ya tiene, una y otra vez. Y se queda cuando cambias la tuya.
 
 **¿Qué falta terminar?**
-La app que puedes probar usa dinero de prueba, en la red de prueba de Stellar. El mismo código también funciona en la red principal de Stellar, con un número inventado nuestro. Nadie de afuera lo ha revisado todavía. Hasta que eso pase, es para probar y no para tu dinero real.
+La app que puedes probar usa dinero de prueba, en la red de prueba de Stellar. El mismo código también funciona en la red principal de Stellar, con un número inventado nuestro. Vincular tu propio número es la parte más nueva, y solo está en la red de prueba. Nadie de afuera ha revisado nuestro trabajo todavía. Hasta que eso pase, es para probar y no para tu dinero real.
 
 Más detalle, para quien lo quiera (en inglés): [cómo está hecho](ARCHITECTURE.md) y [qué está protegido y qué no](../SECURITY.md).

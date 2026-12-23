@@ -6,7 +6,7 @@
 
 Mergen joins your phone number to your wallet. Somebody who wants to pay you types your number, and the money arrives in the wallet you use today. There is no long address to copy. When you change wallets, your number stays, and the people who pay you have nothing to do.
 
-You can try all of it at **https://mergen-pi.vercel.app**. It is a demo: the money is test money without any value, and the numbers are made up. There is no sign-up.
+You can try all of it at **https://mergen-pi.vercel.app**. It is a demo: the money is test money without any value. You get a made-up number, or you use your own. There is no sign-up.
 
 ## Who it helps
 
@@ -29,7 +29,7 @@ Other ways to begin are under the button:
 - **I already have a Stellar wallet**, if you use one in this browser.
 - **I made a wallet here before**, if you come back on a new phone.
 - **I only want to pay someone.** You do not need a number for that.
-- **Use my own phone number** is there where it has been switched on. Telegram then confirms that the number is yours, and Mergen does not keep it.
+- **Use my own phone number.** Telegram confirms that it is yours. [How that works](#your-own-number) is further down.
 
 ### 2. Get paid
 
@@ -45,6 +45,20 @@ To see it work without anybody's help, press **Receive $1 from our test wallet**
 4. Press **Continue**, look once more, and confirm with your fingerprint, or by holding the button.
 
 **Activity** lists what you sent and received on this visit.
+
+## Your own number
+
+Press **Use my own phone number** on the first screen. You need the Telegram account that has this number.
+
+1. Make your wallet, as above.
+2. Press **Continue with Telegram**, and agree there that it may share your number with this page.
+3. Your phone or computer then works for about ten seconds. On an older phone it can take a minute. It may ask for your fingerprint once more, and the number is linked.
+
+Telegram confirms that the number is yours, and Stellar checks that by itself. You do not have to take our word for it, and our servers do not get your number.
+
+The link lasts 30 days. Then you log in again, because numbers change hands.
+
+Two things are good to know. Telegram could find out which wallet is yours. And our page has to be honest at the moment when you link the number, because it is the one that asks Telegram.
 
 ## The three pictures
 
@@ -93,7 +107,10 @@ This is a demo, so nothing of value is lost. With real money you would want a se
 No. It goes straight from one wallet to the other.
 
 **Who can see my number?**
-Mergen never lists numbers, and the public record of Stellar does not show them. Somebody who knows your number can find your wallet, because that is what it is for.
+Mergen never lists numbers, and the public record of Stellar does not show them. When you link your own number, our servers do not get it. Somebody who knows your number can find your wallet, because that is what it is for.
+
+**Do I have to trust Mergen?**
+Not for your own number. Telegram confirms it, Stellar checks it, and we can neither link nor move it without you. Only [our page has to be honest](#your-own-number) when you link it. For the made-up numbers of the demo, you take our word.
 
 **What can others see?**
 Stellar is public. Anybody can see which wallet paid which, how much, and the note.
@@ -108,6 +125,6 @@ Yes, from many Stellar wallets. The text behind **Share** tells them what to typ
 A link is for one payment. A username works for people who have the same app. A number works from the wallets people already have, again and again, and it stays when you change yours.
 
 **What is not finished?**
-The app you can try uses test money, on Stellar's test network. The same code also runs on Stellar's main network, with one made-up number of ours. Nobody from outside has examined it yet. Until that has happened, it is for trying out and not for your real money.
+The app you can try uses test money, on Stellar's test network. The same code also runs on Stellar's main network, with one made-up number of ours. Linking your own number is the newest part, and it is on the test network only. Nobody from outside has examined our work yet. Until that has happened, it is for trying out and not for your real money.
 
 More detail, for people who like it: [how it is built](ARCHITECTURE.md), and [what is protected and what is not](../SECURITY.md).
