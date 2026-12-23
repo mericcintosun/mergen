@@ -126,7 +126,7 @@ export async function sendAs(
  * this is the directory's own `register`, and one approval. Throws MergenError.
  */
 export async function registerForContract(
-  directory: DirectoryTarget,
+  directory: DirectoryTarget & { fetch?: typeof fetch },
   voucher: RegisterVoucher,
   owner: ContractOwner,
 ): Promise<{ hash: string }> {

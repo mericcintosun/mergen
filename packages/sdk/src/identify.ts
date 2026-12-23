@@ -36,7 +36,7 @@ const UNAVAILABLE = { status: "unavailable" } as const;
 type Lookup = { pepperUrl: string; lookupKey?: LookupPublicKey; fetch?: typeof fetch };
 
 /** Asks the blind lookup service. Never throws for a network error or a wrong answer. */
-async function blindPepper(e164: string, opts: Lookup): Promise<Peppered> {
+export async function blindPepper(e164: string, opts: Lookup): Promise<Peppered> {
   const { keyVersion, publicKey } = opts.lookupKey ?? TEST_LOOKUP_KEY;
   const { blinded, r } = blind(e164);
   const res = await requestJson(getFetch(opts.fetch), joinUrl(opts.pepperUrl, "/v1/evaluate"), {
@@ -71,17 +71,6 @@ export function identifierOf(
     : deriveIdentifier(pepper, keyVersion);
 }
 
-const identified = (e164: string, found: Peppered, version: IdentifierVersion): Identified =>
-  found.status === "ok" ? { status: "ok", identifier: identifierOf(e164, found, version) } : found;
-
-/** The identifier of a number, by the blind lookup service. `version` is 1 when left out. */
-export async function blindIdentifier(
-  e164: string,
-  opts: Lookup & { version?: IdentifierVersion },
-): Promise<Identified> {
-  return identified(e164, await blindPepper(e164, opts), opts.version ?? 1);
-}
-
 /**
  * The pepper by the caller's own means: from the published test key when that is the
  * deployment's key, and from the blind lookup service otherwise. Null when there is no way to
@@ -102,5 +91,6 @@ export async function ownIdentifier(
   opts: Partial<Lookup> & { version?: IdentifierVersion },
 ): Promise<Identified | null> {
   const found = await ownPepper(e164, opts);
-  return found && identified(e164, found, opts.version ?? 1);
+  if (found?.status !== "ok") return found;
+  return { status: "ok", identifier: identifierOf(e164, found, opts.version ?? 1) };
 }

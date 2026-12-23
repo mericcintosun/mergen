@@ -90,7 +90,10 @@ const REASONS = {
     "Nothing was signed. Use another RPC server.",
   ],
   rejected: ["The network refused the call", "`code` is the contract's own error number."],
-  declined: ["The wallet did not sign", "Its owner may have said no."],
+  declined: [
+    "The wallet did not sign, or an approval that the call needs was not accepted",
+    "Its owner may have said no. `refusedBy` says whose approval it was, when Stellar told.",
+  ],
   failed: [
     "A ledger took the transaction and the call in it failed",
     "Nothing moved except the fee. `hash` is the transaction.",
@@ -124,22 +127,30 @@ export class MergenError extends Error {
   readonly code: number | null;
   /** The transaction, once it has been handed to the network. */
   readonly hash: string | null;
+  /**
+   * Whose approval Stellar did not accept, when that is why it refused the call: a wallet
+   * (G...), or a contract (C...) that looked at what it was shown and said no. `code` is then
+   * the error number of that contract, if it gave one.
+   */
+  readonly refusedBy: string | null;
 
   constructor(
     reason: MergenErrorReason,
     code: number | null = null,
     hash: string | null = null,
-    options?: ErrorOptions,
+    options: ErrorOptions & { refusedBy?: string } = {},
   ) {
     const { means, hint } = explain(reason);
     const details = [reason, code === null ? null : `contract error #${code}`, hash]
       .filter((part) => part !== null)
       .join(", ");
-    super(`${means} (${details}). ${hint}`, options);
+    const { refusedBy = null, ...underneath } = options;
+    super(`${means} (${details}). ${hint}`, underneath);
     this.reason = reason;
     this.hint = hint;
     this.code = code;
     this.hash = hash;
+    this.refusedBy = refusedBy;
   }
 }
 
@@ -202,23 +213,40 @@ export function reasonForCode(code: number | null): MergenErrorReason {
   return (code === null ? undefined : REASON_OF_CODE[code]) ?? "rejected";
 }
 
+/** Whose approval was not accepted, and why. */
+export type Refusal = {
+  by: string;
+  /** The error number of its contract, if it gave one. */
+  code: number | null;
+  /** It has no account, or the server that answered has not seen it yet. */
+  isMissing: boolean;
+};
+
 /**
  * Why a call could not be prepared. A contract's refusal carries its number. Without one, the
- * text tells a refusal of the network itself from a network that could not be asked.
+ * text tells a refusal of the network itself from a network that could not be asked. `refusal`
+ * is what the server's log says about an approval, for the case that one was not accepted.
  */
-export function errorFromRpc(err: unknown): MergenError {
+export function errorFromRpc(err: unknown, refusal: Refusal | null = null): MergenError {
   const text = err instanceof Error ? err.message : String(err);
+  // The first line is how the call ended. Some servers add a log below it. When an approval was
+  // not accepted, the numbers in there are those of the account's own contract, and they mean
+  // something else than ours: a smart wallet's 6 is not "no account".
+  const [outcome = ""] = text.split("\n");
+  if (/Error\(Auth,/.test(outcome)) {
+    const { by: refusedBy, code = null, isMissing } = refusal ?? {};
+    const reason = isMissing ? "no_account" : "declined";
+    return new MergenError(reason, code, null, { cause: err, refusedBy });
+  }
   const code = contractErrorCode(text);
   const reason: MergenErrorReason =
     code !== null
       ? reasonForCode(code)
       : /^Account not found/i.test(text)
         ? "no_account"
-        : /Error\(Auth,/.test(text)
-          ? "declined" // an approval is missing, or was signed with another key
-          : /HostError/.test(text)
-            ? "rejected"
-            : "unavailable";
+        : /HostError/.test(text)
+          ? "rejected"
+          : "unavailable";
   return new MergenError(reason, code, null, { cause: err });
 }
 

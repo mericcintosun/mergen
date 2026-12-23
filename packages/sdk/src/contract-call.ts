@@ -14,7 +14,13 @@ import {
   xdr,
   type Transaction,
 } from "@stellar/stellar-sdk";
-import { MergenError, contractErrorCode, errorFromRpc, type MergenErrorReason } from "./errors";
+import {
+  MergenError,
+  contractErrorCode,
+  errorFromRpc,
+  type MergenErrorReason,
+  type Refusal,
+} from "./errors";
 import { getFetch, isObject, requestJson } from "./http";
 import { comesNext, freshAccount, freshSimulation, inner, markUsed } from "./sequence";
 
@@ -33,13 +39,15 @@ export type NetworkTarget = {
   rpcUrl: string;
   /** The network's passphrase. The test network's when left out. */
   networkPassphrase?: string;
+  /**
+   * In place of the global `fetch`, for what this package asks itself. What goes through
+   * Stellar's own SDK, such as sending a transaction, always takes the global one.
+   */
+  fetch?: typeof fetch;
 };
 
 /** What a read needs: where to ask, and which contract. */
-export type ReadConfig = NetworkTarget & {
-  contractId: string;
-  fetch?: typeof fetch;
-};
+export type ReadConfig = NetworkTarget & { contractId: string };
 
 /** The account to ask as: 32 zero bytes, which nobody has a key to. */
 const NOBODY = StrKey.encodeEd25519PublicKey(new Uint8Array(32));
@@ -193,6 +201,29 @@ const PREPARE_ATTEMPTS = 4;
 const PREPARE_PAUSE_MS = 800;
 
 /**
+ * Whose approval was not accepted, by the server's log of the call. The error text does not say
+ * it. In the log, the network itself names the address and why. The last entry counts: an
+ * account may have asked another one on the way. Null when the log does not tell.
+ */
+export function refusalIn(events: readonly xdr.DiagnosticEvent[]): Refusal | null {
+  for (const { event } of [...events].reverse()) {
+    const { topics, data } = event.body.v0;
+    const [, kind] = topics;
+    if (kind?.type !== "scvError" || kind.error.type !== "sceAuth") continue;
+    if (data.type !== "scvVec") continue;
+    const [, who, why] = data.vec ?? [];
+    if (who?.type !== "scvAddress") continue;
+    const error = why?.type === "scvError" ? why.error : null;
+    return {
+      by: Address.fromScVal(who).toString(),
+      code: error?.type === "sceContract" ? error.contractCode : null,
+      isMissing: error?.type === "sceStorage",
+    };
+  }
+  return null;
+}
+
+/**
  * Simulates one contract call from `source` and returns the transaction, ready to sign.
  * A contract refusal shows up here, before anything is signed or sent. Nothing is written, so
  * after an answer that a moment can change it simply asks again.
@@ -219,7 +250,9 @@ export async function prepare(
       () => rpcServer.simulateTransaction(tx),
       networkPassphrase,
     );
-    if (rpc.Api.isSimulationError(simulated)) throw new Error(simulated.error);
+    if (rpc.Api.isSimulationError(simulated)) {
+      throw errorFromRpc(new Error(simulated.error), refusalIn(simulated.events));
+    }
     return rpc.assembleTransaction(tx, simulated).build();
   };
 

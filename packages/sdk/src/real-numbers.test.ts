@@ -1,0 +1,361 @@
+import { Address, Keypair, StrKey, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
+import {
+  bytesToHex,
+  evaluate,
+  hexToBytes,
+  identifierForNumber,
+  lookupKeyFromHex,
+  newLookupSecret,
+  type IdentifierVersion,
+} from "@mergenpay/core";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { allowAssistant } from "./assistant";
+import { revokeNumber } from "./claim";
+import * as callModule from "./contract-call";
+import { withAttester } from "./deployment";
+import { moveNumber } from "./move";
+import { createOrder } from "./orders";
+import { resolvePhone } from "./resolve";
+
+// A real number after it is linked. Its record stands under another identifier than a made-up
+// one's, and with the Telegram contract as its attester. Whoever finds it hands that attester on,
+// and everything that is done with the number goes by it. Made-up numbers only: +1 212 555 01xx
+// stands in for a real one.
+vi.mock("./contract-call", async (original) => ({
+  ...(await original<typeof callModule>()),
+  send: vi.fn(),
+}));
+const send = vi.mocked(callModule.send);
+
+const REAL = "+12125550123";
+const DEMO = "+447700900214";
+const PEPPER_URL = "https://blind.example";
+const SERVICE_URL = "https://numbers.example";
+const RPC_URL = "https://rpc.example";
+const key = lookupKeyFromHex(newLookupSecret(), 1);
+const contract = (byte: number) => StrKey.encodeContract(new Uint8Array(32).fill(byte));
+const DIRECTORY = contract(7);
+const TELEGRAM = contract(6);
+const SERVICE = Keypair.random().publicKey();
+const PARTNER = Keypair.random().publicKey();
+const person = () => Keypair.random().publicKey();
+
+const idOf = (number: string, version: IdentifierVersion) =>
+  identifierForNumber(number, key.secretKey, key.keyVersion, "bls", version);
+
+/** Every record in the directory. Under each (identifier, attester) there is another wallet. */
+const RECORDS = [
+  { number: DEMO, version: 1, attester: SERVICE, owner: person() },
+  { number: REAL, version: 2, attester: TELEGRAM, owner: person() },
+  // What a number service said about a real number with its key, before there was the contract.
+  { number: REAL, version: 1, attester: SERVICE, owner: person() },
+  { number: REAL, version: 1, attester: PARTNER, owner: person() },
+  { number: DEMO, version: 1, attester: PARTNER, owner: person() },
+] as const;
+const ownerIn = (number: string, version: number, attester: string) =>
+  RECORDS.find((r) => r.number === number && r.version === version && r.attester === attester)!
+    .owner;
+
+const symbol = (name: string, val: xdr.ScVal) =>
+  new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(name), val });
+const u64 = (value: number) => nativeToScVal(BigInt(value), { type: "u64" });
+
+function resolved(attester: string, owner: string): string {
+  return xdr.ScVal.scvMap([
+    symbol("attester", new Address(attester).toScVal()),
+    symbol(
+      "record",
+      xdr.ScVal.scvMap([
+        symbol("discoverable", xdr.ScVal.scvBool(true)),
+        symbol("expires_at", u64(1_800_000_000)),
+        symbol("key_version", xdr.ScVal.scvU32(1)),
+        symbol("mark", xdr.ScVal.scvU32(77)),
+        symbol("mark_since", u64(1_798_000_000)),
+        symbol("muxed_id", xdr.ScVal.scvVoid()),
+        symbol("owner", new Address(owner).toScVal()),
+        symbol("owner_since", u64(1_798_000_000)),
+        symbol("verified_at", u64(1_798_000_000)),
+      ]),
+    ),
+  ]).toXdr("base64");
+}
+
+/** The blind lookup service and Stellar. The number service answers nothing here. */
+const network = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const body = JSON.parse(String(init?.body)) as {
+    blinded: string;
+    params: { transaction: string };
+  };
+  if (String(input).startsWith(PEPPER_URL)) {
+    return Response.json({
+      evaluated: bytesToHex(evaluate(hexToBytes(body.blinded), key.secretKey)),
+    });
+  }
+  if (String(input) !== RPC_URL) return Response.json({ error: "not_found" }, { status: 404 });
+  const envelope = xdr.TransactionEnvelope.fromXDR(body.params.transaction, "base64");
+  if (envelope.type !== "envelopeTypeTx") throw new Error("another envelope");
+  const [operation] = envelope.v1.tx.operations;
+  if (operation?.body.type !== "invokeHostFunction") throw new Error("not a call");
+  const { hostFunction } = operation.body.invokeHostFunctionOp;
+  if (hostFunction.type !== "hostFunctionTypeInvokeContract") throw new Error("not a call");
+  const [identifier, attesters] = hostFunction.invokeContract.args.map(
+    (arg) => scValToNative(arg) as unknown,
+  );
+  const record = RECORDS.find(
+    (r) =>
+      idOf(r.number, r.version) === bytesToHex(identifier as Uint8Array) &&
+      r.attester === (attesters as string[])[0],
+  );
+  const result = record
+    ? { results: [{ xdr: resolved(record.attester, record.owner) }] }
+    : { error: "HostError: Error(Contract, #100)" };
+  return Response.json({ jsonrpc: "2.0", id: 1, result });
+}) as typeof fetch;
+
+const telegram = { contractId: TELEGRAM, app: "1234567890", insteadOf: SERVICE };
+const directory = { rpcUrl: RPC_URL, contractId: DIRECTORY, attester: SERVICE, telegram };
+const places = { attesterUrl: SERVICE_URL, pepperUrl: PEPPER_URL, lookupKey: key, directory };
+
+describe("finding a number", () => {
+  const find = (number: string, over: Partial<typeof directory> | { telegram: null } = {}) =>
+    resolvePhone(number, { ...places, directory: { ...directory, ...over }, fetch: network });
+
+  it("goes by the contract for a real one, and by the number service for a made-up one", async () => {
+    expect(await find(REAL)).toMatchObject({
+      status: "found",
+      path: "blind",
+      destination: ownerIn(REAL, 2, TELEGRAM),
+      record: { identifier: idOf(REAL, 2), attester: TELEGRAM },
+    });
+    expect(await find(DEMO)).toMatchObject({
+      status: "found",
+      destination: ownerIn(DEMO, 1, SERVICE),
+      record: { identifier: idOf(DEMO, 1), attester: SERVICE },
+    });
+  });
+
+  it("goes by an app's own attester for every number", async () => {
+    for (const number of [REAL, DEMO]) {
+      expect(await find(number, { attester: PARTNER })).toMatchObject({
+        destination: ownerIn(number, 1, PARTNER),
+        record: { identifier: idOf(number, 1), attester: PARTNER },
+      });
+    }
+  });
+
+  it("goes by the number service for every number where there is no contract", async () => {
+    for (const number of [REAL, DEMO]) {
+      expect(await find(number, { telegram: null })).toMatchObject({
+        destination: ownerIn(number, 1, SERVICE),
+        record: { attester: SERVICE },
+      });
+    }
+  });
+
+  it("can go by the contract alone, which knows no made-up number", async () => {
+    expect(await find(REAL, { attester: TELEGRAM })).toMatchObject({
+      destination: ownerIn(REAL, 2, TELEGRAM),
+      record: { attester: TELEGRAM },
+    });
+    expect(await find(DEMO, { attester: TELEGRAM })).toEqual({ status: "none", path: "blind" });
+  });
+
+  it("does not let a service say whose word counts", async () => {
+    // Without a blind lookup service the number service finds the record itself. An attester that
+    // it names is not taken over: the pay contract holds the payment against this app's own.
+    const record = {
+      identifier: idOf(REAL, 2),
+      owner: ownerIn(REAL, 2, TELEGRAM),
+      attester: PARTNER,
+      source: "demo",
+      claimedAt: "2026-12-23T00:00:00.000Z",
+      ownerSince: "2026-12-23T00:00:00.000Z",
+      expiresAt: "2027-01-22T00:00:00.000Z",
+      mark: 77,
+      markSince: "2026-12-23T00:00:00.000Z",
+      store: "stellar",
+      identifierMode: "bls",
+    };
+    const service = (async () => Response.json({ status: "found", record })) as typeof fetch;
+    const ask = (place: Parameters<typeof resolvePhone>[1]) =>
+      resolvePhone(REAL, { ...place, attesterUrl: SERVICE_URL, fetch: service });
+    expect(await ask({ directory })).toMatchObject({
+      path: "server",
+      record: { attester: TELEGRAM },
+    });
+    const found = await ask({}); // a service that keeps its records itself
+    expect(found.status === "found" && found.record.attester).toBeUndefined();
+  });
+});
+
+describe("finding a number without a directory, where the service alone knows who vouches", () => {
+  /** What the service has, by identifier. Everything that it was asked is kept. */
+  function find(number: string, has: Record<string, "found" | "expired">) {
+    const asked: string[] = [];
+    const service = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith(PEPPER_URL)) return network(input, init);
+      const identifier = url.slice(`${SERVICE_URL}/v1/records/`.length);
+      asked.push(identifier);
+      const status = has[identifier] ?? "none";
+      const day = "2026-12-23T00:00:00.000Z";
+      const record = {
+        identifier,
+        owner: ownerIn(REAL, 2, TELEGRAM),
+        claimedAt: day,
+        ownerSince: day,
+        expiresAt: "2027-01-22T00:00:00.000Z",
+        mark: 77,
+        markSince: day,
+        store: "stellar",
+        identifierMode: "bls",
+      };
+      return Response.json(
+        status === "found" ? { status, record } : { status, expiredAt: "2026-12-22T00:00:00.000Z" },
+      );
+    }) as typeof fetch;
+    const { pepperUrl, lookupKey } = places;
+    const opts = { attesterUrl: SERVICE_URL, pepperUrl, lookupKey, fetch: service };
+    return resolvePhone(number, opts).then((answer) => ({ answer, asked }));
+  }
+
+  it("asks for the identifier of a proof first, and then for the one of a key", async () => {
+    const [proven, keyed] = [idOf(REAL, 2), idOf(REAL, 1)];
+    const both = await find(REAL, { [proven]: "found", [keyed]: "found" });
+    expect(both.answer).toMatchObject({ status: "found", record: { identifier: proven } });
+    expect(both.asked).toEqual([proven]);
+
+    const own = await find(REAL, { [keyed]: "found" });
+    expect(own.answer).toMatchObject({ status: "found", record: { identifier: keyed } });
+    expect(own.asked).toEqual([proven, keyed]);
+
+    expect(await find(REAL, {})).toEqual({
+      answer: { status: "none", path: "blind" },
+      asked: [proven, keyed],
+    });
+  });
+
+  it("does not take a key's word in place of a proof that has run out", async () => {
+    const [proven, keyed] = [idOf(REAL, 2), idOf(REAL, 1)];
+    const { answer, asked } = await find(REAL, { [proven]: "expired", [keyed]: "found" });
+    expect(answer).toMatchObject({ status: "expired" });
+    expect(asked).toEqual([proven]);
+  });
+
+  it("asks once for a made-up number, which only has one", async () => {
+    const { answer, asked } = await find(DEMO, { [idOf(DEMO, 1)]: "found" });
+    expect(answer.status).toBe("found");
+    expect(asked).toEqual([idOf(DEMO, 1)]);
+  });
+});
+
+/** The function that was called, and its arguments. */
+function sent() {
+  const [, , operation] = send.mock.lastCall!;
+  if (operation.body.type !== "invokeHostFunction") throw new Error("not a call");
+  const { hostFunction } = operation.body.invokeHostFunctionOp;
+  if (hostFunction.type !== "hostFunctionTypeInvokeContract") throw new Error("not a call");
+  const { functionName, args } = hostFunction.invokeContract;
+  return { name: functionName.toString(), args: args.map((a) => scValToNative(a) as unknown) };
+}
+
+describe("what is done with a real number goes by the attester of its record", () => {
+  const owner = Keypair.random();
+  const identifier = idOf(REAL, 2);
+  const rules = {
+    ...places,
+    mandateContractId: contract(8),
+    from: owner.publicKey(),
+    signer: owner,
+    assetId: contract(4),
+  };
+
+  beforeEach(() => {
+    send
+      .mockReset()
+      .mockResolvedValue({ hash: "cd".repeat(32), returned: nativeToScVal(7n, { type: "u64" }) });
+  });
+
+  it("unlinking", async () => {
+    const unlink = (attester?: string) => revokeNumber({ ...places, owner, identifier, attester });
+    expect(await unlink(TELEGRAM)).toMatchObject({ ok: true });
+    expect(sent()).toMatchObject({ name: "revoke", args: [owner.publicKey(), TELEGRAM, {}] });
+    await unlink();
+    expect(sent().args[1]).toBe(SERVICE);
+  });
+
+  it("moving, and what is read before and after it", async () => {
+    const next = Keypair.random();
+    const readings: string[] = [];
+    let holder = owner.publicKey();
+    const stellar = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { method: string };
+      if (body.method === "getLatestLedger")
+        return Response.json({ result: { sequence: 1000, closeTime: "1798000000" } });
+      readings.push(holder);
+      return Response.json({ result: { results: [{ xdr: resolved(TELEGRAM, holder) }] } });
+    }) as typeof fetch;
+    send.mockImplementation(async () => {
+      holder = next.publicKey();
+      return { hash: "cd".repeat(32) };
+    });
+    const moved = await moveNumber({
+      ...places,
+      identifier,
+      attester: TELEGRAM,
+      from: owner,
+      to: next,
+      fetch: stellar,
+    });
+    expect(moved).toMatchObject({
+      ok: true,
+      record: { owner: next.publicKey(), attester: TELEGRAM, mark: 77 },
+    });
+    expect(sent().name).toBe("move_to");
+    expect(sent().args[0]).toBe(TELEGRAM);
+    expect(readings).toEqual([owner.publicKey(), next.publicKey()]);
+  });
+
+  it("a standing order", async () => {
+    const order = (attester?: string) =>
+      createOrder({
+        ...rules,
+        identifier,
+        attester,
+        mark: 77,
+        amount: "5",
+        everySeconds: 86_400,
+        times: 2,
+        firstAt: 0,
+      });
+    await order(TELEGRAM);
+    expect(sent().name).toBe("order");
+    expect(sent().args[1]).toBe(TELEGRAM);
+    await order();
+    expect(sent().args[1]).toBe(SERVICE);
+  });
+
+  it("a budget", async () => {
+    const allow = (attester?: string) =>
+      allowAssistant({
+        ...rules,
+        attester,
+        spender: person(),
+        people: [{ identifier, mark: 77 }],
+        limit: "20",
+        windowSeconds: 604_800,
+        until: 1_900_000_000,
+      });
+    await allow(TELEGRAM);
+    expect(sent().name).toBe("allow");
+    expect(sent().args[2]).toBe(TELEGRAM);
+    await allow();
+    expect(sent().args[2]).toBe(SERVICE);
+  });
+
+  it("the directory of one record is that of the app, with another attester", () => {
+    expect(withAttester(directory, TELEGRAM)).toEqual({ ...directory, attester: TELEGRAM });
+    expect(withAttester(directory)).toBe(directory);
+    expect(withAttester(directory, undefined)).toBe(directory);
+  });
+});
