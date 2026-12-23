@@ -7,7 +7,7 @@
  * Something has to ask for each payment when it is due. This app does so while it is open, and
  * our service does it on request; neither can change the amount, the person or the time.
  */
-import type { Signer, StandingOrder as ReadOrder } from "@mergenpay/sdk";
+import { vouchingFor, type Signer, type StandingOrder as ReadOrder } from "@mergenpay/sdk";
 import type { Transaction } from "@stellar/stellar-sdk";
 import type { Payment, StandingOrder } from "../machine";
 import type { Currency } from "../money";
@@ -96,7 +96,9 @@ export function createOrderEffects(
       const { id } = await sdk.createOrder({
         ...target,
         ...order,
-        attester: recipient.record.attester,
+        // Every payment of the order reads the record again, by this word. As for a single
+        // payment (pay.ts), it is worked out here, from the number: no answer of a server says it.
+        attester: vouchingFor(recipient.e164, config.directory).attester,
         from: payer.address,
         signer: payer.signer,
         times: TIMES,
