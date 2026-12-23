@@ -19,6 +19,7 @@ const { id } = await createOrder({
   signer: payer,
   identifier: record.identifier,
   mark: record.mark, // this person, whichever wallet they move the number to
+  attester: record.attester, // whoever says that the number is theirs
   assetId: xlm.contractId,
   amount: "5",
   everySeconds: 7 * 86_400,

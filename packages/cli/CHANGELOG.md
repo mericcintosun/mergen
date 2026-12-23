@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 (not released yet)
+
+- `mergen find` and `mergen pay` work with real phone numbers, now that a contract vouches for them and not a company. Version 0.2.3 does not find those: it says that nobody has linked them.
+- `mergen find --json` says in `record.attester` who vouches for a link.
+- `mergen find --local` finds real numbers of the local app as well.
+
 ## 0.2.3
 
 - `mergen pay`, right after it has made its test wallet, goes through even when the server that simulates the payment has not seen the wallet's dollars yet. The fix is in `@mergenpay/sdk` 0.2.3.

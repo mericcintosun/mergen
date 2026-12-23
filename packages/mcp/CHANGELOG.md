@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 (not released yet)
+
+- The assistant can pay real phone numbers, now that a contract vouches for them and not a company. Version 0.2.3 does not find those.
+- `setup` makes the budget by whoever vouches for its people. Real and made-up numbers have different ones, so it refuses a mix, before a key or a wallet is made.
+- A budget from before with a real number in it goes on by the old link, until that ends. Take it away with `stop` and set it up again.
+
 ## 0.2.3
 
 - The second of two payments in a row goes through even when the server that simulates it has not seen the first one. The fix is in `@mergenpay/sdk` 0.2.3.

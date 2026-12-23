@@ -21,6 +21,8 @@ This makes a key for the assistant, a new wallet with free test money to pay fro
 | `--asset XLM`            | Pays in XLM and not in dollars (USDC)                                                     |
 | `--from <address>`       | Pays from a test wallet of your own. It signs the budget, and `stop`; its key stays in it |
 
+A budget is for real phone numbers or for made-up ones, and not for both: different ones vouch for them, and a budget on Stellar goes by one. For a second budget, set `MERGEN_ASSISTANT_DIR` to another folder, for `setup` and for the server.
+
 Then add the server to your assistant:
 
 ```json
@@ -52,7 +54,7 @@ Each of these is checked by the contract inside the payment, so nothing moves:
 
 - more than the limit for the period or for all of it, or after the end date;
 - anybody who is not in the budget;
-- a person who has unlinked their number;
+- a person who has unlinked their number, or whose link has ended. A real number is linked for 30 days at a time;
 - somebody else who has the number now. The budget names people, not wallets: if a person moves their number to another wallet themselves, the payment follows them.
 
 ## What it keeps on your machine

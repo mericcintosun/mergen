@@ -22,7 +22,7 @@ if (result.status === "paid") console.log(result.explorerUrl);
 else console.log(result.message); // "not_paid": no payment was made, and why
 ```
 
-With no address given, everything goes to the **public demo on the test network**: made-up numbers, test money. It runs in browsers, in Node 22.12 or newer and in workers. ESM, with types; `require()` works in current Node as well. `@stellar/stellar-sdk` is a peer dependency, so your app and this package share one copy.
+With no address given, everything goes to the **public demo on the test network** and its test money. It runs in browsers, in Node 22.12 or newer and in workers. ESM, with types; `require()` works in current Node as well. `@stellar/stellar-sdk` is a peer dependency, so your app and this package share one copy.
 
 More ways to use Mergen, from a wallet to a contract, are in [the integration guide](../../docs/INTEGRATE.md).
 
@@ -60,17 +60,41 @@ A payment in dollars can be made in XLM: give `dollars: "5", asset: "XLM"`. The 
 
 ### Link, move, unlink
 
-| Function                                | What it does                                                                                                |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `claimDemoNumber({ owner, number? })`   | Links a made-up number to a wallet                                                                          |
-| `startNumberProof`, `claimProvenNumber` | Link a real number that the person proved through Telegram, where a deployment offers it. Test network only |
-| `vouchForNumber`, `linkNumber`          | Links the numbers of your own users, which you have checked yourself, with a key of your own                |
-| `moveNumber({ identifier, from, to })`  | Moves the number to another wallet, with both wallets' approval. Payers see the same pictures               |
-| `revokeNumber({ owner, identifier })`   | Unlinks it. Only the owner signs, and no service can refuse                                                 |
+| Function                                | What it does                                                                                  |
+| --------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `claimDemoNumber({ owner, number? })`   | Links a made-up number to a wallet                                                            |
+| `startNumberProof`, `claimProvenNumber` | Link [a real number](#real-phone-numbers), after a login with Telegram. Test network only     |
+| `vouchForNumber`, `linkNumber`          | Links the numbers of your own users, which you have checked yourself, with a key of your own  |
+| `moveNumber({ identifier, from, to })`  | Moves the number to another wallet, with both wallets' approval. Payers see the same pictures |
+| `revokeNumber({ owner, identifier })`   | Unlinks it. Only the owner signs, and no service can refuse                                   |
 
 An owner is a `Keypair`, or `{ address, signTransaction, signAuthEntry? }` for a wallet.
 
 A **contract account** (`C…`), such as [a smart wallet](../passkey/README.md#a-smart-wallet-for-the-other-passkeys), can own a number and pay one as well. It only approves, so it comes with somebody who sends the transaction and pays the fee: `{ address, signAuthEntry, feePayer }`. To pay from one, name the fee payer as the `source` of `prepareCheckedPayment`, then use `approveForContract` and `submitSigned`. `approveForContract` has the contract account approve the call that is sent and nothing else: a draft that asks it for another call, or for more than one approval, is `rejected` before anybody is asked.
+
+### Real phone numbers
+
+A person logs in with Telegram, and Telegram signs an answer with their number in it. Their own device makes a zero-knowledge proof about that answer, and a contract on Stellar checks both. So nobody has to take a company's word for a real number, and no server gets the number for this.
+
+```ts
+// When the person presses the button. Nobody is asked, so the login window can open at once.
+const started = startNumberProof({ owner: address }); // null: no such contract here
+const idToken = await yourLoginWindow(started.clientId, started.nonce);
+
+const linked = await claimProvenNumber({
+  owner,
+  salt: started.salt, // keep it on this device
+  idToken,
+  makeProof, // 5 to 15 seconds in a browser
+  onNumber: showTheNumber, // before the proof is made
+});
+```
+
+`makeProof` comes from [packages/telegram-proof](../telegram-proof), which is not on npm yet. `claimProvenNumber` looks at everything that can be wrong before it asks for a proof. The errors of its own are `not_proven`, when the answer is not Telegram's, is for another wallet, is older than 15 minutes or was refused by the contract, and `no_proof`, when this device could not make the proof. A link lasts 30 days, and the same call makes it longer: the person keeps their mark.
+
+**Whose word counts** depends on the number. `vouchingFor(number, deployment)` has the rule, and `resolvePhone` follows it: the contract (`deployment.telegram`) for real numbers, and `deployment.attester` for the demo's made-up ones. Each found record says who it was in `record.attester`. Hand that on as `attester` to `moveNumber`, `revokeNumber`, `createOrder`, `allowAssistant` and `prepareCheckedPayment`; `payPhoneNumber` does it by itself. With an `attester` of your own, your word counts for every number.
+
+[The integration guide](../../docs/INTEGRATE.md#real-phone-numbers) has the login window, what a contract has to name, and what all this does not promise. [examples/real-number](../../examples/real-number) does it with a pretend login.
 
 ### Later, and again
 
@@ -106,7 +130,7 @@ The money stays in the payer's wallet until a payment is made. A payment that is
 | `not_due`, `over_limit`, `not_a_listed_person`, `stopped` | A standing order or a budget does not allow it                                                   |
 | `bad_schedule`, `too_many_rules`, `shared_account`        | The times do not fit, the payer has ten orders and budgets, or it is a shared account            |
 | `taken`, `same_wallet`, `not_authorized`, `bad_voucher`   | A link, a move or an unlink was refused                                                          |
-| `declined`                                                | The wallet did not sign                                                                          |
+| `declined`                                                | The wallet did not sign, or an approval was refused. `refusedBy` then has the address, if known  |
 | `failed`                                                  | A ledger took the transaction and the call in it failed. Only the fee was paid                   |
 | `not_included`                                            | No ledger took it, and none can any more                                                         |
 | `timeout`                                                 | It was sent and nobody could say how it ended. Look `hash` up before you send anything again     |
@@ -134,4 +158,4 @@ pnpm --filter @mergenpay/sdk test
 pnpm --filter @mergenpay/sdk typecheck
 ```
 
-The unit tests stand in for the network. The calls run for real on the test network in [examples](../../examples) and in the repository's `pnpm chain:proof`.
+The unit tests stand in for the network. The calls run for real on the test network in [examples](../../examples), a link of a real number with a pretend login among them, and in the repository's `pnpm chain:proof`.

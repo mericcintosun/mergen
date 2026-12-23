@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const PACKAGES = ["core", "sdk", "passkey", "cli", "mcp"];
+/** Without real-number: it needs the prover, which is not on npm, and runs from its own folder. */
 const EXAMPLES = [
   "quickstart",
   "web-vanilla",

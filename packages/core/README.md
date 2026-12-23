@@ -17,7 +17,7 @@ Everything is exported from [src/index.ts](src/index.ts).
 | Phone numbers       | `toE164`, `tryToE164`, `formatGrouped`, `isDemoNumber`, `DEMO_RANGE`, `SAMPLE_NUMBER`, `E164_PATTERN`, `InvalidPhoneNumberError`                                                                               |
 | Blind evaluation    | `hashToPoint`, `randomScalar`, `blind`, `evaluate`, `evaluateDirect`, `unblindAndVerify`, `publicKeyFor`, `decodeG1`, `decodeG2`, `BadPointError`, `VerificationError`, `SUITE`, `DST`, `G1_BYTES`, `G2_BYTES` |
 | People              | `picturesOf`, `picturesInWords`, `PICTURES`, `isMark`, `samePictures`                                                                                                                                          |
-| Identifier          | `derivePepper`, `deriveIdentifier`, `identifierForNumber`, `hmacDevPepper`, `isIdentifier`                                                                                                                     |
+| Identifier          | `derivePepper`, `deriveIdentifier`, `deriveNumberIdentifier`, `identifierForNumber`, `hmacDevPepper`, `isIdentifier`, `IdentifierVersion`                                                                      |
 | A key of one's own  | `newLookupSecret`, `lookupKeyFromHex`, `lookupPublicKeyFromHex`, `publicKeyHex`, `uncompressedPublicKey`, `TEST_LOOKUP_KEY`                                                                                    |
 | The test key        | `TEST_KEY`, `TEST_KEY_VERSION`, `HMAC_DEV_KEY_HEX`                                                                                                                                                             |
 | Signed-request text | `claimMessage`, `revokeMessage`, `SIGNATURE_WINDOW_SECONDS`                                                                                                                                                    |
@@ -45,7 +45,16 @@ The directory contract never stores a phone number. It stores an identifier, der
 2. `H = hash_to_G1("tel:" + number)`, with the suite `BLS12381G1_XMD:SHA-256_SSWU_RO_` and the domain separation tag `"MERGEN-V01-CS01-with-" + suite`.
 3. The client picks a random `r` and sends `B = r·H`. The service answers `Z = k·B` with its key `k`. The client checks the pairing `e(Z, g2) = e(B, PK)` and computes `S = r⁻¹·Z`.
 4. `pepper = HKDF-SHA-256(S, info = "mergen/v1/pepper" ‖ u32be(keyVersion))`, 32 bytes.
-5. `identifier = SHA-256("mergen/v1/id" ‖ u32be(keyVersion) ‖ pepper)`, written as 64 hex characters.
+5. The identifier is a SHA-256, written as 64 hex characters. There are two, and it depends on who vouches for the number which one is used:
+
+   | Version | How it is made                                                         | Who vouches                                                                                     |
+   | ------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+   | 1       | `SHA-256("mergen/v1/id" ‖ u32be(keyVersion) ‖ pepper)`                 | Somebody with a key: the demo's number service, or your own attester                            |
+   | 2       | `SHA-256("mergen/v2/id" ‖ u32be(keyVersion) ‖ pepper ‖ u56be(digits))` | The contract that checks [what Telegram has signed](../../docs/INTEGRATE.md#real-phone-numbers) |
+
+   `digits` is the number without its plus, read as a whole number and written in 7 bytes, the highest first.
+
+In version 1, whoever vouches says which number an identifier belongs to. In version 2 the number is inside, so a zero-knowledge proof can show it. That matters because anybody can ask for the pepper of anybody's number: without the number in it, a person could prove a login of their own and link somebody else's identifier. `deriveIdentifier` makes version 1 and `deriveNumberIdentifier` version 2. In `@mergenpay/sdk`, `vouchingFor` says which one counts.
 
 A party that already knows the number and the key (the number service, for the demo numbers it hands out) computes the same value directly with `identifierForNumber`.
 
@@ -101,4 +110,4 @@ pnpm --filter @mergenpay/core typecheck
 pnpm --filter @mergenpay/core build      # writes dist/, which the other workspaces import
 ```
 
-The tests cover the phone formats and the demo range, the hash to the curve against the RFC 9380 known answer, the blind round trip and every answer it must reject, bad points, the identifier against fixed vectors and an independent WebCrypto computation, and the exact signed-request text.
+The tests cover the phone formats and the demo range, the hash to the curve against the RFC 9380 known answer, the blind round trip and every answer it must reject, bad points, both identifiers against fixed vectors and an independent WebCrypto computation, and the exact signed-request text.

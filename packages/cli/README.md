@@ -1,6 +1,6 @@
 # @mergenpay/cli
 
-Find the person behind a phone number on Stellar, and pay the number, from a terminal. Everything uses the **test network**: made-up numbers and test money.
+Find the person behind a phone number on Stellar, and pay the number, from a terminal. Everything uses the **test network** and test money.
 
 ```sh
 npx @mergenpay/cli find +447700900100
@@ -27,6 +27,8 @@ npx @mergenpay/cli pay +447700900100 1 --test-wallet
 ```
 
 `--test-wallet` makes a new wallet with free test money, pays from it and forgets it. You see who you are paying and answer yes or no. The payment goes through the pay contract, so Stellar checks inside the payment that the number still leads to the wallet you were shown.
+
+A real phone number works in the same way once its owner has linked it. With `--json`, `record.attester` says who vouches for a link: a contract (`C…`) for a real number, and the demo's number service (`G…`) for a made-up one.
 
 To pay from a test wallet of your own, put its secret key into the environment variable `MERGEN_SECRET`. Never type a key into a command: your shell remembers it.
 
