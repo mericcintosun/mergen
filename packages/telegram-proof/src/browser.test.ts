@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { browserProver, type Prover } from "./browser.ts";
 import { PROOF_BYTES } from "./circuit.ts";
-import { NUMBER, answerFor, signedText, without } from "./fake-answers.ts";
+import { NUMBER, TEXT, answerFor, answerOfLength, signedText, without } from "./fake-answers.ts";
 import { publicValues, type CircuitInputs } from "./inputs.ts";
 
 /** Every worker that was started, in order. */
@@ -91,6 +91,22 @@ describe("the prover in a browser", () => {
   it("does not ask the worker when the answer cannot be proved", async () => {
     const answer = answerFor(NUMBER, (claims) => without(claims, "phone_number"));
     await expect(prover.prove(requestFor(answer))).rejects.toThrow('no "phone_number"');
+    expect(workers).toHaveLength(0);
+  });
+
+  it("asks the worker for the longest answer that fits", async () => {
+    const proof = prover.prove(requestFor(answerOfLength(TEXT)));
+    await asked(1);
+    expect(workers[0]!.asked[0]!.length).toBe(TEXT);
+    workers[0]!.finish();
+    await expect(proof).resolves.toHaveLength(PROOF_BYTES);
+  });
+
+  it("does not ask the worker when the answer is one letter too long", async () => {
+    const tooLong = requestFor(answerOfLength(TEXT + 1));
+    await expect(prover.prove(tooLong)).rejects.toThrow(
+      "Telegram's answer is too long: 1793 letters, and 1792 fit.",
+    );
     expect(workers).toHaveLength(0);
   });
 });

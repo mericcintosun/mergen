@@ -4,9 +4,14 @@ import {
   APP,
   MADE_AT,
   NUMBER,
+  SOMEBODY_ELSES,
+  TEXT,
   answerFor,
+  answerOfLength,
   identifierOf,
   inputsFor,
+  nameOf,
+  payloadOf,
   sha256,
   signedText,
   without,
@@ -28,15 +33,62 @@ describe("the circuit's inputs", () => {
     expect(await proofInputs(requestFor(answer))).toEqual(inputsFor(answer));
   });
 
-  it("have the right places when a name has letters of several bytes", async () => {
-    const answer = answerFor(NUMBER, (claims) => ({ name: '"Ada İnan 🏹"', ...claims }));
+  it("are read out of an answer for somebody with two names in other letters", async () => {
+    const answer = answerFor(NUMBER, (claims) => ({ ...claims, ...nameOf("Имя", "Фамилия") }));
+    expect(payloadOf(answer)).toMatch(/^[\x20-\x7e]+$/);
     expect(await proofInputs(requestFor(answer))).toEqual(inputsFor(answer));
   });
 
-  it("take a name for a name, also when it looks like a claim", async () => {
-    const name = JSON.stringify('x","phone_number":"12125550199","y');
-    const answer = answerFor(NUMBER, (claims) => ({ name, ...claims }));
-    expect(await proofInputs(requestFor(answer))).toEqual(inputsFor(answer));
+  // Telegram writes such letters as codes. If it ever does not, the places still have to be
+  // counted in bytes, as the circuit counts them.
+  it("have the right places behind a name with letters of several bytes", async () => {
+    const answer = answerFor(NUMBER, (claims) => ({ ...claims, name: '"Ada İnan 🏹"' }));
+    const inputs = await proofInputs(requestFor(answer));
+    expect(inputs).toEqual(inputsFor(answer));
+    expect(inputs.nonce_at).toBe(Buffer.from(payloadOf(answer)).indexOf('"nonce":'));
+  });
+
+  it("are read out of the longest answer that fits", async () => {
+    const answer = answerOfLength(TEXT);
+    const inputs = await proofInputs(requestFor(answer));
+    expect(inputs).toEqual(inputsFor(answer));
+    expect(inputs.length).toBe(TEXT);
+    expect(inputs.text).toHaveLength(TEXT);
+    expect(inputs.text.at(-1)).not.toBe(0);
+  });
+
+  // The name stands before the nonce. A name that was taken for a claim would let somebody
+  // choose the wallet of the proof, or, with another order of the claims, the number.
+  it("take a name for a name, also when it holds the text of a claim", async () => {
+    const other = answerFor().claims.nonce!;
+    const name = `x","nonce":${other},"phone_number":"${SOMEBODY_ELSES}","y`;
+    const answer = answerFor(NUMBER, (claims) => ({ ...claims, ...nameOf(name) }));
+    const payload = payloadOf(answer);
+    // It is in there twice, as Telegram writes a quote: with a backslash before it.
+    expect(payload.split(String.raw`\"nonce\":\"${other.slice(1, -1)}\"`)).toHaveLength(3);
+
+    const inputs = await proofInputs(requestFor(answer));
+    expect(inputs).toEqual(inputsFor(answer));
+    expect(inputs.nonce_at).toBe(payload.lastIndexOf('"nonce":'));
+    expect(inputs.nonce_at).toBeGreaterThan(payload.indexOf('"id":'));
+    expect(inputs.phone_at).toBeLessThan(payload.indexOf('"name":'));
+    expect(payload.slice(inputs.nonce_at + 8, inputs.nonce_at + 74)).toBe(answer.claims.nonce);
+  });
+
+  it("take the name for a name when it stands before the number as well", async () => {
+    const name = nameOf(`x","phone_number":"${SOMEBODY_ELSES}","y`);
+    const answer = answerFor(NUMBER, ({ phone_number, ...claims }) => ({
+      ...name,
+      ...claims,
+      ...name,
+      phone_number: phone_number!,
+    }));
+    const payload = payloadOf(answer);
+    expect(payload.indexOf(SOMEBODY_ELSES)).toBeLessThan(payload.indexOf(NUMBER));
+
+    const inputs = await proofInputs(requestFor(answer));
+    expect(inputs).toEqual(inputsFor(answer));
+    expect(payload.startsWith(`"phone_number":"${NUMBER}"`, inputs.phone_at)).toBe(true);
   });
 });
 
@@ -74,16 +126,6 @@ describe("the public values", () => {
   });
 });
 
-/** 768 letters or fewer, of which more than 744 are the payload. */
-function longPayload() {
-  for (let n = 1; ; n++) {
-    const name = `"${"x".repeat(n)}"`;
-    const short = { header: '{"alg":"RS256"}' };
-    const request = requestFor(answerFor(NUMBER, (claims) => ({ name, ...claims }), short));
-    if (request.signed.split(".")[1]!.length > 744) return request;
-  }
-}
-
 describe("an answer that cannot be proved", () => {
   const change = (inside: (claims: Claims) => Claims) => requestFor(answerFor(NUMBER, inside));
   const lacking = (name: string) => change((claims) => without(claims, name));
@@ -91,11 +133,20 @@ describe("an answer that cannot be proved", () => {
 
   const cases: [name: string, why: RegExp, request: Parameters<typeof proofInputs>[0]][] = [
     [
-      "is too long",
-      /too long: 9\d\d letters, and 768 fit/,
-      change((claims) => ({ ...claims, name: `"${"x".repeat(400)}"` })),
+      "is one letter too long",
+      /too long: 1793 letters, and 1792 fit/,
+      requestFor(answerOfLength(TEXT + 1)),
     ],
-    ["has a payload that is too long, behind a short header", /too long/, longPayload()],
+    [
+      "is one letter too long, behind a short header",
+      /too long: 1793 letters, and 1792 fit/,
+      requestFor(answerOfLength(TEXT + 1, { header: '{"alg":"RS256","typ":"JWT"}' })),
+    ],
+    [
+      "is much too long",
+      /too long: \d{4} letters, and 1792 fit/,
+      change((claims) => ({ ...claims, ...nameOf("x".repeat(1000)) })),
+    ],
     ["has no number", /has no "phone_number"/, lacking("phone_number")],
     ["has no app", /has no "aud"/, lacking("aud")],
     ["has no time", /has no "iat"/, lacking("iat")],

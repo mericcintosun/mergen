@@ -1,35 +1,52 @@
 /**
  * Runs the program that makes the proofs in a browser: Barretenberg, by Aztec, in its form for
- * one thread. It is the program inside `@aztec/bb.js`, which Node uses as it is (node.ts).
+ * one thread. It is the program inside `@aztec-foundation/bb.js`, which Node uses through that
+ * package (barretenberg-node.ts).
  *
  * The browser build of that package is left out. It holds two copies of the program as text
- * (3.4 MB each), tries out `new Function`, which a strict content security policy forbids and
- * reports, and asks for another program where the page has shared memory. The program itself
- * wants six things from outside and gets two calls, and those are here.
+ * (5.4 MB each) and fetches one from a `data:` address, which a content security policy that
+ * lets a page fetch from itself only does not allow. It starts workers of its own, and left
+ * to itself it takes its points from Aztec's servers and keeps them in the browser's storage.
+ * The program itself wants six things from outside and takes every request as one message
+ * (msgpack.ts), and those are here.
  */
+import { read, write, type Value } from "./msgpack.ts";
 
 /** What is called in the program. Every argument is a place in its memory. */
 type Program = {
   _initialize(): void;
   bbmalloc(length: number): number;
   bbfree(place: number): void;
-  srs_init_srs(points: number, count: number, g2: number): void;
-  acir_prove_ultra_keccak_zk_honk(circuit: number, witness: number, output: number): void;
+  /** One request. At `answer` it leaves where its answer is, and behind that how long it is. */
+  bbapi(request: number, length: number, answer: number, answerLength: number): void;
 };
 
 /** One of the points in `bn254_g1.dat`. */
 const POINT_BYTES = 64;
-/** Memory in pages of 64 KiB: it begins with 2 MB and grows as far as a program can reach. */
-const [FIRST_PAGES, MOST_PAGES] = [32, 65_536];
+/** Memory in pages of 64 KiB: it begins with 2.5 MB and grows as far as a program can reach. */
+const [FIRST_PAGES, MOST_PAGES] = [40, 65_536];
 /** `crypto.getRandomValues` gives no more at once. */
 const RANDOM_BYTES = 65_536;
 
+/**
+ * The kind of proof that the contract checks: UltraHonk with Keccak, and hiding what is proved
+ * (zero knowledge). bb.js calls it the target "evm", and node.ts asks for the same.
+ */
+const KIND = {
+  ipa_accumulation: false,
+  oracle_hash_type: "keccak",
+  disable_zk: false,
+  optimized_solidity_verifier: false,
+};
+
 export type Barretenberg = {
   /**
-   * The public values and the proof behind them, as `keccakZK` in bb.js makes it. It takes the
-   * circuit's bytecode and the witness that solves it, both unpacked.
+   * The public values and the proof behind them. It takes the circuit's bytecode and the
+   * witness that solves it, both unpacked, and the circuit's key. With the key the program
+   * does not have to work it out again, and it checks its own proof against it before it
+   * answers.
    */
-  prove(bytecode: Uint8Array, witness: Uint8Array): Uint8Array<ArrayBuffer>;
+  prove(bytecode: Uint8Array, witness: Uint8Array, key: Uint8Array): Uint8Array<ArrayBuffer>;
 };
 
 /** Starts the program and gives it its points. It is of no use any more after an error. */
@@ -45,9 +62,12 @@ export async function startBarretenberg(
   const { instance } = await WebAssembly.instantiate(code, {
     env: {
       memory,
-      env_hardware_concurrency: () => 1,
-      // It is not written down: a log could tell what is being proved.
+      // Neither is written down or passed on: what the program says could tell what is
+      // being proved.
       logstr() {},
+      throw_or_abort_impl() {
+        throw new Error("The prover has given up.");
+      },
     },
     wasi_snapshot_preview1: {
       // These hide what the proof is about, so they have to be good ones.
@@ -71,41 +91,51 @@ export async function startBarretenberg(
   const program = instance.exports as unknown as Program;
   program._initialize();
 
-  /** Puts something into the memory for one call, and tells where. */
-  const put = (...parts: Uint8Array[]): number => {
-    const place = program.bbmalloc(parts.reduce((sum, part) => sum + part.length, 0)) >>> 0;
-    let next = place;
-    for (const part of parts) {
-      bytes().set(part, next);
-      next += part.length;
-    }
-    return place;
-  };
-  const uint32 = (value: number) => {
-    const out = new Uint8Array(4);
-    new DataView(out.buffer).setUint32(0, value);
-    return out;
-  };
-  const free = (...places: number[]) => places.forEach((place) => program.bbfree(place));
+  /**
+   * Asks the program for one thing and gives back what it answers. A request is a list of
+   * one: the name of what is asked for, and what goes with it.
+   */
+  function ask(name: string, request: Value, answerName: string): Record<string, Value> {
+    const message = write([[name, request]]);
+    const place = program.bbmalloc(message.length) >>> 0;
+    bytes().set(message, place);
+    // Two numbers of four bytes: where the answer is, and how long. Zeros going in mean
+    // that we have no room of our own for it, so the program makes some.
+    const answer = program.bbmalloc(8) >>> 0;
+    bytes().fill(0, answer, answer + 8);
+    program.bbapi(place, message.length, answer, answer + 4);
+    const [from, length] = [view().getUint32(answer, true), view().getUint32(answer + 4, true)];
+    const answered = read(bytes().subarray(from, from + length));
+    for (const used of [place, answer, from]) program.bbfree(used);
 
-  const g1 = put(points.g1);
-  const count = put(uint32(points.g1.length / POINT_BYTES));
-  const g2 = put(points.g2);
-  program.srs_init_srs(g1, count, g2);
-  free(g1, count, g2);
+    // The program's own words for what went wrong stay here, as its log does.
+    if (!Array.isArray(answered) || answered[0] !== answerName) {
+      throw new Error("The prover has given up.");
+    }
+    return answered[1] as Record<string, Value>;
+  }
+
+  ask(
+    "SrsInitSrs",
+    { points_buf: points.g1, num_points: points.g1.length / POINT_BYTES, g2_point: points.g2 },
+    "SrsInitSrsResponse",
+  );
 
   return {
-    prove(bytecode, witness) {
-      const circuit = put(uint32(bytecode.length), bytecode);
-      const solution = put(uint32(witness.length), witness);
-      const answer = put(uint32(0));
-      program.acir_prove_ultra_keccak_zk_honk(circuit, solution, answer);
-      // At `answer` stands where the output is. Its length stands before it, and once more
-      // before that, with the four bytes of the first one counted in.
-      const place = view().getUint32(answer, true);
-      const length = view().getUint32(place + 4);
-      const output = bytes().slice(place + 8, place + 8 + length);
-      free(circuit, solution, answer, place);
+    prove(bytecode, witness, key) {
+      const circuit = { name: "telegram_number", bytecode, verification_key: key };
+      const { public_inputs, proof } = ask(
+        "CircuitProve",
+        { circuit, witness, settings: KIND },
+        "CircuitProveResponse",
+      ) as { public_inputs: Uint8Array[]; proof: Uint8Array[] };
+      const parts = [...public_inputs, ...proof];
+      const output = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+      let next = 0;
+      for (const part of parts) {
+        output.set(part, next);
+        next += part.length;
+      }
       return output;
     },
   };

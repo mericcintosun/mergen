@@ -20,15 +20,15 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@aztec/bb.js": "0.87.0",
+    "@aztec-foundation/bb.js": "6.1.0",
     "@mergenpay/core": "workspace:*",
-    "@noir-lang/acvm_js": "1.0.0-beta.9",
-    "@noir-lang/noir_js": "1.0.0-beta.9",
-    "@noir-lang/noirc_abi": "1.0.0-beta.9"
+    "@noir-lang/acvm_js": "1.0.0",
+    "@noir-lang/noir_js": "1.0.0",
+    "@noir-lang/noirc_abi": "1.0.0"
   },
   "devDependencies": {
     "@mergenpay/sdk": "workspace:*",
-    "@noir-lang/noir_wasm": "1.0.0-beta.9",
+    "@noir-lang/noir_wasm": "1.0.0",
     "@types/node": "^26.6.12"
   }
 }

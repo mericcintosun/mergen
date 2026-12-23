@@ -9,7 +9,7 @@ The answer, with the number in it, goes from Telegram to that device and no furt
 | Folder                                         | What it is                                                          |
 | ---------------------------------------------- | ------------------------------------------------------------------- |
 | [telegram-number](telegram-number/src/main.nr) | The circuit. Its comments say why each check is there               |
-| [vendor/sha256](vendor/sha256/NOTICE)          | SHA-256 by the Noir project, version 0.1.4, copied in and unchanged |
+| [vendor/sha256](vendor/sha256/NOTICE)          | SHA-256 by the Noir project, version 0.3.0, copied in and unchanged |
 
 **Nobody has audited the circuit. It is for the test network only.** [How sure we are](#how-sure-we-are) says what we have checked, and what that cannot show.
 
@@ -58,33 +58,35 @@ pnpm circuit:build   # the same, and writes the files
 pnpm --filter @mergenpay/telegram-proof test   # what the circuit accepts and refuses, and real proofs
 ```
 
-They need the installed packages and nothing else, so no `nargo` and no `bb`. Each takes 4 to 10 seconds on a laptop. The first one on a computer also fetches 8 MB of [points](../packages/telegram-proof/README.md#what-a-browser-fetches) from Aztec's server.
+They need the installed packages and nothing else, so no `nargo` and no `bb`. The first two take about 6 seconds on a laptop, and the tests about 15. The first one on a computer also fetches 16 MB of [points](../packages/telegram-proof/README.md#what-a-browser-fetches) from Aztec's server.
 
-| File                                                                            | What it is                                         | SHA-256                                                            |
-| ------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------ |
-| [telegram-number.json](../packages/telegram-proof/circuit/telegram-number.json) | The compiled circuit, which the prover runs        | `77e0ac35dca9361519abc2af6f6fbc3cd9c2ac0ea09ccb97ee12bf7d57fc2ab4` |
-| [vk.bin](../contracts/telegram-attester/circuit/vk.bin)                         | Its key, 1,760 bytes. The contract has it built in | `4731199108ebebad089360713eaa18bb62f77e32d547efa802818234234aaf18` |
+| File                                                                            | What it is                                                | SHA-256                                                            |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------ |
+| [telegram-number.json](../packages/telegram-proof/circuit/telegram-number.json) | The compiled circuit, which the prover runs, with its key | `5541feb7d35b120e5ca44320a633f769b421c3e94016664c286e72edd3d58f6c` |
+| [vk.bin](../contracts/telegram-attester/circuit/vk.bin)                         | Its key, 1,888 bytes. The contract has it built in        | `68d2cfbcfe17f17edc5ea0bd7e72a6d5de908fb3e06c60f2e060722e59aef20f` |
 
 The key stands for the circuit: a proof fits it only when it was made with this circuit. Ask the contract on Stellar for its `circuit`, and it answers with the second hash.
 
 ## Sizes and times
 
-| What              | How much                                                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| Steps             | 121,613, and 131,072 fit. The next larger size has twice as many                                              |
-| Telegram's answer | Up to 768 letters. With the claims that we ask for, it has about 380                                          |
-| A proof           | 16,224 bytes, however long the answer is                                                                      |
-| Making it         | On a laptop with an M4: about 5 seconds in Chromium, 8 in WebKit, both in one thread, and 3 in Node with four |
-| Memory for that   | About 375 MB                                                                                                  |
+| What              | How much                                                                                                                   |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Steps             | 210,661, and 262,144 fit. The next larger size has twice as many                                                           |
+| Telegram's answer | Up to 1,792 letters. The one real answer that we have looked at had 676, for a short name. Each 64 letters are 6,738 steps |
+| A proof           | 9,536 bytes, however long the answer is                                                                                    |
+| Making it         | On a laptop with an M4: about 5 seconds in Chromium, 6 to 7 in WebKit, both in one thread, and 2 in Node with four         |
+| Memory for that   | About 310 MB in a browser                                                                                                  |
+
+Telegram tells the person's name in its answer, three times over, and writes every letter outside ASCII as six. So the room is for a full name of about 420 letters, or of about 70 that are not ASCII. A longer answer cannot be proved, and the prover says so before it tries.
 
 ## The versions belong together
 
-| Part                                                               | Version                 | What it does                                                           |
-| ------------------------------------------------------------------ | ----------------------- | ---------------------------------------------------------------------- |
-| `@noir-lang/noir_wasm`                                             | 1.0.0-beta.9            | Compiles the circuit                                                   |
-| `@noir-lang/noir_js`, with `acvm_js` and `noirc_abi`               | 1.0.0-beta.9            | Solves it for one answer                                               |
-| `@aztec/bb.js` (Barretenberg)                                      | 0.87.0                  | Makes the key and the proofs: UltraHonk with Keccak and zero knowledge |
-| [contracts/vendor/ultrahonk](../contracts/vendor/ultrahonk/NOTICE) | For Barretenberg 0.87.0 | Checks the proofs, inside the contract                                 |
+| Part                                                       | Version                              | What it does                                                           |
+| ---------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------- |
+| `@noir-lang/noir_wasm`                                     | 1.0.0                                | Compiles the circuit                                                   |
+| `@noir-lang/noir_js`, with `acvm_js` and `noirc_abi`       | 1.0.0                                | Solves it for one answer                                               |
+| `@aztec-foundation/bb.js` (Barretenberg)                   | 6.1.0                                | Makes the key and the proofs: UltraHonk with Keccak and zero knowledge |
+| `ultrahonk_soroban_verifier`, a Rust library by Nethermind | 0.2.0-beta.1, for Barretenberg 6.1.0 | Checks the proofs, inside the contract                                 |
 
 They are pinned to exactly these. The checker was written for the proofs of this Barretenberg, and this is the Noir that goes with it. Another version can make another key or another form of proof, and then the contract refuses what comes out. So never raise one alone, and none without `pnpm circuit:check` and the contract's tests. This is also why the repository's rule against beta versions does not hold here.
 

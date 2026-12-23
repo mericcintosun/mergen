@@ -15,15 +15,17 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
-import { Barretenberg } from "@aztec/bb.js";
 import { compile_program, createFileManager } from "@noir-lang/noir_wasm";
+import { KIND, startBarretenberg } from "../src/barretenberg-node.ts";
 import { CIRCUIT_KEY_SHA256 } from "../src/circuit.ts";
-import { FILES_FOLDER, makeFiles } from "../src/files.ts";
 
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const SOURCE = path.join(root, "circuits/telegram-number");
 const PROGRAM = path.join(root, "packages/telegram-proof/circuit/telegram-number.json");
 const KEY = path.join(root, "contracts/telegram-attester/circuit/vk.bin");
+
+/** The prover has points for this many steps (src/files.ts), and the proof's size follows it. */
+const ROOM = 2 ** 18;
 
 /** The circuit as the prover needs it: without what only a debugger would read. */
 async function compile() {
@@ -34,28 +36,42 @@ async function compile() {
     quiet,
     quiet,
   );
-  // Four are known, all about vendor/sha256. circuits/README.md says why they are harmless.
+  // There are none. One that appears is something new to read: see circuits/README.md.
   console.log(`The compiler has ${warnings.length} warnings.`);
   const { noir_version, abi, bytecode } = program;
-  return { bytecode, text: `${JSON.stringify({ noir_version, abi, bytecode })}\n` };
+  return { noir_version, abi, bytecode };
 }
 
 /** @param {string} bytecode */
 async function keyAndSteps(bytecode) {
-  await makeFiles();
-  const code = gunzipSync(Buffer.from(bytecode, "base64"));
-  const prover = await Barretenberg.new({ threads: 4, crsPath: FILES_FOLDER });
+  const circuit = {
+    name: "telegram_number",
+    bytecode: gunzipSync(Buffer.from(bytecode, "base64")),
+  };
+  const prover = await startBarretenberg(4);
   try {
-    const [steps, room] = await prover.acirGetCircuitSizes(code, false, true);
-    await prover.initSRSForCircuitSize(room);
-    return { steps, room, key: Buffer.from(await prover.acirWriteVkUltraKeccakZKHonk(code)) };
+    const { numGates: steps, numGatesDyadic: room } = await prover.circuitStats({
+      circuit: { ...circuit, verificationKey: new Uint8Array() },
+      includeGatesPerOpcode: false,
+      settings: KIND,
+    });
+    if (room !== ROOM) {
+      const count = `${steps.toLocaleString("en-US")} steps, which need room for ${room}`;
+      throw new Error(
+        `The circuit has ${count}. The prover and the contract are made for ${ROOM}.`,
+      );
+    }
+    const { bytes } = await prover.circuitComputeVk({ circuit, settings: KIND });
+    return { steps, room, key: Buffer.from(bytes) };
   } finally {
     await prover.destroy();
   }
 }
 
-const { text, bytecode } = await compile();
-const { key, steps, room } = await keyAndSteps(bytecode);
+const compiled = await compile();
+const { key, steps, room } = await keyAndSteps(compiled.bytecode);
+// The prover gets the key with the circuit, so that it does not work it out for every proof.
+const text = `${JSON.stringify({ ...compiled, key: key.toString("base64") })}\n`;
 const sha256 = createHash("sha256").update(key).digest("hex");
 const count = (/** @type {number} */ n) => n.toLocaleString("en-US");
 console.log(`The circuit has ${count(steps)} steps, and ${count(room)} fit. Its key: ${sha256}`);
