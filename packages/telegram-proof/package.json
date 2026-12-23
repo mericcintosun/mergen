@@ -16,7 +16,8 @@
   },
   "scripts": {
     "build": "node scripts/files.mjs",
-    "typecheck": "tsc && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json"
+    "typecheck": "tsc && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json",
+    "test": "vitest run"
   },
   "dependencies": {
     "@aztec/bb.js": "0.87.0",

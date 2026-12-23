@@ -1,7 +1,7 @@
 /**
  * Makes the proof in Node, for tests and scripts, with `@aztec/bb.js` as it is.
  */
-import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { gunzipSync } from "node:zlib";
 import { Barretenberg } from "@aztec/bb.js";
@@ -13,18 +13,23 @@ import { proofIn, proofInputs } from "./inputs.ts";
 /** With more threads it is hardly faster. */
 const MOST_THREADS = 4;
 
+/** `circuits/telegram-number`, compiled by scripts/circuit.mjs. */
+export const circuit = JSON.parse(
+  readFileSync(new URL("../circuit/telegram-number.json", import.meta.url), "utf8"),
+) as CompiledCircuit;
+
+/** What Barretenberg takes: the steps of the circuit, unpacked. */
+export const bytecode: Uint8Array = gunzipSync(Buffer.from(circuit.bytecode, "base64"));
+
 /**
  * A `MakeProof`: it takes a few seconds. It ends its threads and frees its memory each time,
  * so there is nothing to close. The first call on a computer fetches the prover's points (8 MB).
  */
 export const proveInNode: MakeProof = async (request) => {
   const inputs = await proofInputs(request);
-  const file = new URL("../circuit/telegram-number.json", import.meta.url);
-  const circuit = JSON.parse(await readFile(file, "utf8")) as CompiledCircuit;
   const { witness } = await new Noir(circuit).execute(inputs);
 
   await makeFiles();
-  const bytecode = gunzipSync(Buffer.from(circuit.bytecode, "base64"));
   const threads = Math.min(availableParallelism(), MOST_THREADS);
   const prover = await Barretenberg.new({ threads, crsPath: FILES_FOLDER });
   try {

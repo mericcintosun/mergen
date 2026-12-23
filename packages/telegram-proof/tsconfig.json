@@ -11,5 +11,12 @@
     "erasableSyntaxOnly": true
   },
   "include": ["src"],
-  "exclude": ["src/worker.ts", "src/files.ts", "src/node.ts", "src/vite.ts", "src/**/*.test.ts"]
+  "exclude": [
+    "src/worker.ts",
+    "src/files.ts",
+    "src/node.ts",
+    "src/vite.ts",
+    "src/fake-answers.ts",
+    "src/**/*.test.ts"
+  ]
 }

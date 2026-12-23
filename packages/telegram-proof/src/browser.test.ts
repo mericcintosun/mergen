@@ -1,0 +1,239 @@
+/**
+ * How the page and its worker get on, with a worker that only pretends. Real proofs in real
+ * browsers were made by hand (README.md), and prove.test.ts runs the browser's program in Node.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { browserProver, type Prover } from "./browser.ts";
+import { PROOF_BYTES } from "./circuit.ts";
+import { NUMBER, answerFor, signedText, without } from "./fake-answers.ts";
+import { publicValues, type CircuitInputs } from "./inputs.ts";
+
+/** Every worker that was started, in order. */
+let workers: FakeWorker[] = [];
+
+class FakeWorker {
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+  onerror: ((event: object) => void) | null = null;
+  asked: CircuitInputs[] = [];
+  ended = false;
+  readonly url: URL;
+  readonly options: WorkerOptions;
+
+  constructor(url: URL, options: WorkerOptions) {
+    this.url = url;
+    this.options = options;
+    workers.push(this);
+  }
+  postMessage(inputs: CircuitInputs) {
+    this.asked.push(inputs);
+  }
+  terminate() {
+    this.ended = true;
+  }
+
+  /** The worker is done with what it was asked for last. */
+  finish(proof = new Uint8Array(PROOF_BYTES).fill(workers.length)) {
+    const values = publicValues(this.asked.at(-1)!);
+    this.onmessage!({ data: { output: Uint8Array.from([...values, ...proof]) } });
+  }
+  fail(error: string) {
+    this.onmessage!({ data: { error } });
+  }
+}
+
+const requestFor = (answer = answerFor()) => ({ ...answer, signed: signedText(answer) });
+
+/** Until a worker has been asked this many times. */
+const asked = (times: number, worker = 0) =>
+  vi.waitFor(() => expect(workers[worker]?.asked).toHaveLength(times));
+
+let prover: Prover;
+beforeEach(() => {
+  workers = [];
+  vi.stubGlobal("Worker", FakeWorker);
+  prover = browserProver();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("the prover in a browser", () => {
+  it("starts nothing before it is needed", () => {
+    expect(workers).toHaveLength(0);
+  });
+
+  it("gets ready once, as a module", async () => {
+    prover.prepare();
+    prover.prepare();
+    expect(workers).toHaveLength(1);
+    expect(workers[0]!.url.pathname).toMatch(/worker\.ts$/);
+    expect(workers[0]!.options.type).toBe("module");
+    const proof = prover.prove(requestFor());
+    await asked(1);
+    workers[0]!.finish();
+    await expect(proof).resolves.toHaveLength(PROOF_BYTES);
+    expect(workers).toHaveLength(1);
+  });
+
+  it("makes one proof at a time: a second one waits, and keeps the worker", async () => {
+    const first = prover.prove(requestFor());
+    const second = prover.prove(requestFor());
+    await asked(1);
+    workers[0]!.finish(new Uint8Array(PROOF_BYTES).fill(1));
+    expect((await first)[0]).toBe(1);
+    await asked(2);
+    workers[0]!.finish(new Uint8Array(PROOF_BYTES).fill(2));
+    expect((await second)[0]).toBe(2);
+    expect(workers).toHaveLength(1);
+  });
+
+  it("does not ask the worker when the answer cannot be proved", async () => {
+    const answer = answerFor(NUMBER, (claims) => without(claims, "phone_number"));
+    await expect(prover.prove(requestFor(answer))).rejects.toThrow('no "phone_number"');
+    expect(workers).toHaveLength(0);
+  });
+});
+
+describe("a device that cannot make the proof", () => {
+  it.each<[name: string, spoil: () => void]>([
+    ["has no WebAssembly", () => vi.stubGlobal("WebAssembly", undefined)],
+    ["has no workers", () => vi.stubGlobal("Worker", undefined)],
+    [
+      "may not start one",
+      () =>
+        vi.stubGlobal(
+          "Worker",
+          class {
+            constructor() {
+              throw new DOMException("Not here", "SecurityError");
+            }
+          },
+        ),
+    ],
+  ])("%s: `prepare` keeps quiet, and `prove` rejects", async (_name, spoil) => {
+    spoil();
+    expect(() => prover.prepare()).not.toThrow();
+    await expect(prover.prove(requestFor())).rejects.toThrow("cannot run the prover");
+    expect(() => prover.close()).not.toThrow();
+  });
+});
+
+describe("after an error", () => {
+  it.each<[name: string, why: string, happens: (worker: FakeWorker) => void]>([
+    ["a file does not arrive", "404", (worker) => worker.fail("A file did not arrive: 404.")],
+    ["the memory runs out", "memory", (worker) => worker.fail("Out of memory")],
+    ["the worker cannot be loaded", "could not be loaded", (worker) => worker.onerror!({})],
+    [
+      "it gives another proof",
+      "something else",
+      (worker) => {
+        worker.asked.push({ ...worker.asked.at(-1)!, app: "1" });
+        worker.finish();
+      },
+    ],
+    [
+      "it gives half a proof",
+      "something else",
+      (worker) => worker.finish(new Uint8Array(PROOF_BYTES / 2)),
+    ],
+  ])("%s: the proof is given up, and the next one starts afresh", async (_name, why, happens) => {
+    const failing = prover.prove(requestFor());
+    await asked(1);
+    happens(workers[0]!);
+    await expect(failing).rejects.toThrow(why);
+    expect(workers[0]!.ended).toBe(true);
+
+    const next = prover.prove(requestFor());
+    await asked(1, 1);
+    workers[1]!.finish();
+    await expect(next).resolves.toHaveLength(PROOF_BYTES);
+  });
+
+  it("that came while nobody waited, a proof starts afresh as well", async () => {
+    prover.prepare();
+    workers[0]!.fail("A file did not arrive: 503.");
+    expect(workers[0]!.ended).toBe(true);
+    const proof = prover.prove(requestFor());
+    await asked(1, 1);
+    workers[1]!.finish();
+    await expect(proof).resolves.toHaveLength(PROOF_BYTES);
+  });
+
+  it("a worker that was let go is not listened to any more", async () => {
+    prover.prepare();
+    const old = workers[0]!;
+    old.onerror!({});
+    const proof = prover.prove(requestFor());
+    await asked(1, 1);
+    old.fail("Too late");
+    workers[1]!.finish();
+    await expect(proof).resolves.toHaveLength(PROOF_BYTES);
+  });
+
+  it("the ones that waited get their turn", async () => {
+    const [first, second] = [prover.prove(requestFor()), prover.prove(requestFor())];
+    await asked(1);
+    workers[0]!.fail("Out of memory");
+    await expect(first).rejects.toThrow("memory");
+    await asked(1, 1);
+    workers[1]!.finish();
+    await expect(second).resolves.toHaveLength(PROOF_BYTES);
+  });
+});
+
+describe("a proof that never ends", () => {
+  it("is given up after three minutes", async () => {
+    vi.useFakeTimers();
+    const proof = prover.prove(requestFor());
+    const outcome = expect(proof).rejects.toThrow("longer than 3 minutes");
+    await asked(1); // which lets a little time go by, too
+    await vi.advanceTimersByTimeAsync(3 * 60_000 - 5_000);
+    expect(workers[0]!.ended).toBe(false);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await outcome;
+    expect(workers[0]!.ended).toBe(true);
+  });
+
+  it("does not disturb a later one: its time is over when it is", async () => {
+    vi.useFakeTimers();
+    const first = prover.prove(requestFor());
+    await asked(1);
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    workers[0]!.finish();
+    await first;
+    const second = prover.prove(requestFor());
+    await asked(2);
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    workers[0]!.finish();
+    await expect(second).resolves.toHaveLength(PROOF_BYTES);
+  });
+});
+
+describe("closing", () => {
+  it("frees the worker", () => {
+    prover.prepare();
+    prover.close();
+    expect(workers[0]!.ended).toBe(true);
+  });
+
+  it("ends the proof that is being made and those that wait", async () => {
+    const [first, second] = [prover.prove(requestFor()), prover.prove(requestFor())];
+    const outcomes = Promise.allSettled([first, second]);
+    await asked(1);
+    prover.close();
+    for (const outcome of await outcomes) {
+      expect(outcome).toMatchObject({ reason: { message: "The prover was closed." } });
+    }
+    expect(workers).toHaveLength(1);
+  });
+
+  it("is not the end: the next proof gets a new worker", async () => {
+    prover.prepare();
+    prover.close();
+    const proof = prover.prove(requestFor());
+    await asked(1, 1);
+    workers[1]!.finish();
+    await expect(proof).resolves.toHaveLength(PROOF_BYTES);
+  });
+});
