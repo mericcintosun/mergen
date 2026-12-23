@@ -20,6 +20,7 @@ playwright-report
 # Not needed to build the site or the services.
 /contracts/*
 !/contracts/deployments
+/circuits
 /design
 /docs
 /scripts

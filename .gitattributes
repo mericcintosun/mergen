@@ -1,3 +1,11 @@
 * text=auto eol=lf
 pnpm-lock.yaml linguist-generated
 **/worker-configuration.d.ts linguist-generated
+
+# The compiled circuit is one line of half a megabyte, written by `pnpm circuit:build`.
+packages/telegram-proof/circuit/telegram-number.json linguist-generated -diff
+
+# Bytes, not text: the circuit's key as the contract holds it, and what its tests read.
+contracts/telegram-attester/circuit/vk.bin binary
+contracts/telegram-attester/src/fixtures/*.bin binary
+contracts/telegram-attester/src/rsa/wycheproof/cases.bin binary
