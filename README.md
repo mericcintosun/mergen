@@ -20,7 +20,7 @@ A wallet address belongs to a wallet. Change wallets, and everybody who saved th
 
 Other Stellar wallets can pay the number too, with a plain payment: that one has [no second check and no pictures](docs/ARCHITECTURE.md#a-wallet-that-has-never-heard-of-mergen).
 
-**New: a contract, not a company, vouches for a real phone number.** Whoever says whose number it is could send your money elsewhere, and for real numbers that was us. Now a contract on Stellar checks Telegram's own signature, and a proof that the person's own device makes. The number is shown neither to that contract nor to us. It is a trial on the test network: nothing of it is audited, and the curve under its proofs [has been called insecure](SECURITY.md#known-and-not-solved-yet). [How it works, and what is left to trust](#a-real-number-without-our-word).
+**New: for a real phone number, a contract vouches in our place.** Whoever says whose number it is could send your money elsewhere, and for real numbers that was us. Now Telegram says it, and a contract on Stellar checks Telegram's own signature and a proof that the person's own device makes. Linking shows the number neither to that contract nor to us. It is a trial on the test network: nothing of it is audited, and the curve under its proofs [has been called insecure](SECURITY.md#known-and-not-solved-yet). [How it works, and what is left to trust](#a-real-number-without-our-word).
 
 - **Try it:** [mergen-pi.vercel.app/app](https://mergen-pi.vercel.app/app). One press, a fingerprint, free test money, no sign-up. In English, Spanish and Turkish.
 - **Build with it:** [docs/INTEGRATE.md](docs/INTEGRATE.md). One function call for an app, one line for a contract, one settings entry for an AI assistant.
