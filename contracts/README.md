@@ -445,7 +445,7 @@ That is why the code is kept small. One thing is easy to miss: a `///` comment o
 
 ```sh
 cd contracts
-cargo test                                               # 204 tests: directory 65, pay 50, mandate 44, real numbers 41, one per number 4
+cargo test                                               # 205 tests: directory 65, pay 50, mandate 44, real numbers 42, one per number 4
 cargo fmt --all -- --check
 cargo clippy --all-targets --locked -- -D warnings
 stellar contract build                                   # the wasm files, in target/wasm32v1-none/release

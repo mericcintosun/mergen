@@ -601,6 +601,21 @@ fn it_says_what_it_was_made_with() {
 }
 
 #[test]
+fn the_key_is_of_a_circuit_with_2_18_rows_and_8_public_values() {
+    // A key of the new tools: three numbers of 32 bytes, then 28 points. The first number is how
+    // many rounds a proof has, and the second how many public values.
+    assert_eq!(CIRCUIT.len(), 3 * 32 + 28 * 64);
+    let number = |at: usize| {
+        let (rest, last) = CIRCUIT[32 * at..32 * (at + 1)].split_last_chunk().unwrap();
+        assert!(rest.iter().all(|byte| *byte == 0));
+        u64::from_be_bytes(*last)
+    };
+    // `PROOF_BYTES` counts on the rounds, and `check` names 8 public values. The key counts 8
+    // more, which every proof brings along: its pairing object.
+    assert_eq!((number(0), number(1)), (18, 8 + 8));
+}
+
+#[test]
 fn the_tie_is_made_of_the_network_the_contract_and_the_wallet() {
     let w = World::new();
     let sha256 = |bytes: &[u8]| w.env.crypto().sha256(&Bytes::from_slice(&w.env, bytes));
