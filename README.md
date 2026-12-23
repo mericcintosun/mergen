@@ -72,7 +72,7 @@ One recorded run of `pnpm chain:telegram`, with an earlier contract: a number is
 
 - **Telegram** says who has which number. We took our own word out, not Telegram's. It can also find out which wallet its user linked. Nobody else can, except with our lookup key and by trying every number.
 - **Our page** has to be honest at the moment of linking. It could have the answer made for another wallet.
-- **The curve under the proofs has been called insecure.** In December 2026 the Ethereum Foundation warned that BN254 "should now be treated as insecure". Nobody has shown a break in public, and Stellar offers no other curve for such proofs. A false proof could link somebody else's number. [What is known](SECURITY.md#known-and-not-solved-yet).
+- **The curve under the proofs has been called insecure.** In December 2026 the Ethereum Foundation warned that BN254 "should now be treated as insecure". Nobody has shown a break in public. The proofs we use exist on this curve only, so leaving it means another proof system. A false proof could link somebody else's number. [What is known](SECURITY.md#known-and-not-solved-yet).
 - **Nobody outside has checked** our circuit, our contract, or the parts of the checker that our proofs go through: its audit covers an earlier version. So all of this is a trial, and not for real money.
 - **Our blind lookup service** can still refuse to answer. It cannot give a wrong answer unnoticed, and it never sees a number.
 - **One number can have several identifiers.** That is harmless for a payment. A contract that gives something once for each number must not take this contract's word.
