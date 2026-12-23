@@ -47,6 +47,15 @@ pub const SECOND: Login = Login {
     file: include_bytes!("../fixtures/renewal.bin"),
 };
 
+/// The first login once more, with a proof that hides nothing: 8,480 bytes. Barretenberg makes
+/// that kind for the same circuit and the same key when it is asked with `disableZk: true`
+/// ("evm-no-zk" in bb.js), where packages/telegram-proof asks with `false`. Everything else is as
+/// scripts/telegram-fixtures.mjs makes link.bin.
+pub const FIRST_NOT_HIDING: Login = Login {
+    made_at: T0,
+    file: include_bytes!("../fixtures/link-not-hiding.bin"),
+};
+
 /// The arguments of one `register` call.
 #[derive(Clone)]
 pub struct Link {
@@ -146,8 +155,7 @@ impl World {
     }
 
     pub fn evidence_of(&self, login: &Login) -> Evidence {
-        let (digest, rest) = login.file.split_first_chunk().unwrap();
-        let (signature, proof) = rest.split_first_chunk().unwrap();
+        let evidence = self.evidence_in(login);
         // The key and the proofs have to be of one making. With a key that the checker cannot
         // read, or a proof of another length, the contract refuses whatever a test asks, and no
         // refusal would show anything.
@@ -157,10 +165,17 @@ impl World {
             "the checker cannot read circuit/vk.bin: `pnpm circuit:build` has to write it again"
         );
         assert_eq!(
-            proof.len(),
-            PROOF_BYTES as usize,
+            evidence.proof.len(),
+            PROOF_BYTES,
             "a proof of another length: scripts/telegram-fixtures.mjs has to make the files again"
         );
+        evidence
+    }
+
+    /// What is in a login's file, whatever its proof is like.
+    pub fn evidence_in(&self, login: &Login) -> Evidence {
+        let (digest, rest) = login.file.split_first_chunk().unwrap();
+        let (signature, proof) = rest.split_first_chunk().unwrap();
         Evidence {
             digest: BytesN::from_array(&self.env, digest),
             made_at: login.made_at,

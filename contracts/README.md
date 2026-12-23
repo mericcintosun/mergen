@@ -419,7 +419,7 @@ pnpm chain:keepalive
 
 [scripts/chain-keepalive.mjs](../scripts/chain-keepalive.mjs) extends all contracts of both deployments to the longest the network allows, from a throwaway account that Friendbot funds. It needs no key of this project, so anyone can run it. For each contract it prints the date it was stored until before and after, and a link to the transaction.
 
-It was last run on 2026-12-23, for the contracts that were there then. The eight of them that are in use are stored until about 2027-06-21 (ledger 9,515,339). The two for real numbers came later on that day, and testnet stores a new contract for a week: they are stored until about 2026-12-30 (ledger 6,527,227) and need it before that. The dates are estimates from the pace of the network, one ledger in five seconds.
+All ten contracts that are in use were last extended on 2026-12-23, the two for real numbers among them. As the network said that evening, they are stored until about 2027-06-21: the first of them until ledger 9,515,339, the two for real numbers until 9,516,848. The dates are estimates from the pace of the network, one ledger in five seconds.
 
 ## What it costs
 
@@ -443,7 +443,7 @@ That is why the code is kept small. One thing is easy to miss: a `///` comment o
 
 ```sh
 cd contracts
-cargo test                                               # 202 tests: directory 65, pay 50, mandate 44, real numbers 39, one per number 4
+cargo test                                               # 203 tests: directory 65, pay 50, mandate 44, real numbers 40, one per number 4
 cargo fmt --all -- --check
 cargo clippy --all-targets --locked -- -D warnings
 stellar contract build                                   # the wasm files, in target/wasm32v1-none/release
@@ -455,7 +455,7 @@ The tests run in the Soroban test environment, with no network. Five kinds are w
 
 - **Attacks.** A dishonest attester takes a number offline, waits and links it to itself: the mark differs, and a standing order refuses ([mandate/src/test.rs](mandate/src/test.rs)). It links and unlinks again and again to get a mark back ([directory/src/test_person.rs](directory/src/test_person.rs)). A price moves, is old or is missing ([pay/src/test_rate.rs](pay/src/test_rate.rs)). An assistant tries to get more than its limit out of any window, with random payments.
 - **Real signatures.** Classic accounts with ed25519 keys call the contracts as wallets do, with the network's XLM contract and a dollar token that needs a trustline ([pay/src/test_signed.rs](pay/src/test_signed.rs), [mandate/src/test_signed.rs](mandate/src/test_signed.rs)). A signature on other arguments, somebody else's signature and one that was used before are all refused, and nothing is kept.
-- **Real proofs.** Two proofs about logins at the pretend Telegram go through the directory and this contract, and nothing is mocked ([telegram-attester/src/test.rs](telegram-attester/src/test.rs)). Then everything that has to be refused: evidence for another wallet, number, bot, contract, network or directory, old answers, a change in every part of the proof, and every call that is not one link. Rust cannot make these proofs, so [scripts/telegram-fixtures.mjs](../scripts/telegram-fixtures.mjs) made them once.
+- **Real proofs.** Two proofs about logins at the pretend Telegram go through the directory and this contract, and nothing is mocked ([telegram-attester/src/test.rs](telegram-attester/src/test.rs)). Then everything that has to be refused: evidence for another wallet, number, bot, contract, network or directory, old answers, a change in every part of the proof, a good proof of the kind that hides nothing, and every call that is not one link. Rust cannot make these proofs, so [scripts/telegram-fixtures.mjs](../scripts/telegram-fixtures.mjs) made them once. The one that hides nothing was made by hand in the same way, with Barretenberg's `disableZk: true`: the script does not write it.
 - **Somebody else's test cases.** The signature check gives the right answer to all 257 cases of [Project Wycheproof](telegram-attester/src/rsa/wycheproof/README.md) for its kind of key: it accepts 7 and refuses 250. Each byte around the hash counts, and the arithmetic is compared with that of another library, on random numbers ([telegram-attester/src/rsa/test.rs](telegram-attester/src/rsa/test.rs)).
 - **A random walk.** A thousand random steps on one number, each checked against the rules, written down a second time ([directory/src/test_walk.rs](directory/src/test_walk.rs)).
 

@@ -159,13 +159,15 @@ note("Link", link.hash);
 const { envelopeXdr, resultXdr } = await ledger.server.pollTransaction(link.hash);
 const { sorobanData } = envelopeXdr.v1.tx.ext;
 const written = Buffer.from(envelopeXdr.toXdr());
+// What the transaction asked for before it was sent. The network counts what it really takes,
+// which is less: contracts/README.md has both for one link.
 const { instructions } = sorobanData.resources;
 console.log(
   `  The proof took ${seconds.toFixed(1)} seconds. Stellar checked it for ` +
-    `${XLM(resultXdr.feeCharged).toFixed(3)} test XLM, with ` +
-    `${Math.round(instructions / 1e6)} million instructions\n  ` +
+    `${XLM(resultXdr.feeCharged).toFixed(3)} test XLM. The transaction had set ` +
+    `${Math.round(instructions / 1e6)} million instructions aside\n  ` +
     `(${Math.round((100 * instructions) / MOST_INSTRUCTIONS)}% of what a transaction may take). ` +
-    `The transaction has ${(written.length / 1024).toFixed(1)} KB.`,
+    `It has ${(written.length / 1024).toFixed(1)} KB.`,
 );
 check(record.attester === attester, "a contract vouches for it, and nobody has a key to that");
 const days = (Date.parse(record.expiresAt) - Date.parse(record.claimedAt)) / 1000 / DAY;

@@ -57,9 +57,11 @@ const PAY = contract(9);
 const attester = Keypair.random().publicKey();
 
 /**
- * The sandbox's contract on the test network, and what its own `tie(owner)` answered on
+ * A contract for real numbers on the test network, and what its own `tie(owner)` answered on
  * 2026-12-23 for an account and for a contract. A login word that is made with other bytes is
- * worth nothing to the contract.
+ * worth nothing to the contract. It was the sandbox's contract until that day, and the one after
+ * it is at another address: the tie is about the address and not about the code, so these
+ * answers show the same as before.
  */
 const TELEGRAM = "CAOZWYWSYCFBKKRDCLAYENOL45MIOMY63YKZUT22RNLO2X4VCEZGDQ2I";
 const TIES = {
@@ -739,8 +741,8 @@ describe("a link that cannot be", () => {
 });
 
 /**
- * What the test network answered on 2026-12-23 when the sandbox's contract refused a proof: the
- * event in which the network names the contract and its error number, 6 (BadProof).
+ * What the test network answered on 2026-12-23 when that contract refused a proof: the event
+ * in which the network names the contract and its error number, 6 (BadProof).
  */
 const REFUSED_BY_TELEGRAM =
   "AAAAAAAAAAAAAAABonyKmRWtsbZWkMFniTd+D0kJdnZEaD+1qoFGKYARrBgAAAACAAAAAAAAAAIAAAAPAAAABWVycm9yAAAA" +
