@@ -202,6 +202,30 @@ describe("readDirectory", () => {
     expect(await readDirectory(IDENTIFIER, cfg(offline))).toEqual({ status: "unavailable" });
   });
 
+  it("takes no record that another attester vouches for than the one it asked for", async () => {
+    // Anybody may be an attester. A server that names one of its own, with a wallet of its own,
+    // must not be believed: a payment would be held against that attester and pass.
+    const named = (by: string) => ({
+      results: [
+        {
+          xdr: xdr.ScVal.scvMap([
+            symbolEntry("attester", new Address(by).toScVal()),
+            symbolEntry("record", recordVal(owner.publicKey())),
+          ]).toXdr("base64"),
+        },
+      ],
+    });
+    for (const other of [Keypair.random().publicKey(), CONTRACT]) {
+      const { fetchImpl } = fakeRpc(named(other));
+      expect(await readDirectory(IDENTIFIER, cfg(fetchImpl))).toEqual({ status: "unavailable" });
+    }
+    // The same answer is fine for whoever asked for that attester.
+    const { fetchImpl } = fakeRpc(named(CONTRACT));
+    expect(
+      await readDirectory(IDENTIFIER, { ...cfg(fetchImpl), attester: CONTRACT }),
+    ).toMatchObject({ status: "found", attester: CONTRACT });
+  });
+
   it("does not call the network for something that is not an identifier", async () => {
     const { calls, fetchImpl } = fakeRpc({});
     expect(await readDirectory("+447700900123", cfg(fetchImpl))).toEqual({ status: "none" });

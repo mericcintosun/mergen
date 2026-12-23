@@ -12,10 +12,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { allowAssistant } from "./assistant";
 import { revokeNumber } from "./claim";
 import * as callModule from "./contract-call";
-import { withAttester } from "./deployment";
+import { TESTNET_DEPLOYMENT, withAttester, type Deployment } from "./deployment";
+import { MergenError } from "./errors";
 import { moveNumber } from "./move";
 import { createOrder } from "./orders";
+import { payPhoneNumber } from "./pay-phone-number";
 import { resolvePhone } from "./resolve";
+import { signWithKey } from "./wallet";
 
 // A real number after it is linked. Its record stands under another identifier than a made-up
 // one's, and with the Telegram contract as its attester. Whoever finds it hands that attester on,
@@ -24,8 +27,10 @@ import { resolvePhone } from "./resolve";
 vi.mock("./contract-call", async (original) => ({
   ...(await original<typeof callModule>()),
   send: vi.fn(),
+  prepare: vi.fn(),
 }));
 const send = vi.mocked(callModule.send);
+const prepare = vi.mocked(callModule.prepare);
 
 const REAL = "+12125550123";
 const DEMO = "+447700900214";
@@ -249,15 +254,95 @@ describe("finding a number without a directory, where the service alone knows wh
   });
 });
 
-/** The function that was called, and its arguments. */
-function sent() {
-  const [, , operation] = send.mock.lastCall!;
+/** The function that an operation calls, and its arguments. */
+function callOf(operation: xdr.Operation) {
   if (operation.body.type !== "invokeHostFunction") throw new Error("not a call");
   const { hostFunction } = operation.body.invokeHostFunctionOp;
   if (hostFunction.type !== "hostFunctionTypeInvokeContract") throw new Error("not a call");
   const { functionName, args } = hostFunction.invokeContract;
   return { name: functionName.toString(), args: args.map((a) => scValToNative(a) as unknown) };
 }
+/** What was handed to the network. */
+const sent = () => callOf(send.mock.lastCall![2]);
+/** The payment that was put together, before anybody signed it. */
+const prepared = () => callOf(prepare.mock.lastCall![2]);
+
+/** A Stellar server that lies: whatever is asked, the number leads to a wallet of its own. */
+const THIEF = { attester: Keypair.random().publicKey(), wallet: person() };
+const lying = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  if (String(input) !== RPC_URL) return network(input, init);
+  const { method } = JSON.parse(String(init?.body)) as { method: string };
+  const result =
+    method === "getLatestLedger"
+      ? { sequence: 1000, closeTime: "1798000000" }
+      : { results: [{ xdr: resolved(THIEF.attester, THIEF.wallet) }] };
+  return Response.json({ jsonrpc: "2.0", id: 1, result });
+}) as typeof fetch;
+
+/** The same places as one deployment, the way `payPhoneNumber` takes them. */
+const deployment: Deployment = {
+  ...TESTNET_DEPLOYMENT,
+  rpcUrl: RPC_URL,
+  attesterUrl: SERVICE_URL,
+  pepperUrl: PEPPER_URL,
+  attester: SERVICE,
+  telegram,
+  directory: DIRECTORY,
+  lookupKey: key,
+};
+
+describe("a payment names whoever the reading rule names for its number", () => {
+  const payer = Keypair.random();
+  const pay = (number: string, over: { deployment?: Deployment; fetch?: typeof fetch } = {}) =>
+    payPhoneNumber({
+      deployment,
+      fetch: network,
+      number,
+      amount: "1",
+      asset: "XLM",
+      from: payer.publicKey(),
+      signTransaction: signWithKey(payer),
+      confirm: () => true,
+      ...over,
+    });
+
+  beforeEach(() => {
+    // The payment is looked at as it was put together, and goes no further.
+    prepare.mockReset().mockRejectedValue(new MergenError("not_enough"));
+  });
+
+  it("the contract for a real number, and the number service for a made-up one", async () => {
+    expect(await pay(REAL)).toMatchObject({ status: "not_paid", reason: "not_enough" });
+    expect(prepared()).toMatchObject({ name: "pay" });
+    expect(prepared().args[2]).toEqual([TELEGRAM]);
+    expect(prepared().args[6]).toBe(ownerIn(REAL, 2, TELEGRAM));
+
+    await pay(DEMO);
+    expect(prepared().args[2]).toEqual([SERVICE]);
+    expect(prepared().args[6]).toBe(ownerIn(DEMO, 1, SERVICE));
+  });
+
+  it("an app's own attester for every number", async () => {
+    for (const number of [REAL, DEMO]) {
+      await pay(number, { deployment: { ...deployment, attester: PARTNER } });
+      expect(prepared().args[2]).toEqual([PARTNER]);
+      expect(prepared().args[6]).toBe(ownerIn(number, 1, PARTNER));
+    }
+  });
+
+  it("and nothing at all when the server names an attester that was not asked for", async () => {
+    for (const number of [REAL, DEMO]) {
+      expect(await resolvePhone(number, { ...places, fetch: lying })).toEqual({
+        status: "unavailable",
+      });
+      expect(await pay(number, { fetch: lying })).toMatchObject({
+        status: "not_paid",
+        reason: "unavailable",
+      });
+    }
+    expect(prepare).not.toHaveBeenCalled();
+  });
+});
 
 describe("what is done with a real number goes by the attester of its record", () => {
   const owner = Keypair.random();
@@ -357,5 +442,98 @@ describe("what is done with a real number goes by the attester of its record", (
     expect(withAttester(directory, TELEGRAM)).toEqual({ ...directory, attester: TELEGRAM });
     expect(withAttester(directory)).toBe(directory);
     expect(withAttester(directory, undefined)).toBe(directory);
+    expect(withAttester(directory, SERVICE)).toBe(directory);
+  });
+});
+
+describe("an attester that the places do not name reaches no transaction", () => {
+  const owner = Keypair.random();
+  const identifier = idOf(REAL, 2);
+  const rules = {
+    ...places,
+    mandateContractId: contract(8),
+    from: owner.publicKey(),
+    signer: owner,
+    assetId: contract(4),
+  };
+  /** Somebody who goes by a word of their own. The contract's does not count for them. */
+  const own = { ...places, directory: { ...directory, attester: PARTNER } };
+
+  beforeEach(() => void send.mockReset().mockResolvedValue({ hash: "cd".repeat(32) }));
+
+  it("only the app's own attester and the contract beside it are taken", () => {
+    expect(withAttester(directory, THIEF.attester)).toBeNull();
+    expect(withAttester(directory, PARTNER)).toBeNull();
+    expect(withAttester({ ...directory, telegram: null }, TELEGRAM)).toBeNull();
+    expect(withAttester(own.directory, PARTNER)).toBe(own.directory);
+    expect(withAttester(own.directory, TELEGRAM)).toBeNull();
+    expect(withAttester(own.directory, SERVICE)).toBeNull();
+    // Whoever takes nothing but Telegram's word does not get the number service's back.
+    const strict = { ...directory, attester: TELEGRAM };
+    expect(withAttester(strict, TELEGRAM)).toBe(strict);
+    expect(withAttester(strict, SERVICE)).toBeNull();
+  });
+
+  it("unlinking and moving answer unavailable, and nobody is asked", async () => {
+    const asked = vi.fn(network);
+    for (const [where, attester] of [
+      [places, THIEF.attester],
+      [places, PARTNER],
+      [own, TELEGRAM],
+    ] as const) {
+      const unlinked = await revokeNumber({ ...where, owner, identifier, attester, fetch: asked });
+      expect(unlinked).toEqual({ ok: false, error: "unavailable" });
+      const moved = await moveNumber({
+        ...where,
+        identifier,
+        attester,
+        from: owner,
+        to: Keypair.random(),
+        fetch: asked,
+      });
+      expect(moved).toEqual({ ok: false, error: "unavailable" });
+    }
+    expect(asked).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("a standing order and a budget are refused before anything is signed", async () => {
+    for (const attester of [THIEF.attester, PARTNER]) {
+      const order = createOrder({
+        ...rules,
+        identifier,
+        attester,
+        mark: 77,
+        amount: "5",
+        everySeconds: 86_400,
+        times: 2,
+        firstAt: 0,
+      });
+      await expect(order).rejects.toMatchObject({ name: "MergenError", reason: "unavailable" });
+      const budget = allowAssistant({
+        ...rules,
+        attester,
+        spender: person(),
+        people: [{ identifier, mark: 77 }],
+        limit: "20",
+        windowSeconds: 604_800,
+        until: 1_900_000_000,
+      });
+      await expect(budget).rejects.toMatchObject({ name: "MergenError", reason: "unavailable" });
+    }
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("a move stops when the server answers with another attester than the record's", async () => {
+    const moved = await moveNumber({
+      ...places,
+      identifier,
+      attester: TELEGRAM,
+      from: owner,
+      to: Keypair.random(),
+      fetch: lying,
+    });
+    expect(moved).toEqual({ ok: false, error: "unavailable" });
+    expect(send).not.toHaveBeenCalled();
   });
 });

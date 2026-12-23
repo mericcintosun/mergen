@@ -40,6 +40,8 @@ const prepare = vi.mocked(checkedModule.prepareCheckedPayment);
 const submit = vi.mocked(callModule.submitSigned);
 
 const NUMBER = "+447700900214";
+/** Stands for a real number: +1 212 555 01xx is kept for films and books. */
+const REAL = "+12125550123";
 const HASH = "cd".repeat(32);
 const payer = Keypair.random();
 const owner = Keypair.random().publicKey();
@@ -59,11 +61,11 @@ const recordOf = (over: Partial<RecordView> = {}): RecordView => ({
   identifierMode: "bls",
   ...over,
 });
-const found = (record = recordOf()) =>
+const found = (record = recordOf(), e164 = NUMBER) =>
   resolve.mockResolvedValue({
     status: "found",
     path: "blind",
-    e164: NUMBER,
+    e164,
     record,
     destination: record.owner,
   });
@@ -122,16 +124,25 @@ describe("payPhoneNumber", () => {
     );
   });
 
-  it("has Stellar hold the payment against whoever vouched for the number that was found", async () => {
-    await pay();
+  it("has Stellar hold the payment against whoever vouches for that number, by the rule", async () => {
     const { attester, telegram } = TESTNET_DEPLOYMENT;
-    expect(prepare).toHaveBeenLastCalledWith(expect.objectContaining({ attester }));
-    // A real number: the contract that has seen Telegram's signature.
-    found(recordOf({ attester: telegram!.contractId }));
-    await pay();
-    expect(prepare).toHaveBeenLastCalledWith(
-      expect.objectContaining({ attester: telegram!.contractId }),
-    );
+    const contract = telegram!.contractId;
+    const foreign = Keypair.random().publicKey();
+    // Whatever a record says about its attester, it does not change whom the payment names.
+    const said = [undefined, attester, contract, foreign];
+    for (const by of said) {
+      found(recordOf({ attester: by }));
+      await pay();
+      expect(prepare).toHaveBeenLastCalledWith(expect.objectContaining({ attester }));
+      // A real number: the contract that has seen Telegram's signature.
+      found(recordOf({ attester: by }), REAL);
+      await pay({ number: REAL });
+      expect(prepare).toHaveBeenLastCalledWith(expect.objectContaining({ attester: contract }));
+      // An app that goes by a word of its own does so for every number.
+      await pay({ number: REAL, deployment: { ...TESTNET_DEPLOYMENT, attester: foreign } });
+      expect(prepare).toHaveBeenLastCalledWith(expect.objectContaining({ attester: foreign }));
+    }
+    expect(prepare).toHaveBeenCalledTimes(3 * said.length);
   });
 
   it("works a price in dollars out in XLM, and has Stellar hold the payment against it", async () => {
