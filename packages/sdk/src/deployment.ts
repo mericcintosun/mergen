@@ -124,7 +124,10 @@ export type Places = {
   directory?: DirectoryTarget;
   /** The pay contract and its assets. */
   pay?: PayTarget;
-  /** The key blind answers are checked against. The published test key when left out. */
+  /**
+   * The key blind answers are checked against. The published test key when left out, which
+   * hides nothing. So a real number is not linked without it (`claimProvenNumber`).
+   */
   lookupKey?: LookupPublicKey;
 };
 

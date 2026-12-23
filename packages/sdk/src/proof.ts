@@ -82,14 +82,15 @@ const nonceOf = (tie: Uint8Array, salt: Uint8Array) => bytesToHex(hash(concatByt
 
 /**
  * Begins a proof for the wallet `owner`. Nobody is asked: the word for the login is made on
- * this device. Null when this deployment has no contract that vouches for real numbers.
+ * this device. Null when this deployment has no contract that vouches for real numbers, and
+ * when places that are given one by one name no `lookupKey` (see `claimProvenNumber`).
  */
 export function startNumberProof(
-  opts: Pick<Places, "deployment" | "attesterUrl" | "directory"> & { owner: string },
+  opts: Pick<Places, "deployment" | "attesterUrl" | "directory" | "lookupKey"> & { owner: string },
 ): NumberProof | null {
-  const { directory } = settlePlaces(opts);
+  const { directory, lookupKey } = settlePlaces(opts);
   const telegram = directory && telegramOf(directory);
-  if (!telegram) return null;
+  if (!telegram || !lookupKey) return null;
   const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES));
   const nonce = nonceOf(tieOf(directory, telegram, opts.owner), salt);
   return { clientId: telegram.app, nonce, salt };
@@ -220,6 +221,11 @@ function approvalOf(
  *
  * "not_proven": the answer is not Telegram's, not for this wallet, too old, or names no number.
  * "taken": the number leads to another wallet. "no_proof": this device could not make the proof.
+ *
+ * Places that are given one by one have to name the `lookupKey`: without it the answer is
+ * "unavailable". Everywhere else a missing key means the published test key, which hides
+ * nothing. An identifier made with that one stays on the ledger for good, and everybody could
+ * try all phone numbers against it. A deployment as a whole brings its own key.
  */
 export async function claimProvenNumber(
   opts: Places & {
@@ -235,7 +241,7 @@ export async function claimProvenNumber(
 ): Promise<ClaimResult> {
   const { directory: named, pay, pepperUrl, lookupKey } = settlePlaces(opts);
   const telegram = named && telegramOf(named);
-  if (!telegram) return { ok: false, error: "unavailable" };
+  if (!telegram || !lookupKey) return { ok: false, error: "unavailable" };
   // Every record that the contract vouches for has the contract as its attester.
   const directory = { ...named, attester: telegram.contractId };
   const reader = { ...directory, fetch: opts.fetch };
