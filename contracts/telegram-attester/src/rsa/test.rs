@@ -212,6 +212,46 @@ fn a_good_signature_with_one_bit_turned_is_refused() {
     }
 }
 
+/// A prime of 2048 bits (RFC 3526, group 14). With a prime in place of a key, everybody can work
+/// out what undoes 65537. So a test can sign whatever it likes.
+const PRIME: &str = "\
+    ffffffffffffffffc90fdaa22168c234c4c6628b80dc1cd129024e088a67cc74020bbea63b139b22514a0879\
+    8e3404ddef9519b3cd3a431b302b0a6df25f14374fe1356d6d51c245e485b576625e7ec6f44c42e9a637ed6b\
+    0bff5cb6f406b7edee386bfb5a899fa5ae9f24117c4b1fe649286651ece45b3dc2007cb8a163bf0598da4836\
+    1c55d39a69163fa8fd24cf5f83655d23dca3ad961c62f356208552bb9ed529077096966d670c354e4abc9804\
+    f1746c08ca18217c32905e462e36ce3be39e772c180e86039b2783a2ec07a28fb5c55df06f4c52c9de2bcbf6\
+    955817183995497cea956ae515d2261898fa051015728e5a8aacaa68ffffffffffffffff";
+
+#[test]
+fn every_byte_around_the_digest_counts() {
+    // Wycheproof has many wrong blocks, and none in which only the first byte is wrong, or only
+    // the second, or only the zero behind the padding.
+    let prime = BigUint::parse_bytes(PRIME.as_bytes(), 16).unwrap();
+    let undo = BigUint::from(65_537u32).modinv(&(&prime - 1u32)).unwrap();
+    let key = write(&small(&prime));
+    let helper = helper(&key).unwrap();
+    let digest = [0x5a; 32];
+    let is_signed = |block: &[u8; BYTES]| {
+        let signature = BigUint::from_bytes_be(block).modpow(&undo, &prime);
+        verify(&key, &helper, &digest, &write(&small(&signature)))
+    };
+
+    let (info, end) = (BYTES - 32 - DIGEST_INFO.len(), BYTES - 32);
+    let mut block = [0xff; BYTES];
+    block[..2].copy_from_slice(&[0, 1]);
+    block[info - 1] = 0;
+    block[info..end].copy_from_slice(&DIGEST_INFO);
+    block[end..].copy_from_slice(&digest);
+    assert!(is_signed(&block));
+    // Some of the padding, and all from its last byte to the first one of the digest.
+    let places = [0, 1, 2, 100, BYTES - 1].into_iter().chain(info - 2..=end);
+    for at in places {
+        let mut other = block;
+        other[at] ^= 1;
+        assert!(!is_signed(&other), "{at}");
+    }
+}
+
 #[test]
 fn a_signature_counts_for_its_own_key_only() {
     let (key, cases) = wycheproof();

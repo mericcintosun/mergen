@@ -424,7 +424,7 @@ fn it_approves_one_link_and_nothing_else() {
             constructor_args: args.clone(),
         });
 
-    let refused: [(&str, &[Context]); 16] = [
+    let refused: [(&str, &[Context]); 17] = [
         ("no call at all", &[]),
         ("the same link twice", &[link(&args), link(&args)]),
         ("a link and more", &[link(&args), transfer.clone()]),
@@ -435,6 +435,11 @@ fn it_approves_one_link_and_nothing_else() {
         (
             "another contract",
             &[context(env, &w.xlm, "register", args.clone())],
+        ),
+        // The arguments of a good link, and only the name is another one.
+        (
+            "another function",
+            &[context(env, &w.dir, "revoke", args.clone())],
         ),
         ("another attester", &[with(0, thief.to_val())]),
         ("no attester", &[with(0, ().into_val(env))]),

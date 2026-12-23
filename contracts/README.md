@@ -443,7 +443,7 @@ That is why the code is kept small. One thing is easy to miss: a `///` comment o
 
 ```sh
 cd contracts
-cargo test                                               # 200 tests: directory 65, pay 50, mandate 44, real numbers 37, one per number 4
+cargo test                                               # 201 tests: directory 65, pay 50, mandate 44, real numbers 38, one per number 4
 cargo fmt --all -- --check
 cargo clippy --all-targets --locked -- -D warnings
 stellar contract build                                   # the wasm files, in target/wasm32v1-none/release
@@ -456,7 +456,7 @@ The tests run in the Soroban test environment, with no network. Five kinds are w
 - **Attacks.** A dishonest attester takes a number offline, waits and links it to itself: the mark differs, and a standing order refuses ([mandate/src/test.rs](mandate/src/test.rs)). It links and unlinks again and again to get a mark back ([directory/src/test_person.rs](directory/src/test_person.rs)). A price moves, is old or is missing ([pay/src/test_rate.rs](pay/src/test_rate.rs)). An assistant tries to get more than its limit out of any window, with random payments.
 - **Real signatures.** Classic accounts with ed25519 keys call the contracts as wallets do, with the network's XLM contract and a dollar token that needs a trustline ([pay/src/test_signed.rs](pay/src/test_signed.rs), [mandate/src/test_signed.rs](mandate/src/test_signed.rs)). A signature on other arguments, somebody else's signature and one that was used before are all refused, and nothing is kept.
 - **Real proofs.** Two proofs about logins at the pretend Telegram go through the directory and this contract, and nothing is mocked ([telegram-attester/src/test.rs](telegram-attester/src/test.rs)). Then everything that has to be refused: evidence for another wallet, number, bot, contract, network or directory, old answers, a change in every part of the proof, and every call that is not one link. Rust cannot make these proofs, so [scripts/telegram-fixtures.mjs](../scripts/telegram-fixtures.mjs) made them once.
-- **Somebody else's test cases.** The signature check gives the right answer to all 257 cases of [Project Wycheproof](telegram-attester/src/rsa/wycheproof/README.md) for its kind of key: it accepts 7 and refuses 250. Its arithmetic is compared with that of another library, on random numbers ([telegram-attester/src/rsa/test.rs](telegram-attester/src/rsa/test.rs)).
+- **Somebody else's test cases.** The signature check gives the right answer to all 257 cases of [Project Wycheproof](telegram-attester/src/rsa/wycheproof/README.md) for its kind of key: it accepts 7 and refuses 250. Each byte around the hash counts, and the arithmetic is compared with that of another library, on random numbers ([telegram-attester/src/rsa/test.rs](telegram-attester/src/rsa/test.rs)).
 - **A random walk.** A thousand random steps on one number, each checked against the rules, written down a second time ([directory/src/test_walk.rs](directory/src/test_walk.rs)).
 
 `pnpm chain:deploy` puts a new sandbox on testnet with throwaway keys and rewrites `deployments/sandbox.json`; `pnpm chain:deploy demo` does the same for the demo. With `--only telegram` it makes a new contract for real numbers and leaves the others. Run it only when the contracts change.
