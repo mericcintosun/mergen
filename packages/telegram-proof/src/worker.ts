@@ -16,6 +16,7 @@ import g1Url from "../files/bn254_g1.dat?url";
 import g2Url from "../files/bn254_g2.dat?url&no-inline";
 import readerUrl from "../files/noirc_abi_wasm_bg.wasm.gz?url";
 import { startBarretenberg } from "./barretenberg.ts";
+import { fetched } from "./fetched.ts";
 import type { Answered, Asked } from "./messages.ts";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -34,11 +35,20 @@ function unpack(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>>
   return bytesOf(new Response(unpacked));
 }
 
-async function get(url: string): Promise<Uint8Array<ArrayBuffer>> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`A file of the prover did not arrive: ${response.status}.`);
-  return unpack(await bytesOf(response));
+const say = (answer: Answered) => self.postMessage(answer);
+const sayError = (error: unknown) =>
+  say({ error: error instanceof Error ? error.message : String(error) });
+
+/** Tells the page that files still arrive, once a second at most. */
+let told = 0;
+function arriving(): void {
+  const now = Date.now();
+  if (now - told < 1_000) return;
+  told = now;
+  say({ arriving: true });
 }
+
+const get = async (url: string) => unpack(await fetched(url, arriving));
 
 async function getReady() {
   const [circuitText, barretenberg, g1, g2] = await Promise.all([
@@ -60,12 +70,9 @@ async function getReady() {
   };
 }
 
-const say = (answer: Answered) => self.postMessage(answer);
-const sayError = (error: unknown) =>
-  say({ error: error instanceof Error ? error.message : String(error) });
-
 const ready = getReady();
-ready.catch(sayError);
+// The page gives the proof its time from here on, and not from when it was asked for.
+ready.then(() => say({ ready: true }), sayError);
 
 self.onmessage = async ({ data: inputs }: MessageEvent<Asked>) => {
   const tools = await ready.catch(() => null);
