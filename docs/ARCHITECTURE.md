@@ -779,13 +779,14 @@ Everything else is in memory. The phone number is never in a URL of the site or 
 
 ### Pages and languages
 
-| Path                                     | Page                              | Listed by search engines |
-| ---------------------------------------- | --------------------------------- | ------------------------ |
-| `/`, `/how-it-works`, `/privacy`         | The site, in English              | Yes                      |
-| `/es`, `/es/how-it-works`, `/es/privacy` | The site, in Spanish              | Yes                      |
-| `/tr`, `/tr/how-it-works`, `/tr/privacy` | The site, in Turkish              | Yes                      |
-| `/app`, `/app/pay`, `/app/activity`      | The app: My number, Pay, Activity | No                       |
-| Anything else                            | Not found, with status 404        | No                       |
+| Path                                     | Page                                                                                                               | Listed by search engines |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------ |
+| `/`, `/how-it-works`, `/privacy`         | The site, in English                                                                                               | Yes                      |
+| `/es`, `/es/how-it-works`, `/es/privacy` | The site, in Spanish                                                                                               | Yes                      |
+| `/tr`, `/tr/how-it-works`, `/tr/privacy` | The site, in Turkish                                                                                               | Yes                      |
+| `/app`, `/app/pay`, `/app/activity`      | The app: My number, Pay, Activity                                                                                  | No                       |
+| `/pretend-telegram`                      | Stands in for Telegram's window, in `pnpm dev` and in a build for the sandbox. The public site is built without it | No                       |
+| Anything else                            | Not found, with status 404                                                                                         | No                       |
 
 - **One address for each language on the site, one for all in the app.** A link keeps its language. A visit without one follows the person's own choice, then the browser's languages, then English.
 - **Every word is in `src/i18n`**, one folder for each language. The English words decide which entries there are, and a missing one in another language is a compile error. One test ([copy.test.ts](../apps/web/src/i18n/copy.test.ts)) checks every language against the words the interface never uses.

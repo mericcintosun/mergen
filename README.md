@@ -149,7 +149,7 @@ pnpm install
 pnpm dev
 ```
 
-Open http://localhost:5173/app and press **Start**. The first run prepares this machine on Stellar's test network and takes a little longer. A card in the app then offers five things to try, and ticks each one only when a real result came back: link a number, get paid, change wallets, turn it off, and try to pay it after that.
+Open http://localhost:5173/app and press **Start**. The first run prepares this machine on Stellar's test network and takes a little longer. A card in the app then offers five things to try, and ticks each one only when a real result came back: link a number, get paid, change wallets, turn it off, and try to pay it after that. **Use my own phone number** works there without an account: a page stands in for Telegram and takes made-up numbers only.
 
 Without installing anything, the same app runs at [mergen-pi.vercel.app/app](https://mergen-pi.vercel.app/app). Every other command is in [AGENTS.md](AGENTS.md#commands).
 
