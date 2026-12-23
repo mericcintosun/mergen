@@ -104,11 +104,14 @@ async function points(file: File): Promise<Uint8Array> {
   for (let attempt = 1; ; attempt++) {
     try {
       const data = await download();
-      if (!isRight(file, data)) throw new Error(`${G1_URL} has other points than expected.`);
+      if (!isRight(file, data)) throw new Error("they are not the expected ones");
       await write(KEPT, data);
       return data;
-    } catch (error) {
-      if (attempt === ATTEMPTS) throw error;
+    } catch (cause) {
+      if (attempt === ATTEMPTS) {
+        const why = `The prover's points could not be fetched from ${G1_URL}`;
+        throw new Error(`${why}: ${(cause as Error).message}.`, { cause });
+      }
       await new Promise((resolve) => setTimeout(resolve, attempt * 2_000));
     }
   }
@@ -122,7 +125,7 @@ async function download(): Promise<Uint8Array> {
   // Any other answer could be the whole file, which has gigabytes.
   if (response.status !== 206) {
     await response.body?.cancel();
-    throw new Error(`${G1_URL} answered ${response.status}.`);
+    throw new Error(`it answered ${response.status}`);
   }
   return new Uint8Array(await response.arrayBuffer());
 }
