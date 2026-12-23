@@ -3,6 +3,8 @@
 //! nothing is mocked. The proofs were made by scripts/telegram-fixtures.mjs.
 extern crate std;
 
+// TEMPORARY, until the proofs of our own circuit are made again: see the file.
+mod checker_sample;
 mod world;
 
 use crate::*;
