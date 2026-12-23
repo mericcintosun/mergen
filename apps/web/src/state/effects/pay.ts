@@ -11,7 +11,7 @@
  */
 import type { Transaction } from "@stellar/stellar-sdk";
 import { bytesToHex } from "@mergenpay/core";
-import { DirectoryError } from "@mergenpay/sdk";
+import { DirectoryError, vouchingFor } from "@mergenpay/sdk";
 import type { SendFailure, Tray } from "../machine";
 import { MAX_OFF_PERCENT } from "../money";
 import { getPayerKey } from "../wallets/key-vault";
@@ -170,8 +170,9 @@ export function createPayEffects(
     try {
       return await sdk.prepareCheckedPayment({
         rpcUrl,
-        // Stellar reads the record again, and has to be told whose word counts for it.
-        attester: recipient.record.attester ?? config.directory.attester,
+        // Stellar reads the record again, and has to be told whose word counts for it. That is
+        // worked out here, from the number: no answer of a server says it.
+        attester: vouchingFor(recipient.e164, config.directory).attester,
         payContractId: config.pay.payContractId,
         identifier: recipient.record.identifier,
         from,

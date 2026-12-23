@@ -2,13 +2,14 @@ import { bytesToHex } from "@mergenpay/core";
 import type { DirectoryErrorReason, ResolveResult } from "@mergenpay/sdk";
 import { Networks, TransactionBuilder, type Transaction } from "@stellar/stellar-sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { OutcomeKind, SendFailure, State } from "../machine";
+import type { LookupResult, OutcomeKind, SendFailure, State } from "../machine";
 import type { Currency } from "../money";
 import {
   DAY,
   NOW,
   OWN,
   PASSKEY,
+  REAL,
   TELEGRAM,
   TEST,
   THEIRS,
@@ -46,16 +47,30 @@ interface Payment {
   note?: string;
   /** When the number came to the wallet it leads to. */
   since?: number;
-  /** Whose word the number goes by, when it is not ours. */
+  /** The number that is paid: OWN, which is made up, or REAL, which stands for a person's own. */
+  number?: string;
+  /** Whose word the record that was found names, if it names any. */
   attester?: string;
 }
 
-/** The app with 5 dollars for OWN confirmed, which leads to a friend's wallet. */
+/** Pay, with the American number that stands for a person's own typed in and looked up. */
+function lookedUpReal(state: State, result: LookupResult): State {
+  const entered = run(
+    state,
+    { type: "TAB_CHANGED", tab: "pay" },
+    { type: "ENTRY_PASTED", country: "US", national: REAL.slice(2) },
+  );
+  return run(entered, { type: "LOOKUP_RESULT", seq: entered.pay.seq, result, at: NOW });
+}
+
+/** The app with 5 dollars for a number confirmed, which leads to a friend's wallet. */
 function confirmed(payment: Payment = {}, world: World = {}) {
-  const { from = TEST, currency = "USDC", note = "", since = NOW - 30 * DAY, attester } = payment;
-  const result = foundInfo({ owner: FRIENDS, ownerSince: iso(since), attester });
+  const { from = TEST, currency = "USDC", note = "", since = NOW - 30 * DAY } = payment;
+  const { number = OWN, attester } = payment;
+  const result = foundInfo({ owner: FRIENDS, ownerSince: iso(since), attester }, number);
+  const linked = linkedState(from);
   let state = run(
-    lookedUp(linkedState(from), result),
+    number === OWN ? lookedUp(linked, result) : lookedUpReal(linked, result),
     { type: "RATES_READ", rates: { at: iso(NOW), dollarsPer: { XLM: 0.1 } } },
     { type: "AMOUNT_CHANGED", amount: 5 },
     { type: "CURRENCY_CHOSEN", currency },
@@ -114,12 +129,37 @@ describe("sending dollars from our test wallet", () => {
   });
 
   it("goes by the word of the contract when the number is somebody's own", async () => {
-    const app = confirmed({ attester: TELEGRAM });
+    const app = confirmed({ number: REAL, attester: TELEGRAM });
+    expect(trayOf(app.state(), "sending").recipient.e164).toBe(REAL);
     await app.effects.send();
     expect(app.sdk.prepareCheckedPayment).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ attester: TELEGRAM, identifier: IDENTIFIER, to: FRIENDS }),
     );
     expect(app.state().pay.tray.kind).toBe("receipt");
+  });
+
+  it("works out from the number whose word counts, whatever the record says", async () => {
+    // A server could answer with an attester of its own, who vouches for a wallet of its own.
+    // Stellar would then hold the payment against that one, and let it through.
+    const ours = config.directory.attester;
+    const cases: Array<[number: string, said: string | undefined, named: string]> = [
+      [OWN, undefined, ours],
+      [OWN, "G-SOMEBODY-ELSE", ours],
+      [OWN, TELEGRAM, ours],
+      [REAL, undefined, TELEGRAM],
+      [REAL, "G-SOMEBODY-ELSE", TELEGRAM],
+      [REAL, ours, TELEGRAM],
+    ];
+    for (const [number, attester, named] of cases) {
+      const app = confirmed({ number, attester });
+      await app.effects.send();
+      expect(
+        app.sdk.prepareCheckedPayment,
+        `${number} ${attester}`,
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ attester: named, identifier: IDENTIFIER, to: FRIENDS }),
+      );
+    }
   });
 
   it("accepts a new owner only when the confirm step has shown one", async () => {
