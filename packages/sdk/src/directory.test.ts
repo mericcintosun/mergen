@@ -390,7 +390,7 @@ describe("a voucher of a contract, which has no key to sign with", () => {
   const evidence = xdr.ScVal.scvMap([
     symbolEntry("digest", bytes(32)),
     symbolEntry("made_at", u64(1_799_990_000)),
-    symbolEntry("proof", bytes(16_224)),
+    symbolEntry("proof", bytes(9_536)),
     symbolEntry("signature", bytes(256)),
   ]);
   const by = (

@@ -259,7 +259,7 @@ afterEach(() => {
 /* ------------------------------------------------------------------------- the person */
 
 const wallet = Keypair.random();
-const PROOF = new Uint8Array(16_224).fill(5);
+const PROOF = new Uint8Array(9_536).fill(5);
 const makeProof = vi.fn<MakeProof>(async () => PROOF);
 
 /** Logs in at the pretend Telegram and links, with whatever a test changes on the way. */
