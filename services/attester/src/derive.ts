@@ -1,4 +1,9 @@
-import { identifierForNumber, type IdentifierMode, type LookupKey } from "@mergenpay/core";
+import {
+  identifierForNumber,
+  type IdentifierMode,
+  type IdentifierVersion,
+  type LookupKey,
+} from "@mergenpay/core";
 import type { Settings } from "./settings";
 
 export type { IdentifierMode };
@@ -14,10 +19,16 @@ export function standInMode(env: Pick<Settings, "IDENTIFIER_MODE">, key: LookupK
 }
 
 /**
- * Derives the record identifier for an E.164 number, server side, with the key in use.
- * With the published test key anyone can do the same, which is acceptable only for fictional
- * demo numbers.
+ * Derives the record identifier for an E.164 number, server side, with the key in use. A number
+ * has two: version 1 where somebody with a key vouches for it, and version 2 under the contract
+ * for real numbers. With the published test key anyone can do the same, which is acceptable only
+ * for fictional demo numbers.
  */
-export function deriveIdentifier(e164: string, mode: IdentifierMode, key: LookupKey): string {
-  return identifierForNumber(e164, key.secretKey, key.keyVersion, mode);
+export function deriveIdentifier(
+  e164: string,
+  mode: IdentifierMode,
+  key: LookupKey,
+  version: IdentifierVersion = 1,
+): string {
+  return identifierForNumber(e164, key.secretKey, key.keyVersion, mode, version);
 }

@@ -29,6 +29,9 @@
     // The sample payee for the stand-in store (optional). Empty means no sample payee.
     "SEED_OWNER": "",
     "SEED_AT": "",
+    // The contract that vouches for real numbers. `pnpm chain:setup` sets it as well. It stays
+    // last: a .dev.vars that is older than this setting gets it at its end.
+    "TELEGRAM_ATTESTER": "",
   },
   // RecordStore stands in for the directory contract when none is configured
   // (see src/record-store.ts).

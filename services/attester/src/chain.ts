@@ -6,6 +6,7 @@ import {
   signRegisterVoucher,
   type DirectoryRead,
   type RegisterVoucher,
+  type TelegramAttester,
 } from "@mergenpay/sdk";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { slotIdentifier, type Slot } from "./demo-numbers";
@@ -24,6 +25,9 @@ import { networkOf, passphraseOf, type Network, type Settings } from "./settings
  * - With the address alone it only reads. The main network always works this way: a key that is
  *   set there by mistake is not even looked at.
  *
+ * With TELEGRAM_ATTESTER, on the test network, a contract vouches for real numbers. Then only
+ * its records count for those, and this attester's for made-up ones.
+ *
  * It never sends a transaction: the owner's wallet does, and pays the fee. Unlinking does not
  * pass through here at all. When the contract or the attester is missing, the local record
  * store stands in for the contract (see record-store.ts), on the test network only.
@@ -37,6 +41,11 @@ export type Chain = {
   fallbackRpcUrl: string | null;
   /** The attester's G address: the name under which its records are stored. */
   attester: string;
+  /**
+   * The contract that vouches for real numbers, or null where there is none. An app is told the
+   * same two things, and `vouchingFor` of the SDK says which of them counts for a number.
+   */
+  telegram: TelegramAttester | null;
   /** Address-bound signatures (CAP-71, the network default from protocol 30). */
   addressBound: boolean;
   /** The key that signs vouchers, or null on a host that only reads. */
@@ -63,6 +72,11 @@ export function chainOf(env: Settings): Chain | null {
   const attester = attesterOf(env, network);
   if (!attester) return null;
 
+  // The main network has no such contract, so one that is set there by mistake is not looked at.
+  const proofs = network === "mainnet" ? "" : env.TELEGRAM_ATTESTER;
+  // A mistake here must not bring our own word for real numbers back, so nothing is read at all.
+  if (proofs && !StrKey.isValidContract(proofs)) return null;
+
   const [first, second] = network === "mainnet" ? MAINNET.rpcUrls : [DEFAULT_TESTNET_RPC_URL];
   return {
     network,
@@ -71,6 +85,8 @@ export function chainOf(env: Settings): Chain | null {
     rpcUrl: env.RPC_URL || first!,
     fallbackRpcUrl: env.RPC_URL_FALLBACK || second || null,
     addressBound: env.AUTH_V2 !== "false",
+    // Reading needs no Telegram bot, so its number stays empty.
+    telegram: proofs ? { contractId: proofs, app: "", insteadOf: attester.attester } : null,
     ...attester,
   };
 }
@@ -90,9 +106,14 @@ function attesterOf(env: Settings, network: Network): Pick<Chain, "attester" | "
 
 /** The public half of the configuration, so a client can check what it is talking to. */
 export function chainInfo(chain: Chain | null) {
-  return chain
-    ? ({ store: "stellar", contractId: chain.contractId, attester: chain.attester } as const)
-    : ({ store: "stand-in" } as const);
+  if (!chain) return { store: "stand-in" } as const;
+  const { contractId, attester, telegram } = chain;
+  return {
+    store: "stellar",
+    contractId,
+    attester,
+    ...(telegram ? { telegram: telegram.contractId } : {}),
+  } as const;
 }
 
 /**
@@ -150,12 +171,16 @@ async function newestLedger({ rpcUrl, fallbackRpcUrl }: Chain): Promise<number> 
 }
 
 /**
- * Reads the live record for an identifier from the contract. When the first RPC cannot answer
- * and there is a second one, that one is asked once. "Not linked" is an answer, so it is never
- * asked twice.
+ * Reads the live record that `attester` has for an identifier: this host's own attester, or
+ * the contract for real numbers. When the first RPC cannot answer and there is a second one,
+ * that one is asked once. "Not linked" is an answer, so it is never asked twice.
  */
-export async function readChain(chain: Chain, identifier: string): Promise<DirectoryRead> {
-  const { rpcUrl, fallbackRpcUrl, contractId, attester, networkPassphrase } = chain;
+export async function readChain(
+  chain: Chain,
+  identifier: string,
+  attester = chain.attester,
+): Promise<DirectoryRead> {
+  const { rpcUrl, fallbackRpcUrl, contractId, networkPassphrase } = chain;
   const target = { contractId, attester, networkPassphrase };
   if (!fallbackRpcUrl) return readDirectory(identifier, { ...target, rpcUrl });
 

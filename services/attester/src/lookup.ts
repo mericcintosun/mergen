@@ -1,7 +1,7 @@
 import type { LookupKey } from "@mergenpay/core";
-import { toRecordView } from "@mergenpay/sdk";
+import { toRecordView, vouchingFor } from "@mergenpay/sdk";
 import { chainOf, readChain, type Chain } from "./chain";
-import { modeOfKey, standInMode, type IdentifierMode } from "./derive";
+import { deriveIdentifier, modeOfKey, standInMode } from "./derive";
 import { iso, UNAVAILABLE } from "./http";
 import type { Settings } from "./settings";
 import { readShared } from "./shared-account";
@@ -12,44 +12,69 @@ export type Lookup = { code: 200 | 503; body: Record<string, unknown> };
 const NOBODY: Lookup = { code: 200, body: { status: "none" } };
 const NO_ANSWER: Lookup = { code: 503, body: UNAVAILABLE };
 
-/** Records on Stellar always use the BLS identifier, whatever IDENTIFIER_MODE says. */
-export function modeFor(env: Settings, chain: Chain | null, key: LookupKey): IdentifierMode {
-  return chain ? modeOfKey(key) : standInMode(env, key);
-}
-
 /**
- * Who the number behind an identifier belongs to, wherever records are kept. With `shared`, a
- * number that leads into a shared account is found too, and comes with its customer's number.
+ * Who a number belongs to, wherever records are kept. Whose word counts for it, and under which
+ * of its two identifiers it is stored, is the SDK's rule: a made-up number is this attester's to
+ * vouch for, and a real one the contract's that checks what Telegram has signed.
+ *
+ * With `shared`, a number that leads into a shared account is found too, and comes with its
+ * customer's number.
  */
-export async function lookupByIdentifier(
+export async function lookupNumber(
   env: Settings,
-  identifier: string,
+  number: string,
   key: LookupKey,
   { shared = false } = {},
 ): Promise<Lookup> {
   const chain = chainOf(env);
-  if (chain) {
-    const found = await lookupOnStellar(chain, identifier);
-    return shared && found === NOBODY ? lookupShared(chain, identifier) : found;
+  if (!chain) {
+    return lookupWithoutContract(env, deriveIdentifier(number, standInMode(env, key), key), key);
   }
-  // The main network has no stand-in: without the contract there is no answer.
-  return hasStandIn(env) ? lookupInStandIn(env, identifier, key) : NO_ANSWER;
+  const { attester, version } = vouchingFor(number, chain);
+  // Records on Stellar always use the BLS identifier, whatever IDENTIFIER_MODE says.
+  const identifier = deriveIdentifier(number, modeOfKey(key), key, version);
+  const found = await lookupOnStellar(chain, identifier, attester);
+  return shared && found === NOBODY ? lookupShared(chain, identifier, attester) : found;
 }
 
-async function lookupShared(chain: Chain, identifier: string): Promise<Lookup> {
+/**
+ * The same by identifier. An identifier does not say what kind of number it was made from, so
+ * the rule cannot be applied here: both are asked whose word can count, and `attester` in the
+ * record says whose it is. The contract goes first. What it vouches for are real numbers only,
+ * and for those our own word must not take the place of its answer.
+ */
+export async function lookupIdentifier(
+  env: Settings,
+  identifier: string,
+  key: LookupKey,
+): Promise<Lookup> {
+  const chain = chainOf(env);
+  if (!chain) return lookupWithoutContract(env, identifier, key);
+  const [proven, ours] = await Promise.all([
+    chain.telegram ? lookupOnStellar(chain, identifier, chain.telegram.contractId) : NOBODY,
+    lookupOnStellar(chain, identifier, chain.attester),
+  ]);
+  return proven === NOBODY ? ours : proven;
+}
+
+async function lookupShared(chain: Chain, identifier: string, attester: string): Promise<Lookup> {
   try {
-    const record = await readShared(chain, identifier);
+    const record = await readShared(chain, identifier, attester);
     return record ? { code: 200, body: { status: "found", record } } : NOBODY;
   } catch {
     return NO_ANSWER;
   }
 }
 
-async function lookupOnStellar(chain: Chain, identifier: string): Promise<Lookup> {
-  const read = await readChain(chain, identifier);
+async function lookupOnStellar(
+  chain: Chain,
+  identifier: string,
+  attester: string,
+): Promise<Lookup> {
+  const read = await readChain(chain, identifier, attester);
   switch (read.status) {
     case "found": {
-      const record = toRecordView(identifier, read.record);
+      const record = toRecordView(identifier, read.record, read.attester);
       return { code: 200, body: { status: "found", record } };
     }
     case "expired":
@@ -63,7 +88,13 @@ async function lookupOnStellar(chain: Chain, identifier: string): Promise<Lookup
   }
 }
 
-async function lookupInStandIn(env: Settings, identifier: string, key: LookupKey): Promise<Lookup> {
+/** The main network has no stand-in: without the contract there is no answer. */
+async function lookupWithoutContract(
+  env: Settings,
+  identifier: string,
+  key: LookupKey,
+): Promise<Lookup> {
+  if (!hasStandIn(env)) return NO_ANSWER;
   await ensureSample(env, key);
   const found = await standIn(env).get(identifier, Date.now());
   if (found.status === "found") {

@@ -26,6 +26,11 @@ export type Settings = Env & {
    * due. Without it, /v1/orders/run is not there.
    */
   MANDATE_CONTRACT_ID?: string;
+  /**
+   * The contract that vouches for real numbers (C...), on the test network only. With it, this
+   * host's own attester counts for made-up numbers and for nothing else.
+   */
+  TELEGRAM_ATTESTER?: string;
 };
 
 export type Network = "testnet" | "mainnet";

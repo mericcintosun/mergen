@@ -288,6 +288,7 @@ describe("attester with records on Stellar", () => {
           "bls-test-key",
         ),
         owner: owner.publicKey(),
+        attester: attester.publicKey(),
         source: "demo",
         claimedAt: new Date(1_799_500_000_000).toISOString(),
         ownerSince: new Date(1_799_000_000_000).toISOString(),
@@ -312,7 +313,11 @@ describe("attester with records on Stellar", () => {
     expect(rpc.simulated()).toBe(1);
     expect(await (await call("/v1/lookup", { number, shared: true })).json()).toEqual({
       status: "found",
-      record: { owner: exchange, muxedId: "18446744073709551615" },
+      record: {
+        owner: exchange,
+        attester: attester.publicKey(),
+        muxedId: "18446744073709551615",
+      },
     });
 
     // Everybody else is found at the first question, and a number that nobody has is nobody's.

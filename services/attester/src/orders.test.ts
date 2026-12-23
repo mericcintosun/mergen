@@ -106,9 +106,15 @@ describe("a standing order that is due", () => {
     const res = await run(41);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ran: true, hash: HASH });
-    // Asked first as a read, whether the contract would run it, and then made ready to send.
+    // Asked first as a read, whether the contract would run it, and then made ready to send. The
+    // order's number is all that is said: who vouches for the payee stands in the order itself,
+    // so an order to a real number is run like any other.
     const asked = { contractId: MANDATE, method: "run", args: [41n] };
-    expect(calls).toEqual([asked, asked]);
+    const nobody = StrKey.encodeEd25519PublicKey(new Uint8Array(32));
+    expect(calls).toEqual([
+      { ...asked, source: nobody },
+      { ...asked, source: runner.publicKey() },
+    ]);
 
     const [url, tx] = submitted.mock.calls[0] as [string, Transaction];
     expect(url).toBe(RPC_URL);

@@ -13,7 +13,13 @@ export const EXPIRED = { error: "HostError: Error(Contract, #101)" };
 export type RpcCall = { url: string; method: string; body: string };
 
 /** One simulated contract call, taken out of the transaction it arrived in. */
-export type Invocation = { contractId: string; method: string; args: unknown[] };
+export type Invocation = {
+  /** The account that the transaction is made as. */
+  source: string;
+  contractId: string;
+  method: string;
+  args: unknown[];
+};
 
 /** What one address does: answer simulated calls, or fail. */
 export type FakeRpc = {
@@ -33,7 +39,9 @@ function invocationOf(body: string): Invocation {
   if (operation?.type !== "invokeHostFunction") throw new Error("not a contract call");
   if (operation.func.type !== "hostFunctionTypeInvokeContract") throw new Error("not a call");
   const { contractAddress, functionName, args } = operation.func.invokeContract;
+  if (!("source" in tx)) throw new Error("not a plain transaction");
   return {
+    source: tx.source,
     contractId: Address.fromScAddress(contractAddress).toString(),
     method: functionName.toString(),
     args: args.map((arg) => scValToNative(arg)),

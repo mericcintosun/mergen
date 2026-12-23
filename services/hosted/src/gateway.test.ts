@@ -107,6 +107,7 @@ describe("number service", () => {
       store: "stellar",
       contractId: SANDBOX.directory,
       attester: attester.publicKey(),
+      telegram: SANDBOX.telegram.contractId,
     });
     expect(text).not.toContain(attester.secret());
   });

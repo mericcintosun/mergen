@@ -37,7 +37,11 @@ async function expectClosed(vars: HostedVars, files?: DeploymentFiles) {
 describe("the demo", () => {
   it("works with its own contracts and its own lookup key", async () => {
     const health = await (await get(demo, "/svc/attester/health")).json();
-    expect(health).toMatchObject({ contractId: DEMO.directory, keyVersion: 1 });
+    expect(health).toMatchObject({
+      contractId: DEMO.directory,
+      telegram: DEMO.telegram.contractId,
+      keyVersion: 1,
+    });
     const key = await (await get(demo, "/svc/pepper/v1/key")).json();
     expect(key).toEqual({ keyVersion: 1, publicKey: publicKeyHex(DEMO_KEY), testKey: false });
   });
@@ -98,12 +102,24 @@ describe("a deployment that is not there", () => {
       rpcUrl: DEMO.rpcUrl,
       directory: DEMO.directory,
       mandate: DEMO.mandate,
+      telegram: DEMO.telegram.contractId,
       lookupKeyVersion: 1,
       lookupPublicKey: DEMO.lookupPublicKey,
     });
     for (const part of Object.keys(deploymentFrom(DEMO)!)) {
+      if (part === "telegram") continue;
       expect(deploymentFrom({ ...DEMO, [part]: undefined }), part).toBeNull();
     }
     expect(deploymentFrom({ ...DEMO, network: "mainnet" })).toBeNull();
+  });
+
+  it("may be without a contract for real numbers, and a malformed one is a mistake", () => {
+    for (const none of [undefined, null]) {
+      expect(deploymentFrom({ ...DEMO, telegram: none })).toMatchObject({ telegram: null });
+    }
+    for (const wrong of [{}, { app: "1234567890" }, { contractId: "" }, [], "C", "", 1, false]) {
+      const what = JSON.stringify(wrong);
+      expect(deploymentFrom({ ...DEMO, telegram: wrong }), what).toBeNull();
+    }
   });
 });

@@ -1,11 +1,9 @@
 import { tryToE164 } from "@mergenpay/core";
 import { Hono } from "hono";
 import { z } from "zod";
-import { chainOf } from "../chain";
-import { deriveIdentifier } from "../derive";
 import { rateLimited, readJson, UNAVAILABLE, type AppEnv } from "../http";
 import { clientKey, waitBeforeAsking } from "@mergenpay/limits";
-import { lookupByIdentifier, modeFor } from "../lookup";
+import { lookupIdentifier, lookupNumber } from "../lookup";
 import { lookupKeyOf } from "../settings";
 
 /** Looking a number up, by the number itself (server path) or by its identifier (blind path). */
@@ -23,7 +21,8 @@ const tooMany = (retryAfter: number) => ({ status: "rate_limited", ...rateLimite
 
 export const lookupRoutes = new Hono<AppEnv>();
 
-// The number arrives in the POST body, so this service sees it. It is not logged or stored.
+// The number arrives in the POST body, so this service sees it, a real one as well. It is not
+// logged or stored. Whoever does not want to show it takes the blind path.
 lookupRoutes.post("/v1/lookup", async (c) => {
   const parsed = lookupBody.safeParse(await readJson(c.req.raw));
   if (!parsed.success || !isNumber(parsed.data.number)) {
@@ -34,14 +33,13 @@ lookupRoutes.post("/v1/lookup", async (c) => {
 
   const key = lookupKeyOf(c.env);
   if (!key) return c.json(UNAVAILABLE, 503);
-  const mode = modeFor(c.env, chainOf(c.env), key);
-  const identifier = deriveIdentifier(parsed.data.number, mode, key);
-  const { shared } = parsed.data;
-  const { code, body } = await lookupByIdentifier(c.env, identifier, key, { shared });
+  const { number, shared } = parsed.data;
+  const { code, body } = await lookupNumber(c.env, number, key, { shared });
   return c.json(body, code);
 });
 
-// Only the identifier arrives, and the record never includes the number.
+// Only the identifier arrives, and the record never includes the number. Its `attester` says
+// whose word it is, and only the caller can tell whether that one counts: they know the number.
 lookupRoutes.get("/v1/records/:identifier", async (c) => {
   const identifier = c.req.param("identifier");
   if (!HEX64.test(identifier)) return c.json({ error: "invalid_identifier" }, 400);
@@ -50,6 +48,6 @@ lookupRoutes.get("/v1/records/:identifier", async (c) => {
 
   const key = lookupKeyOf(c.env);
   if (!key) return c.json(UNAVAILABLE, 503);
-  const { code, body } = await lookupByIdentifier(c.env, identifier, key);
+  const { code, body } = await lookupIdentifier(c.env, identifier, key);
   return c.json(body, code);
 });

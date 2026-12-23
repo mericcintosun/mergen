@@ -19,9 +19,9 @@ import { DEPLOYMENT_NAMES, deploymentFrom, type Deployment } from "./deployments
  *
  * - The test network (the setting is missing or "testnet"): next to the site and its demo.
  *   MERGEN_DEPLOYMENT says which of our contracts it works with (see deployments.ts), and
- *   ATTESTER_SECRET signs vouchers. The lookup key has to be the one that the directory was
- *   created with: with another one every number would be looked for in the wrong place, so
- *   then every service answers 503.
+ *   ATTESTER_SECRET signs vouchers, for made-up numbers only. The lookup key has to be the one
+ *   that the directory was created with: with another one every number would be looked for in
+ *   the wrong place, so then every service answers 503.
  * - The main network ("mainnet"): a host of its own that only answers lookups. It has no
  *   defaults, holds no signing key and needs a lookup key of its own. While any setting is
  *   missing or malformed, every service on it answers 503. It never falls back to the test
@@ -148,7 +148,8 @@ function deploymentOf(vars: HostedVars, files: DeploymentFiles): Deployment | nu
 /**
  * The test network, or null while something does not fit together. Everything but the two
  * secrets is public and comes from the deployment file. A host may name a directory of its own
- * instead (DIRECTORY_CONTRACT_ID): then its lookup key is its own business as well.
+ * instead (DIRECTORY_CONTRACT_ID): then its lookup key is its own business as well, and so are
+ * the other contracts, because ours belong to our directory.
  */
 function testnetProfile(vars: HostedVars, files: DeploymentFiles): Profile | null {
   const given = reader(vars);
@@ -178,6 +179,8 @@ function testnetProfile(vars: HostedVars, files: DeploymentFiles): Profile | nul
       DIRECTORY_CONTRACT_ID: ownDirectory || deployment!.directory,
       MANDATE_CONTRACT_ID:
         given("MANDATE_CONTRACT_ID") || (ownDirectory ? "" : deployment!.mandate),
+      TELEGRAM_ATTESTER:
+        given("TELEGRAM_ATTESTER") || (ownDirectory ? "" : (deployment!.telegram ?? "")),
       SEED_OWNER: "",
       SEED_AT: "",
     }),
@@ -204,9 +207,11 @@ function mainnetProfile(vars: HostedVars): Profile | null {
     // Empty means the main network's own defaults (MAINNET.rpcUrls in @mergenpay/sdk).
     RPC_URL: given("RPC_URL"),
     RPC_URL_FALLBACK: given("RPC_URL_FALLBACK"),
-    // Nothing on this host signs, hands out demo numbers, runs orders or gives money away.
+    // Nothing on this host signs, hands out demo numbers, runs orders or gives money away, and
+    // the contract that checks Telegram's signature is for the test network only.
     ATTESTER_SECRET: "",
     MANDATE_CONTRACT_ID: "",
+    TELEGRAM_ATTESTER: "",
     AUTH_V2: "",
     DEMO_TTL_HOURS: "",
     DEMO_NUMBERS_PER_HOUR: "",
