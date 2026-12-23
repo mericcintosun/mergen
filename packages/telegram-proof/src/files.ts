@@ -1,16 +1,19 @@
 /**
  * Makes `files/`: what the prover needs besides the circuit, and what is too large for git.
  *
- *   barretenberg.wasm.gz       makes the proof: the one-thread program inside @aztec/bb.js
+ *   barretenberg.wasm.gz       makes the proof: the one-thread program inside
+ *                              @aztec-foundation/bb.js
  *   acvm_js_bg.wasm.gz         solves the circuit for one answer of Telegram's (@noir-lang)
  *   noirc_abi_wasm_bg.wasm.gz  reads and writes the circuit's inputs (@noir-lang)
- *   bn254_g1.dat               131,073 points that proofs are made with: one for each step that
- *                              fits into the circuit, and one more
+ *   bn254_g1.dat               262,144 points that proofs are made with: one for each step that
+ *                              fits into the circuit
  *   bn254_g2.dat               the one point that belongs to them
  *
  * The points come from Ignition, the public ceremony that Aztec held in 2019. Proofs are sound
  * as long as one of the many people who took part threw their secret away. Everybody who uses
- * this prover has the same points.
+ * this prover has the same points. Barretenberg takes them in whole pieces of 131,072 and
+ * checks every piece against a hash that it has built in, so there are two pieces, no point
+ * more.
  *
  * Everything is checked against the SHA-256 below, also when it is there already, and a wrong
  * file stops the build. The programs are packed here, because not every host packs what it
@@ -28,17 +31,17 @@ import { gunzipSync, gzipSync } from "node:zlib";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-/** bb.js takes the points from here too, by the names they have. */
+/** The prover for Node reads its points here too (barretenberg-node.ts). */
 export const FILES_FOLDER = path.join(here, "../files");
 
 const G1 = "bn254_g1.dat";
 const G1_URL = "https://crs.aztec.network/g1.dat";
-const G1_BYTES = 131_073 * 64;
+const G1_BYTES = 2 ** 18 * 64;
 const ATTEMPTS = 4;
 
 /** Stays when `files/` goes, and hosts keep this folder from one build to the next. */
 const KEPT = path.join(here, "../../../node_modules/.cache/mergen-telegram-proof", G1);
-/** bb.js itself keeps the points here, for everybody who has used it on this computer. */
+/** Barretenberg's own tools keep their points here, for everybody on this computer. */
 const KEPT_BY_BBJS = path.join(homedir(), ".bb-crs", G1);
 
 const G2 =
@@ -57,22 +60,22 @@ type File = {
 const FILES: File[] = [
   {
     name: "barretenberg.wasm.gz",
-    sha256: "bed455191f32cb1c0b81a4448ed7003238f1c9127318427d1a399133bb90949e",
+    sha256: "090da11a9c2e8116216df5b8aa288afc885eb89d31cc2d0eff8f14c81a1449fb",
     make: barretenberg,
   },
   {
     name: "acvm_js_bg.wasm.gz",
-    sha256: "36738ca69cc9aa77314c097bb03707345928026c9a7268e519dedc00b9686896",
+    sha256: "df1ba6ef0ff22330b5c9e1da37f9bc2cf64874f69f57393692a4ab0459f2b7fc",
     make: () => packed("@noir-lang/acvm_js/web/acvm_js_bg.wasm"),
   },
   {
     name: "noirc_abi_wasm_bg.wasm.gz",
-    sha256: "cd335230bc08e1bf38c6cf6d8f75e6f6bf18a9033616fa6da29d712011438b2c",
+    sha256: "b009714ced0d348d5acecf0674801aae53938c6db4065c26a04d4bbf4ed489fe",
     make: () => packed("@noir-lang/noirc_abi/web/noirc_abi_wasm_bg.wasm"),
   },
   {
     name: G1,
-    sha256: "e97e6b2621d3ce99ec3c15e6362b7aaef6bd550b83e241a905a259380ec186a9",
+    sha256: "75dd9d569337dc90417c5f50460bc7ac285e72139d49a1d8a3af929ec96943f0",
     make: points,
   },
   {
@@ -85,12 +88,15 @@ const FILES: File[] = [
 /** Where an installed package has a file. */
 const installed = (name: string) => fileURLToPath(import.meta.resolve(name));
 
+/** Inside bb.js, from the file that Node gets when it asks for the package. */
+const ONE_THREAD_PROGRAM = "../browser/barretenberg_wasm/fetch_code/browser/barretenberg.js";
+
 /** The browser build of bb.js holds its program as text, packed already. */
 async function barretenberg(): Promise<Uint8Array> {
-  const folder = path.dirname(installed("@aztec/bb.js"));
-  const script = await readFile(path.join(folder, "../browser/barretenberg.js"), "utf8");
+  const folder = path.dirname(installed("@aztec-foundation/bb.js"));
+  const script = await readFile(path.join(folder, ONE_THREAD_PROGRAM), "utf8");
   const found = /"data:application\/gzip;base64,([A-Za-z0-9+/=]+)"/.exec(script);
-  if (!found?.[1]) throw new Error("This @aztec/bb.js holds its program in another way.");
+  if (!found?.[1]) throw new Error("This bb.js holds its program in another way.");
   return Buffer.from(found[1], "base64");
 }
 

@@ -1,40 +1,49 @@
 /**
- * Makes the proof in Node, for tests and scripts, with `@aztec/bb.js` as it is.
+ * Makes the proof in Node, for tests and scripts, with `@aztec-foundation/bb.js`.
  */
 import { readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { gunzipSync } from "node:zlib";
-import { Barretenberg } from "@aztec/bb.js";
 import type { MakeProof } from "@mergenpay/sdk";
 import { Noir, type CompiledCircuit } from "@noir-lang/noir_js";
-import { FILES_FOLDER, makeFiles } from "./files.ts";
+import { KIND, startBarretenberg } from "./barretenberg-node.ts";
 import { proofIn, proofInputs } from "./inputs.ts";
 
 /** With more threads it is hardly faster. */
 const MOST_THREADS = 4;
 
-/** `circuits/telegram-number`, compiled by scripts/circuit.mjs. */
+/** `circuits/telegram-number`, compiled by scripts/circuit.mjs, and its key in base64. */
 export const circuit = JSON.parse(
   readFileSync(new URL("../circuit/telegram-number.json", import.meta.url), "utf8"),
-) as CompiledCircuit;
+) as CompiledCircuit & { key: string };
 
 /** What Barretenberg takes: the steps of the circuit, unpacked. */
 export const bytecode: Uint8Array = gunzipSync(Buffer.from(circuit.bytecode, "base64"));
 
 /**
+ * The circuit's key, the one that the contract has built in. Barretenberg works it out again
+ * for every proof that comes without it, which takes more than a second on one thread. It
+ * checks its own proof against the key it is given, so a wrong one here gives no proof at all.
+ */
+export const key: Uint8Array = Buffer.from(circuit.key, "base64");
+
+/**
  * A `MakeProof`: it takes a few seconds. It ends its threads and frees its memory each time,
- * so there is nothing to close. The first call on a computer fetches the prover's points (8 MB).
+ * so there is nothing to close. The first call on a computer fetches the prover's points
+ * (16 MB).
  */
 export const proveInNode: MakeProof = async (request) => {
   const inputs = await proofInputs(request);
   const { witness } = await new Noir(circuit).execute(inputs);
 
-  await makeFiles();
-  const threads = Math.min(availableParallelism(), MOST_THREADS);
-  const prover = await Barretenberg.new({ threads, crsPath: FILES_FOLDER });
+  const prover = await startBarretenberg(Math.min(availableParallelism(), MOST_THREADS));
   try {
-    await prover.acirInitSRS(bytecode, false, true);
-    return proofIn(await prover.acirProveUltraKeccakZKHonk(bytecode, gunzipSync(witness)), inputs);
+    const { publicInputs, proof } = await prover.circuitProve({
+      circuit: { name: "telegram_number", bytecode, verificationKey: key },
+      witness: gunzipSync(witness),
+      settings: KIND,
+    });
+    return proofIn(Buffer.concat([...publicInputs, ...proof]), inputs);
   } finally {
     await prover.destroy();
   }
