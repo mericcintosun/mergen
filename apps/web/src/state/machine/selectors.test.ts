@@ -1,10 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { NOW, OWN, PASSKEY, THEIRS, linkedState, lookedUp, run, unlinkedState } from "../test-kit";
+import {
+  NOW,
+  OWN,
+  PASSKEY,
+  TELEGRAM,
+  THEIRS,
+  linkedState,
+  lookedUp,
+  recordInfo,
+  run,
+  unlinkedState,
+} from "../test-kit";
 import {
   GUIDE_STEPS,
   afterFailure,
   balanceInDollars,
   claimOf,
+  confirmedByTelegram,
   createInitialState,
   guideNext,
   incomingTotals,
@@ -35,6 +47,9 @@ describe("the three steps of setting up", () => {
     expect(at("number")).toEqual({ wallet: "done", number: "active", link: "waiting" });
     expect(at("approve")).toEqual({ wallet: "done", number: "done", link: "active" });
     expect(at("linking")).toEqual(at("approve"));
+    // A person's own number is not done before their device has checked it.
+    expect(at("proof")).toEqual(at("number"));
+    expect(at("confirm")).toEqual(at("approve"));
   });
 
   it("show the one that did not work, and keep what was done", () => {
@@ -69,6 +84,21 @@ describe("the number the person has", () => {
     expect(isChanging(failed.mine)).toBe(false);
     expect(isChanging(linkedState().mine)).toBe(false);
     expect(isChanging(run(linkedState(), { type: "UNLINK_REQUESTED" }).mine)).toBe(true);
+  });
+});
+
+describe("a number that Telegram has confirmed", () => {
+  const here: State = { ...start, telegram: TELEGRAM };
+
+  it("is one that the contract vouches for, which looks at what Telegram has signed", () => {
+    expect(confirmedByTelegram(here, recordInfo({ attester: TELEGRAM }))).toBe(true);
+    // A made-up one goes by our word, and an older note says nothing.
+    expect(confirmedByTelegram(here, recordInfo({ attester: "G-ATTESTER" }))).toBe(false);
+    expect(confirmedByTelegram(here, recordInfo())).toBe(false);
+  });
+
+  it("is none where no such contract is named", () => {
+    expect(confirmedByTelegram(start, recordInfo())).toBe(false);
   });
 });
 

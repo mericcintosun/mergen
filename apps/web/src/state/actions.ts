@@ -39,6 +39,8 @@ export function createActions({ dispatch, getState }: MergenStore, effects: Effe
     leaveSetup: () => dispatch({ type: "SETUP_LEFT" }),
     /** What Telegram answered, or null to take a made-up number after all. */
     answerProof: (idToken: string | null) => effects.answerProof(idToken),
+    /** Opens the wallet for the last step. False when the person did not confirm it. */
+    confirmLink: async (): Promise<boolean> => effects.confirmLink(),
     openWallet: () => {
       dispatch({ type: "OPEN_REQUESTED" });
       void effects.open();
@@ -67,7 +69,7 @@ export function createActions({ dispatch, getState }: MergenStore, effects: Effe
       dispatch({ type: "UNLINK_REQUESTED" });
       void effects.unlink();
     },
-    /** Stops waiting for a wallet that was asked to approve a change. */
+    /** Stops waiting: for a wallet that was asked to approve a change, or for the proof. */
     stopChange: () => effects.stopChange(),
     /** Back to the first screen with a fresh state. */
     startOver: () => dispatch({ type: "START_OVER" }),

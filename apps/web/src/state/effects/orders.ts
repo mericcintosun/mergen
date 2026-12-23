@@ -96,6 +96,7 @@ export function createOrderEffects(
       const { id } = await sdk.createOrder({
         ...target,
         ...order,
+        attester: recipient.record.attester,
         from: payer.address,
         signer: payer.signer,
         times: TIMES,

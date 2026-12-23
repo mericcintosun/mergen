@@ -37,6 +37,7 @@ import {
   submitSigned,
   watchPayments,
 } from "@mergenpay/sdk";
+import type { Prover } from "@mergenpay/telegram-proof/browser";
 import type { Config } from "@/lib/config";
 import type { Event, State } from "../machine";
 import { createTurn, type Turn } from "./turn";
@@ -92,6 +93,12 @@ export interface EffectContext {
    */
   wallets?: () => Promise<WalletKit>;
   passkeys?: PasskeyKit;
+  /**
+   * Loads what makes the proof about Telegram's answer. It is by far the largest thing in the
+   * app, so it is downloaded only for somebody who has chosen a number of their own; tests pass
+   * a fake.
+   */
+  prover?: () => Promise<Prover>;
 }
 
 export interface Shared {
@@ -102,6 +109,7 @@ export interface Shared {
   fetch: typeof fetch;
   now: () => number;
   loadWallets: () => Promise<WalletKit>;
+  loadProver: () => Promise<Prover>;
   passkeys: PasskeyKit;
   horizon: () => Horizon.Server;
   /** The page of one transaction on the public explorer. */
@@ -130,6 +138,9 @@ export function createShared(ctx: EffectContext): Shared {
     fetch: ctx.fetch ?? ((input, init) => globalThis.fetch(input, init)),
     now: ctx.now ?? Date.now,
     loadWallets: ctx.wallets ?? (() => import("../wallets/kit").then((module) => module.walletKit)),
+    loadProver:
+      ctx.prover ??
+      (() => import("@mergenpay/telegram-proof/browser").then((module) => module.browserProver())),
     passkeys: ctx.passkeys ?? passkeyKit,
     horizon: () => (horizon ??= new Horizon.Server(config.horizonUrl)),
     txHref: (hash) => explorerUrl(config.explorerUrl, "tx", hash),

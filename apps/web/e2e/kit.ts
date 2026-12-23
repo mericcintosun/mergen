@@ -122,6 +122,9 @@ export async function chooseLanguage(page: Page, name: string): Promise<void> {
   await expect(list).toHaveCount(0);
 }
 
+/** The numbers that the app gives away. */
+const MADE_UP = /^\+447700900\d{3}$/;
+
 /** Sets up a number with one press, and waits until it is linked on Stellar. */
 export async function start(page: Page): Promise<string> {
   await page.goto("/app");
@@ -130,11 +133,11 @@ export async function start(page: Page): Promise<string> {
 }
 
 /** The number on the card, once it is linked, as +447700900215. */
-export async function numberOn(page: Page): Promise<string> {
+export async function numberOn(page: Page, looksLike = MADE_UP): Promise<string> {
   await expect(page.getByText("Anyone can now pay this number.")).toBeVisible({ timeout: 120_000 });
   const spoken = await page.locator('[data-slot="number-card"] .sr-only').first().textContent();
   const number = `+${(spoken ?? "").replace(/\D/g, "")}`;
-  expect(number, "a made-up number").toMatch(/^\+447700900\d{3}$/);
+  expect(number, "the number on the card").toMatch(looksLike);
   return number;
 }
 
@@ -247,7 +250,7 @@ export async function stored(page: Page): Promise<string> {
 
 /** Whether a text has the number in it, with or without anything between its digits. */
 export function mentions(text: string, number: string): boolean {
-  const national = number.slice(3);
+  const national = number.replace(/^\+(44|1)/, "");
   const spaced = national.split("").join("[\\s\\u00a0.\\-]?");
   return new RegExp(spaced).test(text);
 }

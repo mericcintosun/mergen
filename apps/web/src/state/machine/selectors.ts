@@ -1,7 +1,14 @@
 /** Questions the screens ask about the state. */
 import { CURRENCIES, fromUnits, type Currency } from "../money";
 import { currenciesNow } from "./pay";
-import { GUIDE_STEPS, type GuideStep, type Mine, type SendFailure, type State } from "./types";
+import {
+  GUIDE_STEPS,
+  type GuideStep,
+  type Mine,
+  type RecordInfo,
+  type SendFailure,
+  type State,
+} from "./types";
 
 export type SetupStep = "wallet" | "number" | "link";
 export type StepState = "waiting" | "active" | "done" | "error";
@@ -10,6 +17,8 @@ const STEP_OF: Record<Extract<Mine, { kind: "setup" }>["stage"], SetupStep> = {
   wallet: "wallet",
   money: "wallet",
   number: "number",
+  proof: "number",
+  confirm: "link",
   approve: "link",
   linking: "link",
 };
@@ -34,6 +43,14 @@ export function setupSteps(mine: Mine): Record<SetupStep, StepState> {
 /** The next thing in the guide worth trying, or null when all of it was. */
 export function guideNext(state: State): GuideStep | null {
   return GUIDE_STEPS.find((step) => !state.guide.done[step]) ?? null;
+}
+
+/**
+ * Whether Telegram's own signature stands behind this record. Never for a made-up number: our
+ * number service vouches for those, and nobody else knows them.
+ */
+export function confirmedByTelegram({ telegram }: State, { attester }: RecordInfo): boolean {
+  return telegram !== null && attester === telegram;
 }
 
 /** Review is enabled only once a lookup has finished with a reviewable result. */

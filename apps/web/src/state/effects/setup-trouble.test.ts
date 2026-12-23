@@ -6,6 +6,7 @@ import {
   FRIEND,
   OWN,
   PASSKEY,
+  REAL,
   THEIRS,
   config,
   deferred,
@@ -13,6 +14,7 @@ import {
   keys,
   linkedTo,
   mineOf,
+  ownPlace,
   setup,
   setupAt,
   signedBy,
@@ -234,7 +236,7 @@ describe("a link that was sent and never confirmed", () => {
       claimProvenNumber: async () => ({
         ok: false,
         error: "timeout",
-        number: FRIEND,
+        number: REAL,
         identifier: "d".repeat(64),
         hash: hashOf("9"),
       }),
@@ -246,65 +248,8 @@ describe("a link that was sent and never confirmed", () => {
     await first;
     app.dispatch({ type: "SETUP_LEFT" });
     await start(app, "passkey", "demo");
-    expect(app.state().mine).toMatchObject({ claim: { number: FRIEND, source: "telegram" } });
-  });
-});
-
-describe("a phone number of the person's own", () => {
-  const asking = async (world: World = {}) => {
-    const app = setup(world);
-    const done = start(app, "passkey", "telegram");
-    await vi.waitFor(() => expect(mineOf(app.state(), "setup").proof).not.toBeNull());
-    return { app, done };
-  };
-
-  it("is linked once Telegram has said that it is theirs", async () => {
-    const { app, done } = await asking();
-    expect(app.sdk.startNumberProof).toHaveBeenCalledWith({
-      attesterUrl: config.attesterUrl,
-      owner: PASSKEY.address,
-    });
-    expect(app.state().mine).toMatchObject({ proof: { clientId: "42", nonce: "nonce-1" } });
-
-    app.effects.answerProof("token");
-    await done;
-    expect(app.sdk.claimProvenNumber).toHaveBeenCalledWith(
-      expect.objectContaining({ nonce: "nonce-1", idToken: "token", directory: config.directory }),
-    );
-    expect(app.sdk.claimDemoNumber).not.toHaveBeenCalled();
-    expect(app.state().mine).toMatchObject({
-      kind: "linked",
-      claim: { number: FRIEND, source: "telegram" },
-    });
-  });
-
-  it("is not linked when the proof was not good enough", async () => {
-    const { app, done } = await asking({
-      sdk: { claimProvenNumber: async () => ({ ok: false, error: "not_proven" }) },
-    });
-    app.effects.answerProof("token");
-    await done;
-    expect(setupAt(app.state())).toBe("not_proven");
-  });
-
-  it("gives way to a made-up one when the person says so", async () => {
-    const { app, done } = await asking();
-    app.effects.answerProof(null);
-    await done;
-    expect(app.sdk.claimProvenNumber).not.toHaveBeenCalled();
-    expect(app.state().mine).toMatchObject({ claim: { number: OWN, source: "demo" } });
-  });
-
-  it("is not swapped for a made-up one behind the person's back", async () => {
-    const app = setup({ sdk: { startNumberProof: async () => null } });
-    await start(app, "passkey", "telegram");
-    expect(app.sdk.claimDemoNumber).not.toHaveBeenCalled();
-    expect(setupAt(app.state())).toBe("unavailable");
-  });
-
-  it("drops an answer when nothing was asked", () => {
-    const app = setup();
-    expect(() => app.effects.answerProof("token")).not.toThrow();
-    expect(app.state().mine).toEqual({ kind: "start" });
+    expect(app.state().mine).toMatchObject({ claim: { number: REAL, source: "telegram" } });
+    // It is looked up by the word that counts for it, which is not our number service's.
+    expect(app.sdk.readDirectory).toHaveBeenCalledWith("d".repeat(64), ownPlace());
   });
 });

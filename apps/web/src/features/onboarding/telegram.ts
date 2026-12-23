@@ -9,7 +9,8 @@
  * read on 2026-12-17): response_type=post_message, and a message from their origin with
  * `{ event: "auth_result", result: "<id_token>" }`, or `error` in place of `result`.
  *
- * The answer is only passed on. Our number service checks it.
+ * The answer names the person's number, so it goes to nobody: this device checks it and makes a
+ * proof of it, and only that proof is sent, to Stellar (state/effects/number.ts).
  */
 
 const TELEGRAM = "https://oauth.telegram.org";
@@ -19,7 +20,7 @@ const WINDOW = { width: 550, height: 650 };
 const LOOK_EVERY_MS = 250;
 
 export type TelegramAnswer =
-  | { ok: true; idToken: string; nonce: string }
+  | { ok: true; idToken: string }
   | {
       ok: false;
       reason:
@@ -29,49 +30,43 @@ export type TelegramAnswer =
         | "inside_telegram"
         /** They closed the window, or said no. */
         | "closed"
-        | "refused"
-        /** Our own service did not answer the first question. */
-        | "unavailable";
+        | "refused";
     };
 
 export interface TelegramQuestion {
-  /** Asks our service to begin: POST /v1/numbers/telegram/start for the wallet's address. */
-  begin: () => Promise<{ clientId: string; nonce: string }>;
+  /** The bot that people log in to. */
+  clientId: string;
+  /**
+   * What Telegram signs together with the number. It was made on this device and stands for one
+   * wallet, so the answer is worth nothing to anybody else.
+   */
+  nonce: string;
   language: string;
 }
 
 /**
  * Call this directly from a press, with nothing awaited before it: browsers open a window only
- * while they can see the press that asked for it. That is why the window opens empty, and gets
- * its address once our service has answered.
+ * while they can see the press that asked for it.
  */
-export async function askTelegram({ begin, language }: TelegramQuestion): Promise<TelegramAnswer> {
+export async function askTelegram(question: TelegramQuestion): Promise<TelegramAnswer> {
   if ("TelegramWebviewProxy" in window) return { ok: false, reason: "inside_telegram" };
 
   const left = Math.max(0, window.screenX + (window.outerWidth - WINDOW.width) / 2);
   const top = Math.max(0, window.screenY + (window.outerHeight - WINDOW.height) / 2);
   const popup = window.open(
-    "",
+    addressFor(question),
     "mergen_telegram",
     `width=${WINDOW.width},height=${WINDOW.height},left=${left},top=${top}`,
   );
   if (!popup) return { ok: false, reason: "blocked" };
-
-  let begun: { clientId: string; nonce: string };
-  try {
-    begun = await begin();
-  } catch {
-    popup.close();
-    return { ok: false, reason: "unavailable" };
-  }
-  // Listening starts before the window has an address, so no answer can come too early.
-  const answer = answerOf(popup, begun.nonce);
-  popup.location.href = addressFor(begun, language);
+  // Listening starts in the same moment, so no answer can come too early.
+  const answer = answerOf(popup);
+  // One from an earlier press is used again, and may be behind this page.
   popup.focus();
   return answer;
 }
 
-function addressFor({ clientId, nonce }: { clientId: string; nonce: string }, language: string) {
+function addressFor({ clientId, nonce, language }: TelegramQuestion): string {
   const url = new URL("/auth", TELEGRAM);
   url.search = new URLSearchParams({
     response_type: "post_message",
@@ -84,7 +79,7 @@ function addressFor({ clientId, nonce }: { clientId: string; nonce: string }, la
   return url.href;
 }
 
-function answerOf(popup: Window, nonce: string): Promise<TelegramAnswer> {
+function answerOf(popup: Window): Promise<TelegramAnswer> {
   return new Promise((resolve) => {
     const finish = (result: TelegramAnswer) => {
       window.removeEventListener("message", listen);
@@ -100,7 +95,7 @@ function answerOf(popup: Window, nonce: string): Promise<TelegramAnswer> {
       if (data?.event !== "auth_result") return;
       finish(
         typeof data.result === "string" && data.result
-          ? { ok: true, idToken: data.result, nonce }
+          ? { ok: true, idToken: data.result }
           : { ok: false, reason: "refused" },
       );
     };

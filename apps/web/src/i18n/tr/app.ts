@@ -58,6 +58,7 @@ export const app: AppWords = {
   setup: {
     title: "Telefon numaranla para al",
     lead: "Üç adım. Sen yalnızca ilkini yapıyorsun.",
+    leadOwn: "Üç adım. İkincisi Telegram ile.",
     steps: {
       wallet: {
         title: "Cüzdanını oluştur",
@@ -71,10 +72,12 @@ export const app: AppWords = {
       },
       number: {
         title: "Numaranı al",
+        titleOwn: "Kendi numaranı kullan",
         idle: "Bu deneme için uydurma bir telefon numarası.",
-        idleOwn: "Kendi telefon numaran.",
+        idleOwn: "Senin olduğunu Telegram onaylar.",
         finding: "Boş bir numara aranıyor…",
-        prove: "Numaranın senin olduğunu Telegram onaylar.",
+        prove: "Senin olduğunu Telegram onaylar. Numaran bize gelmez.",
+        checking: "Telegram’ın yanıtını cihazın kontrol ediyor…",
         done: "Hazır.",
       },
       link: {
@@ -99,6 +102,12 @@ export const app: AppWords = {
       refused: "Telegram numaranı paylaşmadı. Tekrar deneyebilirsin.",
     },
     madeUp: "Uydurma bir numara kullan",
+    checking: {
+      body: "Yaklaşık 10 saniye sürer. Eski bir telefonda bir dakikayı bulabilir.",
+      keep: "Numaran sende kalır. Bu sayfayı açık tut.",
+      elapsed: "Geçen süre",
+    },
+    confirm: "{{method}} ile bağla",
     stop: "Vazgeç",
     retry: "Tekrar dene",
     back: "Geri",
@@ -115,11 +124,13 @@ export const app: AppWords = {
       rate_limited: "Buradan çok fazla deneme yapıldı. Bekle: {{remaining}}.",
       taken: "Bu numara zaten başka bir cüzdana gidiyor. Önce orada kapat.",
       not_proven: "Telegram numarayı onaylamadı. Hiçbir şey bağlanmadı.",
+      no_proof:
+        "Bu cihaz kontrolü tamamlayamadı. Hiçbir şey bağlanmadı. Tekrar dene ya da başka bir cihaz veya tarayıcı kullan.",
       bad_signature: "Bir şeyler ters gitti. Hiçbir şey bağlanmadı.",
       unavailable: "Mergen yanıt vermedi. Hiçbir şey bağlanmadı.",
       unconfirmed: "İnternet bağlantısı koptu. Olup olmadığını göremedik.",
       low_funds: "Cüzdanında yeterli test parası yok. Hiçbir şey bağlanmadı.",
-      stopped: "Cüzdanın yanıt vermeden vazgeçtin. Hiçbir şey bağlanmadı.",
+      stopped: "Vazgeçtin. Hiçbir şey bağlanmadı.",
       cancelled: "Cüzdanında reddettin. Hiçbir şey bağlanmadı.",
       no_answer: "Cüzdanın yanıt vermedi. Onu aç, sonra tekrar dene. Hiçbir şey bağlanmadı.",
       wrong_network:
@@ -150,7 +161,7 @@ export const app: AppWords = {
 
   recall: {
     title: "Numaran hangisi?",
-    body: "Cüzdanın açık. Numaranı bir kez yaz, bu cüzdana gittiğini kontrol edelim.",
+    body: "Cüzdanın açık. Numaranı bir kez yaz, bu cüzdana gidiyor mu gör.",
     label: "Telefon numaran",
     action: "Devam et",
     checking: "Kontrol ediliyor…",
@@ -187,6 +198,8 @@ export const app: AppWords = {
       hours: "{{hours}} saat sonra biter",
       soon: "1 saatten az kaldı",
     },
+    confirmed: "Bu numarayı Telegram onayladı.",
+    renew: "{{ends}}. Ondan sonra Telegram ile tekrar giriş yap.",
     share: "Paylaş",
     shareText:
       "Bana telefon numaramla para gönderebilirsin: {{number}}. Herhangi bir Stellar cüzdanından şu adrese gönder: {{address}}",

@@ -96,10 +96,9 @@ function useBalance(state: State, effects: Effects) {
 const RATES_EVERY_MS = 5 * 60_000;
 const ORDERS_EVERY_MS = 60_000;
 
-/** The live rates, what is switched on here, and the payments that repeat. */
+/** The live rates, and the payments that repeat. */
 function useWorld(state: State, effects: Effects) {
   useEffect(() => {
-    void effects.readOptions();
     void effects.readRates();
     const timer = setInterval(() => void effects.readRates(), RATES_EVERY_MS);
     return () => clearInterval(timer);
@@ -124,6 +123,7 @@ export interface MergenProviderProps {
   initialState?: State;
   wallets?: () => Promise<WalletKit>;
   passkeys?: PasskeyKit;
+  prover?: EffectContext["prover"];
   /** How the flows are made. A test has their code at hand and does not wait for it. */
   makeEffects?: (ctx: EffectContext, onMissing: (error: unknown) => void) => Effects;
 }
@@ -132,16 +132,19 @@ export function MergenProvider({
   children,
   config = appConfig,
   sdk,
-  initialState,
+  initialState = createInitialState(),
   wallets,
   passkeys,
+  prover,
   makeEffects = effectsLater,
 }: MergenProviderProps) {
   const [missing, setMissing] = useState<unknown>(null);
   const [{ store, effects, actions }] = useState(() => {
-    const store = createMergenStore(initialState);
+    // Known from the settings, so the first screen has the right buttons from its first moment.
+    const telegram = config.directory.telegram?.contractId ?? null;
+    const store = createMergenStore({ ...initialState, telegram });
     const { dispatch, getState } = store;
-    const ctx = { dispatch, getState, config, sdk, wallets, passkeys };
+    const ctx = { dispatch, getState, config, sdk, wallets, passkeys, prover };
     const effects = makeEffects(ctx, setMissing);
     return { store, effects, actions: createActions(store, effects) };
   });

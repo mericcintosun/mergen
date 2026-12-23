@@ -10,6 +10,7 @@ import {
   OPTION,
   OWN,
   PASSKEY,
+  TELEGRAM,
   THEIRS,
   addressOf,
   deferred,
@@ -77,6 +78,12 @@ async function hold(page: Awaited<ReturnType<typeof show>>, ms = 1_000) {
 }
 
 describe("the last look before money moves", () => {
+  it("says that Telegram has confirmed the number, when it is somebody's own", async () => {
+    const state = reviewed(linkedState(), foundInfo({ owner: FRIENDS, attester: TELEGRAM }));
+    const page = await show(<PayTray />, { state });
+    expect(page.says("number.confirmed")).toBe(true);
+  });
+
   it("says how much, to which number, from which wallet, and shows who has it", async () => {
     const page = await show(<PayTray />, { state: reviewed() });
     expect(title()).toBe(words("tray.confirm.title", { money: "$5", number }));
@@ -86,6 +93,8 @@ describe("the last look before money moves", () => {
     );
     expect(page.says("tray.confirm.first")).toBe(true);
     expect(page.text()).not.toContain(FRIENDS.slice(0, 6));
+    // A made-up number goes by our word, and nothing is claimed about it.
+    expect(page.says("number.confirmed")).toBe(false);
     await page.press("tray.confirm.cancel");
     expect(page.state().pay.tray.kind).toBe("closed");
     expect(page.sdk.prepareCheckedPayment).not.toHaveBeenCalled();

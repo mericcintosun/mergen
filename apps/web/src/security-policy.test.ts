@@ -18,6 +18,9 @@ const policy = new Map(
     .map(([name, ...values]) => [name!, values]),
 );
 
+/** WebAssembly that comes from the site itself, and nothing that is made from text. */
+const WASM = "'wasm-unsafe-eval'";
+
 async function sha256(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return btoa(String.fromCharCode(...new Uint8Array(digest)));
@@ -27,7 +30,14 @@ describe("the content security policy", () => {
   it("allows the one inline script of index.html by its hash, and no other", async () => {
     const inline = [...indexHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!);
     expect(inline).toHaveLength(1);
-    expect(policy.get("script-src")).toEqual(["'self'", `'sha256-${await sha256(inline[0]!)}'`]);
+    const scripts = policy.get("script-src")!.filter((value) => value !== WASM);
+    expect(scripts).toEqual(["'self'", `'sha256-${await sha256(inline[0]!)}'`]);
+  });
+
+  it("lets the device run WebAssembly, and no text as a script", () => {
+    // Checking Telegram's answer on the person's own device needs it (packages/telegram-proof).
+    expect(policy.get("script-src")).toContain(WASM);
+    expect([...policy.values()].flat()).not.toContain("'unsafe-eval'");
   });
 
   it("lets the app reach its own origin and the test network, and nothing else", () => {

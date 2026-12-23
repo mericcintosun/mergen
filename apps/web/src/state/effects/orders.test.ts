@@ -7,6 +7,7 @@ import {
   OPTION,
   OWN,
   PASSKEY,
+  TELEGRAM,
   TEST,
   addressOf,
   config,
@@ -42,9 +43,14 @@ const createOrder: Sdk["createOrder"] = async ({ from, signer }) => {
 };
 
 /** The app on the receipt of a payment of 5 dollars, made from `wallet`. */
-function paid(wallet: Wallet = PASSKEY, world: World = {}, currency: Currency = "USDC") {
+function paid(
+  wallet: Wallet = PASSKEY,
+  world: World = {},
+  currency: Currency = "USDC",
+  attester?: string,
+) {
   const state = run(
-    lookedUp(linkedState(wallet), foundInfo({ owner: addressOf("stranger") })),
+    lookedUp(linkedState(wallet), foundInfo({ owner: addressOf("stranger"), attester })),
     { type: "RATES_READ", rates: { at: iso(NOW), dollarsPer: { XLM: 0.1 } } },
     { type: "AMOUNT_CHANGED", amount: 5 },
     { type: "CURRENCY_CHOSEN", currency },
@@ -94,6 +100,14 @@ describe("making a payment repeat", () => {
         stopping: false,
       },
     ]);
+  });
+
+  it("names whose word the number goes by, when it is somebody's own", async () => {
+    const { app, repeat } = paid(PASSKEY, {}, "USDC", TELEGRAM);
+    await repeat();
+    expect(app.sdk.createOrder).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ identifier: IDENTIFIER, attester: TELEGRAM }),
+    );
   });
 
   it("ends before the contract would refuse it: the last payment is inside 160 days", async () => {

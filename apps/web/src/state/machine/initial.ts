@@ -70,7 +70,7 @@ export function createInitialState(): State {
     wallets: noWallets(),
     balance: null,
     rates: null,
-    ownNumbers: false,
+    telegram: null,
     people: {},
     orders: [],
     guide: freshGuide(),

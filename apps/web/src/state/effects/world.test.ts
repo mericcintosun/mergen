@@ -20,27 +20,3 @@ describe("the live rates", () => {
     }
   });
 });
-
-describe("what is switched on here", () => {
-  const ownNumbers = async (answer: () => Promise<Response>) => {
-    const app = setup({ fetch: answer });
-    await app.effects.readOptions();
-    return { offered: app.state().ownNumbers, app };
-  };
-
-  it("offers a person's own number only when the service says yes", async () => {
-    const yes = await ownNumbers(async () => Response.json({ telegram: true }));
-    expect(yes.offered).toBe(true);
-    expect(yes.app.request.mock.calls[0]?.[0]).toBe("/svc/attester/v1/options");
-    for (const body of [{ telegram: false }, {}, { telegram: "yes" }]) {
-      expect((await ownNumbers(async () => Response.json(body))).offered).toBe(false);
-    }
-  });
-
-  it("offers made-up numbers when the service does not answer", async () => {
-    const offline = await ownNumbers(() => Promise.reject(new Error("offline")));
-    expect(offline.offered).toBe(false);
-    const words = await ownNumbers(async () => new Response("<html>", { status: 502 }));
-    expect(words.offered).toBe(false);
-  });
-});

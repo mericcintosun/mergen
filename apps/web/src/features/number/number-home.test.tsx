@@ -12,6 +12,7 @@ import {
   OWN,
   PASSKEY,
   SMART,
+  TELEGRAM,
   TEST,
   THEIRS,
   addressOf,
@@ -23,7 +24,7 @@ import {
   run,
   txHref,
 } from "@/state/test-kit";
-import { leave, show } from "../test-screen";
+import { leave, show, words } from "../test-screen";
 import NumberScreen from "./number-screen";
 
 afterEach(async () => {
@@ -63,6 +64,19 @@ describe("the number at work", () => {
     expect(page.says("number.ready")).toBe(true);
     expect(page.says("number.ends.days", { days: 7 })).toBe(true);
     expect(page.text()).not.toContain(THEIRS.address.slice(0, 6));
+  });
+
+  it("says that Telegram has confirmed a person's own number, and what to do after a month", async () => {
+    vi.useFakeTimers({ now: NOW });
+    const own = linkedState(PASSKEY, { attester: TELEGRAM, expiresAt: iso(NOW + 30 * DAY) });
+    const page = await show(<NumberScreen />, { state: own });
+    expect(page.says("number.confirmed")).toBe(true);
+    const ends = words("number.ends.days", { days: 30 });
+    expect(page.says("number.renew", { ends })).toBe(true);
+    // Nobody but us stands behind a made-up one, so nothing of that is said.
+    const madeUp = await show(<NumberScreen />, { state: linkedState(PASSKEY) });
+    expect(madeUp.says("number.confirmed")).toBe(false);
+    expect(madeUp.text()).not.toContain("Telegram");
   });
 
   it("lists what arrived, with the payer's words as plain text", async () => {
@@ -108,6 +122,17 @@ describe("sharing it", () => {
   it("gives only the number, when a wallet without Mergen could not pay it", async () => {
     const writeText = vi.fn(async () => undefined);
     const page = await show(<NumberScreen />, { state: linkedState(SMART) });
+    vi.stubGlobal("navigator", { clipboard: { writeText }, languages: ["en"] });
+    await page.press("number.share");
+    const [text] = writeText.mock.calls[0] as unknown as [string];
+    expect(text).toContain(formatPhone(OWN));
+    expect(text).not.toContain("*");
+  });
+
+  it("sends nobody to our server with a person's own number", async () => {
+    const writeText = vi.fn(async () => undefined);
+    const state = linkedState(PASSKEY, { attester: TELEGRAM });
+    const page = await show(<NumberScreen />, { state });
     vi.stubGlobal("navigator", { clipboard: { writeText }, languages: ["en"] });
     await page.press("number.share");
     const [text] = writeText.mock.calls[0] as unknown as [string];

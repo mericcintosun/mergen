@@ -17,6 +17,7 @@ import type { WalletKind } from "@/state/wallets/types";
 import { clockText, useNow } from "../shared/clock";
 import { primaryClass, quietClass } from "../shared/parts";
 import { OwnWalletTray } from "../wallets/own-wallet-tray";
+import { useUnlockMethod } from "../wallets/use-names";
 import { askTelegram } from "./telegram";
 import { SetupPicture } from "./setup-picture";
 import { SetupSteps } from "./setup-steps";
@@ -48,6 +49,7 @@ export function SetupScreen() {
   const [choosing, setChoosing] = useState(false);
   const { mine } = state;
   const how = mine.kind === "setup" ? mine.how : usual;
+  const own = mine.kind === "setup" && mine.source === "telegram";
   // The person's wallet agreed and linking has started: the steps take over from the tray.
   if (choosing && mine.kind === "setup") setChoosing(false);
 
@@ -62,7 +64,7 @@ export function SetupScreen() {
             {t("setup.title")}
           </h1>
           <p className="text-[17px] leading-6 text-pretty text-muted-foreground lg:text-[19px] lg:leading-7">
-            {t("setup.lead")}
+            {t(own ? "setup.leadOwn" : "setup.lead")}
           </p>
         </div>
         <SetupSteps mine={mine} how={how} />
@@ -111,7 +113,7 @@ function Start({ usual, onOwnWallet }: { usual: WalletKind; onOwnWallet: () => v
           >
             {t("setup.own")}
           </Button>
-          {state.ownNumbers && (
+          {state.telegram && (
             <Button
               variant="ghost"
               className={quietClass}
@@ -143,7 +145,9 @@ function Working() {
   const { mine } = state;
   if (mine.kind !== "setup") return null;
   if (mine.error) return <Problem />;
-  if (mine.proof) return <Proof clientId={mine.proof.clientId} nonce={mine.proof.nonce} />;
+  if (mine.proof) return <AskTelegram clientId={mine.proof.clientId} nonce={mine.proof.nonce} />;
+  if (mine.stage === "proof") return <Checking />;
+  if (mine.stage === "confirm") return <Confirm />;
   if (mine.stage === "approve" && mine.wallet?.kind === "own") {
     return (
       <Button variant="ghost" className={quietClass} onClick={actions.stopChange}>
@@ -156,7 +160,7 @@ function Working() {
 }
 
 /** The one thing a person does to use their own number: say yes in Telegram. */
-function Proof(question: { clientId: string; nonce: string }) {
+function AskTelegram(question: { clientId: string; nonce: string }) {
   const { t } = useTranslation();
   const { actions } = useMergen();
   const language = useLanguage();
@@ -165,11 +169,10 @@ function Proof(question: { clientId: string; nonce: string }) {
   const ask = async () => {
     setProblem(null);
     // The window has to open inside the press itself, or the browser blocks it.
-    const answer = await askTelegram({ begin: () => Promise.resolve(question), language });
+    const answer = await askTelegram({ ...question, language });
     if (answer.ok) return actions.answerProof(answer.idToken);
     // Somebody who closed the window knows that they did.
-    const { reason } = answer;
-    if (reason !== "closed" && reason !== "unavailable") setProblem(reason);
+    if (answer.reason !== "closed") setProblem(answer.reason);
   };
 
   return (
@@ -184,6 +187,70 @@ function Proof(question: { clientId: string; nonce: string }) {
       </Button>
       <Button variant="ghost" className={quietClass} onClick={() => actions.answerProof(null)}>
         {t("setup.madeUp")}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * While this device checks Telegram's answer. Nobody can tell how far it is, so the screen says
+ * how long it takes and how long it has been, and makes up nothing in between.
+ */
+function Checking() {
+  const { t } = useTranslation();
+  const { actions } = useMergen();
+  const [since] = useState(() => Date.now());
+  const now = useNow(1000);
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1 rounded-2xl bg-muted/60 px-4 py-3.5 text-[15px] leading-[22px]">
+        <div className="flex items-start justify-between gap-5">
+          <p className="min-w-0 text-pretty">{t("setup.checking.body")}</p>
+          <span
+            role="timer"
+            aria-label={t("setup.checking.elapsed")}
+            className="font-mono font-medium nums"
+          >
+            {clockText(t, now, since)}
+          </span>
+        </div>
+        <p className="text-pretty text-muted-foreground">{t("setup.checking.keep")}</p>
+      </div>
+      <Button variant="ghost" className={quietClass} onClick={actions.stopChange}>
+        {t("setup.stop")}
+      </Button>
+    </div>
+  );
+}
+
+/** The wallet has closed again while the person was at Telegram. Their press opens it. */
+function Confirm() {
+  const { t } = useTranslation();
+  const { actions } = useMergen();
+  const method = useUnlockMethod();
+  const [asking, setAsking] = useState(false);
+  const [refused, setRefused] = useState(false);
+
+  const confirm = async () => {
+    setAsking(true);
+    setRefused(false);
+    const opened = await actions.confirmLink();
+    setAsking(false);
+    setRefused(!opened);
+  };
+
+  return (
+    <div className="flex flex-col gap-1">
+      {refused && (
+        <p role="alert" className="pb-2 text-[15px] leading-[22px] text-pretty">
+          {t("open.errors.cancelled")}
+        </p>
+      )}
+      <Button className={primaryClass} disabled={asking} onClick={() => void confirm()}>
+        {t("setup.confirm", { method })}
+      </Button>
+      <Button variant="ghost" className={quietClass} onClick={actions.stopChange}>
+        {t("setup.stop")}
       </Button>
     </div>
   );

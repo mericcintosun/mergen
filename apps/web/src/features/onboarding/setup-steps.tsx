@@ -17,12 +17,19 @@ const STEPS: readonly SetupStep[] = ["wallet", "number", "link"];
 const isSmartWallet = (wallet: Wallet) =>
   wallet.kind === "passkey" && isSmartAddress(wallet.address);
 
+const usesOwnNumber = (mine: Mine) => mine.kind === "setup" && mine.source === "telegram";
+
+/** Nothing runs right now: the next thing is the person's press. */
+const waitsForPress = (mine: Mine) =>
+  mine.kind === "setup" && (mine.proof !== null || mine.stage === "confirm");
+
 /** The line under each step's title, for where things are. */
 function useLines(mine: Mine, how: WalletKind): Record<SetupStep, string> {
   const { t } = useTranslation();
   const method = useUnlockMethod();
   const nameOf = useWalletName();
   const setup = mine.kind === "setup" ? mine : null;
+  const own = usesOwnNumber(mine);
   const steps = setupSteps(mine);
   const wallet = setup?.wallet ? nameOf(setup.wallet) : "";
 
@@ -39,16 +46,19 @@ function useLines(mine: Mine, how: WalletKind): Record<SetupStep, string> {
   const numberLine = () => {
     if (steps.number === "done") return t("setup.steps.number.done");
     if (setup?.proof) return t("setup.steps.number.prove");
-    if (steps.number === "active") return t("setup.steps.number.finding");
+    if (steps.number !== "active")
+      return t(own ? "setup.steps.number.idleOwn" : "setup.steps.number.idle");
+    if (!own) return t("setup.steps.number.finding");
     return t(
-      setup?.source === "telegram" ? "setup.steps.number.idleOwn" : "setup.steps.number.idle",
+      setup?.stage === "proof" ? "setup.steps.number.checking" : "setup.steps.number.idleOwn",
     );
   };
   const linkLine = () => {
     if (steps.link !== "active") return t("setup.steps.link.idle");
-    // A smart wallet asks for the fingerprint once more, and the line says why.
-    if (setup?.stage === "approve" && setup.wallet && isSmartWallet(setup.wallet))
-      return t("tray.sending.approvePasskey", { method });
+    // A wallet that has closed again asks for the fingerprint once more, and a smart wallet asks
+    // each time: the line says so.
+    const smart = setup?.stage === "approve" && setup.wallet && isSmartWallet(setup.wallet);
+    if (smart || setup?.stage === "confirm") return t("tray.sending.approvePasskey", { method });
     return setup?.stage === "approve" && setup.wallet?.kind === "own"
       ? t("setup.steps.link.approve", { wallet })
       : t("setup.steps.link.linking");
@@ -56,7 +66,7 @@ function useLines(mine: Mine, how: WalletKind): Record<SetupStep, string> {
   return { wallet: walletLine(), number: numberLine(), link: linkLine() };
 }
 
-function Marker({ n, state }: { n: number; state: StepState }) {
+function Marker({ n, state, waits }: { n: number; state: StepState; waits: boolean }) {
   return (
     <span
       aria-hidden
@@ -68,7 +78,7 @@ function Marker({ n, state }: { n: number; state: StepState }) {
         state === "error" && "bg-danger-tint text-destructive",
       )}
     >
-      {state === "active" ? (
+      {state === "active" && !waits ? (
         <Spinner className="size-4" />
       ) : state === "done" ? (
         <DrawnCheck size={16} />
@@ -110,7 +120,7 @@ export function SetupSteps({ mine, how }: { mine: Mine; how: WalletKind }) {
                 />
               </span>
             )}
-            <Marker n={i + 1} state={state} />
+            <Marker n={i + 1} state={state} waits={waitsForPress(mine)} />
             <span className="min-w-0 pt-0.5">
               <span
                 className={cn(
@@ -118,7 +128,9 @@ export function SetupSteps({ mine, how }: { mine: Mine; how: WalletKind }) {
                   started && state === "waiting" && "text-muted-foreground",
                 )}
               >
-                {t(`setup.steps.${step}.title`)}
+                {step === "number" && usesOwnNumber(mine)
+                  ? t("setup.steps.number.titleOwn")
+                  : t(`setup.steps.${step}.title`)}
               </span>
               <span className="relative block text-[15px] leading-[22px] text-pretty text-muted-foreground">
                 <AnimatePresence mode="popLayout" initial={false}>

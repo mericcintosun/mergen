@@ -3,16 +3,31 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { phoneForSpeech } from "@/lib/format";
 import { createInitialState } from "@/state/machine";
-import { NOW, OPTION, OWN, PASSKEY, SMART, THEIRS, deferred, run } from "@/state/test-kit";
+import {
+  NOW,
+  OPTION,
+  OWN,
+  PASSKEY,
+  REAL,
+  SMART,
+  THEIRS,
+  config,
+  deferred,
+  run,
+  type World,
+} from "@/state/test-kit";
 import { leave, show } from "../test-screen";
 import { SetupScreen } from "./setup-screen";
+import { askTelegram } from "./telegram";
 
 const support = vi.hoisted(() => ({ passkeySupport: vi.fn(), unlockMethod: vi.fn() }));
 vi.mock("@mergenpay/passkey/support", () => support);
+vi.mock("./telegram", () => ({ askTelegram: vi.fn() }));
 
 beforeEach(() => {
   support.passkeySupport.mockResolvedValue("yes");
   support.unlockMethod.mockReturnValue("touch-id");
+  vi.mocked(askTelegram).mockResolvedValue({ ok: true, idToken: "token" });
 });
 afterEach(async () => {
   await leave();
@@ -82,17 +97,122 @@ describe("the first screen", () => {
     expect(page.state().tab).toBe("pay");
   });
 
-  it("offers the person's own number only where that is switched on", async () => {
-    expect((await show(<SetupScreen />)).find("setup.ownNumber")).toBeNull();
-    const page = await show(<SetupScreen />, {
-      fetch: async () => Response.json({ telegram: true }),
-    });
+  it("offers the person's own number only where Stellar can check it", async () => {
+    const directory = { ...config.directory, telegram: null };
+    const without = await show(<SetupScreen />, { config: { directory } });
+    expect(without.find("setup.ownNumber")).toBeNull();
+    expect((await show(<SetupScreen />)).find("setup.ownNumber")).not.toBeNull();
+  });
+});
+
+describe("a number of the person's own", () => {
+  /** The screen that offers to go to Telegram. */
+  const chosen = async (world: World = {}) => {
+    const page = await show(<SetupScreen />, world);
     await page.press("setup.ownNumber");
-    expect(page.find("setup.telegram")).not.toBeNull();
+    return page;
+  };
+
+  it("needs one more thing of the person, and says so", async () => {
+    const page = await chosen();
+    expect(page.says("setup.leadOwn")).toBe(true);
+    expect(page.says("setup.steps.number.titleOwn")).toBe(true);
     expect(page.says("setup.steps.number.prove")).toBe(true);
-    // Changing one's mind is one press away.
+    // The card shows the start of a made-up number only while one is on its way.
+    expect(page.text()).not.toContain("+44");
+    // Nothing runs while the app waits for them, so nothing turns.
+    expect(document.querySelector("li [class*=spin]")).toBeNull();
+    await page.press("setup.telegram");
+    expect(askTelegram).toHaveBeenCalledExactlyOnceWith({
+      clientId: "42",
+      nonce: "nonce-1",
+      language: "en",
+    });
+    expect(page.state().mine).toMatchObject({ claim: { number: REAL, source: "telegram" } });
+  });
+
+  it("can be a made-up one after all, one press away", async () => {
+    const page = await chosen();
     await page.press("setup.madeUp");
     expect(page.state().mine).toMatchObject({ claim: { number: OWN, source: "demo" } });
+  });
+
+  it("stays on the same screen when the window was closed, and says what else can help", async () => {
+    const page = await chosen();
+    vi.mocked(askTelegram).mockResolvedValueOnce({ ok: false, reason: "closed" });
+    await page.press("setup.telegram");
+    expect(page.all('[role="alert"]')).toHaveLength(0);
+    for (const reason of ["blocked", "inside_telegram", "refused"] as const) {
+      vi.mocked(askTelegram).mockResolvedValueOnce({ ok: false, reason });
+      await page.press("setup.telegram");
+      expect(page.says(`setup.telegramErrors.${reason}`)).toBe(true);
+    }
+    expect(page.find("setup.telegram")).not.toBeNull();
+  });
+
+  it("is checked by the device, which says how long that takes and how long it has been", async () => {
+    vi.useFakeTimers({ now: NOW });
+    const proof = deferred<Uint8Array>();
+    const page = await chosen({ prover: { prove: () => proof.promise } });
+    await page.press("setup.telegram");
+    expect(steps()).toEqual(["done", "active", "waiting"]);
+    for (const key of ["steps.number.checking", "checking.body", "checking.keep"])
+      expect(page.says(`setup.${key}`), key).toBe(true);
+    // The number is on the card already.
+    expect(page.text()).toContain(phoneForSpeech(REAL));
+
+    const timer = page.all('[role="timer"]')[0]!;
+    expect(timer.textContent).toBe("0:00");
+    await act(() => vi.advanceTimersByTimeAsync(12_000));
+    expect(timer.textContent).toBe("0:12");
+    // Nothing that looks like progress: how far it is cannot be known.
+    expect(page.text()).not.toContain("%");
+    expect(page.all('[role="progressbar"]')).toHaveLength(0);
+
+    await act(async () => proof.resolve(new Uint8Array(4)));
+    expect(page.state().mine).toMatchObject({ kind: "linked", claim: { number: REAL } });
+  });
+
+  it("can be stopped meanwhile", async () => {
+    const page = await chosen({ prover: { prove: () => new Promise(() => undefined) } });
+    await page.press("setup.telegram");
+    await page.press("setup.stop");
+    expect(page.says("setup.errors.stopped")).toBe(true);
+    expect(page.find("setup.retry")).not.toBeNull();
+  });
+
+  it("says what to do when this device cannot check it, and goes to Telegram again", async () => {
+    let tries = 0;
+    const page = await chosen({
+      prover: {
+        prove: async () => {
+          if (++tries === 1) throw new Error("too little memory");
+          return new Uint8Array(4);
+        },
+      },
+    });
+    await page.press("setup.telegram");
+    expect(page.says("setup.errors.no_proof")).toBe(true);
+    expect(steps()).toEqual(["done", "error", "waiting"]);
+    await page.press("setup.retry");
+    await page.press("setup.telegram");
+    expect(askTelegram).toHaveBeenCalledTimes(2);
+    expect(page.state().mine.kind).toBe("linked");
+  });
+
+  it("asks for a press when the wallet has closed again, and once more if it stays closed", async () => {
+    const answers = ["cancelled", null] as const;
+    let asked = 0;
+    const page = await chosen({
+      passkeys: { asks: () => true, unlock: async () => answers[asked++] ?? null },
+    });
+    await page.press("setup.telegram");
+    expect(steps()).toEqual(["done", "done", "active"]);
+    expect(page.says("tray.sending.approvePasskey", { method: "Touch ID" })).toBe(true);
+    await page.press("setup.confirm", { method: "Touch ID" });
+    expect(page.says("open.errors.cancelled")).toBe(true);
+    await page.press("setup.confirm", { method: "Touch ID" });
+    expect(page.state().mine).toMatchObject({ kind: "linked", claim: { number: REAL } });
   });
 });
 

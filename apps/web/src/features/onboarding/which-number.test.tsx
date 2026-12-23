@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { act } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { formatPhone } from "@/lib/format";
 import { createInitialState } from "@/state/machine";
-import { FRIEND, OWN, PASSKEY, addressOf, deferred, found, run } from "@/state/test-kit";
+import { FRIEND, OWN, PASSKEY, addressOf, config, deferred, found, run } from "@/state/test-kit";
 import { leave, plain, show } from "../test-screen";
 import NumberScreen from "../number/number-screen";
 
@@ -85,12 +85,10 @@ describe("saying which number is yours", () => {
   });
 
   it("writes the beginning for them only while every number begins the same", async () => {
-    await show(<NumberScreen />, { state });
+    const directory = { ...config.directory, telegram: null };
+    await show(<NumberScreen />, { state, config: { directory } });
     expect(plain(field().value)).toBe("+44 7700 900");
-    await show(<NumberScreen />, {
-      state,
-      fetch: vi.fn(async () => Response.json({ telegram: true })),
-    });
+    await show(<NumberScreen />, { state });
     expect(field().value).toBe("");
   });
 });

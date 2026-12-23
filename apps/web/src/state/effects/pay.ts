@@ -170,7 +170,8 @@ export function createPayEffects(
     try {
       return await sdk.prepareCheckedPayment({
         rpcUrl,
-        attester: config.directory.attester,
+        // Stellar reads the record again, and has to be told whose word counts for it.
+        attester: recipient.record.attester ?? config.directory.attester,
         payContractId: config.pay.payContractId,
         identifier: recipient.record.identifier,
         from,
