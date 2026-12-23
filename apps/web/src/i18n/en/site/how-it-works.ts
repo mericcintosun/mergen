@@ -92,7 +92,7 @@ export const howItWorks = {
     },
     {
       q: "Do I have to trust Mergen?",
-      a: "Not for your own number. Telegram confirms that it is yours, and Stellar checks that by itself. We cannot link it or move it without you. But you link it on our page, and that page has to be honest. For made-up numbers you take our word.",
+      a: "Not for your own number. Telegram confirms that it is yours, and Stellar checks that by itself. Once it is linked, no one can move it without you. But you link it on our page, and that page has to be honest. The check is new and still has gaps. Use it to try things out. For made-up numbers you take our word.",
     },
     {
       q: "What leaves my device when I link my own number?",

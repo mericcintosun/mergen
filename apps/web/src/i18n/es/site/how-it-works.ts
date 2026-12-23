@@ -76,7 +76,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "¿Tengo que confiar en Mergen?",
-      a: "Para tu propio número, no. Telegram confirma que es tuyo, y Stellar lo comprueba por su cuenta. No podemos vincularlo ni moverlo sin ti. Pero lo vinculas en nuestra página, y esa página tiene que ser honesta. Con los números inventados confías en nuestra palabra.",
+      a: "Para tu propio número, no. Telegram confirma que es tuyo, y Stellar lo comprueba por su cuenta. Una vez vinculado, nadie puede moverlo sin ti. Pero lo vinculas en nuestra página, y esa página tiene que ser honesta. La comprobación es nueva y todavía tiene fallas. Úsala para probar. Con los números inventados confías en nuestra palabra.",
     },
     {
       q: "¿Qué sale de mi dispositivo cuando vinculo mi propio número?",

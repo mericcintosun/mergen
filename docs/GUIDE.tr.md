@@ -110,7 +110,7 @@ Hayır. Bir cüzdandan ötekine doğrudan gider.
 Mergen numaraları hiçbir yerde listelemez, Stellar'ın herkese açık kaydı da göstermez. Kendi numaranı bağladığında, numaran sunucularımıza gelmez. Numaranı bilen biri cüzdanını bulabilir, çünkü numara bunun için var.
 
 **Mergen'e güvenmem gerekiyor mu?**
-Kendi numaran için hayır. Telegram onaylar, Stellar kontrol eder, biz de sen olmadan onu bağlayamayız, taşıyamayız. Yalnızca bağladığın anda [sayfamızın dürüst olması](#kendi-numaran) gerekir. Denemedeki uydurma numaralarda bizim sözümüze güvenirsin.
+Kendi numaran için hayır. Telegram onaylar, Stellar kontrol eder. Bağlandıktan sonra onu sen olmadan kimse taşıyamaz. Ama bağladığın anda [sayfamızın dürüst olması](#kendi-numaran) gerekir. Kontrolün kendisi de yeni ve [hâlâ açıkları var](../SECURITY.md#known-and-not-solved-yet). Denemedeki uydurma numaralarda bizim sözümüze güvenirsin.
 
 **Başkaları ne görebilir?**
 Stellar herkese açıktır. Hangi cüzdanın hangisine, ne kadar ve hangi notla gönderdiğini herkes görebilir.
@@ -125,6 +125,6 @@ Evet, birçok Stellar cüzdanından. Ne yazacağını **Paylaş** düğmesinin v
 Bağlantı tek bir gönderim içindir. Kullanıcı adı, aynı uygulamayı kullananlar arasında çalışır. Numara, insanların zaten kullandığı cüzdanlardan, tekrar tekrar çalışır ve sen cüzdan değiştirince de aynı kalır.
 
 **Henüz bitmemiş olan ne?**
-Deneyebildiğin uygulama, Stellar'ın test ağında test parasıyla çalışıyor. Aynı kod Stellar'ın ana ağında da çalışıyor; orada bizim uydurma bir numaramız var. Kendi numaranı bağlamak en yeni kısım ve yalnızca test ağında var. Yaptıklarımızı dışarıdan kimse henüz incelemedi. O yapılana kadar denemek için, gerçek paran için değil.
+Deneyebildiğin uygulama, Stellar'ın test ağında test parasıyla çalışıyor. Aynı kod Stellar'ın ana ağında da çalışıyor; orada bizim uydurma bir numaramız var. Kendi numaranı bağlamak en yeni kısım. Yalnızca test ağında var, çünkü arkasındaki kontrolün hâlâ açıkları var. Yaptıklarımızı dışarıdan kimse henüz incelemedi. O yapılana kadar denemek için, gerçek paran için değil.
 
 Merak edenlere ayrıntı (İngilizce): [nasıl yapıldı](ARCHITECTURE.md), [neler korunuyor, neler korunmuyor](../SECURITY.md).

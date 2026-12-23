@@ -76,7 +76,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "Mergen’e güvenmem gerekiyor mu?",
-      a: "Kendi numaran için hayır. Senin olduğunu Telegram onaylar, Stellar da bunu kendisi kontrol eder. Sen olmadan onu bağlayamayız, taşıyamayız. Ama numaranı bizim sayfamızda bağlarsın ve o sayfanın dürüst olması gerekir. Uydurma numaralarda bizim sözümüze güvenirsin.",
+      a: "Kendi numaran için hayır. Senin olduğunu Telegram onaylar, Stellar da bunu kendisi kontrol eder. Bağlandıktan sonra onu sen olmadan kimse taşıyamaz. Ama numaranı bizim sayfamızda bağlarsın ve o sayfanın dürüst olması gerekir. Bu kontrol yeni ve hâlâ açıkları var. Denemek için kullan. Uydurma numaralarda bizim sözümüze güvenirsin.",
     },
     {
       q: "Kendi numaramı bağlarken cihazımdan ne çıkar?",

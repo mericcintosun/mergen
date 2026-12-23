@@ -8,6 +8,7 @@ Only the `main` branch is maintained.
 - [What is protected, and against whom](#what-is-protected-and-against-whom)
 - [What is not protected](#what-is-not-protected)
 - [What is audited, and what is not](#what-is-audited-and-what-is-not)
+- [Known, and not solved yet](#known-and-not-solved-yet)
 - [What counts as a security problem](#what-counts-as-a-security-problem)
 
 ## Reporting a problem
@@ -38,6 +39,8 @@ How each part works is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). In short
 | runs the Stellar server the app asks                        | send the money to another wallet, or charge an absurd fee                    | The contract compares the wallet shown with the real one. No fee above 1 XLM (3 for an order) is signed. A smart wallet approves only the call that is sent                                                                                       |
 | copies the files of a person's browser                      | read their number, or open their wallet                                      | The app keeps one sealed note and the name of a passkey. The passkey opens both, and it asks for the person                                                                                                                                       |
 | writes something nasty into a payment's note                | run it on a screen                                                           | A note is shown as plain text, without marks that reorder it, and never as a link                                                                                                                                                                 |
+
+What this table says about real numbers is how it is built. It holds as long as the contract lets no false proof through, and [today we cannot promise that](#known-and-not-solved-yet).
 
 ## What is not protected
 
@@ -70,17 +73,32 @@ How each part works is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). In short
 
 ## What is audited, and what is not
 
-| Part                                                                                                                       | Who made it                | Audited                                                                                            |
-| -------------------------------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------- |
-| Our contracts, with the check of Telegram's signature                                                                      | We                         | No. The signature check gets all 257 cases of Project Wycheproof for its kind of key right         |
-| The circuit ([circuits/telegram-number](circuits/telegram-number/src/main.nr)): what a proof about Telegram's answer shows | We                         | No                                                                                                 |
-| The checker of those proofs ([contracts/vendor/ultrahonk](contracts/vendor/ultrahonk/NOTICE))                              | Nethermind                 | By OpenZeppelin, in August 2026. That audit is about proofs that hide nothing                      |
-| The part of the checker that lets a proof hide something (`src/zk.rs`)                                                     | Perch                      | **No.** It is the part that our proofs go through                                                  |
-| Noir and Barretenberg, which turn the circuit into what is proved                                                          | Aztec and the Noir project | A beta version and an older one, pinned. The checker fits these two and no others                  |
-| The packages, the services and the app                                                                                     | We                         | No                                                                                                 |
-| The smart wallet's contract, and the kit that puts its approvals together                                                  | OpenZeppelin, Stellar      | [Only an earlier version of the first](packages/passkey/README.md#what-is-audited-and-what-is-not) |
+| Part                                                                                                                       | Who made it                | Audited                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Our contracts, with the check of Telegram's signature                                                                      | We                         | No. The signature check gets all 257 cases of Project Wycheproof for its kind of key right                                          |
+| The circuit ([circuits/telegram-number](circuits/telegram-number/src/main.nr)): what a proof about Telegram's answer shows | We                         | No                                                                                                                                  |
+| The checker of those proofs ([contracts/vendor/ultrahonk](contracts/vendor/ultrahonk/NOTICE))                              | Nethermind                 | By OpenZeppelin, in August 2026. That audit is about proofs that hide nothing                                                       |
+| The part of the checker that lets a proof hide something (`src/zk.rs`)                                                     | Perch                      | **No.** It is the part that our proofs go through                                                                                   |
+| Noir and Barretenberg, which turn the circuit into what is proved                                                          | Aztec and the Noir project | A beta version and an older one, pinned, with [known mistakes](#known-and-not-solved-yet). The checker fits these two and no others |
+| The packages, the services and the app                                                                                     | We                         | No                                                                                                                                  |
+| The smart wallet's contract, and the kit that puts its approvals together                                                  | OpenZeppelin, Stellar      | [Only an earlier version of the first](packages/passkey/README.md#what-is-audited-and-what-is-not)                                  |
 
-That is why real numbers are on the test network only.
+That is why real numbers are on the test network only. There is a second reason.
+
+## Known, and not solved yet
+
+**The proofs for real numbers are not safe enough for anything of value.** Two things are known about what they are made with:
+
+- **The tools are from May 2025.** The checker in the contract fits Barretenberg 0.87.0 and no other version. Mistakes have been found there since, and are corrected in newer versions only. In March 2026 Aztec reported [one that is critical for Noir](https://aztec.network/blog/critical-vulnerability-in-alpha-v4), the language of our circuit. Public reports name another one, in how the versions before 5.0.0 check a proof that hides something. Ours is such a proof, and our checker follows the old version.
+- **The curve is BN254.** The proofs stand on it, and so does Stellar's part of the check. On 6 December 2026 the Ethereum Foundation [advised to treat it as insecure](https://blog.ethereum.org/2026/12/06/bn254-security-warning). As far as is publicly known, no attack on it works in practice yet.
+
+We have not found out which of these reach our contract. So we go by the worst case: **somebody who knows how could get a false proof past it.** What that would mean:
+
+- A real number that nobody has linked could lead to a wrong wallet, for up to 31 days.
+- A number that is linked could not be taken. A live link ends only by its own wallet, or by time.
+- Made-up numbers and the main network have nothing to do with it. They do not use these proofs.
+
+To solve it takes newer tools, a checker that fits them, a new contract, and new links. Until then, a real number here is for trying out.
 
 ## What counts as a security problem
 

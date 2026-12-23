@@ -590,10 +590,10 @@ Measured on 23 December 2026, on the test network.
 - **Whoever takes over somebody's Telegram account.** They can link the number while it is free. While it is linked, they cannot take it ([why](#what-we-decided-against)).
 - **A dishonest page, at the moment of linking.** It could show the person one wallet and ask Telegram for an answer for another, or send the number away. Telegram answers only to the addresses that are registered for our bot, so this would have to be our own page, or somebody who took it over. What the page should do is in this repository. That it does so at that moment is something the person has to believe.
 - **Whoever publishes the page and the packages, which is us.** They name the contract whose word counts, and a dishonest version could name another one. Everybody can see which one a version names, and `pnpm chain:verify` shows what is there.
-- **A mistake** in the circuit, in the checker or in the contract. It could let a wrong proof through. The circuit and the contract are not audited, and the checker only in part ([SECURITY.md](../SECURITY.md#what-is-audited-and-what-is-not)).
+- **A mistake** in the circuit, in the checker or in the contract. It could let a wrong proof through, and then anybody who knows how could link a number that is still free. The circuit and the contract are not audited, and the checker only in part. **The proof tools are from 2025 and have known mistakes, and the curve that they use is in doubt**: [what is known, and what it takes](../SECURITY.md#known-and-not-solved-yet).
 - **Everybody who took part in Ignition, together.** The proofs need numbers from this public ceremony, which Aztec held in 2019. They are sound as long as one of its many participants threw their secret away.
 
-**Who cannot any more:**
+**Who cannot any more,** as long as the contract lets no false proof through:
 
 - **We.** No key of ours counts for a real number, and the contract cannot be changed. Our number service has no code left that could sign for one. We can neither link a real number nor move it.
 - **A thief with the attester's key.** It counts for made-up numbers only.
@@ -619,7 +619,18 @@ Measured on 23 December 2026, on the test network.
 
 The contract has one key of Telegram's and one circuit, for good. Whoever could change them could put in a key of their own.
 
-So when Telegram signs with a new key, nobody can link or renew a number with this contract any more. The links that are there go on until they end. A maintainer then writes the new key's name into [settings.mjs](../scripts/lib/settings.mjs) and runs `pnpm chain:deploy demo --only telegram`. That makes a new contract with the key as Telegram publishes it, and the page and the packages have to name it. Links that the old contract approved do not count with the new one: people log in once more. The same is true of a new circuit.
+So when Telegram signs with a new key, nobody can link or renew a number with this contract any more. The links that are there go on until they end. A maintainer then writes the new key's name into [settings.mjs](../scripts/lib/settings.mjs) and runs `pnpm chain:deploy demo --only telegram`. That makes a new contract with the key as Telegram publishes it, and the page and the packages have to name it. Links that the old contract approved do not count with the new one: people log in once more. The same is true of a new circuit, and of newer proof tools, which this contract [needs before it can be more than a trial](../SECURITY.md#known-and-not-solved-yet).
+
+### A site of your own
+
+Telegram answers only to the pages that are registered for a bot, and a contract takes the answers for one bot only. So the demo's contract is of use to the demo's page. Another site needs a bot and a contract of its own:
+
+1. Make a new bot in Telegram, with `/newbot` at [@BotFather](https://t.me/BotFather). People see its name and its picture when they are asked for their number.
+2. In BotFather's mini app open the bot, then Login Widget, then Switch to OpenID Connect Login. It cannot be switched back.
+3. Under Allowed URLs add the site and the page that opens the login, for example `https://example.com` and `https://example.com/app`. BotFather does not take `localhost`.
+4. Put the bot's Client ID, a number that is no secret, into [settings.mjs](../scripts/lib/settings.mjs) and run `pnpm chain:deploy demo --only telegram`. Nobody needs the bot's token or its client secret here, so keep them to yourself.
+
+Whoever pays the numbers that are linked there has to name that contract. Our app goes by ours.
 
 ### Similar work
 
@@ -794,7 +805,7 @@ When the words, the code of the page and the code that moves things are there, R
 
 ### Loading
 
-Every page is a chunk of its own, and the site's pages carry neither the Stellar SDK nor the app's state. The code that talks to browser wallets, the passkey package and the other languages load when they are needed.
+Every page is a chunk of its own, and the site's pages carry neither the Stellar SDK nor the app's state. The code that talks to browser wallets, the passkey package and the other languages load when they are needed. What makes [the proof for a real number](#proving-a-real-number), about 12 MB, loads when somebody chooses to link their own.
 
 ## HTTP interfaces
 
@@ -804,16 +815,16 @@ All three services send `Access-Control-Allow-Origin: *`, so a page on any site 
 
 [services/attester](../services/attester/README.md), port 8792 on your machine, `/svc/attester` on the host. Requests, answers and errors in full are in [its README](../services/attester/README.md#endpoints).
 
-| Route                                         | What it does                                                                 |
-| --------------------------------------------- | ---------------------------------------------------------------------------- |
-| `GET /health`                                 | Which network, key version, contract and attester this host works with       |
-| `POST /v1/demo/voucher`                       | A voucher for a made-up number: a free one, or the one that is asked for     |
-| `POST /v1/lookup`                             | Who a number leads to. The number goes in the body, and this service sees it |
-| `GET /v1/records/:identifier`                 | The same, by identifier                                                      |
-| `GET /v1/rates`                               | [Live rates](#live-rates)                                                    |
-| `POST /v1/orders/run`                         | Triggers a standing order that is due                                        |
-| `POST /v1/dev/fund`                           | Free test money, for browsers that cannot reach Friendbot                    |
-| `POST /v1/demo/claim`, `POST /v1/demo/revoke` | Only with the local stand-in store, on a machine without a contract          |
+| Route                                         | What it does                                                                                                                                                          |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                                 | Which network, key version, directory and attesters this host works with                                                                                              |
+| `POST /v1/demo/voucher`                       | A voucher for a made-up number: a free one, or the one that is asked for                                                                                              |
+| `POST /v1/lookup`                             | Who a number leads to. The number goes in the body, and this service sees it                                                                                          |
+| `GET /v1/records/:identifier`                 | The same, by identifier. That does not say what kind of number it is, so the caller checks whether `attester` is [the right one](#whose-word-counts-for-which-number) |
+| `GET /v1/rates`                               | [Live rates](#live-rates)                                                                                                                                             |
+| `POST /v1/orders/run`                         | Triggers a standing order that is due                                                                                                                                 |
+| `POST /v1/dev/fund`                           | Free test money, for browsers that cannot reach Friendbot                                                                                                             |
+| `POST /v1/demo/claim`, `POST /v1/demo/revoke` | Only with the local stand-in store, on a machine without a contract                                                                                                   |
 
 A lookup answers `{ status, record }`. `status` is `found`, `none`, `expired` or `conflict`:
 
@@ -923,7 +934,7 @@ Nothing has to be set to run the project. The tables below are for somebody who 
 
 ### The web app
 
-Read when the site is built ([config.ts](../apps/web/src/lib/config.ts)). The directory and the pay and mandate contracts come from the deployment file and cannot be set one by one, because they belong together.
+Read when the site is built ([config.ts](../apps/web/src/lib/config.ts)). The contracts come from the deployment file and cannot be set one by one, because they belong together.
 
 | Name                      | Default                                                        | What it does                                                                                     |
 | ------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -951,6 +962,7 @@ On a developer's machine they are in [wrangler.jsonc](../services/attester/wrang
 | `ATTESTER_ADDRESS`                    | empty                                                      | The attester's public address, for a host that only answers lookups                                                                  |
 | `DIRECTORY_CONTRACT_ID`               | empty; `pnpm dev` writes the sandbox's                     | The directory                                                                                                                        |
 | `MANDATE_CONTRACT_ID`                 | empty; `pnpm dev` writes the sandbox's                     | With it, the service can trigger standing orders                                                                                     |
+| `TELEGRAM_ATTESTER`                   | empty; `pnpm dev` writes the sandbox's                     | [The contract that vouches for real numbers](#proving-a-real-number). With it, the attester above counts for made-up numbers only    |
 | `LOOKUP_SECRET`, `LOOKUP_KEY_VERSION` | empty: the published test key                              | **Secret.** A lookup key of the host's own, 64 hex characters, and its version from 1                                                |
 | `DEMO_TTL_HOURS`                      | `168`                                                      | How long a made-up number stays linked                                                                                               |
 | `RPC_URL`                             | `https://soroban-testnet.stellar.org`                      | Soroban RPC                                                                                                                          |
@@ -990,10 +1002,10 @@ The demo has two. Neither is ever printed, committed or put on a command line. N
 
 The site and the three services run on one origin. [vercel.json](../vercel.json) describes it, [api/svc.js](../api/svc.js) is the function, and [services/hosted](../services/hosted/README.md) is the code behind it.
 
-1. The build ([build-all.mjs](../services/hosted/scripts/build-all.mjs)) makes the packages, then the site for the contracts that `MERGEN_DEPLOYMENT` names, then one file with the three services in it. The two secrets are kept out of the site's build.
+1. The build ([build-all.mjs](../services/hosted/scripts/build-all.mjs)) makes the packages, then the site for the contracts that `MERGEN_DEPLOYMENT` names, then one file with the three services in it. The two secrets are kept out of the site's build. The site's build also makes [the prover's files](../packages/telegram-proof/src/files.ts). 8 MB of them come from Aztec's server the first time, and a file with another SHA-256 than expected stops the build.
 2. The host serves the site's files. Five paths go to the function: `/svc/attester`, `/svc/pepper`, `/svc/wallets`, `/address` and `/.well-known/stellar.toml`.
 3. Every page has a file of its own, so there is no catch-all: an address that is no page gets a real 404.
-4. Every answer has a content security policy. Scripts come from the site itself, apart from one inline script that is named by its hash. `vite preview` sends the same headers, and a test keeps the policy and the code in step.
+4. Every answer has a content security policy. Scripts come from the site itself, apart from one inline script that is named by its hash. WebAssembly may run, because the prover needs it; a text may not become a script. `vite preview` sends the same headers, and a test keeps the policy and the code in step.
 
 **How it differs from your machine:**
 
@@ -1018,14 +1030,14 @@ The launch spent 30.38 XLM for good, nearly all of it on storing the code: 15.69
 
 What is different there:
 
-|                       | Test network                                          | Main network                                                                       |
-| --------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Who can link a number | Anybody                                               | Only the maintainers, by hand                                                      |
-| The attester's key    | On the host, in its secret settings                   | On a maintainer's machine, never on a server                                       |
-| The host              | The site, the app and the services                    | Lookups only. No app, no test money, no vouchers                                   |
-| Real numbers          | [A contract](#proving-a-real-number) vouches for them | None. That contract is not audited, so it stays on the test network                |
-| The address lookup    | Answers with the memo `TESTNET`                       | Answers without a memo                                                             |
-| A missing setting     | Some parts answer 503                                 | Everything answers 503. It never falls back to the test network or to the test key |
+|                       | Test network                                          | Main network                                                                                                          |
+| --------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Who can link a number | Anybody                                               | Only the maintainers, by hand                                                                                         |
+| The attester's key    | On the host, in its secret settings                   | On a maintainer's machine, never on a server                                                                          |
+| The host              | The site, the app and the services                    | Lookups only. No app, no test money, no vouchers                                                                      |
+| Real numbers          | [A contract](#proving-a-real-number) vouches for them | None. That contract is not audited, and its proofs are [not safe enough yet](../SECURITY.md#known-and-not-solved-yet) |
+| The address lookup    | Answers with the memo `TESTNET`                       | Answers without a memo                                                                                                |
+| A missing setting     | Some parts answer 503                                 | Everything answers 503. It never falls back to the test network or to the test key                                    |
 
 Only made-up numbers are linked there. The public history keeps every link for good, so a real person's number does not belong in it.
 
@@ -1045,6 +1057,7 @@ Only made-up numbers are linked there. The public history keeps every link for g
 **What this prototype does not do yet:**
 
 - **Nothing of ours is audited**: not the contracts, not the circuit, not the cryptography around them. The checker of the proofs was audited [without the part that we need most](../SECURITY.md#what-is-audited-and-what-is-not).
+- **The proofs for real numbers are not safe enough for anything of value.** Their tools have [known mistakes](../SECURITY.md#known-and-not-solved-yet) that only newer versions correct, and our contract cannot check those.
 - **A real number needs a device that can make the proof**, with about 375 MB of memory to spare. There is no other way in.
 - **One server holds the lookup key.** Whoever gets it can work out which numbers are linked, by trying them. Somebody without it can only ask our services about one number after the other. [The limits](#limits-on-callers) make that slow, and not impossible for somebody with many networks.
 - **The lookup key cannot be changed.** A new key means a new directory, and every number has to be linked again.
