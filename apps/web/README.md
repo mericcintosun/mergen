@@ -49,7 +49,7 @@ To add something a person can do: an event in `machine/events.ts`, what it chang
 
 ### A number of one's own
 
-Somebody can link their own number instead of a made-up one. How that works, and whom one has to trust, is in [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md). In the app:
+Somebody can link their own number instead of a made-up one. How that works, and whom one has to trust, is in [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#proving-a-real-number). In the app:
 
 1. The person chooses their own number. Only now the browser fetches what the check needs, about 13 MB. None of it is in the first screen's files.
 2. The press on "Continue with Telegram" opens the window directly, or the browser would block it. The question holds one value that ties the answer to this wallet ([telegram.ts](src/features/onboarding/telegram.ts)).
