@@ -51,7 +51,8 @@ export const privacy: SiteWords["privacy"] = {
       "Para test parasıdır. Değeri yoktur.",
       "Deneme numaraları uydurmadır.",
       "Bağlantı Stellar’ın gerçek ağında değil, test ağında saklanır.",
-      "Numaranı gizleme ve senin olduğunu kanıtlama yöntemi yeni. Bu yöntemin hâlâ açıkları var ve dışarıdan bir uzman henüz incelemedi.",
+      "Numaranı gizleme ve senin olduğunu kanıtlama yöntemi yeni. Dışarıdan bir uzman henüz incelemedi. Bu bir deneme, gerçek para için değil.",
+      "Aralık 2026’da uzmanlar, bu tür kontrollerin dayandığı matematiğin sanıldığından zayıf olabileceği konusunda uyardı.",
     ],
   },
 

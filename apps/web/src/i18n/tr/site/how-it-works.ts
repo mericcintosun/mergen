@@ -72,11 +72,11 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "Gerçek numaramı kullanabilir miyim?",
-      a: "Evet. Telegram ile giriş yaparsın, numaranın senin olduğunu o onaylar. Sonra cihazın bunun doğru olduğunu Stellar’a kanıtlar, numarayı göstermeden. Bağlantı 30 gün sürer. Sonra yeniden giriş yaparsın, çünkü numaralar el değiştirir.",
+      a: "Evet, test ağında ve deneme olarak. Telegram ile giriş yaparsın, numaranın senin olduğunu o onaylar. Sonra cihazın bunun doğru olduğunu Stellar’a kanıtlar, numarayı göstermeden. Bağlantı 30 gün sürer. Sonra yeniden giriş yaparsın, çünkü numaralar el değiştirir.",
     },
     {
       q: "Mergen’e güvenmem gerekiyor mu?",
-      a: "Kendi numaran için hayır. Senin olduğunu Telegram onaylar, Stellar da bunu kendisi kontrol eder. Bağlandıktan sonra onu sen olmadan kimse taşıyamaz. Ama numaranı bizim sayfamızda bağlarsın ve o sayfanın dürüst olması gerekir. Bu kontrol yeni ve hâlâ açıkları var. Denemek için kullan. Uydurma numaralarda bizim sözümüze güvenirsin.",
+      a: "Kendi numaran için hayır. Senin olduğunu Telegram onaylar. Bunu Stellar’daki bir program kontrol eder ve biz onun kararını değiştiremeyiz. Bağlandıktan sonra onu sen olmadan kimse taşıyamaz. Ama numaranı bizim sayfamızda bağlarsın ve o sayfanın dürüst olması gerekir. Bu kontrol yeni ve dışarıdan hiçbir uzman incelemedi. Aralık 2026’da uzmanlar, bu tür kontrollerin dayandığı matematiğin sanıldığından zayıf olabileceği konusunda uyardı. Bu yüzden bu bir deneme, gerçek para için değil. Uydurma numaralarda bizim sözümüze güvenirsin.",
     },
     {
       q: "Kendi numaramı bağlarken cihazımdan ne çıkar?",
@@ -96,7 +96,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "Bu denemede henüz gerçek olmayan ne var?",
-      a: "Para test parası, deneme numaraları uydurma. Bağlantın Stellar’ın gerçek ağında değil, test ağında saklanır.",
+      a: "Para test parası, deneme numaraları uydurma. Bağlantın Stellar’ın gerçek ağında değil, test ağında saklanır. Kendi numaran da orada yalnızca deneme olarak çalışır.",
     },
   ],
 

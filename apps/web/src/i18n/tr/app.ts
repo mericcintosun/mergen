@@ -18,7 +18,7 @@ export const app: AppWords = {
     about: {
       title: "Bu deneme hakkında",
       body: "Bu, Stellar test ağında çalışan bir deneme. Para gerçek değil, test parası. Bağlantın orada saklanır ve {{days}} gün sonra kendiliğinden biter.",
-      real: "Gerçek numaralar da çalışır. Onları kontrol etme yöntemi yeni ve hâlâ açıkları var. Yalnızca denemek için kullan.",
+      real: "Gerçek numaralar da çalışır, ama bu bir deneme. Onları kontrol etme yöntemi yeni ve dışarıdan hiçbir uzman incelemedi. Yalnızca denemek için kullan, gerçek para için değil.",
       close: "Anladım",
     },
     stillLinked: {

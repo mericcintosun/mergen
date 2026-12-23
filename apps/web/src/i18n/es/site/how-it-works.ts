@@ -72,11 +72,11 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "¿Puedo usar mi número real?",
-      a: "Sí. Entras con Telegram, que confirma que el número es tuyo. Luego tu dispositivo le demuestra a Stellar que es cierto, sin mostrar el número. El vínculo dura 30 días. Después entras de nuevo, porque los números cambian de dueño.",
+      a: "Sí, como ensayo en la red de prueba. Entras con Telegram, que confirma que el número es tuyo. Luego tu dispositivo le demuestra a Stellar que es cierto, sin mostrar el número. El vínculo dura 30 días. Después entras de nuevo, porque los números cambian de dueño.",
     },
     {
       q: "¿Tengo que confiar en Mergen?",
-      a: "Para tu propio número, no. Telegram confirma que es tuyo, y Stellar lo comprueba por su cuenta. Una vez vinculado, nadie puede moverlo sin ti. Pero lo vinculas en nuestra página, y esa página tiene que ser honesta. La comprobación es nueva y todavía tiene fallas. Úsala para probar. Con los números inventados confías en nuestra palabra.",
+      a: "Para tu propio número, no. Telegram confirma que es tuyo. Un programa en Stellar lo comprueba, y nosotros no podemos cambiar lo que decide. Una vez vinculado, nadie puede moverlo sin ti. Pero lo vinculas en nuestra página, y esa página tiene que ser honesta. La comprobación es nueva y ningún experto externo la ha revisado. En diciembre de 2026, expertos advirtieron que las matemáticas detrás de este tipo de comprobaciones podrían ser más débiles de lo que se creía. Por eso es un ensayo, no es para dinero real. Con los números inventados confías en nuestra palabra.",
     },
     {
       q: "¿Qué sale de mi dispositivo cuando vinculo mi propio número?",
@@ -96,7 +96,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "¿Qué no es real todavía en esta demo?",
-      a: "El dinero es de prueba y los números de la demo son inventados. Tu vínculo se guarda en la red de prueba de Stellar, no en la real.",
+      a: "El dinero es de prueba y los números de la demo son inventados. Tu vínculo se guarda en la red de prueba de Stellar, no en la real. Tu propio número funciona ahí solo como ensayo.",
     },
   ],
 

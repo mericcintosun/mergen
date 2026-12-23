@@ -47,7 +47,7 @@ test("a number from the first press to the last, with nothing leaking", async ({
   await button("More").click();
   await page.getByRole("menuitem", { name: "About this demo" }).click();
   await expect(dialog.getByText(/The money is test money, not real money/)).toBeVisible();
-  await expect(dialog.getByText(/How they are checked is new and still has gaps/)).toBeVisible();
+  await expect(dialog.getByText(/no outside expert has looked at it/)).toBeVisible();
   await expectPlainWords(page, "about this demo");
   await button("Got it").click();
 
