@@ -9,6 +9,7 @@ import {
   NOW,
   OWN,
   PASSKEY,
+  TELEGRAM,
   TEST,
   THEIRS,
   addressOf,
@@ -45,12 +46,14 @@ interface Payment {
   note?: string;
   /** When the number came to the wallet it leads to. */
   since?: number;
+  /** Whose word the number goes by, when it is not ours. */
+  attester?: string;
 }
 
 /** The app with 5 dollars for OWN confirmed, which leads to a friend's wallet. */
 function confirmed(payment: Payment = {}, world: World = {}) {
-  const { from = TEST, currency = "USDC", note = "", since = NOW - 30 * DAY } = payment;
-  const result = foundInfo({ owner: FRIENDS, ownerSince: iso(since) });
+  const { from = TEST, currency = "USDC", note = "", since = NOW - 30 * DAY, attester } = payment;
+  const result = foundInfo({ owner: FRIENDS, ownerSince: iso(since), attester });
   let state = run(
     lookedUp(linkedState(from), result),
     { type: "RATES_READ", rates: { at: iso(NOW), dollarsPer: { XLM: 0.1 } } },
@@ -108,6 +111,15 @@ describe("sending dollars from our test wallet", () => {
     expect(app.state().activity[0]).toMatchObject({ kind: "sent", number: OWN, note: "Lunch" });
     // Nothing of this needs the code that talks to wallets.
     expect(app.loadWallets).not.toHaveBeenCalled();
+  });
+
+  it("goes by the word of the contract when the number is somebody's own", async () => {
+    const app = confirmed({ attester: TELEGRAM });
+    await app.effects.send();
+    expect(app.sdk.prepareCheckedPayment).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ attester: TELEGRAM, identifier: IDENTIFIER, to: FRIENDS }),
+    );
+    expect(app.state().pay.tray.kind).toBe("receipt");
   });
 
   it("accepts a new owner only when the confirm step has shown one", async () => {
@@ -331,6 +343,8 @@ describe("a payment that Stellar does not take", () => {
       ["expired", { status: "expired", path: "blind", expiredAt: iso(NOW) }, "expired"],
       ["recipient_changed", found({ owner: addressOf("own") }), "moved"],
       ["new_owner", found({ owner: FRIENDS, ownerSince: iso(NOW) }), "moved"],
+      // The same wallet, and somebody else's word for it: the person did not confirm that.
+      ["not_found", found({ owner: FRIENDS, attester: TELEGRAM }), "moved"],
       ["not_found", { status: "unavailable" }, "unavailable"],
     ];
     for (const [answer, result, outcome] of now) {

@@ -275,6 +275,31 @@ describe("opening and signing", () => {
     expect(wallet.signAuthEntry).toHaveBeenCalledWith(entry, { validUntilLedger: 120 });
   });
 
+  it("stays open for the steps after it, and says when it will ask again", async () => {
+    vi.useFakeTimers();
+    try {
+      const session = vi.fn(async () => undefined);
+      const wallet = Object.assign(await walletWith("passkey-1"), { session });
+      smartPasskey.openEitherWallet.mockResolvedValueOnce(wallet);
+      await kit.open({ pick: true });
+      expect(kit.asks()).toBe(false);
+      // It closes after 90 seconds. One that is about to counts as closed already.
+      vi.advanceTimersByTime(70_000);
+      expect(kit.asks()).toBe(false);
+      vi.advanceTimersByTime(10_000);
+      expect(kit.asks()).toBe(true);
+
+      session.mockRejectedValueOnce(refused("cancelled"));
+      expect(await kit.unlock()).toBe("cancelled");
+      expect(kit.asks()).toBe(true);
+      expect(await kit.unlock()).toBeNull();
+      expect(session).toHaveBeenLastCalledWith(90_000);
+      expect(kit.asks()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("signs nothing while no wallet is open", async () => {
     const tx = await transactionOf(addressOf("passkey"));
     expect(await kit.sign(tx)).toBe("wallet_failed");
@@ -379,6 +404,14 @@ describe("a passkey that gives no secret", () => {
     await kit.make(create);
     await kit.remember(NOTE);
     expect(readSaved()).toEqual({ v: 1, passkey: "passkey-1", sealed: null, smart: true });
+  });
+
+  it("asks at every approval, and has nothing to open before that", async () => {
+    smartPasskey.openEitherWallet.mockResolvedValueOnce(await smartWith("passkey-1"));
+    await kit.open({ pick: true });
+    expect(kit.asks()).toBe(true);
+    expect(await kit.unlock()).toBeNull();
+    expect(kit.asks()).toBe(true);
   });
 
   it("approves, and signs no transaction", async () => {

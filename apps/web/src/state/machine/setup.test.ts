@@ -3,6 +3,7 @@ import {
   NOW,
   OWN,
   PASSKEY,
+  REAL,
   TEST,
   THEIRS,
   addressOf,
@@ -110,6 +111,38 @@ describe("setting a number up", () => {
     expect(state.mine).toMatchObject({ proof: null, number: OWN });
   });
 
+  it("shows that number while the device checks the answer, before anything is linked", () => {
+    const state = run(
+      start,
+      { type: "SETUP_STARTED", how: "passkey", source: "telegram" },
+      { type: "PROOF_ASKED", clientId: "42", nonce: "n" },
+      { type: "SETUP_STAGE", stage: "proof" },
+    );
+    // Telegram has answered, so nothing is asked for any more.
+    expect(state.mine).toMatchObject({ stage: "proof", proof: null, number: null });
+    expect(run(state, { type: "SETUP_NUMBER", number: REAL }).mine).toMatchObject({
+      stage: "proof",
+      number: REAL,
+    });
+  });
+
+  it("goes on with a made-up number when the person says so, and stays with it", () => {
+    const state = run(
+      start,
+      { type: "SETUP_STARTED", how: "passkey", source: "telegram" },
+      { type: "PROOF_ASKED", clientId: "42", nonce: "n" },
+      { type: "MADE_UP_CHOSEN" },
+    );
+    expect(state.mine).toMatchObject({ source: "demo", proof: null });
+    const again = run(
+      state,
+      { type: "SETUP_FAILED", reason: "unavailable", at: NOW },
+      { type: "SETUP_RETRY" },
+    );
+    expect(again.mine).toMatchObject({ source: "demo" });
+    expect(run(start, { type: "MADE_UP_CHOSEN" })).toBe(start);
+  });
+
   it("links: a fresh list of payments, one line in Activity and the first tick", () => {
     const before = run(linkedState(), {
       type: "PAYMENT_ARRIVED",
@@ -192,6 +225,24 @@ describe("when setting up does not work", () => {
       { type: "SETUP_RETRY" },
     );
     expect(state.mine).toMatchObject({ how: "passkey", source: "telegram", proof: null });
+  });
+
+  it("starts with Telegram again after this device could not check the answer", () => {
+    const state = run(
+      start,
+      { type: "SETUP_STARTED", how: "passkey", source: "telegram" },
+      { type: "SETUP_WALLET", wallet: PASSKEY },
+      { type: "SETUP_STAGE", stage: "proof" },
+      { type: "SETUP_NUMBER", number: REAL },
+      { type: "SETUP_FAILED", reason: "no_proof", at: NOW },
+    );
+    expect(state.mine).toMatchObject({ number: null, error: { reason: "no_proof" } });
+    expect(run(state, { type: "SETUP_RETRY" }).mine).toMatchObject({
+      wallet: PASSKEY,
+      source: "telegram",
+      stage: "number",
+      proof: null,
+    });
   });
 
   it("waits as long as the service asked it to", () => {

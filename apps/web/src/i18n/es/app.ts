@@ -103,7 +103,7 @@ export const app: AppWords = {
     },
     madeUp: "Usar un número inventado",
     checking: {
-      body: "Tarda unos 10 segundos. En un teléfono antiguo puede tardar un minuto.",
+      body: "Tarda unos 10 segundos. En un teléfono antiguo, hasta un minuto.",
       keep: "Tu número se queda contigo. Deja esta página abierta.",
       elapsed: "Tiempo transcurrido",
     },

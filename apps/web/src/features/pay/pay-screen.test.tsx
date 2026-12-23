@@ -10,6 +10,7 @@ import {
   OWN,
   OWN_TYPED,
   PASSKEY,
+  TELEGRAM,
   THEIRS,
   entryE164,
   found,
@@ -57,6 +58,17 @@ describe("typing a number", () => {
     await page.press("pay.review");
     expect(page.state().pay.tray.kind).toBe("confirm");
     expect(page.find("pay.review")).toBeNull();
+  });
+
+  it("tells somebody's own number from a made-up one", async () => {
+    const at = async (attester?: string) => {
+      const page = await show(<PayScreen />, { state: lookedUp(pay, foundInfo({ attester })) });
+      expect(page.all('[data-slot="pictures"]')).not.toHaveLength(0);
+      return page.says("number.confirmed");
+    };
+    expect(await at(TELEGRAM)).toBe(true);
+    expect(await at("G-ATTESTER")).toBe(false);
+    expect(await at()).toBe(false);
   });
 
   it("says what is wrong only when no further digit can help", async () => {

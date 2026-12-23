@@ -1,7 +1,18 @@
 import type { ResolveResult } from "@mergenpay/sdk";
 import { describe, expect, it } from "vitest";
 import { createInitialState, type LookupResult } from "../machine";
-import { NOW, OWN, config, found, iso, recordInfo, run, setup, type World } from "../test-kit";
+import {
+  NOW,
+  OWN,
+  TELEGRAM,
+  config,
+  found,
+  iso,
+  recordInfo,
+  run,
+  setup,
+  type World,
+} from "../test-kit";
 
 /** The app with OWN typed into Pay, and the look-up that the screen starts. */
 function typed(world: World = {}) {
@@ -42,6 +53,14 @@ describe("looking a number up", () => {
         destination: recordInfo().owner,
       },
     });
+  });
+
+  it("keeps whose word a record goes by: the payment and the screens need it", async () => {
+    const { app, look } = typed({
+      sdk: { resolvePhone: async () => found({ attester: TELEGRAM }) },
+    });
+    await look();
+    expect(app.state().pay.lookup).toMatchObject({ result: { record: { attester: TELEGRAM } } });
   });
 
   it("goes the open way when the blind service is switched off, and says so", async () => {

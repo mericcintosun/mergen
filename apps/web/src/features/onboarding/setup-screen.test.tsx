@@ -118,6 +118,8 @@ describe("a number of the person's own", () => {
     expect(page.says("setup.leadOwn")).toBe(true);
     expect(page.says("setup.steps.number.titleOwn")).toBe(true);
     expect(page.says("setup.steps.number.prove")).toBe(true);
+    // The card shows the start of a made-up number only while one is on its way.
+    expect(page.text()).not.toContain("+44");
     // Nothing runs while the app waits for them, so nothing turns.
     expect(document.querySelector("li [class*=spin]")).toBeNull();
     await page.press("setup.telegram");

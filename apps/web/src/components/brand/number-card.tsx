@@ -10,6 +10,8 @@ export type NumberCardState = "placeholder" | "dealing" | "owned" | "revoked";
 export interface NumberCardProps {
   e164?: string | null;
   state: NumberCardState;
+  /** It will be the person's own number: nothing about it can be said before it is known. */
+  own?: boolean;
   chips?: ReactNode;
   footer?: ReactNode;
   layoutId?: string;
@@ -20,6 +22,7 @@ export interface NumberCardProps {
 
 /** The demo range shown before a number is dealt (fictional UK range). */
 const PLACEHOLDER = { code: "+44", groups: ["7700", "900"], hidden: "···" };
+const OWN_PLACEHOLDER = { code: "+", groups: [], hidden: "··· ··· ···" };
 
 const ROLL_STAGGER_MS = 90;
 
@@ -73,6 +76,7 @@ function RollingGroup({
 export function NumberCard({
   e164,
   state,
+  own,
   chips,
   footer,
   layoutId,
@@ -88,7 +92,8 @@ export function NumberCard({
   }, [e164]);
 
   const parts = e164 ? phoneParts(e164) : null;
-  const code = parts?.code ?? PLACEHOLDER.code;
+  const placeholder = own ? OWN_PLACEHOLDER : PLACEHOLDER;
+  const code = parts?.code ?? placeholder.code;
 
   return (
     <m.section
@@ -145,16 +150,22 @@ export function NumberCard({
             </>
           ) : (
             <span aria-hidden className="contents">
-              <span className="text-muted-foreground">{PLACEHOLDER.code}</span>
+              <span className="text-muted-foreground">{placeholder.code}</span>
               {/* Drawn by the same component as a real number's digits, so the row is as
                   tall and its baseline as low with a number as without one: the card and
                   the rules under the row stay put when the number arrives. */}
-              {PLACEHOLDER.groups.map((g, i) => (
+              {placeholder.groups.map((g, i) => (
                 <span key={g}>
                   <RollingGroup digits={g} rollIn={false} index={i} />
                 </span>
               ))}
-              <span className="text-muted-foreground/70">{PLACEHOLDER.hidden}</span>
+              <span className="text-muted-foreground/70">{placeholder.hidden}</span>
+              {/* A row of dots alone would be lower: this one digit is there and not seen. */}
+              {own && (
+                <span className="invisible w-0">
+                  <RollingGroup digits="0" rollIn={false} index={0} />
+                </span>
+              )}
             </span>
           )}
         </p>

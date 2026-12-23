@@ -203,18 +203,18 @@ function Checking() {
   const now = useNow(1000);
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-start justify-between gap-5 rounded-2xl bg-muted/60 px-4 py-3.5">
-        <p className="min-w-0 text-[15px] leading-[22px] text-pretty">
-          {t("setup.checking.body")}
-          <span className="mt-1 block text-muted-foreground">{t("setup.checking.keep")}</span>
-        </p>
-        <span
-          role="timer"
-          aria-label={t("setup.checking.elapsed")}
-          className="font-mono text-[15px] leading-[22px] font-medium nums"
-        >
-          {clockText(t, now, since)}
-        </span>
+      <div className="flex flex-col gap-1 rounded-2xl bg-muted/60 px-4 py-3.5 text-[15px] leading-[22px]">
+        <div className="flex items-start justify-between gap-5">
+          <p className="min-w-0 text-pretty">{t("setup.checking.body")}</p>
+          <span
+            role="timer"
+            aria-label={t("setup.checking.elapsed")}
+            className="font-mono font-medium nums"
+          >
+            {clockText(t, now, since)}
+          </span>
+        </div>
+        <p className="text-pretty text-muted-foreground">{t("setup.checking.keep")}</p>
       </div>
       <Button variant="ghost" className={quietClass} onClick={actions.stopChange}>
         {t("setup.stop")}
