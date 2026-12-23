@@ -57,9 +57,10 @@ const PAY = contract(9);
 const attester = Keypair.random().publicKey();
 
 /**
- * The sandbox's contract on the test network, and what its own `tie(owner)` answered on
- * 2026-12-23 for an account and for a contract. A login word that is made with other bytes is
- * worth nothing to the contract.
+ * The contract that the sandbox had on the test network until the evening of 2026-12-23, and
+ * what its own `tie(owner)` answered that day for an account and for a contract. The contract
+ * that took its place makes these bytes the same way, from its own address. A login word that
+ * is made with other bytes is worth nothing to the contract.
  */
 const TELEGRAM = "CAOZWYWSYCFBKKRDCLAYENOL45MIOMY63YKZUT22RNLO2X4VCEZGDQ2I";
 const TIES = {
