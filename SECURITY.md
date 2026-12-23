@@ -52,7 +52,8 @@ What this table says about real numbers is how it is built. It holds as long as 
 - **You trust our attester for made-up numbers that nobody has linked.** It could vouch for the wrong wallet. The contracts allow several attesters, and a payer's app chooses whose word counts.
 - **You trust the page at the moment of linking.** A dishonest one could ask Telegram for an answer for another wallet than the one it shows. Telegram answers only to our own page, so that would have to be us, or somebody who took the page over.
 - **Telegram can find out which wallet its user linked.** It knows the answer that it signed, and its SHA-256 is on the ledger.
-- **A login is about one moment.** Telegram says that an account has a number, and not who holds the SIM card today. A real number is therefore linked for 30 days, and then the person logs in again. Until then its new owner cannot link it.
+- **A login is about one moment.** Telegram says that an account has a number, and not who holds the SIM card today. A real number is therefore linked for 30 days, and then the person logs in again.
+- **The link of a real number ends only through its own wallet, or with time.** The contract for real numbers can link, and nothing else: a newer answer from Telegram does not take the place of a link that is there. So after a lost wallet, or when a number has changed hands, the number stays with the old wallet for up to 31 days. Its new holder cannot take it sooner, and until then payments to the number go to the old wallet. The same is true when somebody got into a person's Telegram account and linked the number first.
 - **A real number can have more than one identifier.** With a wrong secret, a person gets another one for their own number, which nobody looks for. That is harmless for payments. A contract that gives something once for each number must not take the word of the contract for real numbers.
 
 **Today**
