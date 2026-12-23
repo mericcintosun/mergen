@@ -115,8 +115,9 @@ export type Places = {
   attesterUrl?: string;
   /**
    * Base URL of the blind lookup service. When set (non-empty), a lookup takes the blind path
-   * and the number never leaves this device. When unset or "", it is sent to attesterUrl. The
-   * blind path never falls back to the other one.
+   * and the number never leaves this device. When unset or "", it is sent to attesterUrl, whose
+   * answer is then taken on trust. The blind path never falls back to the other one. A real
+   * number that a contract vouches for is found on the blind path only.
    */
   pepperUrl?: string;
   /** The directory contract. Without it, records are the number service's own business. */

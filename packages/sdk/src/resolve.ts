@@ -51,7 +51,9 @@ export type ResolveOptions = Pick<
  *
  * With a blind lookup service (the public demo has one) the number never leaves this device.
  * The record is then read straight from the directory contract, when there is one: no service
- * is asked who owns a number. Otherwise the number goes to the number service in a POST body.
+ * is asked who owns a number. Otherwise the number goes to the number service in a POST body,
+ * and its answer is taken on trust. That is no way to find a real number that a contract
+ * vouches for (`vouchingFor`): such a lookup is "unavailable", and the number is not sent.
  */
 export async function resolvePhone(
   input: string,
@@ -75,17 +77,21 @@ async function resolveServer(
   { attesterUrl, directory }: SettledPlaces,
   fetchImpl?: typeof fetch,
 ): Promise<ResolveResult> {
+  // Whose word counts is for this app to say, never for the service that is asked.
+  const rule = directory && vouchingFor(e164, directory);
+  // A contract vouches for this number, so that nobody has to believe a service. Here the
+  // service would say which record is the number's, and this device has no way to check that:
+  // the wallet of another number that the contract knows would pass every check of a payment.
+  if (rule?.version === 2) return { status: "unavailable" };
   const res = await requestJson(getFetch(fetchImpl), joinUrl(attesterUrl, "/v1/lookup"), {
     method: "POST",
     body: { number: e164 },
   });
   if (res?.status === 400) return { status: "invalid", path: "server" };
   const answer = toResult(res, "server", e164, null);
-  if (answer.status !== "found" || !directory) return answer;
-  // Whose word counts is for this app to say, never for the service that was asked: the pay
-  // contract goes by it when it checks the service's answer.
-  const { attester } = vouchingFor(e164, directory);
-  return { ...answer, record: { ...answer.record, attester } };
+  if (answer.status !== "found" || !rule) return answer;
+  // The pay contract goes by this attester when it checks the service's answer.
+  return { ...answer, record: { ...answer.record, attester: rule.attester } };
 }
 
 async function resolveBlind(
@@ -211,7 +217,11 @@ function parseRecord(value: unknown): RecordView | null {
   };
 }
 
-/** SEP-0002 address for a number, for example "+447700900214*sandbox.localhost". */
+/**
+ * SEP-0002 address for a number, for example "+447700900214*sandbox.localhost". A wallet that
+ * pays such an address asks the server of that domain for the wallet behind it, and takes its
+ * word: no contract looks the number up again, for a real number either.
+ */
 export function toFederationAddress(e164: string, domain: string): string {
   return `${e164}*${domain}`;
 }
