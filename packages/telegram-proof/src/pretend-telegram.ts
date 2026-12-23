@@ -1,6 +1,6 @@
 /**
  * A pretend Telegram, for tests and for the sandbox. It signs answers of the same shape as the
- * real one, with a key of its own.
+ * real one, with a key of its own. Every person in them is made up.
  *
  * THE KEY IS PUBLIC ON PURPOSE. Anybody can sign any number with it, so the sandbox proves
  * nothing about anybody. The contract of the public demo holds the key of the real Telegram,
@@ -72,6 +72,10 @@ function privateKey(): Promise<CryptoKey> {
   );
 }
 
+/** The address of a picture as Telegram writes one, with 74 letters. Nothing is there. */
+const PRETEND_PICTURE =
+  "https://t.me/i/userpic/320/ThisIsNotARealPictureOfAnybody0123456789abc.jpg";
+
 /** What the pretend Telegram is asked for. */
 export type PretendLogin = {
   /** With its plus. Only made-up numbers, such as +1 212 555 01xx. */
@@ -80,27 +84,70 @@ export type PretendLogin = {
   app?: string;
   /** Unix seconds: when the answer is made. */
   madeAt?: number;
+  /**
+   * Who logs in: a made-up person. Telegram tells the name of everybody, also when it is only
+   * asked for the number. Left out, it is somebody with one short name, a picture and a user
+   * name.
+   */
+  givenName?: string;
+  /** Empty for somebody with one name. */
+  familyName?: string;
+  /** `null` for somebody who has none. */
+  picture?: string | null;
+  /** `null` for somebody who has none. */
+  userName?: string | null;
 };
 
-/** The payload the way Telegram writes it: no spaces, slashes escaped, the nonce last. */
+/**
+ * A text the way Telegram writes it: as JSON, with a backslash before every slash, and every
+ * letter outside ASCII as a backslash, a "u" and four small hexadecimal letters. A letter
+ * beyond those is two of them, so one emoji takes twelve letters.
+ */
+const written = (text: string): string =>
+  JSON.stringify(text)
+    .replace(/\//g, "\\/")
+    .replace(/[\u0080-\uffff]/g, (l) => `\\u${l.charCodeAt(0).toString(16).padStart(4, "0")}`);
+
+/**
+ * The payload the way Telegram writes it, as one real answer showed: these claims in this
+ * order, no spaces, both identifiers as texts, 30 seconds to use it, and the nonce last.
+ *
+ * What Telegram writes for somebody without a picture or without a user name has not been
+ * seen. Here the claim is left out.
+ */
 export function pretendClaims({
   number,
   nonce,
   app = PRETEND_APP,
   madeAt = Math.floor(Date.now() / 1000),
+  givenName = "Bengü",
+  familyName = "",
+  picture = PRETEND_PICTURE,
+  userName = "bengu_pretend",
 }: PretendLogin): string {
-  const digits = number.replace(/^\+/, "");
-  return (
-    `{"iss":"https:\\/\\/oauth.telegram.org","aud":"${app}","sub":"7000000000000000001",` +
-    `"iat":${madeAt},"exp":${madeAt + 3600},"id":7000000001,"phone_number":"${digits}",` +
-    `"nonce":"${nonce}"}`
-  );
+  const claims = [
+    '"sub":"7000000000000000001"',
+    `"aud":${written(app)}`,
+    `"exp":${madeAt + 30}`,
+    `"iat":${madeAt}`,
+    `"iss":${written("https://oauth.telegram.org")}`,
+    `"phone_number":${written(number.replace(/^\+/, ""))}`,
+    '"phone_number_verified":true',
+    `"name":${written(familyName ? `${givenName} ${familyName}` : givenName)}`,
+    `"given_name":${written(givenName)}`,
+    `"family_name":${written(familyName)}`,
+    picture === null ? null : `"picture":${written(picture)}`,
+    userName === null ? null : `"preferred_username":${written(userName)}`,
+    '"id":"7000000001"',
+    `"nonce":${written(nonce)}`,
+  ];
+  return `{${claims.filter((claim) => claim !== null).join(",")}}`;
 }
 
-/** Signs any payload. */
+/** Signs any payload. The header is Telegram's, letter for letter. */
 export async function pretendToken(claims: string): Promise<string> {
   const text = (value: string) => base64Url(new TextEncoder().encode(value));
-  const signed = `${text('{"alg":"RS256","kid":"oidc-1","typ":"JWT"}')}.${text(claims)}`;
+  const signed = `${text('{"alg":"RS256","typ":"JWT","kid":"oidc-1"}')}.${text(claims)}`;
   const signature = await crypto.subtle.sign(
     "RSASSA-PKCS1-v1_5",
     await privateKey(),
