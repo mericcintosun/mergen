@@ -30,6 +30,7 @@ This is the map for somebody who changes it. How it fits into the rest is in [do
 | `/app`                                   | My number: set it up, see what arrived, move it, turn it off |
 | `/app/pay`                               | Pay                                                          |
 | `/app/activity`                          | Activity: payments that repeat, and what happened            |
+| `/pretend-telegram`                      | Only in the sandbox: stands in for Telegram's window         |
 
 ## How the state works
 
@@ -39,12 +40,22 @@ A screen reads `state` and calls `actions`, both from `useMergen()`. It never ca
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `actions.ts`   | Everything a screen can ask for. An action puts an event into the state and, where something has to happen outside, starts the effect that does it                                                                                                                                    |
 | `machine/`     | **Decides.** A pure reducer in four parts: `number` (set up, open, move, turn off), `pay`, `wallets` and `world` (money that arrives, orders, the guide). `types.ts` is the best place to start reading. It never waits, never fetches and never fakes progress                       |
-| `effects/`     | **Do.** One file for each flow: `number`, `pay`, `lookup`, `orders`, `incoming`, `wallets`, `guest` (the test wallets), `smart` (what only a smart wallet needs), `world` (rates and options). Each reports what really happened as an event                                          |
+| `effects/`     | **Do.** One file for each flow: `number`, `pay`, `lookup`, `orders`, `incoming`, `wallets`, `guest` (the test wallets), `smart` (what only a smart wallet needs), `world` (the rates). Each reports what really happened as an event                                                  |
 | `wallets/`     | **Hold keys.** `passkey.ts` is the wallet made here, an account or a [smart wallet](../../docs/ARCHITECTURE.md#a-wallet-for-passkeys-that-give-no-secret), `kit.ts` talks to the wallets in this browser, `key-vault.ts` keeps the two test wallets. Only addresses leave this folder |
 | `device.ts`    | The one thing that outlives the tab: the passkey's name and a sealed note                                                                                                                                                                                                             |
 | `store.tsx`    | Joins the parts, and runs what goes on by itself: looking up what is typed, watching for money, reading rates and orders                                                                                                                                                              |
 
 To add something a person can do: an event in `machine/events.ts`, what it changes in one part of the machine, an effect if the network is needed, an action, and then the screen. The reducer and the effects are tested without a browser and without the network ([test-kit.ts](src/state/test-kit.ts) has the stand-ins).
+
+### A number of one's own
+
+Somebody can link their own number instead of a made-up one. How that works, and whom one has to trust, is in [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#proving-a-real-number). In the app:
+
+1. The person chooses their own number. Only now the browser fetches what the check needs, about 13 MB. None of it is in the first screen's files.
+2. The press on "Continue with Telegram" opens the window directly, or the browser would block it. The question holds one value that ties the answer to this wallet ([telegram.ts](src/features/onboarding/telegram.ts)).
+3. This device works on the answer, and the wallet approves the link ([effects/number.ts](src/state/effects/number.ts)). The number and the answer go into no request. A device that cannot do it is told so, and nothing of ours does it instead.
+
+In the sandbox the window is `/pretend-telegram`, a page of our own ([vite.pretend-telegram.ts](vite.pretend-telegram.ts)). It takes the American numbers for fiction, +1 212 555 0100 to 0199, so anybody can try the whole way without an account. The public site is built without that page, and its build fails if anything of it is inside.
 
 ## Words
 
@@ -76,20 +87,22 @@ The dev server passes `/svc/attester`, `/svc/pepper` and `/svc/wallets` on to th
 
 `pnpm e2e` needs Chromium once: `pnpm exec playwright install chromium`. It starts the root `pnpm dev` itself when nothing is running. Every test runs three times: `desktop`, `phone` (390 by 844) and `reduced-motion`. They use throwaway wallets and test money.
 
-| File                                           | What it walks through                                                                                                                                                                            |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [journey.spec.ts](e2e/journey.spec.ts)         | One person from the first press to the last: a wallet with a fingerprint, a number, a payment with a note, another wallet, off, and "Nothing was sent"                                           |
-| [return.spec.ts](e2e/return.spec.ts)           | Closing the page and coming back, with both kinds of passkey: the wallet opens with its number, pays, repeats a payment and stops it. The same on another device, and a browser without passkeys |
-| [two-people.spec.ts](e2e/two-people.spec.ts)   | Two browsers. One person turns their number off, or moves it, while the other has a payment to it on the screen                                                                                  |
-| [own-wallet.spec.ts](e2e/own-wallet.spec.ts)   | A person's own Stellar wallet: linked, paid into and turned off. The wallet is a stand-in for the Rabet extension, with a throwaway key                                                          |
-| [looks.spec.ts](e2e/looks.spec.ts)             | Addresses, both looks and every language                                                                                                                                                         |
-| [presses.spec.ts](e2e/presses.spec.ts)         | Presses that come while something is still changing. None may be lost                                                                                                                            |
-| [pages.spec.ts](e2e/pages.spec.ts)             | Every page opens. CI runs it against the production build                                                                                                                                        |
-| [first-paint.spec.ts](e2e/first-paint.spec.ts) | What a page shows before its scripts arrive, or without them. It needs a build, and CI runs it with `pages`                                                                                      |
+| File                                           | What it walks through                                                                                                                                                                                         |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [journey.spec.ts](e2e/journey.spec.ts)         | One person from the first press to the last: a wallet with a fingerprint, a number, a payment with a note, another wallet, off, and "Nothing was sent"                                                        |
+| [return.spec.ts](e2e/return.spec.ts)           | Closing the page and coming back, with both kinds of passkey: the wallet opens with its number, pays, repeats a payment and stops it. The same on another device, and a browser without passkeys              |
+| [two-people.spec.ts](e2e/two-people.spec.ts)   | Two browsers. One person turns their number off, or moves it, while the other has a payment to it on the screen                                                                                               |
+| [own-number.spec.ts](e2e/own-number.spec.ts)   | A number of one's own: linked with the pretend Telegram, paid, there again on the next visit and turned off. A closed window, and a device that cannot do the check. Every request is searched for the number |
+| [own-wallet.spec.ts](e2e/own-wallet.spec.ts)   | A person's own Stellar wallet: linked, paid into and turned off. The wallet is a stand-in for the Rabet extension, with a throwaway key                                                                       |
+| [looks.spec.ts](e2e/looks.spec.ts)             | Addresses, both looks and every language                                                                                                                                                                      |
+| [presses.spec.ts](e2e/presses.spec.ts)         | Presses that come while something is still changing. None may be lost                                                                                                                                         |
+| [pages.spec.ts](e2e/pages.spec.ts)             | Every page opens. CI runs it against the production build                                                                                                                                                     |
+| [first-paint.spec.ts](e2e/first-paint.spec.ts) | What a page shows before its scripts arrive, or without them. It needs a build, and CI runs it with `pages`                                                                                                   |
 
 [kit.ts](e2e/kit.ts) has what they share: a device with a fingerprint reader, and the rules of the house. On the way they check that no technical word is on a screen, that there is one primary button, and that the number and the wallet's key are in no address, title, console line or storage.
 
 ```sh
 E2E_BASE_URL=https://<site> pnpm e2e                             # against a deployment
+E2E_BASE_URL=https://<site> pnpm e2e own-number                  # only: does it open the real Telegram, and take nobody else's word?
 E2E_TARGET=build pnpm exec playwright test pages                 # against the production build, after `pnpm build`
 ```

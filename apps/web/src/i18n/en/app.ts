@@ -23,6 +23,8 @@ export const en = {
     about: {
       title: "About this demo",
       body: "This is a demo on the Stellar test network. The money is test money, not real money. Your link is saved there and ends by itself after {{days}} days.",
+      /** Where real numbers can be linked. The gaps are in SECURITY.md. */
+      real: "Real phone numbers work too. How they are checked is new and still has gaps, so use them only to try things out.",
       close: "Got it",
     },
     stillLinked: {

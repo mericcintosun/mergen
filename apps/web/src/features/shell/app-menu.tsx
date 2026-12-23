@@ -3,7 +3,7 @@
  * and Start over. The language and the light and dark switch sit next to it in the header.
  *
  * "About this demo" is where the app says, in plain words, that this is a test network with
- * test money, and how long a link lasts.
+ * test money, how long a link lasts, and that the check of real numbers is not finished.
  */
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -103,8 +103,18 @@ export function AppMenu({ onStartOver, canStartOver }: AppMenuProps) {
             <DialogTitle className="text-lg leading-[26px] font-semibold">
               {t("shell.about.title")}
             </DialogTitle>
-            <DialogDescription className="text-[15px] leading-[22px] text-pretty text-muted-foreground">
-              {t("shell.about.body", { days: LINK_DAYS[claimOf(state.mine)?.source ?? "demo"] })}
+            <DialogDescription
+              asChild
+              className="flex flex-col gap-2 text-[15px] leading-[22px] text-pretty text-muted-foreground"
+            >
+              <div>
+                <p>
+                  {t("shell.about.body", {
+                    days: LINK_DAYS[claimOf(state.mine)?.source ?? "demo"],
+                  })}
+                </p>
+                {state.telegram && <p>{t("shell.about.real")}</p>}
+              </div>
             </DialogDescription>
           </DialogHeader>
           <DialogClose asChild>
