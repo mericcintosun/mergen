@@ -104,7 +104,7 @@ export const app: AppWords = {
     },
     madeUp: "Uydurma bir numara kullan",
     checking: {
-      body: "Yaklaşık 10 saniye sürer. Eski bir telefonda bir dakikayı bulabilir.",
+      body: "Yeni bir dizüstü bilgisayarda yaklaşık 10 saniye sürer. Telefonda daha uzun sürebilir.",
       keep: "Numaran sende kalır. Bu sayfayı açık tut.",
       elapsed: "Geçen süre",
     },
@@ -123,7 +123,8 @@ export const app: AppWords = {
       no_money: "Test parası gelmedi. Hiçbir şey bağlanmadı.",
       pool_exhausted: "Şu an bütün deneme numaraları dolu. Biraz sonra tekrar dene.",
       rate_limited: "Buradan çok fazla deneme yapıldı. Bekle: {{remaining}}.",
-      taken: "Bu numara zaten başka bir cüzdana gidiyor. Önce orada kapat.",
+      taken:
+        "Bu numara zaten başka bir cüzdana gidiyor. Önce orada kapat ya da o bağlantının bitmesini bekle.",
       not_proven: "Telegram numarayı onaylamadı. Hiçbir şey bağlanmadı.",
       no_proof:
         "Bu cihaz kontrolü tamamlayamadı. Hiçbir şey bağlanmadı. Tekrar dene ya da başka bir cihaz veya tarayıcı kullan.",

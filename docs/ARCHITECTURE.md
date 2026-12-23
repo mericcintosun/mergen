@@ -444,7 +444,7 @@ Nothing is sent to the main network for this. Reading is a simulated call.
 
 On the test network a person can link their own phone number, and nobody has to take our word for it. [Telegram](https://core.telegram.org/bots/telegram-login) says who has which number, and a contract on Stellar checks that Telegram said it.
 
-Until 23 December 2026 our number service looked at Telegram's answer and vouched for the number with its key. Everybody had to believe that it had looked. Now a contract looks, and nobody has a key to it. It never gets the answer itself: the number is in there, and everybody can read the ledger. It gets Telegram's signature and a **zero-knowledge proof**, which the person's own device makes. The proof shows that the answer says what it has to say, and shows nothing else that is in it.
+Before there was this contract, our number service looked at Telegram's answer and vouched for the number with its key. Everybody had to believe that it had looked. Now a contract looks, and nobody has a key to it. It never gets the answer itself: the number is in there, and everybody can read the ledger. It gets Telegram's signature and a **zero-knowledge proof**, which the person's own device makes. The proof shows that the answer says what it has to say, and shows nothing else that is in it.
 
 | Part                                                                                | What it is                                                                                                                                              |
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -563,7 +563,7 @@ A reader has to ask for the right identifier and trust the right attester. One f
 | Made up, +44 7700 900 000 to 999 | Our number service, version 1     | Nobody. None is found       | That attester, version 1 |
 | Any other                        | **The contract alone**, version 2 | **The contract**, version 2 | That attester, version 1 |
 
-- **A record of ours for a real number is not found.** We could still write one into the directory, because anybody can vouch there. Nobody who goes by the rule reads it. That is also true of the real numbers that our service vouched for between 20 and 23 December: their owners have to link them again.
+- **A record of ours for a real number is not found.** We could still write one into the directory, because anybody can vouch there. Nobody who goes by the rule reads it. That is also true of the real numbers that our service vouched for itself, from 20 December 2026 until the contract took its place: their owners have to link them again.
 - **Made-up numbers keep the key.** Nobody has a Telegram account with one, so nobody could prove it.
 - **A payment names the attester that the lookup named** (`record.attester`), and the pay contract asks for the same one again. An order or a budget has one attester, so real and made-up numbers do not go into the same one.
 
@@ -606,6 +606,7 @@ Measured on 23 December 2026, on the test network.
 - **It does not hide the wallet from Telegram.** Telegram knows the answer that it signed, and the SHA-256 of that answer is on the ledger. So it can find out which wallet its user linked. Whoever holds the lookup key, which is us, can do that too, by [trying every number](#what-this-hides-and-from-whom). Nobody else can.
 - **It does not say that a number has only one identifier.** With a wrong pepper, a person gets another one for their own number, and then one more. That is harmless when somebody pays a number that they know. But a contract that gives something **once for each number** must not take this contract's word: one person could come again and again. Our [example of such a contract](#an-example-one-gift-for-each-number) stays with an attester that has a key and works the identifier out itself.
 - **It does not say who has the SIM card today.** It says that a Telegram account had this number a few minutes ago. Numbers change hands, so a real link ends after 30 days, and the person logs in again.
+- **It does not free a number early.** A link ends only through its own wallet or with time, so after a lost wallet, or when a number has changed hands, the number stays with the old wallet for up to 31 days, and its new holder cannot take it sooner ([why](#what-we-decided-against)).
 
 ### What we decided against
 
@@ -620,6 +621,8 @@ Measured on 23 December 2026, on the test network.
 The contract has one key of Telegram's and one circuit, for good. Whoever could change them could put in a key of their own.
 
 So when Telegram signs with a new key, nobody can link or renew a number with this contract any more. The links that are there go on until they end. A maintainer then writes the new key's name into [settings.mjs](../scripts/lib/settings.mjs) and runs `pnpm chain:deploy demo --only telegram`. That makes a new contract with the key as Telegram publishes it, and the page and the packages have to name it. Links that the old contract approved do not count with the new one: people log in once more. The same is true of a new circuit, and of newer proof tools, which this contract [needs before it can be more than a trial](../SECURITY.md#known-and-not-solved-yet).
+
+A new circuit is also needed when Telegram writes its answers in another way. The circuit reads them as they are today: without spaces, with the slashes in Telegram's own address escaped, with the time as a bare number, and in at most 768 letters. If one of these changes, no device can make a proof, and nobody can link or renew a number until the new contract is there.
 
 ### A site of your own
 
@@ -816,16 +819,16 @@ All three services send `Access-Control-Allow-Origin: *`, so a page on any site 
 
 [services/attester](../services/attester/README.md), port 8792 on your machine, `/svc/attester` on the host. Requests, answers and errors in full are in [its README](../services/attester/README.md#endpoints).
 
-| Route                                         | What it does                                                                                                                                                          |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /health`                                 | Which network, key version, directory and attesters this host works with                                                                                              |
-| `POST /v1/demo/voucher`                       | A voucher for a made-up number: a free one, or the one that is asked for                                                                                              |
-| `POST /v1/lookup`                             | Who a number leads to. The number goes in the body, and this service sees it                                                                                          |
-| `GET /v1/records/:identifier`                 | The same, by identifier. That does not say what kind of number it is, so the caller checks whether `attester` is [the right one](#whose-word-counts-for-which-number) |
-| `GET /v1/rates`                               | [Live rates](#live-rates)                                                                                                                                             |
-| `POST /v1/orders/run`                         | Triggers a standing order that is due                                                                                                                                 |
-| `POST /v1/dev/fund`                           | Free test money, for browsers that cannot reach Friendbot                                                                                                             |
-| `POST /v1/demo/claim`, `POST /v1/demo/revoke` | Only with the local stand-in store, on a machine without a contract                                                                                                   |
+| Route                                         | What it does                                                                                                                                                                                                                            |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                                 | Which network, key version, directory and attesters this host works with                                                                                                                                                                |
+| `POST /v1/demo/voucher`                       | A voucher for a made-up number: a free one, or the one that is asked for                                                                                                                                                                |
+| `POST /v1/lookup`                             | Who a number leads to. The number goes in the body, and this service sees it                                                                                                                                                            |
+| `GET /v1/records/:identifier`                 | The same, by identifier. That does not say what kind of number it is, so the service gives a record of its own attester only when the identifier belongs to a made-up number ([whose word counts](#whose-word-counts-for-which-number)) |
+| `GET /v1/rates`                               | [Live rates](#live-rates)                                                                                                                                                                                                               |
+| `POST /v1/orders/run`                         | Triggers a standing order that is due                                                                                                                                                                                                   |
+| `POST /v1/dev/fund`                           | Free test money, for browsers that cannot reach Friendbot                                                                                                                                                                               |
+| `POST /v1/demo/claim`, `POST /v1/demo/revoke` | Only with the local stand-in store, on a machine without a contract                                                                                                                                                                     |
 
 A lookup answers `{ status, record }`. `status` is `found`, `none`, `expired` or `conflict`:
 

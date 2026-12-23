@@ -101,7 +101,7 @@ Anybody can vouch for any number in the directory, and whoever holds our key cou
 | Any other, with a `TELEGRAM_ATTESTER` | The contract, and nobody else | Version 2, with the number in it |
 | Any other, without one                | This service's attester       | Version 1                        |
 
-So where there is such a contract, nobody gets our own word for a real number here, neither by the number nor by its identifier. That includes the real numbers that this service vouched for until 23 December 2026: their owners have to link them again.
+So where there is such a contract, nobody gets our own word for a real number here, neither by the number nor by its identifier. That includes the real numbers that this service vouched for itself, before the contract took its place: their owners have to link them again.
 
 The contract's word rests on Telegram's, because it is Telegram that says who has which number. It also rests on proofs that are [not safe enough yet](../../SECURITY.md#known-and-not-solved-yet) for anything of value. In the sandbox it is worth nothing. The Telegram there is a pretend one whose secret key is published, so anybody can link any number.
 

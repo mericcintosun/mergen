@@ -57,49 +57,20 @@ With Mergen, Dani gives clients a number. In March, Dani moves it to the new wal
 
 ## A real number, without our word
 
-Whoever vouches for numbers can link them to any wallet, and everybody who pays has to trust that word. For real numbers it is not ours any more: a contract looks at what Telegram has signed. Nobody has a key to it, and nobody can change it.
+For real numbers a contract takes the place of our word. Nobody has a key to it, and nobody can change it.
 
-```mermaid
-flowchart LR
-  telegram["Telegram"]
-  device["The person's own device"]
+1. **The person logs in** in Telegram's own window, with a word that their device made for this one wallet (the nonce).
+2. **Telegram signs an answer** (an id token, RS256) with the phone number and the nonce in it. Only that device gets it.
+3. **The device makes a zero-knowledge proof:** this answer names the number behind this identifier, and was made for this wallet. That took 5 to 9 seconds on a laptop. No phone has been measured yet.
+4. **The contract checks** Telegram's signature and the proof, and that the answer is at most 15 minutes old. It never gets the answer itself. Only then the directory takes the link, for 30 days, because numbers change hands.
 
-  subgraph stellar["Stellar"]
-    directory["directory"]
-    attester["telegram-attester"]
-  end
+**The code:** the [circuit](circuits/telegram-number/src/main.nr) (Noir), the [prover](packages/telegram-proof), the [contract](contracts/telegram-attester/src/lib.rs) with a [checker](contracts/vendor/ultrahonk/NOTICE) by Nethermind and Perch, and the [SDK](packages/sdk/src/proof.ts). One link takes about 165 million instructions (41% of what a transaction may use) and 0.04 test XLM. The device fetches about 13 MB of files, once.
 
-  device -- "(1) a login for this wallet" --> telegram
-  telegram -- "(2) a signed answer, with the number" --> device
-  device -- "(4) the signature and a proof, without the number" --> directory
-  directory -- "(5) is this number theirs?" --> attester
-```
-
-1. **The person logs in** in Telegram's own window. Their device has made a word for this login, the nonce, which stands for one wallet, one network and one contract.
-2. **Telegram signs an answer** (an id token, RS256) with the phone number and the nonce in it. Only the person's device gets it.
-3. **The device makes a zero-knowledge proof,** in 5 to 9 seconds on a laptop: this answer names the number behind this identifier, and was made for this wallet. It shows nothing else.
-4. **The wallet sends the link** with the answer's SHA-256, Telegram's signature and the proof.
-5. **The contract checks** that the answer is at most 15 minutes old, that Telegram signed it, and that the proof fits this identifier, this wallet and our bot. Only then the directory takes the link.
-6. **After 30 days** the person logs in again, because numbers change hands.
-
-**The code:** the [circuit](circuits/telegram-number/src/main.nr) says what a proof shows (Noir). The [prover](packages/telegram-proof) makes it, the [contract](contracts/telegram-attester/src/lib.rs) checks it with a [checker](contracts/vendor/ultrahonk/NOTICE) by Nethermind and Perch, and the [SDK](packages/sdk/src/proof.ts) does the rest.
-
-**On the test network:** [`CDASFWCL…XTOOW`](https://stellar.expert/explorer/testnet/contract/CDASFWCLHTUFTF3CAFOZWIKBSOMUCYR3ON4RXY2PJP4R2DJMQUPXTOOW) holds the real Telegram's key, for the public site. [`CAOZWYWS…GDQ2I`](https://stellar.expert/explorer/testnet/contract/CAOZWYWSYCFBKKRDCLAYENOL45MIOMY63YKZUT22RNLO2X4VCEZGDQ2I) holds a pretend Telegram's, for tests.
-
-**One link** takes about 165 million instructions (41% of what a transaction may use) and 0.04 test XLM. The device fetches about 13 MB of files, once. No phone has been measured yet.
-
-```sh
-pnpm circuit:check        # the circuit in this repository is the one that the contract checks
-pnpm chain:telegram       # the whole way on the test network, and what Stellar refuses, with links
-pnpm chain:verify         # the contract on Stellar is the code in this repository
-cd contracts && cargo test -p mergen-telegram-attester    # real proofs count, copied or changed ones do not
-```
-
-One recorded run of `chain:telegram`: a number is [linked](https://stellar.expert/explorer/testnet/tx/12293162fa5a1198907e3d0929376817ca0ef604091536ba90f5e6700c93c15e), and somebody else [pays it](https://stellar.expert/explorer/testnet/tx/eadb07fed9d184b349fb6c3e2a07d4adc8ca27e8129bc66f2de774dff25826bf). Everybody can copy the signature and the proof from there. Stellar refuses them [for another wallet](https://stellar.expert/explorer/testnet/tx/779da68a9e07f42c95ccf3726e55799ba798e39afa3297bcec55594ce90c36d7), [for another number](https://stellar.expert/explorer/testnet/tx/9f67f39b7d6fce92f58a72eba7b92beb3025010a5395a8bf3cdc59a5d4b7a4d9), [with another signature](https://stellar.expert/explorer/testnet/tx/490112c5b28bbf061f97e5c38448c6d78a7b1307961831d0773994a9f496c841) and [for 90 days](https://stellar.expert/explorer/testnet/tx/c714a22a1b6d08547f6f0177843a2c4e33f861d879731e55caaac2e802a246d5).
+One recorded run of `pnpm chain:telegram`: a number is [linked](https://stellar.expert/explorer/testnet/tx/12293162fa5a1198907e3d0929376817ca0ef604091536ba90f5e6700c93c15e), and somebody else [pays it](https://stellar.expert/explorer/testnet/tx/eadb07fed9d184b349fb6c3e2a07d4adc8ca27e8129bc66f2de774dff25826bf). Everybody can copy the signature and the proof from there. Stellar refuses them [for another wallet](https://stellar.expert/explorer/testnet/tx/779da68a9e07f42c95ccf3726e55799ba798e39afa3297bcec55594ce90c36d7), [for another number](https://stellar.expert/explorer/testnet/tx/9f67f39b7d6fce92f58a72eba7b92beb3025010a5395a8bf3cdc59a5d4b7a4d9), [with another signature](https://stellar.expert/explorer/testnet/tx/490112c5b28bbf061f97e5c38448c6d78a7b1307961831d0773994a9f496c841) and [for 90 days](https://stellar.expert/explorer/testnet/tx/c714a22a1b6d08547f6f0177843a2c4e33f861d879731e55caaac2e802a246d5). `pnpm circuit:check` shows that the circuit in this repository is the one that the contract checks.
 
 **What is left to trust, and what to know:**
 
-- **Telegram** says who has which number. We took our own word out, not Telegram's. It can also find out which wallet its user linked, because it knows the answer that it signed. Nobody else can, except with our lookup key and by trying every number.
+- **Telegram** says who has which number. We took our own word out, not Telegram's. It can also find out which wallet its user linked. Nobody else can, except with our lookup key and by trying every number.
 - **Our page** has to be honest at the moment of linking. It could have the answer made for another wallet.
 - **The proofs are not safe enough yet.** Our checker fits proof tools from 2025, and mistakes have been found in those since. In December 2026 the Ethereum Foundation also advised to treat the curve they use as insecure. A false proof could link a number that is still free to a wrong wallet. [What is known, and what it takes](SECURITY.md#known-and-not-solved-yet).
 - **Nobody has audited** our circuit and our contract. OpenZeppelin audited the checker, without the part that lets a proof hide something. For both reasons all of this is on the test network only.

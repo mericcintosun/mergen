@@ -111,9 +111,12 @@ export const en = {
       refused: "Telegram did not share your number. You can try again.",
     },
     madeUp: "Use a made-up number instead",
-    /** While the device works. The time that has gone by stands beside it. */
+    /**
+     * While the device works. The time that has gone by stands beside it. Only one new laptop
+     * has been timed (packages/telegram-proof/README.md), so no time is named for a phone.
+     */
     checking: {
-      body: "This takes about 10 seconds. On an older phone it can take a minute.",
+      body: "On a new laptop this takes about 10 seconds. On a phone it can take longer.",
       keep: "Your number stays with you. Keep this page open.",
       elapsed: "Time so far",
     },
@@ -131,7 +134,8 @@ export const en = {
       no_money: "The test money did not arrive. Nothing was linked.",
       pool_exhausted: "Every demo number is taken right now. Try again later.",
       rate_limited: "Too many tries from here. Wait {{remaining}}.",
-      taken: "This number already leads to another wallet. Turn it off there first.",
+      taken:
+        "This number already leads to another wallet. Turn it off there first, or wait until that link ends.",
       not_proven: "Telegram did not confirm the number. Nothing was linked.",
       no_proof:
         "This device could not finish the check. Nothing was linked. Try again, or use another device or browser.",

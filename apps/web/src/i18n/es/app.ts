@@ -104,7 +104,7 @@ export const app: AppWords = {
     },
     madeUp: "Usar un número inventado",
     checking: {
-      body: "Tarda unos 10 segundos. En un teléfono antiguo, hasta un minuto.",
+      body: "En una laptop nueva tarda unos 10 segundos. En un teléfono puede tardar más.",
       keep: "Tu número se queda contigo. Deja esta página abierta.",
       elapsed: "Tiempo transcurrido",
     },
@@ -123,7 +123,8 @@ export const app: AppWords = {
       no_money: "El dinero de prueba no llegó. No se vinculó nada.",
       pool_exhausted: "Todos los números de la demo están ocupados ahora. Intenta más tarde.",
       rate_limited: "Demasiados intentos desde aquí. Espera {{remaining}}.",
-      taken: "Este número ya lleva a otra billetera. Desactívalo ahí primero.",
+      taken:
+        "Este número ya lleva a otra billetera. Desactívalo ahí primero, o espera a que ese vínculo termine.",
       not_proven: "Telegram no confirmó el número. No se vinculó nada.",
       no_proof:
         "Este dispositivo no pudo terminar la comprobación. No se vinculó nada. Intenta de nuevo, o usa otro dispositivo o navegador.",
