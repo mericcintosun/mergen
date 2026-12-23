@@ -19,7 +19,7 @@ const result = await payPhoneNumber({
 });
 
 if (result.status === "paid") console.log(result.explorerUrl);
-else console.log(result.message); // "not_paid": nothing was sent, and why
+else console.log(result.message); // "not_paid": no payment was made, and why
 ```
 
 With no address given, everything goes to the **public demo on the test network**: made-up numbers, test money. It runs in browsers, in Node 22.12 or newer and in workers. ESM, with types; `require()` works in current Node as well. `@stellar/stellar-sdk` is a peer dependency, so your app and this package share one copy.

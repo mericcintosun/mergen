@@ -6,6 +6,7 @@
 - `submitSigned` knows the last valid second of a transaction whose fee somebody else pays. Before, it could say `not_included` after 90 seconds, while a ledger could still take it.
 - `explain("no_line")` says that one of the two wallets cannot hold the asset. It can be the payer's own.
 - The comment on `PaymentError` says what it means when no answer came: the payment may have gone through.
+- The README and the comment on `PayResult` say what `not_paid` means. With the reason `failed` the network fee is gone. Before, they said that nothing was sent.
 
 ## 0.2.2
 

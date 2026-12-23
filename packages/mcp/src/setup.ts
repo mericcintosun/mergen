@@ -5,7 +5,7 @@
  * signs wherever it lives: this program shows the transaction and takes it back signed, and
  * never asks for a key.
  */
-import { Keypair } from "@stellar/stellar-sdk";
+import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import {
   MergenError,
   TESTNET,
@@ -63,9 +63,15 @@ const MOST_PEOPLE = 10;
 
 /**
  * Refuses terms that Stellar would refuse, before a key or a wallet is made for them: "1e3" is
- * not an amount, and a period is a whole number of seconds, a minute at least.
+ * not an amount, and a period is a whole number of seconds, a minute at least. What was typed for
+ * `--from` is never shown again: it could be a secret key.
  */
-function checkTerms({ people, limit, periodDays, days }: SetupOptions): void {
+function checkTerms({ people, limit, periodDays, days, from }: SetupOptions): void {
+  if (from !== undefined && !StrKey.isValidEd25519PublicKey(from)) {
+    throw new SetupError(
+      "--from takes the address of your wallet, which starts with G. Never type a secret key here: it starts with S and belongs in your wallet only.",
+    );
+  }
   if (people.length < 1 || people.length > MOST_PEOPLE) {
     throw new SetupError(`Name one to ${MOST_PEOPLE} people with --person.`);
   }
@@ -134,10 +140,24 @@ function signElsewhere(address: string, terminal: Terminal): TransactionSigner {
     terminal.say(transaction.toXDR());
     const signed = (await terminal.ask("\nPaste the signed transaction here: ")).trim();
     const verdict = acceptWalletSignature(transaction, signed, address);
-    if (verdict !== "approved") throw new SetupError(`That is not it: "${verdict}".`);
+    if (verdict !== "approved") throw new SetupError(NOT_SIGNED[verdict]);
     return transaction;
   };
 }
+
+/** What was pasted in place of the signed transaction, and what to do about it. */
+const NOT_SIGNED = {
+  changed: "That is not the transaction from above. Run this again and paste it once it is signed.",
+  other_network:
+    "That was signed for another network. Switch your wallet to the TEST network and run this again.",
+  other_account:
+    "Another wallet signed that. Run this again and sign with the wallet that the budget is from.",
+  unsigned: "Nobody has signed that yet. Run this again and sign the transaction first.",
+} as const;
+
+/** The SDK calls every such answer "declined". The person is told what was wrong with theirs. */
+const plainly = (err: unknown): unknown =>
+  err instanceof MergenError && err.cause instanceof SetupError ? err.cause : err;
 
 export async function setup(options: SetupOptions, terminal: Terminal): Promise<void> {
   if (await readAssistant(options.folder)) {
@@ -182,6 +202,8 @@ export async function setup(options: SetupOptions, terminal: Terminal): Promise<
     limit: options.limit,
     windowSeconds: options.periodDays * DAY,
     until: Math.floor(Date.now() / 1000) + options.days * DAY,
+  }).catch((err: unknown) => {
+    throw plainly(err);
   });
   await writeAssistant(options.folder, {
     network: "testnet",
@@ -208,19 +230,21 @@ export async function stop(folder: string, terminal: Terminal): Promise<void> {
       (await hasAssistantFile(folder)) ? damaged(folder) : "There is no assistant here.",
     );
   }
-  const secret = await readPayerSecret(folder);
-  const payer = secret ? Keypair.fromSecret(secret) : null;
-  // After `--from` there is no key here: the person's own wallet signs, as it did for the setup.
-  // Stellar knows which wallet that is, for as long as the budget is there.
-  const from = payer?.publicKey() ?? (await readBudget({ id: file.budgetId }))?.from;
-  try {
-    if (from) {
-      const signer = payer ?? signElsewhere(from, terminal);
+  // Stellar knows whose budget it is, for as long as the budget is there. The key in this folder
+  // counts only when it is that wallet's: a setup that never finished can have left another one.
+  // After `--from` the person's own wallet signs, as it did for the setup.
+  const budget = await readBudget({ id: file.budgetId });
+  if (budget) {
+    const { from } = budget;
+    const secret = await readPayerSecret(folder);
+    const payer = secret ? Keypair.fromSecret(secret) : null;
+    const signer = payer?.publicKey() === from ? payer : signElsewhere(from, terminal);
+    try {
       await stopAssistant({ id: file.budgetId, from, signer });
+    } catch (err) {
+      // It ran out by itself: there is nothing left to take away.
+      if (!(err instanceof MergenError && err.reason === "stopped")) throw plainly(err);
     }
-  } catch (err) {
-    // It ran out by itself: there is nothing left to take away.
-    if (!(err instanceof MergenError && err.reason === "stopped")) throw err;
   }
   await removeFiles(folder);
   terminal.say("The budget is gone and the assistant's key with it.");

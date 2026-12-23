@@ -3,8 +3,10 @@
 ## 0.2.3
 
 - The second of two payments in a row goes through even when the server that simulates it has not seen the first one. The fix is in `@mergenpay/sdk` 0.2.3.
-- `stop` also takes away a budget that was made with `--from`: your own wallet signs that, as it did for the setup.
-- After a payment that failed in its ledger the assistant hears "Not paid": the network fee is gone. Before, it heard "Nothing was sent".
+- `stop` also takes away a budget that was made with `--from`: your own wallet signs that, as it did for the setup. It asks Stellar whose budget it is, so a key that an unfinished setup has left behind is not used for it.
+- `setup --from` takes an address and nothing else. Before, a secret key that was typed there by mistake came back in the error message.
+- When you paste something else than the signed transaction, `setup` and `stop` say what is wrong with it. Before, they said that the wallet had refused.
+- After a payment that failed in its ledger the assistant hears "Not paid", and that the network fee is gone. Before, it heard "Nothing was sent".
 
 ## 0.2.2
 

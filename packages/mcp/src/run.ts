@@ -19,7 +19,7 @@ Options for setup
   --period <days>          the length of a period (7)
   --days <days>            how long the budget lasts (30, at most 150)
   --asset <code>           USDC (the default) or XLM
-  --from <address>         pay from a wallet of your own, which signs once;
+  --from <address>         pay from a wallet of your own: it signs now, and for "stop";
                            without it, a new wallet with free test money is made
 
 Other options

@@ -37,7 +37,10 @@ export type PayFailure =
 
 export type PayResult =
   | { status: "paid"; hash: string; explorerUrl: string; record: RecordView; amount: string }
-  /** Nothing was sent. `message` says why, for a developer. */
+  /**
+   * No payment was made. `message` says why, for a developer. Only the reason "failed" costs
+   * something: a ledger took the transaction and refused it, so the network fee is gone.
+   */
   | { status: "not_paid"; reason: PayFailure; message: string; record?: RecordView; hash?: string }
   /** Sent, and nobody could say how it ended. Look the hash up before trying again. */
   | { status: "unknown"; hash: string; explorerUrl: string; record: RecordView; message: string };

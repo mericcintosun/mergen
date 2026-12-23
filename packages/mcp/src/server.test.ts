@@ -185,6 +185,18 @@ describe("the assistant's tools", () => {
     }
   });
 
+  it("say that the fee is gone when a ledger took the payment and refused it", async () => {
+    const call = await connect();
+    spend.mockRejectedValue(new sdk.MergenError("failed", null, HASH));
+    const refused = await call("pay_person", { person: "Ada", amount: "1" });
+    expect(refused).toMatchObject({ isError: true, data: { reason: "failed" } });
+    expect(refused.text).toMatch(/^Not paid\. .*Nothing moved except the fee/);
+
+    status.mockResolvedValue({ status: "failed", ledgerTime: now });
+    const later = await call("payment_status", { hash: HASH });
+    expect(later.text).toContain("No money moved, except the network fee.");
+  });
+
   it("never let an unknown outcome look like a failure", async () => {
     const call = await connect();
     spend.mockRejectedValue(new sdk.MergenError("timeout", null, HASH));
@@ -274,7 +286,22 @@ describe("a payment that takes longer than a host waits for a tool", () => {
     await vi.waitFor(async () => {
       const ended = await call("payment_status");
       expect(ended.data).toMatchObject({ status: "not_paid", reason: "over_limit" });
+      expect(ended.text).toContain("was not paid, and no money moved.");
       expect(ended.text).toContain("more than the budget allows");
+    });
+  });
+
+  it("does not say that no money moved when the fee is gone", async () => {
+    let refuse!: (err: unknown) => void;
+    spend.mockImplementation(() => new Promise((_, reject) => (refuse = reject)));
+    const call = await connect(undefined, { answerWithinMs: 20 });
+    await call("pay_person", ada);
+    refuse(new sdk.MergenError("failed", null, HASH));
+    await vi.waitFor(async () => {
+      const ended = await call("payment_status");
+      expect(ended.data).toMatchObject({ status: "not_paid", reason: "failed" });
+      expect(ended.text).toMatch(/was not paid\. .*Nothing moved except the fee/);
+      expect(ended.text).not.toContain("no money moved");
     });
   });
 });

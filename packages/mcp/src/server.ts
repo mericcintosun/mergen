@@ -152,11 +152,14 @@ export function createServer(
           hash: ending.hash,
           url: link(ending.hash),
         });
-      case "not_paid":
-        return answer(`${what} was not paid, and no money moved. ${ending.text}`, {
+      case "not_paid": {
+        // The text for "failed" says it better: nothing moved except the fee.
+        const moved = ending.reason === "failed" ? "" : ", and no money moved";
+        return answer(`${what} was not paid${moved}. ${ending.text}`, {
           status: "not_paid",
           reason: ending.reason,
         });
+      }
       case "unknown":
         return answer(
           `${what}: it was sent, and its outcome is still not known. Ask payment_status about ${ending.hash}.`,
@@ -414,7 +417,10 @@ export function createServer(
       const data = { hash, url: link(hash) };
       if (status === "paid") return answer(`It went through.\n${link(hash)}`, { status, ...data });
       if (status === "failed") {
-        return answer(`Stellar refused it. No money moved.\n${link(hash)}`, { status, ...data });
+        return answer(
+          `Stellar refused it. No money moved, except the network fee.\n${link(hash)}`,
+          { status, ...data },
+        );
       }
       const end = lastMoment.get(hash);
       if (end !== undefined && ledgerTime > end) {

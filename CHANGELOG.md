@@ -11,6 +11,9 @@ The rest of the fix for payments that follow each other closely, and two example
 **Packages** (0.2.3, on npm), published from this repository by its release workflow, as 0.2.2 was
 
 - `@mergenpay/sdk`, `@mergenpay/cli` and `@mergenpay/mcp` have the fixes below. `@mergenpay/core` and `@mergenpay/passkey` did not change. The five always have the same version.
+- `npx @mergenpay/mcp stop` asks Stellar whose budget it takes away. With a key that an unfinished setup had left behind, it failed each time and the budget stayed.
+- `npx @mergenpay/mcp setup --from` takes an address and nothing else. A secret key that was typed there by mistake came back in the error message. And when somebody pastes something else than the signed transaction, `setup` and `stop` say what is wrong with it.
+- `payment_status` says that the network fee is gone after a payment that failed in its ledger. The README and the types of `@mergenpay/sdk` say it too, and so does the node-payout example.
 
 ### 2026-12-22, night
 

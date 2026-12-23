@@ -77,6 +77,8 @@ for (const { name, number, amount, note } of people) {
     // Sent, and nobody could say how it ended. Look it up: do not simply run this again.
     console.log(`${name}: not known yet. ${result.explorerUrl}`);
   } else {
-    console.log(`${name}: nothing was sent. ${result.message}`);
+    // "failed": Stellar took the payment and refused it, so the network fee is gone.
+    const what = result.reason === "failed" ? "not paid" : "nothing was sent";
+    console.log(`${name}: ${what}. ${result.message}`);
   }
 }

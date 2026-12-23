@@ -43,7 +43,7 @@ To pay from a test wallet of your own, put its secret key into the environment v
 | Exit code | Meaning                                                          |
 | --------- | ---------------------------------------------------------------- |
 | 0         | It worked                                                        |
-| 1         | Nobody to pay, or nothing was sent                               |
+| 1         | Nobody to pay, or not paid                                       |
 | 2         | The command line is wrong, the number is impossible, or no payer |
 | 3         | Nobody could be asked, or it is not known how the payment ended  |
 

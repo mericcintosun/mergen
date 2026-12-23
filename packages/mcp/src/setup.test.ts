@@ -1,7 +1,14 @@
 import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Keypair } from "@stellar/stellar-sdk";
+import {
+  Account,
+  BASE_FEE,
+  Keypair,
+  Networks,
+  Operation,
+  TransactionBuilder,
+} from "@stellar/stellar-sdk";
 import * as sdk from "@mergenpay/sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readAssistant } from "./files";
@@ -90,6 +97,15 @@ describe("setup", () => {
     await expect(readdir(folder)).rejects.toThrow();
   });
 
+  it("takes an address for --from, and never shows a secret key that was typed there", async () => {
+    const secret = Keypair.random().secret();
+    const refused = setup({ ...options(["Ada=+447700900214"]), from: secret }, terminal);
+    await expect(refused).rejects.toThrow(/^--from takes the address of your wallet/);
+    await expect(refused).rejects.not.toThrow(secret);
+    expect(fundAccount).not.toHaveBeenCalled();
+    expect(allowAssistant).not.toHaveBeenCalled();
+  });
+
   it("writes a file that can be read back, with the names as they were given", async () => {
     await setup(options([" Ada =+447700900214", "+447700900100"]), terminal);
     const file = await readAssistant(folder);
@@ -129,6 +145,24 @@ describe("setup", () => {
   });
 });
 
+describe("stop", () => {
+  it("signs with the key of the wallet that setup made", async () => {
+    const payer = Keypair.random();
+    createGuestKeys.mockResolvedValue({ payer, dollars: false } as never);
+    await setup(options(["Ada=+447700900214"]), terminal);
+    vi.mocked(sdk.readBudget).mockResolvedValue({
+      id: "7",
+      from: payer.publicKey(),
+      total: "40",
+    } as sdk.AssistantBudget);
+    await stop(folder, terminal);
+    const [{ from, signer }] = stopAssistant.mock.calls[0]!;
+    expect(from).toBe(payer.publicKey());
+    expect((signer as Keypair).secret()).toBe(payer.secret());
+    expect(await readdir(folder)).toEqual([]);
+  });
+});
+
 describe("stop, after --from", () => {
   const own = Keypair.random().publicKey();
   const budget = { id: "7", from: own, total: "40" } as sdk.AssistantBudget;
@@ -143,6 +177,47 @@ describe("stop, after --from", () => {
       signer: expect.any(Function),
     });
     expect(await readdir(folder)).toEqual([]);
+  });
+
+  it("does not use the key that an unfinished setup has left behind", async () => {
+    allowAssistant.mockRejectedValueOnce(new sdk.MergenError("unavailable"));
+    await expect(setup(options(["Ada=+447700900214"]), terminal)).rejects.toThrow();
+    expect(await readdir(folder)).toEqual(["payer.json"]);
+
+    await setup({ ...options(["Ada=+447700900214"]), from: own }, terminal);
+    vi.mocked(sdk.readBudget).mockResolvedValue(budget);
+    await stop(folder, terminal);
+    expect(stopAssistant).toHaveBeenCalledExactlyOnceWith({
+      id: "7",
+      from: own,
+      signer: expect.any(Function),
+    });
+    expect(await readdir(folder)).toEqual([]);
+  });
+
+  it("says what is wrong with a pasted text, and not that the wallet refused", async () => {
+    await setup({ ...options(["Ada=+447700900214"]), from: own }, terminal);
+    vi.mocked(sdk.readBudget).mockResolvedValue(budget);
+    const transaction = new TransactionBuilder(new Account(own, "1"), {
+      fee: BASE_FEE,
+      networkPassphrase: Networks.TESTNET,
+    })
+      .addOperation(Operation.bumpSequence({ bumpTo: "2" }))
+      .setTimeout(60)
+      .build();
+    // As the SDK does it: whatever the signer throws is the cause of a "declined".
+    stopAssistant.mockImplementation(async ({ signer }) => {
+      try {
+        await (signer as sdk.TransactionSigner)(transaction);
+      } catch (cause) {
+        throw new sdk.MergenError("declined", null, null, { cause });
+      }
+      return { hash: "cd".repeat(32) };
+    });
+    const pasted = (text: string) => stop(folder, { ...terminal, ask: async () => text });
+    await expect(pasted("hello")).rejects.toThrow(/^That is not the transaction from above/);
+    await expect(pasted(transaction.toXDR())).rejects.toThrow(/^Nobody has signed that yet/);
+    expect(await readAssistant(folder)).not.toBeNull();
   });
 
   it("keeps the files when the wallet does not sign", async () => {

@@ -12,14 +12,14 @@ npx @mergenpay/mcp setup --person "Sample=+447700900100" --limit 20 --period 7
 
 This makes a key for the assistant, a new wallet with free test money to pay from, and a budget: at most 20 dollars in any 7 days, for 30 days. The contract counts how many periods fit into that time, rounded to a whole number, and keeps a limit for all of it as well, here 80 dollars. Node 22.12 or newer.
 
-| Option                   | What it does                                                            |
-| ------------------------ | ----------------------------------------------------------------------- |
-| `--person <name=number>` | Somebody the assistant may pay. Once for each, up to ten                |
-| `--limit <amount>`       | The most in each period (20)                                            |
-| `--period <days>`        | The length of a period (7)                                              |
-| `--days <days>`          | How long the budget lasts (30, at most 150)                             |
-| `--asset XLM`            | Pays in XLM and not in dollars (USDC)                                   |
-| `--from <address>`       | Pays from a test wallet of your own. It signs once; its key stays in it |
+| Option                   | What it does                                                                              |
+| ------------------------ | ----------------------------------------------------------------------------------------- |
+| `--person <name=number>` | Somebody the assistant may pay. Once for each, up to ten                                  |
+| `--limit <amount>`       | The most in each period (20)                                                              |
+| `--period <days>`        | The length of a period (7)                                                                |
+| `--days <days>`          | How long the budget lasts (30, at most 150)                                               |
+| `--asset XLM`            | Pays in XLM and not in dollars (USDC)                                                     |
+| `--from <address>`       | Pays from a test wallet of your own. It signs the budget, and `stop`; its key stays in it |
 
 Then add the server to your assistant:
 
