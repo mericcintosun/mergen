@@ -14,7 +14,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readAssistant } from "./files";
 import { SetupError, setup, stop, type SetupOptions } from "./setup";
 
-// Only the calls to the network are replaced. Fictional numbers only (+44 7700 900 000-999).
+// Only the calls to the network are replaced. Fictional numbers only: +44 7700 900 000-999 are the
+// demo's own, and +1 212 555 0100-0199 stand for real ones.
 vi.mock("@mergenpay/sdk", async (original) => ({
   ...(await original<typeof sdk>()),
   resolvePhone: vi.fn(),
@@ -104,6 +105,39 @@ describe("setup", () => {
     await expect(refused).rejects.not.toThrow(secret);
     expect(fundAccount).not.toHaveBeenCalled();
     expect(allowAssistant).not.toHaveBeenCalled();
+  });
+
+  describe("with the word of whoever vouches for the numbers", () => {
+    const { attester: ours, telegram } = sdk.TESTNET_DEPLOYMENT;
+    const real = telegram!.contractId;
+    /** As `resolvePhone` answers: a real number's record names the contract that checked it. */
+    beforeEach(() => {
+      resolvePhone.mockImplementation(async (number) => {
+        const { attester } = sdk.vouchingFor(number, sdk.TESTNET_DEPLOYMENT);
+        const record = { identifier: "ab".repeat(32), mark: 7, attester } as sdk.RecordView;
+        return { status: "found", path: "blind", e164: number, destination: "G", record };
+      });
+    });
+
+    it("makes a budget of real numbers by the contract that vouches for them", async () => {
+      await setup(options(["Ada=+12125550123", "Ben=+12125550124"]), terminal);
+      expect(allowAssistant.mock.calls[0]![0]).toMatchObject({ attester: real });
+    });
+
+    it("makes a budget of made-up numbers by the demo's attester", async () => {
+      await setup(options(["Ada=+447700900214"]), terminal);
+      expect(allowAssistant.mock.calls[0]![0]).toMatchObject({ attester: ours });
+    });
+
+    it("refuses a mix, before a key or a wallet is made", async () => {
+      const mixed = setup(options(["Ada=+12125550123", "Sample=+447700900100"]), terminal);
+      await expect(mixed).rejects.toThrow(/^Real and made-up phone numbers cannot share a budget/);
+      await expect(mixed).rejects.toThrow(SetupError);
+      expect(fundAccount).not.toHaveBeenCalled();
+      expect(createGuestKeys).not.toHaveBeenCalled();
+      expect(allowAssistant).not.toHaveBeenCalled();
+      await expect(readdir(folder)).rejects.toThrow();
+    });
   });
 
   it("writes a file that can be read back, with the names as they were given", async () => {

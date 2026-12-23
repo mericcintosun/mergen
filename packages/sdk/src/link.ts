@@ -4,6 +4,7 @@
  * its key. For real ones (proof.ts) a contract does, which looks at what Telegram has signed.
  */
 import type { RecordView } from "@mergenpay/core";
+import { StrKey } from "@stellar/stellar-sdk";
 import { linkInDirectory } from "./checked-payment";
 import type { PayTarget, Places } from "./deployment";
 import {
@@ -93,18 +94,23 @@ export function parseVoucher(value: unknown): RegisterVoucher | null {
   return { contractId, attester, identifier, owner, expiresAt, issuedAt, authEntry };
 }
 
-/** The record once `owner` has it, as Stellar holds it, or null when it cannot be read yet. */
+/**
+ * The record once `owner` has it, as Stellar holds it, or null when it cannot be read yet.
+ * `expiresAt` tells a new record from an old one: whoever links their own number again has one
+ * already, and a reader that is behind still shows it.
+ */
 export async function readBack(
   identifier: string,
   owner: string,
   directory: DirectoryTarget & { fetch?: typeof fetch },
+  expiresAt?: number,
 ): Promise<RecordView | null> {
   for (let attempt = 0; attempt < READ_BACK_ATTEMPTS; attempt++) {
     if (attempt > 0) await pause(READ_BACK_PAUSE_MS);
     const read = await readDirectory(identifier, directory);
-    if (read.status === "found" && read.record.owner === owner) {
-      return toRecordView(identifier, read.record, read.attester);
-    }
+    if (read.status !== "found" || read.record.owner !== owner) continue;
+    if (expiresAt !== undefined && read.record.expiresAt !== expiresAt) continue;
+    return toRecordView(identifier, read.record, read.attester);
   }
   return null;
 }
@@ -127,9 +133,10 @@ export async function linkWithVoucher(opts: {
   onNumber?: OnNumber;
   fetch?: typeof fetch;
 }): Promise<ClaimResult> {
-  const { number, voucher, directory, pay } = opts;
+  const { number, voucher, pay } = opts;
   const { identifier } = voucher;
   const owner = addressOf(opts.owner);
+  const directory = { ...opts.directory, fetch: opts.fetch };
 
   const own: Identified | null = opts.identifier
     ? { status: "ok", identifier: opts.identifier }
@@ -155,7 +162,13 @@ export async function linkWithVoucher(opts: {
         : await registerInDirectory(link));
     }
   } catch (err) {
-    const { reason, hash: sent } = asMergenError(err);
+    const { reason, refusedBy, hash: sent } = asMergenError(err);
+    // Not the owner said no, but Stellar to the approval that came with the number. A contract
+    // has looked at the proof. A key has signed something else than this link.
+    if (refusedBy === voucher.attester) {
+      const byContract = StrKey.isValidContract(voucher.attester);
+      return { ok: false, error: byContract ? "not_proven" : "bad_voucher" };
+    }
     switch (reason) {
       case "taken":
       case "bad_voucher":
@@ -169,7 +182,7 @@ export async function linkWithVoucher(opts: {
   }
 
   // From here on the number is linked: a ledger has taken the transaction.
-  const record = await readBack(identifier, owner, { ...directory, fetch: opts.fetch });
+  const record = await readBack(identifier, owner, directory, voucher.expiresAt);
   return record
     ? { ok: true, number, record, hash }
     : { ok: false, error: "timeout", number, identifier, hash };

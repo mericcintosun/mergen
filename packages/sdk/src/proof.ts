@@ -17,9 +17,15 @@
 import { bytesToHex, concatBytes, isDemoNumber, utf8ToBytes } from "@mergenpay/core";
 import { Address, hash, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { passphraseOf, simulate } from "./contract-call";
-import { settlePlaces, type Places, type TelegramAttester } from "./deployment";
 import {
-  latestLedger,
+  settlePlaces,
+  telegramOf,
+  withAttester,
+  type Places,
+  type TelegramAttester,
+} from "./deployment";
+import {
+  ledgerClock,
   readDirectory,
   registerInvocation,
   type DirectoryTarget,
@@ -33,6 +39,10 @@ import { addressOf, type Owner } from "./owner";
 /** The first word of what ties an answer to a wallet. The contract has the same one. */
 const TIE = "mergen/telegram-link/v1";
 const SALT_BYTES = 16;
+const PROOF_BYTES = 16_224;
+/** The contract takes an answer for 15 minutes, and none from more than a minute ahead. */
+const FRESH_SECONDS = 15 * 60;
+const AHEAD_SECONDS = 60;
 /** A real number stays linked for a month. Then the person shows it again. */
 const LINK_SECONDS = 30 * 86_400;
 /** How long the wallet has to send the link: 60 ledgers, about 5 minutes. */
@@ -84,10 +94,11 @@ export function startNumberProof(
   opts: Pick<Places, "deployment" | "attesterUrl" | "directory"> & { owner: string },
 ): NumberProof | null {
   const { directory } = settlePlaces(opts);
-  if (!directory?.telegram) return null;
+  const telegram = directory && telegramOf(directory);
+  if (!telegram) return null;
   const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES));
-  const nonce = nonceOf(tieOf(directory, directory.telegram, opts.owner), salt);
-  return { clientId: directory.telegram.app, nonce, salt };
+  const nonce = nonceOf(tieOf(directory, telegram, opts.owner), salt);
+  return { clientId: telegram.app, nonce, salt };
 }
 
 /* ------------------------------------------------------------ Telegram's answer */
@@ -135,34 +146,34 @@ export function numberInToken(idToken: string): string | null {
 
 /** Telegram's public key as the contract holds it, or null when it cannot be read. */
 async function keyInContract(
-  directory: DirectoryTarget,
+  directory: DirectoryTarget & { fetch?: typeof fetch },
   telegram: TelegramAttester,
-  fetchImpl?: typeof fetch,
 ): Promise<Uint8Array | null> {
-  const place = { ...directory, contractId: telegram.contractId, fetch: fetchImpl };
-  const answer = await simulate(place, "config", []);
+  const answer = await simulate({ ...directory, contractId: telegram.contractId }, "config", []);
   if (answer.kind !== "value" || !isObject(answer.value)) return null;
   const { directory: vouchesIn, app, telegram_key: key } = answer.value;
   const ours = vouchesIn === directory.contractId && String(app) === telegram.app;
   return ours && key instanceof Uint8Array ? key : null;
 }
 
-/** Whether Telegram signed it. The contract looks again: this only saves a useless proof. */
+/**
+ * Whether Telegram signed it. The contract looks again, so this only saves a useless proof. A
+ * device that cannot tell, such as one on a page without https, leaves it to the contract.
+ */
 async function isSigned({ signed, signature }: Answer, modulus: Uint8Array): Promise<boolean> {
   const n = btoa(String.fromCharCode(...modulus))
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
   const scheme = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
-  const key = await crypto.subtle.importKey(
-    "jwk",
-    { kty: "RSA", alg: "RS256", n, e: "AQAB" },
-    scheme,
-    false,
-    ["verify"],
-  );
+  const publicKey = { kty: "RSA", alg: "RS256", n, e: "AQAB" };
   const [proof, text] = [Uint8Array.from(signature), Uint8Array.from(utf8ToBytes(signed))];
-  return crypto.subtle.verify(scheme, key, proof, text);
+  try {
+    const key = await crypto.subtle.importKey("jwk", publicKey, scheme, false, ["verify"]);
+    return await crypto.subtle.verify(scheme, key, proof, text);
+  } catch {
+    return true;
+  }
 }
 
 /* ------------------------------------------------------------------- the link */
@@ -209,10 +220,11 @@ function approvalOf(
 }
 
 /**
- * Links the number that Telegram's answer names to `owner`. Everything about the answer is
- * looked at here first, so a proof is made only when the link can work.
+ * Links the number that Telegram's answer names to `owner`, or links it for another month.
+ * Everything about the answer is looked at here first, so a proof is made only when the link
+ * can work.
  *
- * "not_proven": the answer is not Telegram's, not for this wallet, or names no number.
+ * "not_proven": the answer is not Telegram's, not for this wallet, too old, or names no number.
  * "taken": the number leads to another wallet. "no_proof": this device could not make the proof.
  */
 export async function claimProvenNumber(
@@ -227,12 +239,12 @@ export async function claimProvenNumber(
     fetch?: typeof fetch;
   },
 ): Promise<ClaimResult> {
-  // The clock of a phone can be minutes off, and Stellar counts seconds. So the time is
-  // Telegram's own, and what has gone by since then.
-  const arrived = performance.now();
-  const { directory, pay, pepperUrl, lookupKey } = settlePlaces(opts);
-  const telegram = directory?.telegram;
-  if (!directory || !telegram) return { ok: false, error: "unavailable" };
+  const { directory: named, pay, pepperUrl, lookupKey } = settlePlaces(opts);
+  const telegram = named && telegramOf(named);
+  if (!telegram) return { ok: false, error: "unavailable" };
+  // Every record that the contract vouches for has the contract as its attester.
+  const directory = withAttester(named, telegram.contractId);
+  const reader = { ...directory, fetch: opts.fetch };
 
   const { salt } = opts;
   const owner = addressOf(opts.owner);
@@ -249,20 +261,22 @@ export async function claimProvenNumber(
   }
   const { number, madeAt } = answer;
 
-  const [key, found] = await Promise.all([
-    keyInContract(directory, telegram, opts.fetch),
+  const askForTime = () => ledgerClock(reader).catch(() => null);
+  const [key, found, clock] = await Promise.all([
+    keyInContract(reader, telegram),
     ownPepper(number, { pepperUrl, lookupKey, fetch: opts.fetch }),
+    askForTime(),
   ]);
-  if (!key || !found || found.status === "unavailable") return { ok: false, error: "unavailable" };
-  if (found.status === "rate_limited") {
+  if (found?.status === "rate_limited") {
     return { ok: false, error: "rate_limited", retryAfter: found.retryAfter };
   }
-  if (!(await isSigned(answer, key))) return { ok: false, error: "not_proven" };
+  if (!key || !clock || found?.status !== "ok") return { ok: false, error: "unavailable" };
+  const isFresh = clock.now - madeAt <= FRESH_SECONDS && madeAt - clock.now <= AHEAD_SECONDS;
+  if (!isFresh || !(await isSigned(answer, key))) return { ok: false, error: "not_proven" };
 
   const { pepper, keyVersion } = found;
   const identifier = identifierOf(number, found, 2);
-  const target = { ...directory, attester: telegram.contractId };
-  const held = await readDirectory(identifier, { ...target, fetch: opts.fetch });
+  const held = await readDirectory(identifier, reader);
   if (held.status === "unavailable") return { ok: false, error: "unavailable" };
   if (held.status === "conflict" || (held.status === "found" && held.record.owner !== owner)) {
     return { ok: false, error: "taken" };
@@ -272,29 +286,28 @@ export async function claimProvenNumber(
   let proof: Uint8Array;
   try {
     proof = await opts.makeProof({ signed: answer.signed, pepper, keyVersion, tie, salt });
+    if (proof.length !== PROOF_BYTES) throw new RangeError("This is not a proof.");
   } catch {
     return { ok: false, error: "no_proof" };
   }
 
-  let ledger: number;
-  try {
-    ledger = await latestLedger({ rpcUrl: directory.rpcUrl, fetch: opts.fetch });
-  } catch {
-    return { ok: false, error: "unavailable" };
-  }
+  // The directory takes a link for five minutes after `issuedAt`. A proof can take a while, so
+  // the time is asked for again.
+  const later = await askForTime();
+  if (!later) return { ok: false, error: "unavailable" };
   const link = {
     contractId: directory.contractId,
-    attester: telegram.contractId,
+    attester: directory.attester,
     identifier,
     owner,
-    issuedAt: madeAt + Math.floor((performance.now() - arrived) / 1000),
+    issuedAt: later.now,
     expiresAt: madeAt + LINK_SECONDS,
   };
   return linkWithVoucher({
     number,
-    voucher: approvalOf(link, answer, proof, ledger + APPROVAL_LEDGERS),
+    voucher: approvalOf(link, answer, proof, later.sequence + APPROVAL_LEDGERS),
     owner: opts.owner,
-    directory: target,
+    directory,
     pay,
     identifier,
     fetch: opts.fetch,

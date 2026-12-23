@@ -10,12 +10,13 @@ Small programs that use Mergen the way an app of yours would: from the published
 | [standing-order](standing-order) | The same amount to the same person every week, which follows them to another wallet                       | Nothing                          |
 | [own-numbers](own-numbers)       | An app that links its own users' numbers, with its own key                                                | Nothing                          |
 | [contract-claim](contract-claim) | Another contract that uses the directory: one gift for each phone number                                  | Nothing                          |
+| [real-number](real-number)       | Somebody links their own number, and a contract checks it. The login is a pretend one                     | This repository                  |
 | [mcp](mcp)                       | An AI assistant that pays people by number, within a budget that Stellar enforces                         | Nothing                          |
 | [gaian-qr](gaian-qr)             | Money paid to a phone number, spent at a shop's QR code in Brazil through Gaian, outside the pay contract | A Gaian sandbox key in `.env`    |
 | [fystack-payout](fystack-payout) | Pays numbers from a custody wallet at Fystack, outside the pay contract                                   | A Fystack sandbox key in `.env`  |
 | [python](python)                 | The same payment without any package of ours: one HTTP request, one contract call                         | Python 3.9 and `stellar-sdk`     |
 
-Each folder is a project of its own: copy it out, `npm install`, `npm start`.
+Each folder is a project of its own: copy it out, `npm install`, `npm start`. Only real-number stays here, because the program that makes its proof is not on npm yet.
 
 From a checkout of this repository you can run them against the code as it is here, without npm:
 

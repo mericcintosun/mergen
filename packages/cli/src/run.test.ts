@@ -2,19 +2,33 @@ import { Keypair } from "@stellar/stellar-sdk";
 import type { PayPhoneNumberOptions, PaymentPreview } from "@mergenpay/sdk";
 import * as sdk from "@mergenpay/sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+// The other half of a lookup, which the command itself has no use for.
+import {
+  TEST_LOOKUP_KEY,
+  bytesToHex,
+  evaluate,
+  hexToBytes,
+  identifierForNumber,
+} from "../../core/src/index";
 import manifest from "../package.json" with { type: "json" };
 import { run, type RunDeps } from "./run";
 
-vi.mock("@mergenpay/sdk", async (original) => ({
-  ...(await original<typeof sdk>()),
-  payPhoneNumber: vi.fn(),
-  createGuestKeys: vi.fn(),
-}));
+vi.mock("@mergenpay/sdk", async (original) => {
+  const real = await original<typeof sdk>();
+  return {
+    ...real,
+    resolvePhone: vi.fn(real.resolvePhone),
+    payPhoneNumber: vi.fn(),
+    createGuestKeys: vi.fn(),
+  };
+});
+const resolvePhone = vi.mocked(sdk.resolvePhone);
 const payPhoneNumber = vi.mocked(sdk.payPhoneNumber);
 const createGuestKeys = vi.mocked(sdk.createGuestKeys);
 
-// Fictional numbers only (+44 7700 900 000-999).
+// Fictional numbers only: +44 7700 900 000-999, the demo's own, and +1 212 555 01xx for a real one.
 const NUMBER = "+447700900214";
+const REAL = "+12125550123";
 const OWNER = "GAS676ZCZ4GRG66PQ55KTC4OVLUJH6ARWUXSJWFSMBFZMNKFLWRJHP3B";
 const RECORD = {
   identifier: "e8baaf34180ede36eeb19971fa603826cb4773ca2868a5057560fc05f6c339d7",
@@ -79,6 +93,44 @@ describe("mergen find", () => {
     expect(text).not.toContain("7700900214");
   });
 
+  it("finds a real number at a local service, which stores it under an identifier of its own", async () => {
+    const { secretKey, keyVersion } = TEST_LOOKUP_KEY;
+    const identifier = identifierForNumber(REAL, secretKey, keyVersion, "bls", 2);
+    const bodies: string[] = [];
+    const services = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      bodies.push(`${url} ${String(init?.body ?? "")}`);
+      if (url === "http://localhost:8793/v1/evaluate") {
+        const { blinded } = JSON.parse(String(init!.body)) as { blinded: string };
+        return Response.json({ evaluated: bytesToHex(evaluate(hexToBytes(blinded), secretKey)) });
+      }
+      return Response.json(
+        url === `http://localhost:8792/v1/records/${identifier}`
+          ? { status: "found", record: { ...RECORD, identifier, identifierMode: "bls-test-key" } }
+          : { status: "none" },
+      );
+    }) as typeof fetch;
+    const { code, text } = await runWith(["find", REAL, "--local"], { fetch: services });
+    expect(code).toBe(0);
+    expect(text).toContain("Nobody was told which number you looked up");
+    expect(`${text}${bodies.join()}`).not.toContain("2125550123");
+  });
+
+  it("says in JSON whose word a link rests on, so that a script can hand it on", async () => {
+    const { contractId: attester } = sdk.TESTNET_DEPLOYMENT.telegram!;
+    resolvePhone.mockResolvedValueOnce({
+      status: "found",
+      path: "blind",
+      e164: REAL,
+      destination: OWNER,
+      record: { ...RECORD, attester },
+    });
+    const { text } = await runWith(["find", REAL, "--json"]);
+    expect(resolvePhone).toHaveBeenLastCalledWith(REAL, {});
+    expect(JSON.parse(text)).toMatchObject({ status: "found", record: { attester } });
+    expect(text).not.toContain("2125550123");
+  });
+
   it("says when there is nobody, and refuses an impossible number without a request", async () => {
     const { fetchImpl, urls } = service({ status: "none" });
     const none = await runWith(["find", NUMBER, ...at], { fetch: fetchImpl });
@@ -140,6 +192,19 @@ describe("mergen pay", () => {
       note: "Hi",
     });
     expect(payPhoneNumber.mock.lastCall![0].amount).toBeUndefined();
+  });
+
+  it("pays a real number in the same way: the payment goes by whoever vouches for it", async () => {
+    const { contractId: attester } = sdk.TESTNET_DEPLOYMENT.telegram!;
+    payPhoneNumber.mockResolvedValue({ ...paid, record: { ...RECORD, attester } });
+    const { code, text } = await runWith(["pay", REAL, "5", "--yes", "--json"], { env });
+    expect(code).toBe(0);
+    // Nothing is set here that could stand in the way of the SDK's rule: no attester, no places.
+    expect(Object.keys(payPhoneNumber.mock.lastCall![0]).sort()).toEqual(
+      ["amount", "asset", "confirm", "from", "note", "number", "signTransaction"].sort(),
+    );
+    expect(payPhoneNumber.mock.lastCall![0].number).toBe(REAL);
+    expect(JSON.parse(text)).toMatchObject({ status: "paid", record: { attester } });
   });
 
   it("can pay from a new test wallet, and says so when there is no payer", async () => {

@@ -12,6 +12,8 @@ What other apps use of Mergen. All five have the same version and work on Stella
 
 `mergen` without the `@` is somebody else's package on npm. Never write `npx mergen`.
 
+[telegram-proof](telegram-proof) makes the proof for [a real phone number](../docs/INTEGRATE.md#real-phone-numbers), in a browser and in Node. It is private and has no version yet: it is not on npm, and it is used from this repository only.
+
 ## Check them the way npm users get them
 
 ```sh

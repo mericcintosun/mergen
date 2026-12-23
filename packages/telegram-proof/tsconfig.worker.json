@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023", "WebWorker", "WebWorker.Iterable"] },
+  "include": ["src/worker.ts", "src/url.d.ts"],
+  "exclude": []
+}
