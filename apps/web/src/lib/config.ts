@@ -29,15 +29,19 @@ const lookupKey: LookupPublicKey = {
   publicKey: hexToBytes(deployment.lookupPublicKey),
 };
 
+/** Who vouches for made-up numbers. A developer's machine has its own (scripts/chain-setup.mjs). */
+const attester = readRequired(env.VITE_DIRECTORY_ATTESTER, deployment.attester);
+
 /**
  * Where links between numbers and wallets are kept: the directory contract on Stellar's test
- * network. Only records of the attester named here count. On a developer's machine it is their
- * own (scripts/chain-setup.mjs writes it to .env.local).
+ * network. Only records of the attester named here count, and for real numbers only those of
+ * the contract that checks what Telegram has signed.
  */
 const directory: DirectoryTarget = {
   rpcUrl: readRequired(env.VITE_RPC_URL, deployment.rpcUrl),
   contractId: deployment.directory,
-  attester: readRequired(env.VITE_DIRECTORY_ATTESTER, deployment.attester),
+  attester,
+  telegram: deployment.telegram && { ...deployment.telegram, insteadOf: attester },
 };
 
 /** The contract that payments go through, and what it can move. */

@@ -17,6 +17,15 @@ export const USDC = {
 };
 /** Where test prices come from: Reflector's feed for crypto assets on testnet. */
 export const PRICES = "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63";
+/**
+ * Telegram, for the contract that vouches for real numbers: the bot of the public site, and the
+ * key that signs what Telegram says about a person who logs in with it.
+ */
+export const TELEGRAM = {
+  app: "9181814317",
+  keysUrl: "https://oauth.telegram.org/.well-known/jwks.json",
+  keyId: "oidc-1",
+};
 /** The test network, as scripts/lib/ledger.mjs wants it. */
 export const TESTNET = {
   name: "testnet",

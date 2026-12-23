@@ -1,5 +1,5 @@
 import { isIdentifier, isMark, toE164, type CountryCode, type RecordView } from "@mergenpay/core";
-import { settlePlaces, type Places, type SettledPlaces } from "./deployment";
+import { settlePlaces, vouchingFor, type Places, type SettledPlaces } from "./deployment";
 import { isWalletAddress, readDirectory, toRecordView, type DirectoryRead } from "./directory";
 import { getFetch, isObject, joinUrl, requestJson, retryAfterOf, type JsonResponse } from "./http";
 import { blindIdentifier } from "./identify";
@@ -82,12 +82,19 @@ async function resolveBlind(
   fetchImpl?: typeof fetch,
 ): Promise<ResolveResult> {
   const { pepperUrl = "", lookupKey, directory } = places;
-  const own = await blindIdentifier(e164, { pepperUrl, lookupKey, fetch: fetchImpl });
+  const vouching = directory && vouchingFor(e164, directory);
+  const own = await blindIdentifier(e164, {
+    pepperUrl,
+    lookupKey,
+    version: vouching?.version,
+    fetch: fetchImpl,
+  });
   if (own.status !== "ok") return own;
   const { identifier } = own;
 
-  if (directory) {
-    const read = await readDirectory(identifier, { ...directory, fetch: fetchImpl });
+  if (directory && vouching) {
+    const { attester } = vouching;
+    const read = await readDirectory(identifier, { ...directory, attester, fetch: fetchImpl });
     return fromDirectory(read, e164, identifier);
   }
   const url = joinUrl(places.attesterUrl, `/v1/records/${identifier}`);
@@ -98,7 +105,7 @@ async function resolveBlind(
 function fromDirectory(read: DirectoryRead, e164: string, identifier: string): ResolveResult {
   switch (read.status) {
     case "found": {
-      const record = toRecordView(identifier, read.record);
+      const record = toRecordView(identifier, read.record, read.attester);
       return { status: "found", path: "blind", e164, record, destination: record.owner };
     }
     case "none":

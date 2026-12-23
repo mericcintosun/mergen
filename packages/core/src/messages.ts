@@ -31,6 +31,11 @@ export type RecordView = {
   identifier: string;
   /** G address that receives payments. */
   owner: string;
+  /**
+   * Who vouches for the number: an account (G...) with a key, or a contract (C...) that checks
+   * what Telegram has signed. Missing when the record does not come from Stellar.
+   */
+  attester?: string;
   source: "demo";
   /** ISO time of this claim. */
   claimedAt: string;

@@ -12,7 +12,7 @@
 // Run: pnpm chain:keepalive
 // Testnet only: no flag changes the network.
 
-import { CONTRACTS, readDeployment } from "./lib/contracts.mjs";
+import { CONTRACTS, contractOf, readDeployment } from "./lib/contracts.mjs";
 import { call, ledgerOf } from "./lib/ledger.mjs";
 import { EXPLORER, TESTNET, fund } from "./lib/settings.mjs";
 import { stellar } from "./lib/stellar.mjs";
@@ -52,7 +52,8 @@ for (const deployment of ["sandbox", "demo"]) {
   const contracts = await readDeployment(deployment);
   if (!contracts) fail(`contracts/deployments/${deployment}.json is missing.`);
   for (const name of Object.keys(CONTRACTS)) {
-    const id = contracts[name];
+    const id = contractOf(contracts, name);
+    if (!id) continue;
     console.log(`\n${deployment} ${name}  ${id}`);
     try {
       const latest = (await ledger.server.getLatestLedger()).sequence;

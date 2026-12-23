@@ -17,6 +17,8 @@ export interface Deployment {
   mandate: string;
   assets: PayAsset[];
   attester: string;
+  /** The contract that vouches for real numbers, and the Telegram bot people log in to. */
+  telegram: { contractId: string; app: string } | null;
   lookupKeyVersion: number;
   /** BLS12-381 G2, compressed, as hex. */
   lookupPublicKey: string;

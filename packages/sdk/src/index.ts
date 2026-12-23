@@ -37,10 +37,12 @@ export {
   TESTNET_DEPLOYMENT,
   directoryOf,
   settlePlaces,
+  vouchingFor,
   type Deployment,
   type PayTarget,
   type Places,
   type SettledPlaces,
+  type TelegramAttester,
 } from "./deployment";
 export { FundingError, MAINNET, TESTNET, createGuestKeys, fundAccount } from "./testnet";
 export type { FundingSource, GuestKeysStep } from "./testnet";
@@ -55,7 +57,14 @@ export {
   type RevokeResult,
 } from "./claim";
 export type { ClaimResult, OnNumber } from "./link";
-export { claimProvenNumber, numberInToken, startNumberProof, type NumberProof } from "./proof";
+export {
+  claimProvenNumber,
+  numberInToken,
+  startNumberProof,
+  type MakeProof,
+  type NumberProof,
+  type ProofRequest,
+} from "./proof";
 export { linkNumber, vouchForNumber } from "./vouch";
 export { moveNumber, type MoveResult } from "./move";
 export type { AuthEntrySigner, ContractOwner, FeePayer, Owner, WalletOwner } from "./owner";

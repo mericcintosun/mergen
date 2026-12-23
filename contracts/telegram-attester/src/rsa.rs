@@ -17,7 +17,12 @@ const DIGEST_INFO: [u8; 19] = [
 fn read(bytes: &[u8; BYTES]) -> Number {
     core::array::from_fn(|i| {
         let end = BYTES - 4 * i;
-        u32::from_be_bytes([bytes[end - 4], bytes[end - 3], bytes[end - 2], bytes[end - 1]])
+        u32::from_be_bytes([
+            bytes[end - 4],
+            bytes[end - 3],
+            bytes[end - 2],
+            bytes[end - 1],
+        ])
     })
 }
 

@@ -6,6 +6,7 @@ import {
   Contract,
   Keypair,
   Networks,
+  StrKey,
   TransactionBuilder,
   nativeToScVal,
   rpc,
@@ -37,10 +38,11 @@ export type NetworkTarget = {
 /** What a read needs: where to ask, and which contract. */
 export type ReadConfig = NetworkTarget & {
   contractId: string;
-  /** An address to ask as. Any one does: a read is never signed or sent. */
-  attester: string;
   fetch?: typeof fetch;
 };
+
+/** The account to ask as: 32 zero bytes, which nobody has a key to. */
+const NOBODY = StrKey.encodeEd25519PublicKey(new Uint8Array(32));
 
 /** The passphrase a target names, or the test network's. */
 export function passphraseOf(target: { networkPassphrase?: string }): string {
@@ -110,8 +112,8 @@ export type Simulated =
 
 /**
  * One simulated contract call: the network runs it and answers, and nothing is signed, paid
- * for or written. The caller's identity does not matter for a read, so the attester's public
- * address stands in as the sender.
+ * for or written. The caller's identity does not matter for a read, so nobody's address stands
+ * in as the sender.
  */
 export async function simulate(
   cfg: ReadConfig,
@@ -121,7 +123,7 @@ export async function simulate(
   let envelope: string;
   try {
     // A simulated call is never submitted, so the sequence number does not matter.
-    envelope = new TransactionBuilder(new Account(cfg.attester, "0"), {
+    envelope = new TransactionBuilder(new Account(NOBODY, "0"), {
       fee: BASE_FEE,
       networkPassphrase: passphraseOf(cfg),
     })

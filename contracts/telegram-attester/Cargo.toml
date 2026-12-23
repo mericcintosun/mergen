@@ -11,9 +11,9 @@ doctest = false
 [dependencies]
 # `alloc`: the proof checker allocates, and only this feature brings an allocator.
 soroban-sdk = { workspace = true, features = ["alloc"] }
+mergen-interface = { workspace = true }
 ultrahonk_soroban_verifier = { path = "../vendor/ultrahonk" }
 
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
 mergen-directory = { workspace = true }
-mergen-interface = { workspace = true }

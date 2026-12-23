@@ -1,10 +1,33 @@
-import { SAMPLE_NUMBER, hexToBytes, type LookupPublicKey } from "@mergenpay/core";
+import {
+  SAMPLE_NUMBER,
+  hexToBytes,
+  isDemoNumber,
+  type IdentifierVersion,
+  type LookupPublicKey,
+} from "@mergenpay/core";
 import { Networks } from "@stellar/stellar-sdk";
 // The addresses come from the file the deploy script writes, so the two cannot drift apart.
 // The build copies them in: an installed package needs no checkout of this repository.
 import demo from "../../../contracts/deployments/demo.json";
 import type { PayAsset } from "./checked-payment";
 import type { DirectoryTarget } from "./directory";
+
+/**
+ * The contract that vouches for real phone numbers (contracts/telegram-attester). It checks
+ * Telegram's own signature and a proof that the person's device made, so nobody has a key to
+ * it, and no service can link a real number or change one.
+ */
+export type TelegramAttester = Readonly<{
+  /** The contract (C...). It stands where an attester's account would. */
+  contractId: string;
+  /** The Telegram bot that people log in to: digits. */
+  app: string;
+  /**
+   * The attester (G...) that it takes the real numbers from. Whoever names another `attester`
+   * goes by that one alone, for every number.
+   */
+  insteadOf: string;
+}>;
 
 /** Everything an app has to know about one deployment of Mergen. */
 export type Deployment = Readonly<{
@@ -19,8 +42,13 @@ export type Deployment = Readonly<{
   pepperUrl: string;
   /** What a wallet types after the star, as in "+447700900100*domain". */
   domain: string;
-  /** The attester whose records count (G...). */
+  /**
+   * The attester whose records count (G...). Put your own here to go by your own word. The
+   * demo's counts for made-up numbers only: see `telegram`.
+   */
   attester: string;
+  /** The contract whose records count for every real number, or null without one. */
+  telegram: TelegramAttester | null;
   /** The contracts (C...). */
   directory: string;
   pay: string;
@@ -39,6 +67,8 @@ export type Deployment = Readonly<{
 /** Where the public demo answers. */
 const DEMO_HOST = "mergen-pi.vercel.app";
 
+const telegram = demo.telegram as Pick<TelegramAttester, "contractId" | "app"> | null;
+
 /**
  * The public demo on Stellar's TEST network, with made-up numbers and test money. Every
  * function uses it when it is not told where to go, so there is nothing to set up.
@@ -53,6 +83,7 @@ export const TESTNET_DEPLOYMENT: Deployment = {
   pepperUrl: `https://${DEMO_HOST}/svc/pepper`,
   domain: DEMO_HOST,
   attester: demo.attester,
+  telegram: telegram && { ...telegram, insteadOf: demo.attester },
   directory: demo.directory,
   pay: demo.pay,
   mandate: demo.mandate,
@@ -99,9 +130,28 @@ export type Places = {
 export type SettledPlaces = Omit<Places, "deployment" | "attesterUrl"> & { attesterUrl: string };
 
 export function directoryOf(deployment: Deployment): DirectoryTarget {
-  const { rpcUrl, networkPassphrase, directory, attester } = deployment;
-  return { rpcUrl, networkPassphrase, contractId: directory, attester };
+  const { rpcUrl, networkPassphrase, directory, attester, telegram } = deployment;
+  return { rpcUrl, networkPassphrase, contractId: directory, attester, telegram };
 }
+
+/**
+ * Whose word counts for a number, and under which of its two identifiers it is stored. Where a
+ * Telegram contract is named, it alone vouches for real numbers, and the attester it stands
+ * beside keeps the made-up ones: nobody has a Telegram account with those.
+ */
+export function vouchingFor(
+  e164: string,
+  directory: Pick<DirectoryTarget, "attester" | "telegram">,
+): { attester: string; version: IdentifierVersion } {
+  const { attester, telegram } = directory;
+  return telegram?.insteadOf === attester && !isDemoNumber(e164)
+    ? { attester: telegram.contractId, version: 2 }
+    : { attester, version: 1 };
+}
+
+/** The same directory with the attester of one record (`RecordView.attester`), if it is known. */
+export const withAttester = (directory: DirectoryTarget, attester?: string): DirectoryTarget =>
+  attester ? { ...directory, attester } : directory;
 
 /**
  * The mandate contract of a call: standing orders and permissions for an assistant. The

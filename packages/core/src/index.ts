@@ -49,7 +49,14 @@ export {
   type G2Point,
 } from "./blind";
 
-export { deriveIdentifier, derivePepper, hmacDevPepper, identifierForNumber } from "./identifier";
+export {
+  deriveIdentifier,
+  deriveNumberIdentifier,
+  derivePepper,
+  hmacDevPepper,
+  identifierForNumber,
+  type IdentifierVersion,
+} from "./identifier";
 
 export { HMAC_DEV_KEY_HEX, TEST_KEY, TEST_KEY_VERSION } from "./test-key";
 

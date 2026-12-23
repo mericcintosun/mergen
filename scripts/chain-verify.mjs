@@ -28,6 +28,7 @@ import {
   buildContracts,
   builtCode,
   builtFile,
+  contractOf,
   readDeployment,
 } from "./lib/contracts.mjs";
 import { sha256 } from "./lib/ledger.mjs";
@@ -69,7 +70,7 @@ const otherOrder = new Set();
 for (const { name: deployment, title, explorer } of DEPLOYMENTS) {
   const contracts = await readDeployment(deployment);
   // The main network has two of them, and nothing at all before the launch.
-  const names = Object.keys(CONTRACTS).filter((name) => contracts?.[name]);
+  const names = Object.keys(CONTRACTS).filter((name) => contractOf(contracts, name));
   if (names.length === 0) {
     if (deployment !== "mainnet") fail(`contracts/deployments/${deployment}.json is missing.`);
     continue;
@@ -78,7 +79,7 @@ for (const { name: deployment, title, explorer } of DEPLOYMENTS) {
   checked.push(title);
   const server = new stellar.rpc.Server(contracts.rpcUrl ?? RPC_URL);
   for (const name of names) {
-    const id = contracts[name];
+    const id = contractOf(contracts, name);
     const code = await server.getContractWasmByContractId(id).catch(() => null);
     const there = code && sha256(code);
     if (!there) fail(`the network did not return the code of ${name} (${id}).`);

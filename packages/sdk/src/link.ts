@@ -1,7 +1,7 @@
 /**
- * Linking with a voucher: the number service has vouched for a number and an owner, and now
- * the owner writes the link to the directory. Demo numbers (claim.ts) and proven ones
- * (proof.ts) differ only in how the voucher is earned.
+ * Linking with a voucher: somebody has vouched for a number and an owner, and now the owner
+ * writes the link to the directory. For demo numbers (claim.ts) the number service vouches with
+ * its key. For real ones (proof.ts) a contract does, which looks at what Telegram has signed.
  */
 import type { RecordView } from "@mergenpay/core";
 import { linkInDirectory } from "./checked-payment";
@@ -15,7 +15,7 @@ import {
 } from "./directory";
 import { asMergenError } from "./errors";
 import { isObject } from "./http";
-import { ownIdentifier } from "./identify";
+import { ownIdentifier, type Identified } from "./identify";
 import { registerForContract } from "./contract-owner";
 import { addressOf, isContractOwner, signerOf, type Owner } from "./owner";
 
@@ -31,7 +31,8 @@ export type ClaimResult =
       ok: false;
       /**
        * Nothing was linked. "taken": somebody has the number that was asked for. "not_proven":
-       * the proof that the number is the person's was not accepted. "bad_voucher": the
+       * the proof that the number is the person's was not accepted. "no_proof": this device
+       * could not make the proof, for example because it has too little memory. "bad_voucher": the
        * service's permission did not match what was asked for, so it was not used. "declined":
        * the wallet did not sign. "low_reserve": the owner does not have the 0.5 XLM that the
        * network holds back for the dollar line.
@@ -41,6 +42,7 @@ export type ClaimResult =
         | "pool_exhausted"
         | "taken"
         | "not_proven"
+        | "no_proof"
         | "rate_limited"
         | "bad_voucher"
         | "declined"
@@ -101,16 +103,16 @@ export async function readBack(
     if (attempt > 0) await pause(READ_BACK_PAUSE_MS);
     const read = await readDirectory(identifier, directory);
     if (read.status === "found" && read.record.owner === owner) {
-      return toRecordView(identifier, read.record);
+      return toRecordView(identifier, read.record, read.attester);
     }
   }
   return null;
 }
 
 /**
- * Links `number` to `owner` with the service's voucher. First it finds out by the caller's own
- * means which identifier the number has: a voucher for another number, or for another owner, is
- * never used.
+ * Links `number` to `owner` with a voucher of `directory.attester`. First it finds out by the
+ * caller's own means which identifier the number has: a voucher for another number, or for
+ * another owner, is never used.
  */
 export async function linkWithVoucher(opts: {
   number: string;
@@ -118,7 +120,10 @@ export async function linkWithVoucher(opts: {
   owner: Owner;
   directory: DirectoryTarget;
   pay?: PayTarget;
-  identify: Pick<Places, "pepperUrl" | "lookupKey">;
+  /** The number's identifier, when the caller has worked it out already. */
+  identifier?: string;
+  /** Where to ask for it otherwise. */
+  identify?: Pick<Places, "pepperUrl" | "lookupKey">;
   onNumber?: OnNumber;
   fetch?: typeof fetch;
 }): Promise<ClaimResult> {
@@ -126,7 +131,9 @@ export async function linkWithVoucher(opts: {
   const { identifier } = voucher;
   const owner = addressOf(opts.owner);
 
-  const own = await ownIdentifier(number, { ...opts.identify, fetch: opts.fetch });
+  const own: Identified | null = opts.identifier
+    ? { status: "ok", identifier: opts.identifier }
+    : await ownIdentifier(number, { ...opts.identify, fetch: opts.fetch });
   if (own === null) return { ok: false, error: "bad_voucher" };
   if (own.status === "rate_limited") {
     return { ok: false, error: "rate_limited", retryAfter: own.retryAfter };

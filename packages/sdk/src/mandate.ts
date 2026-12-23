@@ -18,6 +18,11 @@ import type { ContractOwner } from "./owner";
 export type MandatePlaces = Places & {
   /** The mandate contract (C...) that belongs to `directory`. */
   mandateContractId?: string;
+  /**
+   * Who vouches for the numbers of a new rule: `attester` of their records. That of the places
+   * if left out. A rule has one, so real and made-up numbers do not go into the same budget.
+   */
+  attester?: string;
   fetch?: typeof fetch;
 };
 
@@ -30,7 +35,8 @@ function target(opts: MandatePlaces): { mandate: string; directory: DirectoryTar
   return { mandate: mandateOf(opts, directory), directory };
 }
 
-export const attesterOf = (opts: MandatePlaces): string => target(opts).directory.attester;
+export const attesterOf = (opts: MandatePlaces): string =>
+  opts.attester ?? target(opts).directory.attester;
 
 /**
  * Stellar keeps a rule until its last payment and charges for that in advance: 0.2 XLM for

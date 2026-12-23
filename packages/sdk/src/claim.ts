@@ -9,7 +9,7 @@ import {
   type RecordView,
 } from "@mergenpay/core";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
-import { settlePlaces, type Places, type SettledPlaces } from "./deployment";
+import { settlePlaces, withAttester, type Places, type SettledPlaces } from "./deployment";
 import { buildRevokeOperation } from "./directory";
 import { asMergenError } from "./errors";
 import { errorCodeOf, getFetch, isObject, joinUrl, requestJson, retryAfterOf } from "./http";
@@ -157,7 +157,13 @@ async function claimInStandIn(
  * refuse or delay an unlink. Only a record of the stand-in store goes through its service.
  */
 export async function revokeNumber(
-  opts: Places & { owner: Owner; identifier: string; fetch?: typeof fetch },
+  opts: Places & {
+    owner: Owner;
+    identifier: string;
+    /** Who vouches for the number: `attester` of its record. That of the places if left out. */
+    attester?: string;
+    fetch?: typeof fetch;
+  },
 ): Promise<RevokeResult> {
   if (!isIdentifier(opts.identifier)) return { ok: false, error: "not_found" };
   const { directory, attesterUrl } = settlePlaces(opts);
@@ -166,7 +172,7 @@ export async function revokeNumber(
   try {
     const { identifier } = opts;
     const revoke = buildRevokeOperation({
-      ...directory,
+      ...withAttester(directory, opts.attester),
       identifier,
       owner: addressOf(opts.owner),
     });

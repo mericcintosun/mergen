@@ -18,7 +18,11 @@ export const CONTRACTS = {
   pay: "mergen_pay.wasm",
   mandate: "mergen_mandate.wasm",
   onePerNumber: "one_per_number.wasm",
+  telegram: "mergen_telegram_attester.wasm",
 };
+/** Where a contract is, by that name. The one for real numbers stands next to its Telegram bot. */
+export const contractOf = (deployment, name) =>
+  (name === "telegram" ? deployment?.telegram?.contractId : deployment?.[name]) ?? null;
 const BUILT = "contracts/target/wasm32v1-none/release";
 export const builtFile = (name) => at(BUILT, CONTRACTS[name]);
 
@@ -116,6 +120,13 @@ export const onePerNumberArgs = ({ directory, attester, token, amount }) => [
   args.address(attester),
   args.address(token),
   args.i128(amount),
+];
+
+/** `key`: the 256 bytes of Telegram's public RSA key. `app`: the bot that people log in to. */
+export const telegramArgs = ({ directory, app, key }) => [
+  args.address(directory),
+  args.u64(app),
+  args.bytes(key),
 ];
 
 // ---- Records.

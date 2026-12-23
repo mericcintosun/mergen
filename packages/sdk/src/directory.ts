@@ -19,6 +19,7 @@ import {
   u64ScVal,
   type TransactionSigner,
 } from "./contract-call";
+import type { TelegramAttester } from "./deployment";
 import { CODES, MergenError } from "./errors";
 import { getFetch, isObject, requestJson } from "./http";
 
@@ -44,15 +45,20 @@ export type DirectoryConfig = {
   networkPassphrase?: string;
   /** The directory contract (C...). */
   contractId: string;
-  /** The attester whose records are read (G...). */
+  /** The attester whose records are read (G...), or a contract that vouches (C...). */
   attester: string;
+  /**
+   * The contract that vouches for real numbers. When it is set, `attester` counts for made-up
+   * numbers only (see `vouchingFor`).
+   */
+  telegram?: TelegramAttester | null;
   fetch?: typeof fetch;
 };
 
 /** The directory an app writes to and reads from: `DirectoryConfig` without the test hook. */
 export type DirectoryTarget = Pick<
   DirectoryConfig,
-  "rpcUrl" | "contractId" | "attester" | "networkPassphrase"
+  "rpcUrl" | "contractId" | "attester" | "telegram" | "networkPassphrase"
 >;
 
 /** A record as the contract stores it. Times are unix seconds. */
@@ -202,10 +208,15 @@ export async function signRegisterVoucher(opts: {
 const iso = (unixSeconds: number) => new Date(unixSeconds * 1000).toISOString();
 
 /** A contract record in the shape lookups return everywhere else in the SDK. */
-export function toRecordView(identifier: string, record: DirectoryRecord): RecordView {
+export function toRecordView(
+  identifier: string,
+  record: DirectoryRecord,
+  attester?: string,
+): RecordView {
   return {
     identifier,
     owner: record.owner,
+    ...(attester === undefined ? {} : { attester }),
     source: "demo",
     claimedAt: iso(record.verifiedAt),
     ownerSince: iso(record.ownerSince),

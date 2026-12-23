@@ -6,7 +6,7 @@
 import type { CountryCode, RecordView } from "@mergenpay/core";
 import { prepareCheckedPayment, noteFits, type PayAsset, type Worth } from "./checked-payment";
 import { submitSigned } from "./contract-call";
-import { TESTNET_DEPLOYMENT, directoryOf, type Deployment } from "./deployment";
+import { TESTNET_DEPLOYMENT, type Deployment } from "./deployment";
 import { MergenError, asMergenError, explain, type MergenErrorReason } from "./errors";
 import { checkPerson, isNewWallet, type KnownPerson, type PersonCheck } from "./people";
 import { amountForDollars, readPrice } from "./rates";
@@ -171,7 +171,7 @@ export async function payPhoneNumber(opts: PayPhoneNumberOptions): Promise<PayRe
       rpcUrl,
       networkPassphrase,
       payContractId: deployment.pay,
-      attester: directoryOf(deployment).attester,
+      attester: record.attester ?? deployment.attester,
       identifier: record.identifier,
       from: opts.from,
       to: found.destination,

@@ -1,105 +1,302 @@
 /**
- * Linking a real phone number: the person proves to the number service that it is theirs, by
- * logging in with Telegram, and the service then vouches for it as it does for a demo number.
+ * Linking a real phone number without anybody's word for it.
  *
- * The app opens Telegram's own login window with the `clientId` and the `nonce` from
- * `startNumberProof`, and gets an `idToken` back, which says which number the account has.
- * Nothing here talks to Telegram, and the number is neither stored nor logged.
+ * The person logs in with Telegram, and Telegram signs an answer that says which number their
+ * account has. Their own device then makes a zero-knowledge proof about that answer, and a
+ * contract on Stellar (contracts/telegram-attester) checks the signature and the proof. The
+ * number reaches no server of Mergen's and no ledger, and no key of Mergen's takes part.
  *
- * Only on the test network, and only on a deployment with a lookup key of its own.
+ * 1. `startNumberProof` makes the word for the login (its "nonce"). It stands for one wallet,
+ *    one network and one contract, so the answer is worth nothing to anybody else.
+ * 2. The app opens Telegram's own window with it and gets an `idToken` back.
+ * 3. `claimProvenNumber` checks the answer on this device, has the proof made and links.
+ *
+ * Only on the test network. Making the proof takes a prover, which is large, so the caller
+ * brings it along (`makeProof`).
  */
-import { settlePlaces, type Places } from "./deployment";
-import { errorCodeOf, getFetch, isObject, joinUrl, requestJson, retryAfterOf } from "./http";
-import { linkWithVoucher, parseVoucher, type ClaimResult, type OnNumber } from "./link";
+import { bytesToHex, concatBytes, isDemoNumber, utf8ToBytes } from "@mergenpay/core";
+import { Address, hash, nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { passphraseOf, simulate } from "./contract-call";
+import { settlePlaces, type Places, type TelegramAttester } from "./deployment";
+import {
+  latestLedger,
+  readDirectory,
+  registerInvocation,
+  type DirectoryTarget,
+  type RegisterVoucher,
+} from "./directory";
+import { isObject } from "./http";
+import { identifierOf, ownPepper } from "./identify";
+import { linkWithVoucher, type ClaimResult, type OnNumber } from "./link";
 import { addressOf, type Owner } from "./owner";
 
-/** What the login window needs. `nonce` ties the proof to one owner and to a few minutes. */
-export type NumberProof = { clientId: string; nonce: string; expiresAt: string };
+/** The first word of what ties an answer to a wallet. The contract has the same one. */
+const TIE = "mergen/telegram-link/v1";
+const SALT_BYTES = 16;
+/** A real number stays linked for a month. Then the person shows it again. */
+const LINK_SECONDS = 30 * 86_400;
+/** How long the wallet has to send the link: 60 ledgers, about 5 minutes. */
+const APPROVAL_LEDGERS = 60;
+
+/** What the login window needs, and the secret that goes into the proof afterwards. */
+export type NumberProof = {
+  /** The Telegram bot that people log in to. */
+  clientId: string;
+  nonce: string;
+  /** Keep it on this device: with it, the number could be guessed from what is public. */
+  salt: Uint8Array;
+};
+
+/** What the device shows in its proof, without telling anybody. */
+export type ProofRequest = {
+  /** What Telegram signed: the first two parts of its answer, with the dot between them. */
+  signed: string;
+  /** The secret behind the number's identifier. */
+  pepper: Uint8Array;
+  keyVersion: number;
+  /** Stands for the wallet, the network and the contract. */
+  tie: Uint8Array;
+  salt: Uint8Array;
+};
+
+/**
+ * Makes the zero-knowledge proof of `circuits/telegram-number`: its 16,224 bytes, without the
+ * public values. It should throw when this device cannot do it.
+ */
+export type MakeProof = (request: ProofRequest) => Promise<Uint8Array>;
 
 const E164 = /^\+[1-9][0-9]{6,14}$/;
 
-/** Asks the service to start a proof. Null when this service does not take real numbers. */
-export async function startNumberProof(
-  opts: Pick<Places, "deployment" | "attesterUrl"> & { owner: string; fetch?: typeof fetch },
-): Promise<NumberProof | null> {
-  const { attesterUrl } = settlePlaces(opts);
-  const url = joinUrl(attesterUrl, "/v1/numbers/telegram/start");
-  const res = await requestJson(getFetch(opts.fetch), url, {
-    method: "POST",
-    body: { owner: opts.owner },
-  });
-  if (!res || res.status !== 200 || !isObject(res.body)) return null;
-  const { clientId, nonce, expiresAt } = res.body;
-  if (typeof nonce !== "string" || typeof expiresAt !== "string") return null;
-  if (typeof clientId !== "string" && typeof clientId !== "number") return null;
-  return { clientId: String(clientId), nonce, expiresAt };
+/** The same bytes as the contract's `tie(owner)`. */
+function tieOf(directory: DirectoryTarget, telegram: TelegramAttester, owner: string): Uint8Array {
+  const network = hash(utf8ToBytes(passphraseOf(directory)));
+  const [contract, wallet] = [telegram.contractId, owner].map((a) => new Address(a).toScVal());
+  return hash(concatBytes(utf8ToBytes(TIE), network, contract!.toXdr(), wallet!.toXdr()));
 }
 
-/** The number inside an id token, as the person's own device reads it. Null when there is none. */
-export function numberInToken(idToken: string): string | null {
+const nonceOf = (tie: Uint8Array, salt: Uint8Array) => bytesToHex(hash(concatBytes(tie, salt)));
+
+/**
+ * Begins a proof for the wallet `owner`. Nobody is asked: the word for the login is made on
+ * this device. Null when this deployment has no contract that vouches for real numbers.
+ */
+export function startNumberProof(
+  opts: Pick<Places, "deployment" | "attesterUrl" | "directory"> & { owner: string },
+): NumberProof | null {
+  const { directory } = settlePlaces(opts);
+  if (!directory?.telegram) return null;
+  const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES));
+  const nonce = nonceOf(tieOf(directory, directory.telegram, opts.owner), salt);
+  return { clientId: directory.telegram.app, nonce, salt };
+}
+
+/* ------------------------------------------------------------ Telegram's answer */
+
+type Answer = {
+  signed: string;
+  signature: Uint8Array;
+  number: string;
+  app: string;
+  nonce: string;
+  /** Unix seconds. */
+  madeAt: number;
+};
+
+const fromBase64Url = (text: string) =>
+  Uint8Array.from(atob(text.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+
+/** The answer in parts, as this device reads it. Null when it names no phone number. */
+function readAnswer(idToken: string): Answer | null {
   try {
-    const payload = idToken.split(".")[1] ?? "";
-    const bytes = Uint8Array.from(atob(payload.replace(/-/g, "+").replace(/_/g, "/")), (c) =>
-      c.charCodeAt(0),
-    );
-    const claims: unknown = JSON.parse(new TextDecoder().decode(bytes));
-    const digits = isObject(claims) ? claims.phone_number : null;
+    const [header = "", payload = "", signature = "", ...more] = idToken.split(".");
+    if (more.length > 0) return null;
+    const claims: unknown = JSON.parse(new TextDecoder().decode(fromBase64Url(payload)));
+    if (!isObject(claims)) return null;
+    const { phone_number: digits, aud, nonce, iat } = claims;
     const number = typeof digits === "string" ? `+${digits.replace(/^\+/, "")}` : "";
-    return E164.test(number) ? number : null;
+    if (!E164.test(number) || claims.phone_number_verified === false) return null;
+    return {
+      signed: `${header}.${payload}`,
+      signature: fromBase64Url(signature),
+      number,
+      app: typeof aud === "string" ? aud : "",
+      nonce: typeof nonce === "string" ? nonce : "",
+      madeAt: typeof iat === "number" ? iat : NaN,
+    };
   } catch {
     return null;
   }
 }
 
+/** The number inside an id token, as the person's own device reads it. Null when there is none. */
+export function numberInToken(idToken: string): string | null {
+  return readAnswer(idToken)?.number ?? null;
+}
+
+/** Telegram's public key as the contract holds it, or null when it cannot be read. */
+async function keyInContract(
+  directory: DirectoryTarget,
+  telegram: TelegramAttester,
+  fetchImpl?: typeof fetch,
+): Promise<Uint8Array | null> {
+  const place = { ...directory, contractId: telegram.contractId, fetch: fetchImpl };
+  const answer = await simulate(place, "config", []);
+  if (answer.kind !== "value" || !isObject(answer.value)) return null;
+  const { directory: vouchesIn, app, telegram_key: key } = answer.value;
+  const ours = vouchesIn === directory.contractId && String(app) === telegram.app;
+  return ours && key instanceof Uint8Array ? key : null;
+}
+
+/** Whether Telegram signed it. The contract looks again: this only saves a useless proof. */
+async function isSigned({ signed, signature }: Answer, modulus: Uint8Array): Promise<boolean> {
+  const n = btoa(String.fromCharCode(...modulus))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+  const scheme = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
+  const key = await crypto.subtle.importKey(
+    "jwk",
+    { kty: "RSA", alg: "RS256", n, e: "AQAB" },
+    scheme,
+    false,
+    ["verify"],
+  );
+  const [proof, text] = [Uint8Array.from(signature), Uint8Array.from(utf8ToBytes(signed))];
+  return crypto.subtle.verify(scheme, key, proof, text);
+}
+
+/* ------------------------------------------------------------------- the link */
+
 /**
- * Links the number that the proof is for. The service checks the token; this side checks that
- * the voucher it gives is for exactly that number and this owner, and then links it the way a
- * demo number is linked. "not_proven" when the service did not accept the proof.
+ * The contract's approval of one `register` call. A contract has no key to sign with. What
+ * stands in place of its signature is what it looks at: Telegram's signature and the proof.
+ */
+function approvalOf(
+  link: Omit<RegisterVoucher, "authEntry">,
+  answer: Answer,
+  proof: Uint8Array,
+  validUntilLedger: number,
+): RegisterVoucher {
+  const evidence = nativeToScVal(
+    {
+      digest: hash(utf8ToBytes(answer.signed)),
+      made_at: BigInt(answer.madeAt),
+      proof,
+      signature: answer.signature,
+    },
+    {
+      type: {
+        digest: ["symbol", "bytes"],
+        made_at: ["symbol", "u64"],
+        proof: ["symbol", "bytes"],
+        signature: ["symbol", "bytes"],
+      },
+    },
+  );
+  const [nonce = 0n] = crypto.getRandomValues(new BigInt64Array(1));
+  const entry = new xdr.SorobanAuthorizationEntry({
+    credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(
+      new xdr.SorobanAddressCredentials({
+        address: new Address(link.attester).toScAddress(),
+        nonce,
+        signatureExpirationLedger: validUntilLedger,
+        signature: evidence,
+      }),
+    ),
+    rootInvocation: registerInvocation(link),
+  });
+  return { ...link, authEntry: entry.toXdr("base64") };
+}
+
+/**
+ * Links the number that Telegram's answer names to `owner`. Everything about the answer is
+ * looked at here first, so a proof is made only when the link can work.
+ *
+ * "not_proven": the answer is not Telegram's, not for this wallet, or names no number.
+ * "taken": the number leads to another wallet. "no_proof": this device could not make the proof.
  */
 export async function claimProvenNumber(
   opts: Places & {
     owner: Owner;
-    nonce: string;
+    /** From `startNumberProof`. */
+    salt: Uint8Array;
     idToken: string;
-    /** Called before the link is sent, so that a screen can show the number meanwhile. */
+    makeProof: MakeProof;
+    /** Called before the proof is made, so that a screen can show the number meanwhile. */
     onNumber?: OnNumber;
     fetch?: typeof fetch;
   },
 ): Promise<ClaimResult> {
-  const places = settlePlaces(opts);
-  const { directory } = places;
-  if (!directory) return { ok: false, error: "unavailable" };
-  const url = joinUrl(places.attesterUrl, "/v1/numbers/telegram");
-  const { nonce, idToken } = opts;
-  const res = await requestJson(getFetch(opts.fetch), url, {
-    method: "POST",
-    body: { owner: addressOf(opts.owner), nonce, idToken },
-  });
-  if (!res) return { ok: false, error: "unavailable" };
-  if (res.status === 400 || res.status === 401 || res.status === 403) {
+  // The clock of a phone can be minutes off, and Stellar counts seconds. So the time is
+  // Telegram's own, and what has gone by since then.
+  const arrived = performance.now();
+  const { directory, pay, pepperUrl, lookupKey } = settlePlaces(opts);
+  const telegram = directory?.telegram;
+  if (!directory || !telegram) return { ok: false, error: "unavailable" };
+
+  const { salt } = opts;
+  const owner = addressOf(opts.owner);
+  const tie = tieOf(directory, telegram, owner);
+  const answer = readAnswer(opts.idToken);
+  if (
+    !answer ||
+    !Number.isSafeInteger(answer.madeAt) ||
+    answer.app !== telegram.app ||
+    answer.nonce !== nonceOf(tie, salt) ||
+    isDemoNumber(answer.number)
+  ) {
     return { ok: false, error: "not_proven" };
   }
-  if (res.status === 409) {
-    return { ok: false, error: errorCodeOf(res) === "not_proven" ? "not_proven" : "taken" };
-  }
-  if (res.status === 429) {
-    return { ok: false, error: "rate_limited", retryAfter: retryAfterOf(res) };
-  }
-  if (res.status !== 201 || !isObject(res.body)) return { ok: false, error: "unavailable" };
+  const { number, madeAt } = answer;
 
-  const { number } = res.body;
-  const voucher = parseVoucher(res.body.voucher);
-  if (typeof number !== "string" || !voucher) return { ok: false, error: "unavailable" };
-  // The service may vouch for the number in the token and for no other one.
-  if (number !== numberInToken(idToken)) return { ok: false, error: "bad_voucher" };
+  const [key, found] = await Promise.all([
+    keyInContract(directory, telegram, opts.fetch),
+    ownPepper(number, { pepperUrl, lookupKey, fetch: opts.fetch }),
+  ]);
+  if (!key || !found || found.status === "unavailable") return { ok: false, error: "unavailable" };
+  if (found.status === "rate_limited") {
+    return { ok: false, error: "rate_limited", retryAfter: found.retryAfter };
+  }
+  if (!(await isSigned(answer, key))) return { ok: false, error: "not_proven" };
+
+  const { pepper, keyVersion } = found;
+  const identifier = identifierOf(number, found, 2);
+  const target = { ...directory, attester: telegram.contractId };
+  const held = await readDirectory(identifier, { ...target, fetch: opts.fetch });
+  if (held.status === "unavailable") return { ok: false, error: "unavailable" };
+  if (held.status === "conflict" || (held.status === "found" && held.record.owner !== owner)) {
+    return { ok: false, error: "taken" };
+  }
+
+  opts.onNumber?.(number);
+  let proof: Uint8Array;
+  try {
+    proof = await opts.makeProof({ signed: answer.signed, pepper, keyVersion, tie, salt });
+  } catch {
+    return { ok: false, error: "no_proof" };
+  }
+
+  let ledger: number;
+  try {
+    ledger = await latestLedger({ rpcUrl: directory.rpcUrl, fetch: opts.fetch });
+  } catch {
+    return { ok: false, error: "unavailable" };
+  }
+  const link = {
+    contractId: directory.contractId,
+    attester: telegram.contractId,
+    identifier,
+    owner,
+    issuedAt: madeAt + Math.floor((performance.now() - arrived) / 1000),
+    expiresAt: madeAt + LINK_SECONDS,
+  };
   return linkWithVoucher({
     number,
-    voucher,
+    voucher: approvalOf(link, answer, proof, ledger + APPROVAL_LEDGERS),
     owner: opts.owner,
-    directory,
-    pay: places.pay,
-    identify: places,
-    onNumber: opts.onNumber,
+    directory: target,
+    pay,
+    identifier,
     fetch: opts.fetch,
   });
 }

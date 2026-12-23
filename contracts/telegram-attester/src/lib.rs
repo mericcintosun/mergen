@@ -17,8 +17,17 @@
 //!
 //! What it rests on: Telegram checks numbers, this circuit, its checker, and SHA-256. The
 //! checker of the proofs is partly unaudited (see `vendor/ultrahonk/NOTICE`): test network only.
+//!
+//! What it does not say: that a number has one identifier only. A person who puts a wrong secret
+//! into the proof gets another identifier for their own number, which nobody will ever look for.
+//! That is harmless when somebody pays a number they know. A contract that gives something once
+//! for each number must not take this contract's word for it.
+//!
+//! Doc comments (three slashes) on public items become part of the deployed code, and the
+//! network charges for every byte, so they are one line long here.
 #![no_std]
 
+use mergen_interface::keep_contract;
 use soroban_sdk::{
     auth::{Context, ContractContext, CustomAccountInterface},
     contract, contracterror, contractimpl, contracttype,
@@ -46,16 +55,13 @@ pub const MAX_LINK_SECS: u64 = 31 * 86_400;
 /// The first word of everything that ties an answer to a wallet.
 const TIE: &[u8] = b"mergen/telegram-link/v1";
 
-const DAY_LEDGERS: u32 = 17_280;
-const KEEP_LEDGERS: u32 = 120 * DAY_LEDGERS;
-
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Error {
     /// Not a 2048-bit RSA key.
     BadKey = 1,
-    /// This contract only approves `register` of its own directory, once, for itself.
+    /// It approves one `register` of its own directory, and nothing else.
     NotALink = 2,
     /// Telegram's answer is too old, or from the future.
     NotFresh = 3,
@@ -104,7 +110,8 @@ pub struct TelegramAttester;
 
 #[contractimpl]
 impl TelegramAttester {
-    /// Everything is fixed here. When Telegram changes its key, a new contract is needed.
+    /// Everything is fixed here, for good.
+    // When Telegram changes its key, a new contract is needed.
     pub fn __constructor(env: Env, directory: Address, app: u64, telegram_key: BytesN<256>) {
         let Some(helper) = rsa::helper(&telegram_key.to_array()) else {
             panic_with_error!(&env, Error::BadKey);
@@ -119,7 +126,6 @@ impl TelegramAttester {
             },
         );
         store.set(&DataKey::Helper, &BytesN::from_array(&env, &helper));
-        keep(&env);
     }
 
     /// The directory, the app and Telegram's key.
@@ -133,8 +139,10 @@ impl TelegramAttester {
         env.crypto().sha256(&key).to_bytes()
     }
 
-    /// The bytes that tie Telegram's answer to one wallet, one network and this contract. The
-    /// nonce of the login has to be the SHA-256 of these bytes and a secret of 16 bytes.
+    /// Stands for one wallet, one network and this contract.
+    // The nonce of the login has to be the SHA-256 of these bytes and a secret of 16 bytes, as
+    // small hexadecimal letters. So an answer that was made for one wallet is of no use to
+    // another one, on another network, or for another contract.
     pub fn tie(env: Env, owner: Address) -> BytesN<32> {
         let mut text = Bytes::from_slice(&env, TIE);
         text.append(&env.ledger().network_id().into());
@@ -143,8 +151,8 @@ impl TelegramAttester {
         env.crypto().sha256(&text).to_bytes()
     }
 
-    /// Whether `evidence` shows that the number behind `identifier` belongs to the holder of
-    /// `owner`. Anyone may ask. The answer does not depend on the time.
+    /// Whether the number behind `identifier` belongs to the holder of `owner`.
+    // Anyone may ask. The answer does not depend on the time.
     pub fn check(
         env: Env,
         identifier: BytesN<32>,
@@ -181,7 +189,7 @@ impl TelegramAttester {
 
     /// Anyone: keep the contract stored for longer.
     pub fn keepalive(env: Env) {
-        keep(&env);
+        keep_contract(&env);
     }
 }
 
@@ -267,12 +275,6 @@ fn push_halves(public: &mut Bytes, value: &BytesN<32>) {
 fn push_number(public: &mut Bytes, value: u64) {
     public.extend_from_array(&[0; 24]);
     public.extend_from_array(&value.to_be_bytes());
-}
-
-fn keep(env: &Env) {
-    env.storage()
-        .instance()
-        .extend_ttl(KEEP_LEDGERS - 30 * DAY_LEDGERS, KEEP_LEDGERS);
 }
 
 #[cfg(test)]

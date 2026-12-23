@@ -6,23 +6,27 @@
 //   pnpm chain:deploy demo        what the public site uses (maintainers)
 //   pnpm chain:deploy sandbox demo
 //   pnpm chain:deploy sandbox --only mandate      one new contract next to those there are
+//   pnpm chain:deploy demo --only telegram        the one that vouches for real numbers
 //
 // What it does:
 // 1. Builds the contracts and puts their code on testnet, unless it is there already.
-// 2. Creates a directory, a pay contract, a mandate contract and the example, with a throwaway
-//    key that is dropped when the script ends. None of them has an admin, so nobody can replace
-//    their code afterwards.
+// 2. Creates a directory, a pay contract, a mandate contract, the contract that vouches for real
+//    numbers and the example, with a throwaway key that is dropped when the script ends. None of
+//    them has an admin, so nobody can replace their code afterwards.
 // 3. Links the sample number in the new directory, the way the app links a number.
 // 4. Writes the public addresses to contracts/deployments/<name>.json.
 //
-// With --only it replaces just the mandate contract or the example: nothing else depends on
-// them. A new directory or pay contract always means a whole new deployment.
+// With --only it replaces just the mandate contract, the example or the contract for real
+// numbers. A new directory or pay contract always means a whole new deployment. With another
+// contract for real numbers, the links that the old one approved do not count any more.
 //
-// The two deployments differ in one thing: the lookup key behind the identifiers. The sandbox
-// uses the PUBLISHED TEST KEY, so anybody can run the whole system, and it hides nothing. The
-// demo uses a secret of its own, made here on the first run and kept in
+// The two deployments differ in two things. One is the lookup key behind the identifiers. The
+// sandbox uses the PUBLISHED TEST KEY, so anybody can run the whole system, and it hides
+// nothing. The demo uses a secret of its own, made here on the first run and kept in
 // services/hosted/.demo.vars (ignored by git). Without that file nobody can tell which record
-// belongs to which number, and its links have to be made again.
+// belongs to which number, and its links have to be made again. The other is Telegram: the demo
+// takes the word of the real one, and the sandbox that of a pretend one, whose key is public
+// (packages/telegram-proof/src/pretend-telegram.ts).
 //
 // The attester is the one in services/attester/.dev.vars. No key is ever printed.
 //
@@ -38,11 +42,13 @@ import {
   buildContracts,
   builtCode,
   builtPackage,
+  contractOf,
   directoryArgs,
   linkNumber,
   mandateArgs,
   onePerNumberArgs,
   payArgs,
+  telegramArgs,
   readDeployment,
   readRecord,
   writeDeployment,
@@ -53,6 +59,7 @@ import {
   PRICES,
   RPC_URL,
   SAMPLE_DAYS,
+  TELEGRAM,
   TESTNET,
   USDC,
   fund,
@@ -77,8 +84,8 @@ function fail(message) {
 const wanted = process.argv.slice(2);
 const flag = wanted.indexOf("--only");
 const only = flag < 0 ? null : (wanted.splice(flag, 2)[1] ?? "");
-if (only !== null && only !== "mandate" && only !== "onePerNumber") {
-  fail("--only takes mandate or onePerNumber.");
+if (only !== null && !["mandate", "onePerNumber", "telegram"].includes(only)) {
+  fail("--only takes mandate, onePerNumber or telegram.");
 }
 if (wanted.length === 0) wanted.push("sandbox");
 for (const name of wanted) {
@@ -117,17 +124,24 @@ const lookupKeys = {
   demo: demoLookupKey,
 };
 
-const saved = await readVar(ATTESTER_VARS, "ATTESTER_SECRET");
-const attester = saved ? Keypair.fromSecret(saved) : Keypair.random();
-if (!saved) {
-  await writeVars(ATTESTER_VARS, { ATTESTER_SECRET: attester.secret() });
-  await chmod(ATTESTER_VARS, 0o600);
+/** The key that vouches for made-up numbers: the one of this machine, or a new one. */
+async function readAttester() {
+  const saved = await readVar(ATTESTER_VARS, "ATTESTER_SECRET");
+  const key = saved ? Keypair.fromSecret(saved) : Keypair.random();
+  if (!saved) {
+    await writeVars(ATTESTER_VARS, { ATTESTER_SECRET: key.secret() });
+    await chmod(ATTESTER_VARS, 0o600);
+  }
+  return key;
 }
+
+// The mandate contract and the one for real numbers have nothing to do with that key.
+const attester = only === null || only === "onePerNumber" ? await readAttester() : null;
 const deployer = Keypair.random();
 
 console.log("Getting test money…");
-await Promise.all([deployer, attester].map((key) => fund(key.publicKey()))).catch((err) =>
-  fail(err.message),
+await Promise.all([deployer, attester].filter(Boolean).map((key) => fund(key.publicKey()))).catch(
+  (err) => fail(err.message),
 );
 
 const code = {};
@@ -145,6 +159,27 @@ const xlm = assets[0].contractId;
 const create = async (name, values) => (await ledger.create(deployer, code[name], values, 20)).id;
 
 const createMandate = (directory) => create("mandate", mandateArgs({ directory, assets }));
+
+/** The key that the real Telegram signs with, as it publishes it. */
+async function telegramKey() {
+  const res = await fetch(TELEGRAM.keysUrl, { signal: AbortSignal.timeout(15_000) });
+  const { keys } = await res.json();
+  const key = keys.find(({ kid }) => kid === TELEGRAM.keyId);
+  const modulus = Buffer.from(key?.n ?? "", "base64url");
+  if (key?.kty !== "RSA" || key.alg !== "RS256" || key.e !== "AQAB" || modulus.length !== 256) {
+    throw new Error("Telegram's key is not the kind that the contract checks.");
+  }
+  return modulus;
+}
+
+/** The contract for real numbers: the real Telegram for the demo, a pretend one for the sandbox. */
+async function createTelegram(name, directory) {
+  const { PRETEND_APP, PRETEND_KEY } =
+    await import("../packages/telegram-proof/src/pretend-telegram.ts");
+  const [app, key] =
+    name === "demo" ? [TELEGRAM.app, await telegramKey()] : [PRETEND_APP, PRETEND_KEY];
+  return { contractId: await create("telegram", telegramArgs({ directory, app, key })), app };
+}
 
 /** The example, with money for its first gifts. */
 async function createOnePerNumber(name, directory) {
@@ -168,10 +203,14 @@ async function replace(name) {
     fail(`contracts/deployments/${name}.json is missing, so nothing can be replaced.`);
   console.log(`\nCreating a new ${only} contract for the ${name}…`);
   const { directory } = deployment;
-  deployment[only] =
-    only === "mandate" ? await createMandate(directory) : await createOnePerNumber(name, directory);
+  const makers = {
+    mandate: () => createMandate(directory),
+    onePerNumber: () => createOnePerNumber(name, directory),
+    telegram: () => createTelegram(name, directory),
+  };
+  deployment[only] = await makers[only]();
   await writeDeployment(name, deployment);
-  console.log(`  ${EXPLORER}/contract/${deployment[only]}
+  console.log(`  ${EXPLORER}/contract/${contractOf(deployment, only)}
   Wrote contracts/deployments/${name}.json.`);
 }
 
@@ -188,6 +227,7 @@ async function deploy(name) {
   const pay = await create("pay", payArgs({ directory, assets, oracle: PRICES }));
   const mandate = await createMandate(directory);
   const onePerNumber = await createOnePerNumber(name, directory);
+  const telegram = await createTelegram(name, directory);
 
   console.log("Linking the sample number…");
   const number = core.SAMPLE_NUMBER;
@@ -211,6 +251,7 @@ async function deploy(name) {
     oracle: { prices: PRICES },
     assets,
     attester: attester.publicKey(),
+    telegram,
     lookupKeyVersion: key.keyVersion,
     lookupPublicKey: core.publicKeyHex(key),
     deployedAt: new Date().toISOString(),
@@ -220,6 +261,7 @@ async function deploy(name) {
   Pay            ${EXPLORER}/contract/${pay}
   Mandate        ${EXPLORER}/contract/${mandate}
   One per number ${EXPLORER}/contract/${onePerNumber}
+  Real numbers   ${EXPLORER}/contract/${telegram.contractId}
   Sample number  ${EXPLORER}/tx/${hash}
   Wrote contracts/deployments/${name}.json.`);
 }

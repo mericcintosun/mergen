@@ -7,7 +7,7 @@ import { isIdentifier, type RecordView } from "@mergenpay/core";
 import { Address, Operation, xdr } from "@stellar/stellar-sdk";
 import { invocationOf } from "./checked-payment";
 import { addressScVal, approvedBySource, identifierScVal, send } from "./contract-call";
-import { settlePlaces, type PayTarget, type Places } from "./deployment";
+import { settlePlaces, withAttester, type PayTarget, type Places } from "./deployment";
 import { latestLedger, readDirectory, toRecordView, type DirectoryTarget } from "./directory";
 import { asMergenError } from "./errors";
 import { readBack } from "./link";
@@ -88,10 +88,18 @@ function senderOf(from: Owner, to: Owner): Exclude<Owner, ContractOwner> | null 
  * wallet must exist on the network, and an account needs a little XLM.
  */
 export async function moveNumber(
-  opts: Places & { identifier: string; from: Owner; to: Owner; fetch?: typeof fetch },
+  opts: Places & {
+    identifier: string;
+    /** Who vouches for the number: `attester` of its record. That of the places if left out. */
+    attester?: string;
+    from: Owner;
+    to: Owner;
+    fetch?: typeof fetch;
+  },
 ): Promise<MoveResult> {
-  const { directory, pay } = settlePlaces(opts);
-  if (!directory || !isIdentifier(opts.identifier)) return { ok: false, error: "unavailable" };
+  const { directory: named, pay } = settlePlaces(opts);
+  if (!named || !isIdentifier(opts.identifier)) return { ok: false, error: "unavailable" };
+  const directory = withAttester(named, opts.attester);
   const { identifier, from, to } = opts;
   const oldWallet = addressOf(from);
   const newWallet = addressOf(to);
@@ -113,7 +121,7 @@ export async function moveNumber(
     if (read.status !== "found" || read.record.owner !== oldWallet) {
       return { ok: false, error: "not_found" };
     }
-    before = toRecordView(identifier, read.record);
+    before = toRecordView(identifier, read.record, read.attester);
 
     // A contract account needs no line for dollars, and cannot have one.
     const lines = isContractOwner(to) ? undefined : pay;
