@@ -12,15 +12,14 @@
 
 <sub>The app in use, filmed on the public site with test money and a made-up number. The whole story in a [2:38 film](https://youtu.be/zUP_XEoZHAQ).</sub>
 
-A wallet address belongs to a wallet. Change wallets, and everybody who saved the old address pays the wrong place. Paying a phone number instead is a known idea. Mergen adds three things for the day you change wallets:
+A wallet address belongs to a wallet. Change wallets, and everybody who saved the old address pays the wrong place. Paying a phone number instead is a known idea. Mergen adds four things. The newest, on the test network: a contract checks that a real number is yours, so a Mergen payment does not rest on our word.
 
 1. **You take the number with you.** Your old wallet and your new one approve the move, and nobody else has to. People keep paying the same number.
 2. **Every Mergen payment checks the number again at the moment the money moves.** If you moved the number after somebody signed a one-time payment, that payment stops and they keep the money. We tested this on the main network, and [Stellar refused the payment](https://stellar.expert/explorer/public/tx/5e99bae2c22025276e84c7f7845c5ea9746ee7da3d5819795615d74c01087f50). A monthly payment goes to your new wallet instead.
 3. **The payer can see when a number has gone to somebody else.** Each owner gets three small pictures, picked at random by Stellar. They stay the same when you change wallets, and a new owner gets different ones.
+4. **For a real number, you do not have to take our word.** This is new, and on the test network only. Whoever says whose number it is could send your money elsewhere, and for real numbers that was us. Now Telegram says it, and a contract that nobody can change checks Telegram's signature and a zero-knowledge proof that your own device makes. Linking shows the number neither to that contract nor to us. You still have to trust Telegram, nobody outside has audited this part, and the curve under its proofs [has been called insecure](SECURITY.md#known-and-not-solved-yet). [How it works, and what is left to trust](#a-real-number-without-our-word).
 
-Other Stellar wallets can pay the number too, with a plain payment: that one has [no second check and no pictures](docs/ARCHITECTURE.md#a-wallet-that-has-never-heard-of-mergen).
-
-**New: for a real phone number, a contract vouches in our place.** Whoever says whose number it is could send your money elsewhere, and for real numbers that was us. Now Telegram says it, and a contract on Stellar checks Telegram's own signature and a proof that the person's own device makes. Linking shows the number neither to that contract nor to us. It is a trial on the test network: nothing of it is audited, and the curve under its proofs [has been called insecure](SECURITY.md#known-and-not-solved-yet). [How it works, and what is left to trust](#a-real-number-without-our-word).
+Other Stellar wallets can pay the number too, with a plain payment: that one goes by our address service, and has [no second check and no pictures](docs/ARCHITECTURE.md#a-wallet-that-has-never-heard-of-mergen).
 
 - **Try it:** [mergen-pi.vercel.app/app](https://mergen-pi.vercel.app/app). One press, a fingerprint, free test money, no sign-up. In English, Spanish and Turkish.
 - **Build with it:** [docs/INTEGRATE.md](docs/INTEGRATE.md). One function call for an app, one line for a contract, one settings entry for an AI assistant.
