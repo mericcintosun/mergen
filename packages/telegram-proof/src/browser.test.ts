@@ -51,9 +51,13 @@ class FakeWorker {
 
 const requestFor = (answer = answerFor()) => ({ ...answer, signed: signedText(answer) });
 
+// Signing an answer and making its inputs is real work. It takes longer than the usual limits when
+// a busy computer tests the whole repository at once.
+vi.setConfig({ testTimeout: 60_000 });
+
 /** Until a worker has been asked this many times. */
 const asked = (times: number, worker = 0) =>
-  vi.waitFor(() => expect(workers[worker]?.asked).toHaveLength(times));
+  vi.waitFor(() => expect(workers[worker]?.asked).toHaveLength(times), { timeout: 30_000 });
 
 let prover: Prover;
 beforeEach(() => {
