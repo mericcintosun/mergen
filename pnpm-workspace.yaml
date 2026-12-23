@@ -10,6 +10,7 @@ autoInstallPeers: true
 ignoredBuiltDependencies:
   - bufferutil
   - esbuild
+  - msgpackr-extract
   - utf-8-validate
   - workerd
 
