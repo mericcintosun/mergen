@@ -104,7 +104,7 @@ export const app: AppWords = {
     },
     madeUp: "Uydurma bir numara kullan",
     checking: {
-      body: "Yaklaşık 10 saniye sürer. Eski bir telefonda bir dakikayı bulabilir.",
+      body: "Yeni bir dizüstü bilgisayarda yaklaşık 10 saniye sürer. Telefonda daha uzun sürebilir.",
       keep: "Numaran sende kalır. Bu sayfayı açık tut.",
       elapsed: "Geçen süre",
     },

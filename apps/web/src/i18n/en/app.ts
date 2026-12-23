@@ -111,9 +111,12 @@ export const en = {
       refused: "Telegram did not share your number. You can try again.",
     },
     madeUp: "Use a made-up number instead",
-    /** While the device works. The time that has gone by stands beside it. */
+    /**
+     * While the device works. The time that has gone by stands beside it. Only one new laptop
+     * has been timed (packages/telegram-proof/README.md), so no time is named for a phone.
+     */
     checking: {
-      body: "This takes about 10 seconds. On an older phone it can take a minute.",
+      body: "On a new laptop this takes about 10 seconds. On a phone it can take longer.",
       keep: "Your number stays with you. Keep this page open.",
       elapsed: "Time so far",
     },
