@@ -26,14 +26,6 @@ export type Settings = Env & {
    * due. Without it, /v1/orders/run is not there.
    */
   MANDATE_CONTRACT_ID?: string;
-  /**
-   * The Client ID of the site's own Telegram bot, a number that BotFather shows. It is public.
-   * With it, people can prove a real number (see routes/telegram.ts).
-   */
-  TELEGRAM_CLIENT_ID?: string;
-  /** For tests only: an issuer that takes Telegram's place, and where its keys are. */
-  TELEGRAM_ISSUER?: string;
-  TELEGRAM_KEYS_URL?: string;
 };
 
 export type Network = "testnet" | "mainnet";

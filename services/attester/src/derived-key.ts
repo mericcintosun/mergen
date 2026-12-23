@@ -9,14 +9,8 @@ export async function derivedKey(
   attesterSecret: string,
   purpose: string,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const seed = StrKey.decodeEd25519SecretSeed(attesterSecret);
-  const key = await hmacKey(new Uint8Array(seed), "sign");
+  const seed = new Uint8Array(StrKey.decodeEd25519SecretSeed(attesterSecret));
+  const hmac = { name: "HMAC", hash: "SHA-256" };
+  const key = await crypto.subtle.importKey("raw", seed, hmac, false, ["sign"]);
   return new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(purpose)));
-}
-
-export function hmacKey(
-  bytes: Uint8Array<ArrayBuffer>,
-  use: "sign" | "verify",
-): Promise<CryptoKey> {
-  return crypto.subtle.importKey("raw", bytes, { name: "HMAC", hash: "SHA-256" }, false, [use]);
 }

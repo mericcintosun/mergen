@@ -1,3 +1,4 @@
+import type { LookupKey } from "@mergenpay/core";
 import {
   MAINNET,
   latestLedger,
@@ -7,6 +8,8 @@ import {
   type RegisterVoucher,
 } from "@mergenpay/sdk";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
+import { slotIdentifier, type Slot } from "./demo-numbers";
+import { modeOfKey } from "./derive";
 import { networkOf, passphraseOf, type Network, type Settings } from "./settings";
 
 /**
@@ -16,8 +19,8 @@ import { networkOf, passphraseOf, type Network, type Settings } from "./settings
  * attester. The attester is either a key (ATTESTER_SECRET) or only its public address
  * (ATTESTER_ADDRESS):
  *
- * - With the key, the service signs a voucher that lets one owner register one identifier, and
- *   reads records for lookups that arrive with a number.
+ * - With the key, the service signs a voucher that lets one owner register one made-up number,
+ *   and reads records for lookups that arrive with a number.
  * - With the address alone it only reads. The main network always works this way: a key that is
  *   set there by mistake is not even looked at.
  *
@@ -93,18 +96,28 @@ export function chainInfo(chain: Chain | null) {
 }
 
 /**
- * Signs the permission for `owner` to register `identifier` under this attester: one exact
- * call, usable for about five minutes. Every signed value comes from this service; nothing a
- * client sent is signed as it arrived. Returns null when the network cannot be reached.
+ * Signs the permission for `owner` to register ONE DEMO NUMBER under this attester: one exact
+ * call, usable for about five minutes. Every signed value but the owner's address comes from
+ * this service. Returns null when the network cannot be reached.
+ *
+ * This is the only place where the attester's key signs a voucher. It takes neither a number
+ * nor an identifier, only the slot of a demo number, and makes the identifier itself. So no
+ * request, and no mistake in a route, can make it vouch for a real number.
  */
 export async function signVoucher(
   chain: Chain & { secret: string },
-  v: { identifier: string; owner: string; issuedAt: number; expiresAt: number },
+  key: LookupKey,
+  v: { slot: Slot; owner: string; issuedAt: number; expiresAt: number },
 ): Promise<RegisterVoucher | null> {
+  const { slot, owner, issuedAt, expiresAt } = v;
+  const identifier = slotIdentifier(slot, modeOfKey(key), key);
   try {
     const ledger = await newestLedger(chain);
     return await signRegisterVoucher({
-      ...v,
+      identifier,
+      owner,
+      issuedAt,
+      expiresAt,
       attesterSecret: chain.secret,
       contractId: chain.contractId,
       validUntilLedger: ledger + VOUCHER_LEDGERS,

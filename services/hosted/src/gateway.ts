@@ -178,7 +178,6 @@ function testnetProfile(vars: HostedVars, files: DeploymentFiles): Profile | nul
       DIRECTORY_CONTRACT_ID: ownDirectory || deployment!.directory,
       MANDATE_CONTRACT_ID:
         given("MANDATE_CONTRACT_ID") || (ownDirectory ? "" : deployment!.mandate),
-      TELEGRAM_CLIENT_ID: given("TELEGRAM_CLIENT_ID"),
       SEED_OWNER: "",
       SEED_AT: "",
     }),

@@ -50,14 +50,20 @@ describe("the demo", () => {
     await expectClosed({ ...demo, LOOKUP_KEY_VERSION: undefined });
   });
 
-  it("offers real numbers only with a bot, and the sandbox never does", async () => {
-    const options = async (vars: HostedVars) =>
-      (await get(vars, "/svc/attester/v1/options")).json();
-    expect(await options(demo)).toEqual({ demo: true, telegram: false });
-    const bot = { TELEGRAM_CLIENT_ID: "8123456789" };
-    expect(await options({ ...demo, ...bot })).toEqual({ demo: true, telegram: true });
-    const sandbox = { ATTESTER_SECRET: signer.secret(), ...bot };
-    expect(await options(sandbox)).toEqual({ demo: true, telegram: false });
+  it("has no route for a real number, also while the old setting for one is there", async () => {
+    const gateway = createGateway({ ...demo, TELEGRAM_CLIENT_ID: "8123456789" }, deploymentFiles);
+    const body = JSON.stringify({ owner: Keypair.random().publicKey() });
+    for (const [method, path] of [
+      ["GET", "options"],
+      ["POST", "numbers/telegram/start"],
+      ["POST", "numbers/telegram"],
+    ]) {
+      const url = `https://mergen.test/svc/attester/v1/${path}`;
+      const init = method === "POST" ? { method, body } : {};
+      const res = await gateway(new Request(url, init));
+      expect(res.status, path).toBe(404);
+      expect(await res.json()).toEqual({ error: "not_found" });
+    }
   });
 });
 
