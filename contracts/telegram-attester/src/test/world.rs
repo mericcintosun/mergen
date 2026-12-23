@@ -33,7 +33,8 @@ const KEY_VERSION: u32 = 1;
 /// One login: what Telegram signed, and the proof about it.
 pub struct Login {
     pub made_at: u64,
-    file: &'static [u8; 32 + 256 + ZK_PROOF_BYTES],
+    /// SHA-256 of what Telegram signed (32 bytes), its signature (256) and the proof.
+    file: &'static [u8],
 }
 
 pub const FIRST: Login = Login {
