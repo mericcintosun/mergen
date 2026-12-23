@@ -369,7 +369,12 @@ describe("the circuit refuses, for a real answer,", () => {
       () => nonceInName(quotesAsCodes),
     ],
     [
-      "one letter behind the signed text",
+      "one letter right behind the signed text",
+      "letters behind the signed text",
+      change({ text: honest.text.with(honest.length, 65) }),
+    ],
+    [
+      "one letter at the very end of the room",
       "letters behind the signed text",
       change({ text: honest.text.with(TEXT - 1, 65) }),
     ],
