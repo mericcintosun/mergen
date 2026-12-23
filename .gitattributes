@@ -2,7 +2,7 @@
 pnpm-lock.yaml linguist-generated
 **/worker-configuration.d.ts linguist-generated
 
-# The compiled circuit is one line of half a megabyte, written by `pnpm circuit:build`.
+# The compiled circuit is one line of almost a megabyte, written by `pnpm circuit:build`.
 packages/telegram-proof/circuit/telegram-number.json linguist-generated -diff
 
 # Bytes, not text: the circuit's key as the contract holds it, and what its tests read.
