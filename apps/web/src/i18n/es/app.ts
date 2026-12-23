@@ -107,7 +107,7 @@ export const app: AppWords = {
     },
     madeUp: "Usar un número inventado",
     checking: {
-      body: "En una laptop nueva tarda unos 10 segundos. En un teléfono puede tardar más.",
+      body: "En una laptop nueva tarda de 5 a 10 segundos. La primera vez también descarga unos 23 MB. Un teléfono tarda más y puede que no lo logre.",
       keep: "Tu número se queda contigo. Deja esta página abierta.",
       elapsed: "Tiempo transcurrido",
     },
@@ -130,7 +130,9 @@ export const app: AppWords = {
         "Este número ya lleva a otra billetera. Desactívalo ahí primero, o espera a que ese vínculo termine.",
       not_proven: "Telegram no confirmó el número. No se vinculó nada.",
       no_proof:
-        "Este dispositivo no pudo terminar la comprobación. No se vinculó nada. Intenta de nuevo, o usa otro dispositivo o navegador.",
+        "Este dispositivo no pudo terminar la comprobación. No se vinculó nada. Intenta de nuevo. Una computadora puede lograrlo donde un teléfono no.",
+      name_too_long:
+        "Tu nombre en Telegram es demasiado largo y no cabe en esta comprobación. No se vinculó nada. Acórtalo allí e intenta de nuevo.",
       bad_signature: "Algo salió mal. No se vinculó nada.",
       unavailable: "Mergen no respondió. No se vinculó nada.",
       unconfirmed: "Se cortó la conexión. No pudimos comprobar si funcionó.",

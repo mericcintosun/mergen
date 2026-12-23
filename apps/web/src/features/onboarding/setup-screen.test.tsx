@@ -199,11 +199,25 @@ describe("a number of the person's own", () => {
     });
     await page.press("setup.telegram");
     expect(page.says("setup.errors.no_proof")).toBe(true);
+    // The device's own words for it stay inside.
+    expect(page.text()).not.toContain("memory");
     expect(steps()).toEqual(["done", "error", "waiting"]);
     await page.press("setup.retry");
     await page.press("setup.telegram");
     expect(askTelegram).toHaveBeenCalledTimes(2);
     expect(page.state().mine.kind).toBe("linked");
+  });
+
+  it("says to shorten the name when Telegram's answer is too long, in plain words", async () => {
+    // What packages/telegram-proof says before it starts anything.
+    const raw = "Telegram's answer is too long: 1793 letters, and 1792 fit.";
+    const page = await chosen({ prover: { prove: () => Promise.reject(new Error(raw)) } });
+    await page.press("setup.telegram");
+    expect(page.says("setup.errors.name_too_long")).toBe(true);
+    expect(page.says("setup.errors.no_proof")).toBe(false);
+    expect(page.text()).not.toContain("1793");
+    expect(steps()).toEqual(["done", "error", "waiting"]);
+    expect(page.find("setup.retry")).not.toBeNull();
   });
 
   it("asks for a press when the wallet has closed again, and once more if it stays closed", async () => {

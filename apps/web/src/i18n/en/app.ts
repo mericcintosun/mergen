@@ -121,10 +121,11 @@ export const en = {
     madeUp: "Use a made-up number instead",
     /**
      * While the device works. The time that has gone by stands beside it. Only one new laptop
-     * has been timed (packages/telegram-proof/README.md), so no time is named for a phone.
+     * has been timed, in two browsers (packages/telegram-proof/README.md), so no time is named
+     * for a phone. The 23 MB are what the built site holds for this step.
      */
     checking: {
-      body: "On a new laptop this takes about 10 seconds. On a phone it can take longer.",
+      body: "On a new laptop this takes 5 to 10 seconds. The first time it also fetches about 23 MB. A phone takes longer and may not manage.",
       keep: "Your number stays with you. Keep this page open.",
       elapsed: "Time so far",
     },
@@ -146,7 +147,9 @@ export const en = {
         "This number already leads to another wallet. Turn it off there first, or wait until that link ends.",
       not_proven: "Telegram did not confirm the number. Nothing was linked.",
       no_proof:
-        "This device could not finish the check. Nothing was linked. Try again, or use another device or browser.",
+        "This device could not finish the check. Nothing was linked. Try again. A computer may manage where a phone cannot.",
+      name_too_long:
+        "Your name on Telegram is too long for this check. Nothing was linked. Shorten it there, then try again.",
       bad_signature: "Something went wrong. Nothing was linked.",
       unavailable: "Mergen did not answer. Nothing was linked.",
       unconfirmed: "The connection dropped. We could not check if it worked.",

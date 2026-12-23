@@ -76,6 +76,14 @@ function setupFailure(error: Extract<ClaimResult, { ok: false }>["error"]): Setu
   }
 }
 
+/**
+ * Whether the prover stopped because Telegram's answer does not fit (`proofInputs` in
+ * packages/telegram-proof says so in these words, before it starts anything). The SDK reports
+ * every failed proof as "no_proof", and this is the one that no other device gets further with.
+ */
+export const isTooLong = (error: unknown): boolean =>
+  error instanceof Error && error.message.startsWith("Telegram's answer is too long");
+
 export function createNumberEffects(
   shared: Shared,
   deps: {
@@ -316,6 +324,7 @@ export function createNumberEffects(
         const onNumber = (number: string) => {
           if (current()) dispatch({ type: "SETUP_NUMBER", number });
         };
+        let tooLong = false;
         const claim = () => {
           if (!prover || proof === "made-up") {
             prover?.close();
@@ -323,7 +332,10 @@ export function createNumberEffects(
           }
           onStage("proof");
           const makeProof: MakeProof = async (request) => {
-            const made = await prover.make(request);
+            const made = await prover.make(request).catch((error: unknown) => {
+              tooLong = isTooLong(error);
+              throw error;
+            });
             if (!current() || !(await pressed(wallet, current))) throw new Error("left");
             onStage("linking");
             return made;
@@ -346,8 +358,10 @@ export function createNumberEffects(
         }
         if (!current()) return;
         if (result.ok) return finish(result.number, source, result.record, result.hash);
+        const failure: SetupFailure =
+          result.error === "no_proof" && tooLong ? "name_too_long" : setupFailure(result.error);
         fail(
-          holder.refusal() ?? setupFailure(result.error),
+          holder.refusal() ?? failure,
           "retryAfter" in result ? (result.retryAfter ?? null) : null,
         );
       } catch {
