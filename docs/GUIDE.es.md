@@ -52,7 +52,7 @@ Presiona **Usar mi propio número de teléfono** en la primera pantalla. Necesit
 
 1. Crea tu billetera, como arriba.
 2. Presiona **Continuar con Telegram** y acepta ahí que comparta tu número con esta página.
-3. Tu teléfono o tu computadora trabaja entonces unos diez segundos. En un teléfono antiguo puede tardar un minuto. Quizá te pida tu huella una vez más, y el número queda vinculado.
+3. Tu teléfono o tu computadora trabaja entonces un momento. Una laptop tarda unos diez segundos, y un teléfono puede tardar más. Quizá te pida tu huella una vez más, y el número queda vinculado.
 
 Telegram confirma que el número es tuyo, y Stellar lo comprueba por su cuenta. No tienes que confiar en nuestra palabra, y nuestros servidores no reciben tu número.
 

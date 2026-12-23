@@ -77,16 +77,16 @@ flowchart LR
 
 1. **The person logs in** in Telegram's own window. Their device has made a word for this login, the nonce, which stands for one wallet, one network and one contract.
 2. **Telegram signs an answer** (an id token, RS256) with the phone number and the nonce in it. Only the person's device gets it.
-3. **The device makes a zero-knowledge proof,** in 5 to 15 seconds: this answer names the number behind this identifier, and was made for this wallet. It shows nothing else.
+3. **The device makes a zero-knowledge proof,** in 5 to 9 seconds on a laptop: this answer names the number behind this identifier, and was made for this wallet. It shows nothing else.
 4. **The wallet sends the link** with the answer's SHA-256, Telegram's signature and the proof.
 5. **The contract checks** that the answer is at most 15 minutes old, that Telegram signed it, and that the proof fits this identifier, this wallet and our bot. Only then the directory takes the link.
 6. **After 30 days** the person logs in again, because numbers change hands.
 
 **The code:** the [circuit](circuits/telegram-number/src/main.nr) says what a proof shows (Noir). The [prover](packages/telegram-proof) makes it, the [contract](contracts/telegram-attester/src/lib.rs) checks it with a [checker](contracts/vendor/ultrahonk/NOTICE) by Nethermind and Perch, and the [SDK](packages/sdk/src/proof.ts) does the rest.
 
-**On the test network:** [`CDASFWCL…XTOOW`](https://stellar.expert/explorer/testnet/contract/CDASFWCLHTUFTF3CAFOZWIKBSOMUCYR3ON4RXY2PJP4R2DJMQUPXTOOW) has the real Telegram's key and is for the public site. [`CAOZWYWS…GDQ2I`](https://stellar.expert/explorer/testnet/contract/CAOZWYWSYCFBKKRDCLAYENOL45MIOMY63YKZUT22RNLO2X4VCEZGDQ2I) has a pretend Telegram's and is for tests.
+**On the test network:** [`CDASFWCL…XTOOW`](https://stellar.expert/explorer/testnet/contract/CDASFWCLHTUFTF3CAFOZWIKBSOMUCYR3ON4RXY2PJP4R2DJMQUPXTOOW) holds the real Telegram's key, for the public site. [`CAOZWYWS…GDQ2I`](https://stellar.expert/explorer/testnet/contract/CAOZWYWSYCFBKKRDCLAYENOL45MIOMY63YKZUT22RNLO2X4VCEZGDQ2I) holds a pretend Telegram's, for tests.
 
-**One link** takes about 165 million instructions (41% of what a transaction may use) and 0.04 test XLM. The device fetches about 12 MB of files, once.
+**One link** takes about 165 million instructions (41% of what a transaction may use) and 0.04 test XLM. The device fetches about 13 MB of files, once. No phone has been measured yet.
 
 ```sh
 pnpm circuit:check        # the circuit in this repository is the one that the contract checks
@@ -94,6 +94,8 @@ pnpm chain:telegram       # the whole way on the test network, and what Stellar 
 pnpm chain:verify         # the contract on Stellar is the code in this repository
 cd contracts && cargo test -p mergen-telegram-attester    # real proofs count, copied or changed ones do not
 ```
+
+One recorded run of `chain:telegram`: a number is [linked](https://stellar.expert/explorer/testnet/tx/12293162fa5a1198907e3d0929376817ca0ef604091536ba90f5e6700c93c15e), and somebody else [pays it](https://stellar.expert/explorer/testnet/tx/eadb07fed9d184b349fb6c3e2a07d4adc8ca27e8129bc66f2de774dff25826bf). Everybody can copy the signature and the proof from there. Stellar refuses them [for another wallet](https://stellar.expert/explorer/testnet/tx/779da68a9e07f42c95ccf3726e55799ba798e39afa3297bcec55594ce90c36d7), [for another number](https://stellar.expert/explorer/testnet/tx/9f67f39b7d6fce92f58a72eba7b92beb3025010a5395a8bf3cdc59a5d4b7a4d9), [with another signature](https://stellar.expert/explorer/testnet/tx/490112c5b28bbf061f97e5c38448c6d78a7b1307961831d0773994a9f496c841) and [for 90 days](https://stellar.expert/explorer/testnet/tx/c714a22a1b6d08547f6f0177843a2c4e33f861d879731e55caaac2e802a246d5).
 
 **What is left to trust, and what to know:**
 
@@ -305,7 +307,7 @@ const result = await payPhoneNumber({
 | [`telegram-proof`](packages/telegram-proof) | Makes the proof for a real number. Not on npm                                     |
 | [`mergen-interface`](contracts/interface)   | The types and the client for other contracts, as a Rust crate                     |
 
-[docs/INTEGRATE.md](docs/INTEGRATE.md) starts with a payment in 60 seconds. [Ten examples](examples) show it in use. Eight run as they are, one of them in Python without any package of ours, and two need a sandbox key of another company.
+[docs/INTEGRATE.md](docs/INTEGRATE.md) starts with a payment in 60 seconds. [Eleven examples](examples) show it in use. Eight run as they are, one of them in Python without any package of ours. One [links a real number](examples/real-number) with a pretend login, and runs in this repository only. Two need a sandbox key of another company.
 
 The five packages on npm are published from this repository by a [workflow](.github/workflows/release.yml), without a stored token, and npm shows on each package's page which commit and which run built it (since 0.2.1). Version 0.2.3 does not know the new way for real numbers yet.
 
@@ -347,7 +349,7 @@ More in plain words on [the privacy page](https://mergen-pi.vercel.app/privacy),
 | [circuits](circuits)   | What a proof about a real number shows (Noir)                                                              |
 | [packages](packages)   | What other apps use: SDK, core, passkey, command line, assistant. And the prover                           |
 | [services](services)   | The number service, the blind lookup, the address service, and the bundle the site runs                    |
-| [examples](examples)   | Ten small programs                                                                                         |
+| [examples](examples)   | Eleven small programs                                                                                      |
 | [api](api)             | The one function behind the services on the hosted site                                                    |
 | [scripts](scripts)     | Deploy, verify and prove on the test network, and the launch on the main network                           |
 | [docs](docs)           | The integration guide, the architecture, and a guide without code                                          |

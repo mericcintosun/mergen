@@ -11,7 +11,8 @@ Every change that a user or a developer can notice, newest first. Dates are in U
 - **The number service cannot vouch for a real number.** `GET /v1/options`, `POST /v1/numbers/telegram/start` and `POST /v1/numbers/telegram` are gone, and so is the setting `TELEGRAM_CLIENT_ID`. It signs vouchers for made-up numbers and for nothing else. The new setting `TELEGRAM_ATTESTER` names the contract whose word counts for the real ones.
 - After an unlink, the app asks the number service and the wallet address service about made-up numbers only. It looks a person's own number up without telling anybody which one it is.
 - The page "How it works" answers two more questions, in three languages: whether anybody has to trust us, and what leaves the device. The guides have a section about a number of your own.
-- `pnpm chain:telegram` shows the whole way on the test network, with a pretend Telegram, and what the contract refuses. `pnpm circuit:check` compares the circuit in this repository with the one that the contract checks.
+- `pnpm chain:telegram` shows the whole way on the test network, with a pretend Telegram, and what the contract refuses. `pnpm circuit:check` compares the circuit in this repository with the one that the contract checks, and CI does that for every commit.
+- The example [real-number](examples/real-number) links a number with a pretend login, and somebody else pays it. It runs in this repository only.
 
 **Packages** (not released yet)
 

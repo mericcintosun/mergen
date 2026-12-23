@@ -87,7 +87,7 @@ flowchart TB
 | [packages/cli](../packages/cli)                             | `mergen find` and `mergen pay`, from a terminal                                                | Node                               |
 | [packages/mcp](../packages/mcp)                             | A server that lets an AI assistant pay people, within a budget that Stellar enforces           | Node                               |
 | [apps/web](../apps/web)                                     | The site and the app                                                                           | Browser                            |
-| [examples](../examples)                                     | Ten small programs that use the packages as an outsider would                                  | Wherever you copy them             |
+| [examples](../examples)                                     | Eleven small programs that use the packages as an outsider would                               | Wherever you copy them             |
 | [scripts](../scripts)                                       | Set-up, deployment, the proof, the check of the deployed code, and the main-network launch     | Node                               |
 
 Almost every folder has a README with its interface and its tests. This document does not repeat them.
@@ -446,14 +446,14 @@ On the test network a person can link their own phone number, and nobody has to 
 
 Until 23 December 2026 our number service looked at Telegram's answer and vouched for the number with its key. Everybody had to believe that it had looked. Now a contract looks, and nobody has a key to it. It never gets the answer itself: the number is in there, and everybody can read the ledger. It gets Telegram's signature and a **zero-knowledge proof**, which the person's own device makes. The proof shows that the answer says what it has to say, and shows nothing else that is in it.
 
-| Part                                                                                | What it is                                                                                         |
-| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| [circuits/telegram-number](../circuits/telegram-number/src/main.nr)                 | The **circuit**: the rules that a proof shows to be kept, written in Noir                          |
-| [packages/telegram-proof](../packages/telegram-proof)                               | The **prover**: makes the proof, in a browser or in Node. Also the pretend Telegram, for the tests |
-| [packages/sdk/src/proof.ts](../packages/sdk/src/proof.ts)                           | Starts the login, reads the answer on the device, and links                                        |
-| [contracts/telegram-attester](../contracts/telegram-attester/src/lib.rs)            | The **contract** that vouches for real numbers                                                     |
-| [contracts/telegram-attester/src/rsa.rs](../contracts/telegram-attester/src/rsa.rs) | Checks Telegram's signature. Stellar has no function of its own for this kind                      |
-| [contracts/vendor/ultrahonk](../contracts/vendor/ultrahonk/NOTICE)                  | The **checker**: decides whether a proof is good. Other people's work, copied in                   |
+| Part                                                                                | What it is                                                                                                                                              |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [circuits/telegram-number](../circuits/telegram-number/src/main.nr)                 | The **circuit**: the rules that a proof shows to be kept, written in Noir ([its README](../circuits/README.md))                                         |
+| [packages/telegram-proof](../packages/telegram-proof)                               | The **prover**: makes the proof, in a browser or in Node. Also the pretend Telegram, for the tests ([its README](../packages/telegram-proof/README.md)) |
+| [packages/sdk/src/proof.ts](../packages/sdk/src/proof.ts)                           | Starts the login, reads the answer on the device, and links                                                                                             |
+| [contracts/telegram-attester](../contracts/telegram-attester/src/lib.rs)            | The **contract** that vouches for real numbers                                                                                                          |
+| [contracts/telegram-attester/src/rsa.rs](../contracts/telegram-attester/src/rsa.rs) | Checks Telegram's signature. Stellar has no function of its own for this kind                                                                           |
+| [contracts/vendor/ultrahonk](../contracts/vendor/ultrahonk/NOTICE)                  | The **checker**: decides whether a proof is good. Other people's work, copied in                                                                        |
 
 ### How a real number is linked
 
@@ -571,16 +571,16 @@ A reader has to ask for the right identifier and trust the right attester. One f
 
 Measured on 23 December 2026, on the test network.
 
-| What                  | How much                                                                                                                                                 |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Time on the device    | 5 to 15 seconds for the proof. It runs in one thread: more would need a header that cuts the page off from Telegram's window                             |
-| Memory on the device  | About 375 MB while it runs                                                                                                                               |
-| Files that it fetches | About 12 MB, once                                                                                                                                        |
-| Work on Stellar       | About 165 million instructions, 41% of what one transaction may use. Telegram's signature takes about 24 million of them, and the proof most of the rest |
-| Fee                   | About 0.04 XLM                                                                                                                                           |
-| Size                  | The proof has 16,224 bytes, the whole transaction about 18 KB. The network takes 132 KB                                                                  |
-| The circuit           | 121,613 of 131,072 steps                                                                                                                                 |
-| The contract          | 35,759 bytes                                                                                                                                             |
+| What                  | How much                                                                                                                                                                                                                                 |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Time on the device    | On a laptop with an M4, 5 to 6 seconds for the proof in Chromium and 8 to 9 in WebKit, the engine of Safari. We have not measured a phone. It runs in one thread: more would need a header that cuts the page off from Telegram's window |
+| Memory on the device  | About 375 MB while it runs                                                                                                                                                                                                               |
+| Files that it fetches | [About 13 MB](../packages/telegram-proof/README.md#what-a-browser-fetches), once                                                                                                                                                         |
+| Work on Stellar       | About 165 million instructions, 41% of what one transaction may use. Telegram's signature takes about 24 million of them, and the proof most of the rest                                                                                 |
+| Fee                   | About 0.04 XLM                                                                                                                                                                                                                           |
+| Size                  | The proof has 16,224 bytes, the whole transaction about 18 KB. The network takes 132 KB                                                                                                                                                  |
+| The circuit           | 121,613 of 131,072 steps                                                                                                                                                                                                                 |
+| The contract          | 35,759 bytes                                                                                                                                                                                                                             |
 
 ### Who can still cheat, and who cannot any more
 
@@ -805,7 +805,7 @@ When the words, the code of the page and the code that moves things are there, R
 
 ### Loading
 
-Every page is a chunk of its own, and the site's pages carry neither the Stellar SDK nor the app's state. The code that talks to browser wallets, the passkey package and the other languages load when they are needed. What makes [the proof for a real number](#proving-a-real-number), about 12 MB, loads when somebody chooses to link their own.
+Every page is a chunk of its own, and the site's pages carry neither the Stellar SDK nor the app's state. The code that talks to browser wallets, the passkey package and the other languages load when they are needed. What makes [the proof for a real number](#proving-a-real-number), about 13 MB, loads when somebody chooses to link their own.
 
 ## HTTP interfaces
 
@@ -865,7 +865,7 @@ It refuses a point that is off the curve, outside the subgroup or the identity.
 | `GET /address?q=…&type=name`    | SEP-0002. On the test network the answer has the memo `TESTNET`, as a warning. For a customer of a shared account it has their number as an id memo |
 | `POST /address` `{ q, type }`   | The same question without a number in a URL, for our own app                                                                                        |
 
-It only names accounts (`G…`), because wallets take nothing else from this standard. Every miss is the same 404, byte for byte, so nobody can tell an unknown number from an unlinked one.
+It only names accounts (`G…`), because wallets take nothing else from this standard. Every miss is the same answer, byte for byte, so nobody can tell an unknown number from an unlinked one: a 404, and to our app's POST `{ "linked": false }`.
 
 ### Limits on callers
 
@@ -895,7 +895,7 @@ The counters are in the memory of each running copy: they start again when it do
 
 [packages/telegram-proof](../packages/telegram-proof), which makes [the proof for a real number](#proving-a-real-number), is not on npm. It is source code for apps in this repository.
 
-Without an address, the SDK works with the public demo on the test network. Every transaction is for the test network unless the caller names another one. [examples](../examples/README.md) has a small program for each way to use them, and CI installs those from the packed packages for every pull request.
+Without an address, the SDK works with the public demo on the test network. Every transaction is for the test network unless the caller names another one. [examples](../examples/README.md) has a small program for each way to use them, and CI installs those from the packed packages for every pull request. Only [real-number](../examples/real-number) runs in this repository alone, because it needs the prover.
 
 ## Run it
 

@@ -52,7 +52,7 @@ Press **Use my own phone number** on the first screen. You need the Telegram acc
 
 1. Make your wallet, as above.
 2. Press **Continue with Telegram**, and agree there that it may share your number with this page.
-3. Your phone or computer then works for about ten seconds. On an older phone it can take a minute. It may ask for your fingerprint once more, and the number is linked.
+3. Your phone or computer then works for a moment. A laptop takes about ten seconds, and a phone can take longer. It may ask for your fingerprint once more, and the number is linked.
 
 Telegram confirms that the number is yours, and Stellar checks that by itself. You do not have to take our word for it, and our servers do not get your number.
 
