@@ -114,7 +114,7 @@ export const en = {
        * what stopped the window may stop the answer too.
        */
       no_answer:
-        "Telegram has not answered yet. Say yes there, or open it again. If nothing comes back, allow windows for this page and start over.",
+        "Telegram has not answered yet. Say yes there, or open it again. If nothing comes back, allow windows for this page, then reload it.",
       inside_telegram: "Open this page in a browser outside Telegram, then try again.",
       refused: "Telegram did not share your number. You can try again.",
     },
@@ -145,7 +145,8 @@ export const en = {
       rate_limited: "Too many tries from here. Wait {{remaining}}.",
       taken:
         "This number already leads to another wallet. Turn it off there first, or wait until that link ends.",
-      not_proven: "Telegram did not confirm the number. Nothing was linked.",
+      not_proven:
+        "Telegram did not confirm the number, or its answer is too old by now. Nothing was linked. Try again.",
       no_proof:
         "This device could not finish the check. Nothing was linked. Try again. A computer may manage where a phone cannot.",
       name_too_long:

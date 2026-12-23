@@ -18,7 +18,7 @@ export const app: AppWords = {
     about: {
       title: "Sobre esta demo",
       body: "Esta es una demo en la red de prueba de Stellar. El dinero es de prueba, no es dinero real. Tu vínculo se guarda ahí y termina por sí solo después de {{days}} días.",
-      real: "Los números reales también funcionan, como ensayo. La forma de comprobarlos es nueva y ningún experto externo la ha revisado. Úsalos solo para probar, nunca con dinero real.",
+      real: "Los números de teléfono reales también funcionan, como ensayo. La forma de comprobarlos es nueva y ningún experto externo la ha revisado. Úsalos solo para probar, nunca con dinero real.",
       close: "Entendido",
     },
     stillLinked: {
@@ -101,7 +101,7 @@ export const app: AppWords = {
     telegramErrors: {
       blocked: "Tu navegador no abrió la ventana de Telegram. Ábrela en otra pestaña.",
       no_answer:
-        "Telegram todavía no responde. Di que sí allí, o ábrelo otra vez. Si no llega nada, permite las ventanas en esta página y empieza de nuevo.",
+        "Telegram todavía no responde. Di que sí allí, o ábrelo otra vez. Si no llega nada, permite las ventanas en esta página y vuelve a cargarla.",
       inside_telegram: "Abre esta página en un navegador fuera de Telegram e intenta de nuevo.",
       refused: "Telegram no compartió tu número. Puedes intentar de nuevo.",
     },
@@ -128,7 +128,8 @@ export const app: AppWords = {
       rate_limited: "Demasiados intentos desde aquí. Espera {{remaining}}.",
       taken:
         "Este número ya lleva a otra billetera. Desactívalo ahí primero, o espera a que ese vínculo termine.",
-      not_proven: "Telegram no confirmó el número. No se vinculó nada.",
+      not_proven:
+        "Telegram no confirmó el número, o su respuesta ya es demasiado antigua. No se vinculó nada. Intenta de nuevo.",
       no_proof:
         "Este dispositivo no pudo terminar la comprobación. No se vinculó nada. Intenta de nuevo. Una computadora puede lograrlo donde un teléfono no.",
       name_too_long:

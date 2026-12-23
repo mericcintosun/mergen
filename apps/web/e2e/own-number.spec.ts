@@ -282,7 +282,7 @@ test("the public site asks Telegram itself, and takes nobody else's word", async
   await withFingerprint(page);
   await chooseOwn(page);
   await openTelegram(page);
-  await expect(page.getByRole("alert")).toHaveText(/^Telegram did not confirm the number\./, {
+  await expect(page.getByRole("alert")).toHaveText(/^Telegram did not confirm the number,/, {
     timeout: 60_000,
   });
   const pretend = await page.request.get(new URL("/pretend-telegram", baseURL!).href);

@@ -101,7 +101,7 @@ export const app: AppWords = {
     telegramErrors: {
       blocked: "Tarayıcın Telegram penceresini açmadı. Onu yeni bir sekmede aç.",
       no_answer:
-        "Telegram henüz yanıt vermedi. Orada onayla ya da yeniden aç. Yine bir şey gelmezse bu sayfa için pencerelere izin ver ve baştan başla.",
+        "Telegram henüz yanıt vermedi. Orada onayla ya da yeniden aç. Yine bir şey gelmezse bu sayfa için pencerelere izin ver ve sayfayı yeniden yükle.",
       inside_telegram: "Bu sayfayı Telegram dışında bir tarayıcıda aç, sonra tekrar dene.",
       refused: "Telegram numaranı paylaşmadı. Tekrar deneyebilirsin.",
     },
@@ -128,7 +128,8 @@ export const app: AppWords = {
       rate_limited: "Buradan çok fazla deneme yapıldı. Bekle: {{remaining}}.",
       taken:
         "Bu numara zaten başka bir cüzdana gidiyor. Önce orada kapat ya da o bağlantının bitmesini bekle.",
-      not_proven: "Telegram numarayı onaylamadı. Hiçbir şey bağlanmadı.",
+      not_proven:
+        "Telegram numarayı onaylamadı ya da yanıtının süresi doldu. Hiçbir şey bağlanmadı. Tekrar dene.",
       no_proof:
         "Bu cihaz kontrolü tamamlayamadı. Hiçbir şey bağlanmadı. Tekrar dene. Telefonun yapamadığını bir bilgisayar yapabilir.",
       name_too_long:

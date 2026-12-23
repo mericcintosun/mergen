@@ -76,11 +76,11 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "¿Tengo que confiar en Mergen?",
-      a: "Para tu propio número, no. Telegram confirma que es tuyo. Un programa en Stellar lo comprueba, y nosotros no podemos cambiar lo que decide. Una vez vinculado, nadie puede moverlo sin ti. Pero lo vinculas en nuestra página, y esa página tiene que ser honesta. La comprobación es nueva y ningún experto externo la ha revisado. En diciembre de 2026, expertos advirtieron que las matemáticas detrás de este tipo de comprobaciones podrían ser más débiles de lo que se creía. Por eso es un ensayo, no es para dinero real. Con los números inventados confías en nuestra palabra.",
+      a: "Para tu propio número, no. Telegram confirma que es tuyo. Un programa en Stellar lo comprueba, y nosotros no podemos cambiar lo que decide. Una vez vinculado, nadie puede moverlo sin ti. Pero lo vinculas en nuestra página, y esa página tiene que ser honesta. La comprobación es nueva y ningún experto externo la ha revisado. En diciembre de 2026, expertos advirtieron que las matemáticas detrás de ella ya deben considerarse inseguras. Por eso es un ensayo, no es para dinero real. Con los números inventados confías en nuestra palabra.",
     },
     {
       q: "¿Qué sale de mi dispositivo cuando vinculo mi propio número?",
-      a: "Telegram se entera de que usas Mergen. Tu número ya lo tiene. Nuestros servidores no reciben el número. En Stellar, cualquiera puede ver tu billetera, la confirmación de Telegram y tu número en forma ilegible. Con eso, Telegram podría descubrir cuál es tu billetera.",
+      a: "Telegram se entera de que usas Mergen. Tu número ya lo tiene. Nuestros servidores no reciben el número. En Stellar, cualquiera puede ver tu billetera, la confirmación de Telegram y tu número en forma ilegible. Con eso, Telegram podría descubrir cuál es tu billetera. Mergen también podría, probando todos los números posibles.",
     },
     {
       q: "¿Otra persona puede quedarse con mi número?",

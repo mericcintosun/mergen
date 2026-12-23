@@ -92,11 +92,11 @@ export const howItWorks = {
     },
     {
       q: "Do I have to trust Mergen?",
-      a: "Not for your own number. Telegram confirms that it is yours. A program on Stellar checks that, and we cannot change what it decides. Once it is linked, no one can move it without you. But you link it on our page, and that page has to be honest. The check is new, and no outside expert has looked at it. In December 2026, experts warned that the mathematics behind such checks may be weaker than believed. So it is a trial, not for real money. For made-up numbers you take our word.",
+      a: "Not for your own number. Telegram confirms that it is yours. A program on Stellar checks that, and we cannot change what it decides. Once it is linked, no one can move it without you. But you link it on our page, and that page has to be honest. The check is new, and no outside expert has looked at it. In December 2026, experts warned that the mathematics behind it should now be treated as unsafe. So it is a trial, not for real money. For made-up numbers you take our word.",
     },
     {
       q: "What leaves my device when I link my own number?",
-      a: "Telegram learns that you use Mergen. It has your number already. Our servers do not get the number. On Stellar, everyone can see your wallet, Telegram’s confirmation and a scrambled form of the number. From that, Telegram could find out which wallet is yours.",
+      a: "Telegram learns that you use Mergen. It has your number already. Our servers do not get the number. On Stellar, everyone can see your wallet, Telegram’s confirmation and a scrambled form of the number. From that, Telegram could find out which wallet is yours. Mergen could too, by trying every possible number.",
     },
     {
       q: "Can someone else take my number?",

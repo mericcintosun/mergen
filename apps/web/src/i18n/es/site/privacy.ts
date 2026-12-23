@@ -42,7 +42,7 @@ export const privacy: SiteWords["privacy"] = {
   everyone: {
     title: "Qué puede ver cualquiera",
     body: "La red de prueba de Stellar es pública. Cualquiera puede ver qué billetera le pagó a cuál, cuánto y la nota. Los números de teléfono nunca se muestran ahí. Aun así, quien sabe el tuyo puede encontrar tu billetera.",
-    note: "Ese historial queda para siempre, incluso después de que un vínculo termina. Si vinculas tu propio número, ahí queda la confirmación de Telegram, sin el número. Con ella, Telegram podría descubrir cuál es tu billetera.",
+    note: "Ese historial queda para siempre, incluso después de que un vínculo termina. Si vinculas tu propio número, ahí queda la confirmación de Telegram, sin el número. Con ella, Telegram podría descubrir cuál es tu billetera. Mergen también podría, probando todos los números posibles.",
   },
 
   notReal: {
@@ -52,7 +52,7 @@ export const privacy: SiteWords["privacy"] = {
       "Los números de la demo son inventados.",
       "El vínculo se guarda en la red de prueba de Stellar, no en la real.",
       "Ocultar tu número y demostrar que es tuyo es un trabajo nuevo. Ningún experto externo lo ha revisado todavía. Es un ensayo, no es para dinero real.",
-      "En diciembre de 2026, expertos advirtieron que las matemáticas detrás de este tipo de comprobaciones podrían ser más débiles de lo que se creía.",
+      "En diciembre de 2026, expertos advirtieron que las matemáticas detrás de esta comprobación ya deben considerarse inseguras. Hasta ahora nadie ha mostrado en público cómo romperlas.",
     ],
   },
 

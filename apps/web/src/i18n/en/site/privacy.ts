@@ -45,7 +45,7 @@ export const privacy = {
   everyone: {
     title: "What everyone can see",
     body: "Stellar’s test network is public. Anyone can see which wallet paid which, how much, and the note. Phone numbers are never shown there. Someone who knows yours can still find your wallet.",
-    note: "That record stays for good, even after a link has ended. If you link your own number, Telegram’s confirmation is in it, without the number. From that, Telegram could find out which wallet is yours.",
+    note: "That record stays for good, even after a link has ended. If you link your own number, Telegram’s confirmation is in it, without the number. From that, Telegram could find out which wallet is yours. Mergen could too, by trying every possible number.",
   },
 
   notReal: {
@@ -55,7 +55,7 @@ export const privacy = {
       "The demo numbers are made up.",
       "The link is saved on the Stellar test network, not the real one.",
       "Hiding your number, and proving that it is yours, is new work. No outside expert has checked it yet. It is a trial, not for real money.",
-      "In December 2026, experts warned that the mathematics behind such checks may be weaker than believed.",
+      "In December 2026, experts warned that the mathematics behind this check should now be treated as unsafe. No one has broken it in public.",
     ],
   },
 

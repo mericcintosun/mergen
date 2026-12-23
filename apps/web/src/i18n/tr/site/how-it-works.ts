@@ -76,11 +76,11 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "Mergen’e güvenmem gerekiyor mu?",
-      a: "Kendi numaran için hayır. Senin olduğunu Telegram onaylar. Bunu Stellar’daki bir program kontrol eder ve biz onun kararını değiştiremeyiz. Bağlandıktan sonra onu sen olmadan kimse taşıyamaz. Ama numaranı bizim sayfamızda bağlarsın ve o sayfanın dürüst olması gerekir. Bu kontrol yeni ve dışarıdan hiçbir uzman incelemedi. Aralık 2026’da uzmanlar, bu tür kontrollerin dayandığı matematiğin sanıldığından zayıf olabileceği konusunda uyardı. Bu yüzden şimdilik deneme aşamasında, gerçek para için değil. Uydurma numaralarda bizim sözümüze güvenirsin.",
+      a: "Kendi numaran için hayır. Senin olduğunu Telegram onaylar. Bunu Stellar’daki bir program kontrol eder ve biz onun kararını değiştiremeyiz. Bağlandıktan sonra onu sen olmadan kimse taşıyamaz. Ama numaranı bizim sayfamızda bağlarsın ve o sayfanın dürüst olması gerekir. Bu kontrol yeni ve dışarıdan hiçbir uzman incelemedi. Aralık 2026’da uzmanlar, bu kontrolün dayandığı matematiğin artık güvensiz sayılması gerektiği konusunda uyardı. Bu yüzden şimdilik deneme aşamasında, gerçek para için değil. Uydurma numaralarda bizim sözümüze güvenirsin.",
     },
     {
       q: "Kendi numaramı bağlarken cihazımdan ne çıkar?",
-      a: "Telegram, Mergen kullandığını öğrenir. Numaran onda zaten var. Numaran bizim sunucularımıza gelmez. Stellar’da cüzdanını, Telegram’ın onayını ve numaranın karıştırılmış hâlini herkes görebilir. Telegram bunlara bakıp hangi cüzdanın senin olduğunu bulabilir.",
+      a: "Telegram, Mergen kullandığını öğrenir. Numaran onda zaten var. Numaran bizim sunucularımıza gelmez. Stellar’da cüzdanını, Telegram’ın onayını ve numaranın karıştırılmış hâlini herkes görebilir. Telegram bunlara bakıp hangi cüzdanın senin olduğunu bulabilir. Mergen de olası bütün numaraları deneyerek bunu bulabilir.",
     },
     {
       q: "Numaramı başkası alabilir mi?",
