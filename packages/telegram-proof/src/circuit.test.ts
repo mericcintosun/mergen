@@ -33,13 +33,18 @@ import { circuit } from "./node.ts";
 const noir = new Noir(circuit);
 const solve = (inputs: CircuitInputs) => noir.execute(inputs);
 
-/** An answer with a longer and longer `sub`, until it has as many letters as fit. */
-function longestAnswer(): Answer {
-  for (let n = 1; ; n++) {
-    const answer = answerFor(NUMBER, (claims) => ({ ...claims, sub: `"${"7".repeat(n)}"` }));
-    // Three bytes are four letters, so not every length can be reached.
-    if (signedText(answer).length >= TEXT - 1) return answer;
+/** An answer with a longer and longer `sub`, until its text has the length that is wanted. */
+function answerOfLength(isWanted: (letters: number) => boolean): Answer {
+  for (let n = 1; n < TEXT; n++) {
+    // Three bytes are four letters. A longer name of the key reaches the lengths in between.
+    for (const kid of ["oidc-1", "oidc-10"]) {
+      const answer = answerFor(NUMBER, (claims) => ({ ...claims, sub: `"${"7".repeat(n)}"` }), {
+        header: `{"alg":"RS256","kid":"${kid}","typ":"JWT"}`,
+      });
+      if (isWanted(signedText(answer).length)) return answer;
+    }
   }
+  throw new Error("No answer has this length.");
 }
 
 describe("the circuit accepts", () => {
@@ -75,10 +80,17 @@ describe("the circuit accepts", () => {
       () => answerFor(NUMBER, ({ iat, ...claims }) => ({ ...claims, iat: iat! })),
     ],
     ["another version of the lookup key", () => answerFor(NUMBER, undefined, { keyVersion: 7 })],
-    ["an answer as long as it may be", longestAnswer],
+    ["an answer as long as it may be", () => answerOfLength((letters) => letters === TEXT)],
   ];
   it.each(answers)("%s", async (_name, answer) => {
     await expect(solve(inputsFor(answer()))).resolves.toBeDefined();
+  });
+
+  // SHA-256 reads blocks of 64 letters. From 56 on, the length does not fit into the last one any
+  // more and gets a block of its own. So these are the places where a mistake would show.
+  it.each([0, 1, 55, 56, 57, 63])("a text with %i letters in its last block", async (rest) => {
+    const answer = answerOfLength((letters) => letters % 64 === rest);
+    await expect(solve(inputsFor(answer))).resolves.toBeDefined();
   });
 });
 
