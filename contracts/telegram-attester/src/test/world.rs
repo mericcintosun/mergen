@@ -148,6 +148,19 @@ impl World {
     pub fn evidence_of(&self, login: &Login) -> Evidence {
         let (digest, rest) = login.file.split_first_chunk().unwrap();
         let (signature, proof) = rest.split_first_chunk().unwrap();
+        // The key and the proofs have to be of one making. With a key that the checker cannot
+        // read, or a proof of another length, the contract refuses whatever a test asks, and no
+        // refusal would show anything.
+        let key = Bytes::from_slice(&self.env, CIRCUIT);
+        assert!(
+            UltraHonkVerifier::new(&self.env, Flavour::Zk, &key).is_ok(),
+            "the checker cannot read circuit/vk.bin: `pnpm circuit:build` has to write it again"
+        );
+        assert_eq!(
+            proof.len(),
+            PROOF_BYTES as usize,
+            "a proof of another length: scripts/telegram-fixtures.mjs has to make the files again"
+        );
         Evidence {
             digest: BytesN::from_array(&self.env, digest),
             made_at: login.made_at,

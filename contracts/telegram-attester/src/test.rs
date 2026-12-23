@@ -277,22 +277,24 @@ fn the_proof_has_to_be_about_this_answer() {
 }
 
 /// The parts of a proof, in fields of 32 bytes: the first field of each, how many there are, and
-/// whether they are points (4 fields each) or numbers. `vendor/ultrahonk/src/zk.rs` reads them in
-/// this order.
-const PARTS: [(usize, usize, bool); 13] = [
-    (0, 16, false),   // the pairing object
-    (16, 36, true),   // what the prover fixes first, and the first of the hiding part
-    (52, 1, false),   // the sum of the hiding part
-    (53, 252, false), // 28 rounds of 9 values
-    (305, 40, false), // what the polynomials are at the end of the rounds
-    (345, 1, false),  // the same for the hiding part
-    (346, 12, true),  // three more points of the hiding part
-    (358, 1, false),  // the masking value
-    (359, 108, true), // 27 folded polynomials
-    (467, 28, false), // their values
-    (495, 4, false),  // four values of the hiding part
-    (499, 4, true),   // the last two points
-    (503, 4, true),
+/// whether they are points (2 fields each) or numbers. The checker reads them in this order
+/// (`load_proof` in its src/proof.rs). How many rounds there are depends on the circuit: ours has
+/// 2^18 rows, so 18.
+const PARTS: [(usize, usize, bool); 14] = [
+    (0, 8, false),  // the pairing object: nothing but zeros, as the circuit checks no proof
+    (8, 2, true),   // the point of the masking
+    (10, 18, true), // what the prover fixes first, and the first of the hiding part
+    (28, 1, false), // the sum of the hiding part
+    (29, 162, false), // 18 rounds of 9 values
+    (191, 1, false), // the masking value
+    (192, 41, false), // what the polynomials are at the end of the rounds
+    (233, 1, false), // the same for the hiding part
+    (234, 4, true), // two more points of the hiding part
+    (238, 34, true), // 17 folded polynomials
+    (272, 18, false), // their values
+    (290, 4, false), // four values of the hiding part
+    (294, 2, true), // the last two points
+    (296, 2, true),
 ];
 
 #[test]
@@ -300,8 +302,12 @@ fn a_proof_with_anything_changed_in_it_is_refused() {
     let w = World::new();
     let good = w.evidence_of(&FIRST);
     let bytes: std::vec::Vec<u8> = good.proof.iter().collect();
-    let last = PARTS[PARTS.len() - 1];
-    assert_eq!((last.0 + last.1) * 32, bytes.len());
+    // The parts lie one after the other, and together they are the whole proof.
+    let end = PARTS.iter().fold(0, |end, (first, count, _)| {
+        assert_eq!(*first, end);
+        end + count
+    });
+    assert_eq!(end * 32, bytes.len());
     let check = |proof: &[u8]| {
         let proof = Bytes::from_slice(&w.env, proof);
         let evidence = Evidence {
@@ -321,13 +327,13 @@ fn a_proof_with_anything_changed_in_it_is_refused() {
         }
         if points {
             // Another good point in its place, so that it is not refused for being none.
-            let at = |field: usize| 32 * field..32 * (field + 4);
-            let from = if first == 16 { 20 } else { 16 };
+            let at = |field: usize| 32 * field..32 * (field + 2);
+            let from = if first == 8 { 10 } else { 8 };
             let mut swapped = bytes.clone();
             swapped.copy_within(at(from), 32 * first);
             assert_eq!(check(&swapped), Err(Ok(Error::BadProof)), "point {first}");
             swapped.clone_from(&bytes);
-            swapped.copy_within(at(from), 32 * (first + count - 4));
+            swapped.copy_within(at(from), 32 * (first + count - 2));
             assert_eq!(check(&swapped), Err(Ok(Error::BadProof)), "last of {first}");
         }
     }
@@ -537,10 +543,9 @@ fn a_link_fits_into_a_transaction_with_room_to_spare() {
     let linked = w.link(&w.link_of(&FIRST), &w.evidence_of(&FIRST));
     let cost = w.env.cost_estimate().resources();
     assert!(linked.is_ok());
-    // 97 million. That is what the network does for the contract: hashes, and the points of the
-    // proof. A test does not count the contract's own work, the RSA among it. With that the
-    // network counts about 165 million (scripts/chain-telegram.mjs prints it), of the 400
-    // million that a transaction may take.
+    // What the network does for the contract: hashes, and the arithmetic and the points of the
+    // proof. A test does not count the contract's own work, the RSA among it, so the network
+    // counts more (scripts/chain-telegram.mjs prints it). A transaction may take 400 million.
     let instructions = 60_000_000..150_000_000;
     assert!(instructions.contains(&cost.instructions), "{cost:?}");
     // The number's record and the two approvals, which work once. The proof is stored nowhere.
