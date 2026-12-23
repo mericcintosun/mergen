@@ -207,6 +207,25 @@ describe("mergen pay", () => {
     expect(JSON.parse(text)).toMatchObject({ status: "paid", record: { attester } });
   });
 
+  it("pays by no service that the line names: its answer could lead to any wallet", async () => {
+    // `find` shows what such a service says. A payment would take its word for the wallet.
+    const { fetchImpl, urls } = service({ status: "found", record: RECORD });
+    for (const places of [
+      ["--local"],
+      ["--attester", "http://a.test"],
+      ["--attester", "http://a.test", "--pepper", "http://p.test"],
+    ]) {
+      for (const number of [NUMBER, REAL]) {
+        const line = ["pay", number, "1", "--yes", ...places];
+        const { code, text } = await runWith(line, { env, fetch: fetchImpl });
+        expect(code, line.slice(4).join(" ")).toBe(2);
+        expect(text).toBe("pay works with the public demo only. Leave out --local and --attester.");
+      }
+    }
+    expect(urls).toEqual([]);
+    expect(payPhoneNumber).not.toHaveBeenCalled();
+  });
+
   it("can pay from a new test wallet, and says so when there is no payer", async () => {
     createGuestKeys.mockResolvedValue({ payer: key } as never);
     expect((await runWith(["pay", NUMBER, "1", "--test-wallet", "-y"])).code).toBe(0);
