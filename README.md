@@ -6,13 +6,19 @@
 [![Stellar: testnet and mainnet](https://img.shields.io/badge/Stellar-testnet%20%2B%20mainnet-17181a)](#on-stellars-main-network)
 [![npm: @mergenpay/sdk](https://img.shields.io/npm/v/%40mergenpay%2Fsdk?label=%40mergenpay%2Fsdk&color=1e5a47)](https://www.npmjs.com/package/@mergenpay/sdk)
 
-**Pay a phone number from the Stellar wallet you already have.**
+**Change wallets, keep your phone number. A Mergen payment signed for your old wallet but not yet completed is stopped, and the payer keeps the money.**
 
 ![Two phones on Stellar's test network: one pays the other's phone number; the other moves the number to a new wallet, and the next payment arrives there](docs/media/mergen-loop.webp)
 
 <sub>The app in use, filmed on the public site with test money and a made-up number. The whole story in a [2:38 film](https://youtu.be/zUP_XEoZHAQ).</sub>
 
-A wallet address belongs to a wallet. Change wallets, and everybody who saved the old address pays the wrong place. Mergen links a phone number to the **person**: they move it to another wallet whenever they like, and everybody who pays the number follows them.
+A wallet address belongs to a wallet. Change wallets, and everybody who saved the old address pays the wrong place. Paying a phone number instead is a known idea. Mergen adds three things for the day you change wallets:
+
+1. **You take the number with you.** Your old wallet and your new one approve the move, and nobody else has to. People keep paying the same number.
+2. **Every Mergen payment checks the number again at the moment the money moves.** If you moved the number after somebody signed a one-time payment, that payment stops and they keep the money. We tested this on the main network, and [Stellar refused the payment](https://stellar.expert/explorer/public/tx/5e99bae2c22025276e84c7f7845c5ea9746ee7da3d5819795615d74c01087f50). A monthly payment goes to your new wallet instead.
+3. **The payer can see when a number has gone to somebody else.** Each owner gets three small pictures, picked at random by Stellar. They stay the same when you change wallets, and a new owner gets different ones.
+
+Other Stellar wallets can pay the number too, with a plain payment: that one has [no second check and no pictures](docs/ARCHITECTURE.md#a-wallet-that-has-never-heard-of-mergen).
 
 - **Try it:** [mergen-pi.vercel.app/app](https://mergen-pi.vercel.app/app). One press, a fingerprint, free test money, no sign-up. In English, Spanish and Turkish.
 - **Build with it:** [docs/INTEGRATE.md](docs/INTEGRATE.md). One function call for an app, one line for a contract, one settings entry for an AI assistant.
