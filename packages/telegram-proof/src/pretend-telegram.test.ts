@@ -103,7 +103,7 @@ describe("somebody at the pretend Telegram", () => {
     },
   );
 
-  it("with a long name gets all of it, three times over", () => {
+  it("with a long name gets all of it, each letter twice", () => {
     const [givenName, familyName] = ["x".repeat(200), "y".repeat(200)];
     const payload = pretendClaims({ ...login, givenName, familyName });
     expect(claimsOf(payload).name).toBe(`${givenName} ${familyName}`);
