@@ -14,8 +14,8 @@ import { circuit } from "./node.ts";
 import { PRETEND_APP, pretendLogin } from "./pretend-telegram.ts";
 
 const NUMBER = "+12125550123";
-/** A made-up wallet: a G address and nothing more. */
-const OWNER = "GAHB4NJZPQZ4N74SNJHGTJPOD7LAHBGTEWYDVQEHTTNDB6NFYXJHKPZB";
+/** Any wallet does. Nothing is sent: this one has the sandbox's sample number. */
+const OWNER = sandbox.sample.owner;
 
 /** The deployment that takes the word of the pretend Telegram. */
 const deployment: Deployment = {
