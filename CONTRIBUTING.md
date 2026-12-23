@@ -28,20 +28,21 @@ pnpm chain:setup           # points this machine at them (`pnpm dev` does it too
 
 ## Find your way
 
-| You want to change…                                | Look in                                                     | Its own guide                                      |
-| -------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------- |
-| A screen of the app                                | `apps/web/src/features`                                     | [apps/web](apps/web/README.md)                     |
-| What the app does, or when                         | `apps/web/src/state`: `machine` decides, `effects` do       | [apps/web](apps/web/README.md#how-the-state-works) |
-| A word on a screen                                 | `apps/web/src/i18n`, in every language                      | [apps/web](apps/web/README.md#words)               |
-| A page of the site                                 | `apps/web/src/pages`                                        | [apps/web](apps/web/README.md)                     |
-| What an app can do with Mergen                     | `packages/sdk`                                              | [packages/sdk](packages/sdk/README.md)             |
-| The wallet that opens with a fingerprint           | `packages/passkey`                                          | [packages/passkey](packages/passkey/README.md)     |
-| Whose number it is, how it is paid, payments later | `contracts/directory`, `contracts/pay`, `contracts/mandate` | [contracts](contracts/README.md)                   |
-| Who may link a number, rates, lookups              | `services/attester`, `services/pepper`, `services/bridge`   | Each has a README                                  |
+| You want to change…                                | Look in                                                              | Its own guide                                      |
+| -------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------- |
+| A screen of the app                                | `apps/web/src/features`                                              | [apps/web](apps/web/README.md)                     |
+| What the app does, or when                         | `apps/web/src/state`: `machine` decides, `effects` do                | [apps/web](apps/web/README.md#how-the-state-works) |
+| A word on a screen                                 | `apps/web/src/i18n`, in every language                               | [apps/web](apps/web/README.md#words)               |
+| A page of the site                                 | `apps/web/src/pages`                                                 | [apps/web](apps/web/README.md)                     |
+| What an app can do with Mergen                     | `packages/sdk`                                                       | [packages/sdk](packages/sdk/README.md)             |
+| The wallet that opens with a fingerprint           | `packages/passkey`                                                   | [packages/passkey](packages/passkey/README.md)     |
+| Whose number it is, how it is paid, payments later | `contracts/directory`, `contracts/pay`, `contracts/mandate`          | [contracts](contracts/README.md)                   |
+| How a person's own number is proved                | `circuits`, `packages/telegram-proof`, `contracts/telegram-attester` | [circuits](circuits/README.md)                     |
+| Who may link a number, rates, lookups              | `services/attester`, `services/pepper`, `services/bridge`            | Each has a README                                  |
 
 How the parts work together is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-Two things cannot be changed without breaking something for people who use Mergen already: the list of pictures ([packages/core/src/pictures.ts](packages/core/src/pictures.ts)), and the three strings that make a wallet from a passkey ([packages/passkey/src/derive.ts](packages/passkey/src/derive.ts)). Both files say so, and tests hold them.
+Three things cannot be changed without breaking something for people who use Mergen already: the list of pictures ([packages/core/src/pictures.ts](packages/core/src/pictures.ts)), the three strings that make a wallet from a passkey ([packages/passkey/src/derive.ts](packages/passkey/src/derive.ts)), and the circuit for real numbers ([circuits/telegram-number](circuits/telegram-number/src/main.nr)). The first two files say so, and tests hold them. The circuit's key is built into a contract that nobody can change: `pnpm circuit:check` compares the two, and [AGENTS.md](AGENTS.md#the-circuit-and-its-contract) says what a change takes.
 
 ## Test a change
 
@@ -52,6 +53,7 @@ pnpm exec prettier --check .
 pnpm lint
 pnpm typecheck
 pnpm test                             # every workspace, without the network
+pnpm circuit:check                    # the circuit is the one that the prover runs and the contract checks
 pnpm build
 node examples/run.mjs --check         # packs the packages and installs them into each example
 node examples/run.mjs --lint          # what an npm user would get: files, entry points, types
@@ -68,6 +70,7 @@ These need the test network, so they are not part of CI. Run the ones your chang
 ```sh
 pnpm --filter @mergenpay/web e2e         # the app in a real browser: desktop, phone, reduced motion (about 20 minutes)
 pnpm chain:proof                      # link, pay, move, standing order and unlink, with a link to every transaction
+pnpm chain:telegram                   # a number of one's own, with a pretend Telegram; after `pnpm build:packages`, without `pnpm dev`
 pnpm --filter @mergenpay/passkey e2e     # passkeys in Chromium's virtual device
 node examples/run.mjs quickstart      # one example against the packages as they are here
 ```
@@ -84,7 +87,7 @@ What reviewers check:
 - **Tests that can fail.** A test for new behaviour must fail without the change.
 - **One thing at a time**, with a title that says what changes for the person or the caller.
 - **The test network by default.** The only code that can touch the main network is `scripts/mainnet`, and a maintainer runs it by hand. Please do not run it, and do not add a flag that changes the network anywhere else.
-- **Made-up phone numbers only**, +44 7700 900 000 to 999, in code, tests, pictures and docs.
+- **Made-up phone numbers only**, in code, tests, pictures and docs: +44 7700 900 000 to 999, and +1 212 555 0100 to 0199 where a test stands for somebody's own number.
 
 Commits have a short subject with a scope, which says what is true after the change: `feat(sdk): pay a person in one call`, `fix(web): …`, `docs: …`. The body says why, when the diff does not.
 
