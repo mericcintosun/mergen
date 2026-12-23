@@ -51,7 +51,8 @@ export const privacy: SiteWords["privacy"] = {
       "El dinero es de prueba. No tiene valor.",
       "Los números de la demo son inventados.",
       "El vínculo se guarda en la red de prueba de Stellar, no en la real.",
-      "Ocultar tu número y demostrar que es tuyo es un trabajo nuevo. Todavía tiene fallas, y ningún experto externo lo ha revisado.",
+      "Ocultar tu número y demostrar que es tuyo es un trabajo nuevo. Ningún experto externo lo ha revisado todavía. Es un ensayo, no es para dinero real.",
+      "En diciembre de 2026, expertos advirtieron que las matemáticas detrás de este tipo de comprobaciones podrían ser más débiles de lo que se creía.",
     ],
   },
 

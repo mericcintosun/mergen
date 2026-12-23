@@ -49,12 +49,14 @@ To add something a person can do: an event in `machine/events.ts`, what it chang
 
 ### A number of one's own
 
-Somebody can link their own number instead of a made-up one. How that works, and whom one has to trust, is in [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#proving-a-real-number). In the app:
+Somebody can link their own number instead of a made-up one. How that works, and whom one has to trust, is in [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#proving-a-real-number). It is a trial on Stellar's test network and not for real money: nobody outside has checked it, and [SECURITY.md](../../SECURITY.md#known-and-not-solved-yet) says what is known. In the app:
 
-1. The person chooses their own number. Only now the browser fetches what the check needs, about 13 MB. None of it is in the first screen's files.
+1. The person chooses their own number. Only now the browser fetches what the check needs, about 23 MB, once. Of these, 16.8 MB are the public points that the device works with. None of it is in the first screen's files.
 2. The press on "Continue with Telegram" opens the window directly, or the browser would block it. The question holds one value that ties the answer to this wallet ([telegram.ts](src/features/onboarding/telegram.ts)).
    Some browsers open no window for the page all the same: a page blocker can put its own `window.open` in the place of the browser's, and then no setting of the browser helps. The button then becomes a link to the same address, which the browser follows by itself. The page has no window to compare the answer with in that case, so it goes by the origin the answer comes from. The value in the question still ties it to this wallet.
 3. This device works on the answer, and the wallet approves the link ([effects/number.ts](src/state/effects/number.ts)). The number and the answer go into no request. A device that cannot do it is told so, and nothing of ours does it instead.
+
+The device works with Noir 1.0.0 (`@noir-lang/noir_js`, `acvm_js` and `noirc_abi`) and Barretenberg 6.1.0 (`@aztec-foundation/bb.js`), each at exactly that version. Barretenberg runs as WebAssembly only, never as its native program, and the app fetches nothing from Aztec's servers while it runs. On an Apple M4, on 23 December 2026 and while other work was running, a proof took 5 to 6 seconds in Chromium and 6 to 7 seconds in WebKit, on one thread, and the program needed about 310 MB of memory. No phone was measured. The files and the figures are in [packages/telegram-proof](../../packages/telegram-proof/README.md).
 
 In the sandbox the window is `/pretend-telegram`, a page of our own ([vite.pretend-telegram.ts](vite.pretend-telegram.ts)). It takes the American numbers for fiction, +1 212 555 0100 to 0199, so anybody can try the whole way without an account. The public site is built without that page, and its build fails if anything of it is inside.
 

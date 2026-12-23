@@ -18,7 +18,7 @@ export const app: AppWords = {
     about: {
       title: "Sobre esta demo",
       body: "Esta es una demo en la red de prueba de Stellar. El dinero es de prueba, no es dinero real. Tu vínculo se guarda ahí y termina por sí solo después de {{days}} días.",
-      real: "Los números reales también funcionan. La forma de comprobarlos es nueva y todavía tiene fallas: úsalos solo para probar.",
+      real: "Los números reales también funcionan, como ensayo. La forma de comprobarlos es nueva y ningún experto externo la ha revisado. Úsalos solo para probar, nunca con dinero real.",
       close: "Entendido",
     },
     stillLinked: {

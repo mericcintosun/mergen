@@ -54,7 +54,8 @@ export const privacy = {
       "The money is test money. It has no value.",
       "The demo numbers are made up.",
       "The link is saved on the Stellar test network, not the real one.",
-      "Hiding your number, and proving that it is yours, is new work. It still has gaps, and no outside expert has checked it yet.",
+      "Hiding your number, and proving that it is yours, is new work. No outside expert has checked it yet. It is a trial, not for real money.",
+      "In December 2026, experts warned that the mathematics behind such checks may be weaker than believed.",
     ],
   },
 
