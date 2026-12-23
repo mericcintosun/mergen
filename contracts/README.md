@@ -11,9 +11,8 @@ Mergen's contracts on Stellar (Rust, `soroban-sdk` 30.0.0), in one Cargo workspa
 | [examples/one-per-number](examples/one-per-number) | A small contract of an outside developer: one gift for each phone number                                                                                         |
 | [interface](interface/src/lib.rs)                  | The crate `mergen-interface`: types, error codes and clients, for [a contract of your own](#build-your-own-contract-on-it)                                       |
 | [testkit](testkit)                                 | Tests only: classic accounts with real ed25519 signatures                                                                                                        |
-| [vendor/ultrahonk](vendor/ultrahonk/NOTICE)        | The checker of those proofs. Other people's work, copied in                                                                                                      |
 
-No contract ever sees a phone number: an identifier is 32 bytes that do not show it. None of them has an admin, so nobody can replace their code, not even us. The directory has no function that lists records or finds a number from an address. None holds a payer's money: it goes straight from the payer's account to the recipient's. (The example holds the gifts it gives.) They are not audited, except for [a part of the checker](#what-it-rests-on) that was copied in.
+No contract ever sees a phone number: an identifier is 32 bytes that do not show it. None of them has an admin, so nobody can replace their code, not even us. The directory has no function that lists records or finds a number from an address. None holds a payer's money: it goes straight from the payer's account to the recipient's. (The example holds the gifts it gives.) They are not audited, and neither is [the checker of the proofs](#what-it-rests-on) in the version that the contract for real numbers uses.
 
 ## A person and their mark
 
@@ -76,6 +75,8 @@ pnpm chain:verify
 | Mandate        | 20,620 bytes | `b4a81034979c7eff43f5aa1280811a8fcb266f995232707e55929457ec674090` |
 | Real numbers   | 35,759 bytes | `4ed02c0431fbebaf26a2de9cf356c0db866acd06b532e1ade79d999b8e45e495` |
 | One per number | 3,641 bytes  | `ccfd1afe093f5938c1d04b675e5562ecedfeb2605fa4b40e3c55548039ac8a27` |
+
+The row for real numbers is the contract that is on testnet, from 2026-12-23. This source has another proof checker since then, and its contract is not deployed yet. So its build is not that row, and the script ends with 1 until the new contract is there.
 
 The build needs Rust 1.96.0 with the `wasm32v1-none` target, and the Stellar CLI. Without them the script compares with the last local build, if there is one, and says so. A build from scratch in another folder gave the same hashes, with Stellar CLI 30.0.1 on macOS. CI makes the same comparison on a Mac with Apple silicon for every commit, and it has to pass. On Linux, `pay` and `one-per-number` are the same bytes, while `directory` and `mandate` have the same size and other bytes, from the same source; the script then says which ones it confirmed. How the one for real numbers comes out on Linux is not known yet. Other versions of the toolchain have not been tried and may produce other bytes.
 
@@ -327,7 +328,7 @@ It never gets Telegram's answer itself, because the phone number is in there and
 pub struct Evidence {           // what stands in place of a signature
     pub digest: BytesN<32>,     // SHA-256 of the answer that Telegram signed
     pub made_at: u64,           // when Telegram made it, in seconds
-    pub proof: Bytes,           // 16,224 bytes
+    pub proof: Bytes,           // 9,536 bytes
     pub signature: BytesN<256>, // Telegram's
 }
 ```
@@ -364,8 +365,8 @@ This attester cannot take a number offline, because nobody can ask it to. A real
 - **Telegram.** It says who has which number. Our word is not needed for that any more, and Telegram's is. It can also find out which wallet its user linked, because it knows the answer that it signed.
 - **Telegram's key stays the same.** When it changes, a new contract is needed, and people have to link again.
 - **The page is honest at the moment of linking.** One that is not could ask Telegram for an answer for another wallet than the one it shows. No contract can see that.
-- **The code is right, and most of it is not audited.** Nobody has audited this contract or the [circuit](../circuits/telegram-number/src/main.nr). The [checker](vendor/ultrahonk/NOTICE) is by Nethermind, and OpenZeppelin audited it for proofs that hide nothing. The part for proofs that hide something, `src/zk.rs`, is by the project Perch and was not audited. It does what needs hiding here, so all of this is for the test network only.
-- **The tools and the curve behind the proofs.** The checker fits one version of the proof tools, from 2025. That version has known mistakes, and the curve is in doubt as well. So a link of this contract is for trying out, and nothing of value should depend on it: [what is known, and what it takes](../SECURITY.md#known-and-not-solved-yet).
+- **The code is right, and none of it is audited as it is used here.** Nobody has audited this contract or the [circuit](../circuits/telegram-number/src/main.nr). The checker is the crate [`ultrahonk_soroban_verifier`](https://crates.io/crates/ultrahonk_soroban_verifier/0.2.0-beta.1) by Nethermind, in exactly the version 0.2.0-beta.1, which is a beta. OpenZeppelin audited its version 0.1, which was for older proof tools and for proofs that hide nothing. [What came after that](https://github.com/NethermindEth/rs-soroban-ultrahonk/blob/f5b60dde0eee88506598aaea8b5a2881d6666129/audits/README.md) is outside the audit, and it is what this contract uses: the move to the present tools, and the part for proofs that hide something. So all of this is for the test network only.
+- **The tools and the curve behind the proofs.** The checker fits one version of the proof tools and no other: Noir 1.0.0 and Barretenberg 6.1.0. The curve that the proofs stand on is in doubt. So a link of this contract is for trying out, and nothing of value should depend on it: [what is known, and what it takes](../SECURITY.md#known-and-not-solved-yet).
 
 And what it does not say: **that a number has only one identifier.** Whoever makes the proof can put a wrong secret into it, and gets another identifier for their own number. Nobody ever looks for that one, so it does no harm when somebody pays a number they know. But a contract that gives something once for each number must not take this contract's word. [one-per-number](examples/one-per-number) names an attester that has a key and works out the identifier itself.
 
@@ -434,7 +435,7 @@ Stellar charges for storage by size and time, and for almost nothing else here. 
 | Pay, with or without `worth`   | 0.001 XLM  | 0.001 XLM                                     |
 | Unlink                         | 0.0004 XLM | 0.0004 XLM                                    |
 
-A real number needs more work than all the rest: about 165 million instructions, which is 41% of what one transaction may use, and 18 KB for the transaction. A link that is refused costs about 0.01 XLM. The price of storage on testnet moves: on 2026-12-23 the first line would have been about 0.1 XLM.
+A real number needs more work than all the rest: about 165 million instructions, which is 41% of what one transaction may use, and 18 KB for the transaction. That was measured with the contract that is on testnet. The one in this source has another proof checker and shorter proofs, and has not been measured there yet. A link that is refused costs about 0.01 XLM. The price of storage on testnet moves: on 2026-12-23 the first line would have been about 0.1 XLM.
 
 The right column is what the main network charged for the transactions that the README links. Putting the code of the directory and the pay contract there cost 30.06 XLM (15.69 and 14.37), and creating the two contracts 0.16 XLM.
 
@@ -444,7 +445,7 @@ That is why the code is kept small. One thing is easy to miss: a `///` comment o
 
 ```sh
 cd contracts
-cargo test                                               # 201 tests: directory 65, pay 50, mandate 44, real numbers 38, one per number 4
+cargo test                                               # 204 tests: directory 65, pay 50, mandate 44, real numbers 41, one per number 4
 cargo fmt --all -- --check
 cargo clippy --all-targets --locked -- -D warnings
 stellar contract build                                   # the wasm files, in target/wasm32v1-none/release
