@@ -32,6 +32,10 @@ jobs:
       # Unit tests only: nothing here calls Stellar. The end-to-end trail runs on testnet
       # and is started by hand (see README, "Verify it", under "More checks").
       - run: pnpm test
+      # Compiles the circuit again. A contract on Stellar has its key built in, so a circuit that
+      # gives another key is one that no contract knows. The 8 MB of points that this needs are
+      # there already: the tests have fetched them from Aztec (packages/telegram-proof).
+      - run: pnpm circuit:check
       - run: pnpm build
       # The one file the hosted deployment runs the three services from.
       - run: pnpm --filter @mergenpay/hosted build

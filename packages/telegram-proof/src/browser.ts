@@ -13,7 +13,7 @@ const MOST_MS = 3 * 60_000;
 
 export type Prover = {
   /**
-   * Begins to fetch what the prover needs, about 12 MB. Call it when somebody is likely to
+   * Begins to fetch what the prover needs, about 13 MB. Call it when somebody is likely to
    * need a proof soon. It never throws: `prove` tells what is wrong, and tries again.
    */
   prepare(): void;

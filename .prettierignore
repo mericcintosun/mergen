@@ -3,5 +3,9 @@ dist
 target
 .wrangler
 **/worker-configuration.d.ts
+# Other people's code stays byte for byte as it was copied.
+circuits/vendor
+contracts/vendor
+# Made by a program: the compiled circuit, and what the prover needs besides it.
 packages/telegram-proof/circuit
 packages/telegram-proof/files

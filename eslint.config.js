@@ -11,6 +11,7 @@ export default tseslint.config(
       "**/.wrangler/**",
       "**/worker-configuration.d.ts",
       "contracts/target/**",
+      "packages/telegram-proof/circuit/**",
       "packages/telegram-proof/files/**",
       "test-results/**",
       "playwright-report/**",
