@@ -51,7 +51,7 @@ export const privacy: SiteWords["privacy"] = {
       "El dinero es de prueba. No tiene valor.",
       "Los números de la demo son inventados.",
       "El vínculo se guarda en la red de prueba de Stellar, no en la real.",
-      "Ocultar tu número y demostrar que es tuyo es un trabajo nuevo. La prueba todavía tiene fallas, y ningún experto externo la ha revisado.",
+      "Ocultar tu número y demostrar que es tuyo es un trabajo nuevo. Todavía tiene fallas, y ningún experto externo lo ha revisado.",
     ],
   },
 

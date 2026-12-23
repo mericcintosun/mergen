@@ -59,6 +59,9 @@ const FORBIDDEN: Record<Language, WordList> = {
     ["seed phrase", /\bseed phrases?\b/i],
     ["secret", /\bsecrets?\b/i],
     ["signature", /\bsignatures?\b/i],
+    ["proof", /\bproofs?\b/i],
+    ["zero-knowledge", /\bzero[- ]knowledge\b/i],
+    ["circuit", /\bcircuits?\b/i],
     ["attester or attested", /\battest(er|ers|ed|ation)?\b/i],
     ["pepper", /\bpepper\b/i],
     ["bridge", /\bbridges?\b/i],
@@ -95,6 +98,14 @@ const FORBIDDEN: Record<Language, WordList> = {
     ["secreto", /(^|[^\p{L}])secret[oa]s?([^\p{L}]|$)|\bsecrets?\b/iu],
     // Not "confirma" or "afirma": the word has to start there.
     ["firma", /(^|[^\p{L}])firm[aáeéoó]\p{L}*|\bsignatures?\b/iu],
+    // "La prueba" is a proof. "Dinero de prueba" is test money and "Prueba Mergen" says "try":
+    // everyday words, which stay.
+    [
+      "la prueba",
+      /(^|[^\p{L}])(la|las|una|unas|esta|estas|esa|esas|tu|tus|su|sus) pruebas?([^\p{L}]|$)|\bproofs?\b/iu,
+    ],
+    ["conocimiento cero", /conocimiento[- ]cero|zero[- ]knowledge/iu],
+    ["circuito", /(^|[^\p{L}])circuitos?([^\p{L}]|$)|\bcircuits?\b/iu],
     ["atestiguador", /atestigu|atestaci[oó]n|\battest/iu],
     ["pepper", /\bpepper\b/i],
     ["puente", /(^|[^\p{L}])puentes?([^\p{L}]|$)|\bbridges?\b/iu],
@@ -127,6 +138,11 @@ const FORBIDDEN: Record<Language, WordList> = {
     ["kurtarma kelimeleri", /kurtarma (kelime|ifade)/iu],
     ["gizli anahtar", /gizli anahtar/iu],
     ["imza", /(^|[^\p{L}])imza/iu],
+    // The thing, not the deed: "kanıtlar" also says "it proves", in everyday words.
+    ["kanıt", /(^|[^\p{L}])(kanıt|[iİ]spat)(?!l)|\bproofs?\b/iu],
+    ["sıfır bilgi", /sıfır[- ]bilgi|zero[- ]knowledge/iu],
+    // Not "devre dışı" or "devreye": switched off and switched on.
+    ["devre", /(^|[^\p{L}])devre(?!ye)(?! dışı)|\bcircuits?\b/iu],
     ["onaylayıcı", /onaylayıcı|tasdik/iu],
     ["köprü", /köprü/iu],
     ["kâhin", /(^|[^\p{L}])(kâhin|kahin|oracle)/iu],
