@@ -15,6 +15,7 @@ import {
   type Transaction,
 } from "@stellar/stellar-sdk";
 import {
+  TEST_LOOKUP_KEY,
   base64ToBytes,
   bytesToBase64,
   bytesToHex,
@@ -35,6 +36,7 @@ import {
   pretendLogin,
   pretendToken,
 } from "../../telegram-proof/src/pretend-telegram";
+import { TESTNET_DEPLOYMENT } from "./deployment";
 import type { ContractOwner, Owner } from "./owner";
 import { claimProvenNumber, numberInToken, startNumberProof, type MakeProof } from "./proof";
 
@@ -98,6 +100,8 @@ const stellar = {
   /** What the simulation of a link answers when Stellar refuses it. */
   refusal: null as { error: string; events?: string[] } | null,
   config: { app: PRETEND_APP, directory: DIRECTORY },
+  /** Whom the server names as the attester of a record that it shows. */
+  vouchedBy: TELEGRAM,
 };
 /** Everything that was asked of anybody, in order. */
 let asked: { what: string; to: string; body: unknown }[] = [];
@@ -130,7 +134,7 @@ const bytes = (value: Uint8Array) => nativeToScVal(value, { type: "bytes" });
 
 const recordVal = ({ owner, expiresAt }: Held) =>
   map({
-    attester: address(TELEGRAM),
+    attester: address(stellar.vouchedBy),
     record: map({
       discoverable: xdr.ScVal.scvBool(true),
       expires_at: u64(expiresAt),
@@ -223,6 +227,7 @@ const later = globalThis.setTimeout;
 
 beforeEach(() => {
   Object.assign(stellar, { now: NOW, record: null, behind: 0, refusal: null });
+  stellar.vouchedBy = TELEGRAM;
   // The SDK remembers the newest ledger that it has seen, so the ledgers go on between tests.
   stellar.sequence += 100;
   stellar.config = { app: PRETEND_APP, directory: DIRECTORY };
@@ -344,6 +349,21 @@ describe("starting a proof", () => {
     const own = { ...directory, attester: Keypair.random().publicKey() };
     expect(startNumberProof({ ...places, directory: own, owner })).toBeNull();
     expect(startNumberProof({ attesterUrl: "https://numbers.example", owner })).toBeNull();
+  });
+
+  it("is null when the places are given by hand and name no lookup key", () => {
+    // Left out, the key would be the published test one. An identifier that is made with it
+    // stays on the ledger for good, and everybody could work out the number behind it.
+    const owner = wallet.publicKey();
+    const { lookupKey, ...byHand } = places;
+    expect(startNumberProof({ ...byHand, owner })).toBeNull();
+    expect(startNumberProof({ ...byHand, lookupKey, owner })).not.toBeNull();
+    // Whoever names the published key means it. The sandbox does, with its pretend Telegram.
+    expect(startNumberProof({ ...byHand, lookupKey: TEST_LOOKUP_KEY, owner })).not.toBeNull();
+    // A deployment as a whole brings its own key.
+    expect(startNumberProof({ deployment: TESTNET_DEPLOYMENT, owner })).not.toBeNull();
+    expect(startNumberProof({ owner })).not.toBeNull();
+    expect(network).not.toHaveBeenCalled();
   });
 });
 
@@ -627,6 +647,37 @@ describe("a link that cannot be", () => {
     expect((await link()).result).toEqual({ ok: false, error: "taken" });
     expect(story).not.toContain(NUMBER);
     expect(makeProof).not.toHaveBeenCalled();
+  });
+
+  it("does not believe a server that names another attester for the record", async () => {
+    // A record that somebody else vouches for says nothing about this number: it is neither
+    // taken nor the person's own. So the server's answer is no answer.
+    for (const owner of [Keypair.random().publicKey(), wallet.publicKey()]) {
+      stellar.record = { owner, expiresAt: NOW + DAY };
+      stellar.vouchedBy = attester;
+      expect((await link()).result).toEqual({ ok: false, error: "unavailable" });
+    }
+    expect(makeProof).not.toHaveBeenCalled();
+    expect(story).not.toContain("link");
+  });
+
+  it("is unavailable, and asks nobody, when the places name no lookup key", async () => {
+    // The number's identifier would be made with the published test key, and written down.
+    expect((await link({ lookupKey: undefined })).result).toEqual({
+      ok: false,
+      error: "unavailable",
+    });
+    expect(network).not.toHaveBeenCalled();
+    expect(makeProof).not.toHaveBeenCalled();
+    // The same places with the key that they mean, also when it is the published one.
+    const published = await link({
+      lookupKey: TEST_LOOKUP_KEY,
+      fetch: (input, init) =>
+        String(input).startsWith(PEPPER_URL)
+          ? Promise.reject(new Error("no"))
+          : network(input, init),
+    });
+    expect(published.result).toMatchObject({ ok: true, number: NUMBER });
   });
 
   it("says that this device could not make the proof, and sends nothing", async () => {
