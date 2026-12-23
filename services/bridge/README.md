@@ -2,7 +2,9 @@
 
 The wallet address service is a SEP-0002 federation server. It lets a Stellar wallet that knows nothing about Mergen turn `+447700900100*<domain>` into a wallet address, the way it resolves any other federation address.
 
-It keeps no records. For every question it asks the [number service](../attester/README.md), which reads the directory contract.
+It keeps no records. For every question it asks the [number service](../attester/README.md), which reads the directory contract. A made-up number is found by the word of our own attester, and a real one by the word of [the contract that vouches for those](../attester/README.md#whose-word-counts).
+
+**Both services see every number that is asked for here, a real one as well.** The standard has no way to ask without it. Neither of them stores or logs it, and an app that uses the [SDK](../../packages/sdk/README.md) does not have to ask here.
 
 It is one request handler ([src/app.ts](src/app.ts)) with a Cloudflare Workers entry ([src/index.ts](src/index.ts)). `pnpm dev` runs it with `wrangler dev` on port 8791. The hosted deployments run the same handler inside [services/hosted](../hosted/README.md).
 
@@ -12,12 +14,12 @@ It is one request handler ([src/app.ts](src/app.ts)) with a Cloudflare Workers e
 | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /.well-known/stellar.toml`                                      | 200, `text/plain`: `FEDERATION_SERVER="<PUBLIC_ORIGIN>/address"` and the passphrase of the network                                                 |
 | `GET /address?q=+<number>*<domain>&type=name`                        | 200 `{ stellar_address, account_id }`, and on the test network `memo_type: "text", memo: "TESTNET"` (see also [Shared accounts](#shared-accounts)) |
-| `POST /address` with `{ "q": "+<number>*<domain>", "type": "name" }` | The same answer as the GET                                                                                                                         |
+| `POST /address` with `{ "q": "+<number>*<domain>", "type": "name" }` | The same answer as the GET. Only a number that nobody has linked gets 200 `{ "linked": false }` instead of the 404                                 |
 | `GET /health`                                                        | 200 `{ "ok": true, "service": "bridge" }`                                                                                                          |
 | Any miss                                                             | 404 `{"detail":"not found"}`                                                                                                                       |
 | The number service cannot be reached                                 | 503 `{"detail":"unavailable"}`                                                                                                                     |
 
-Wallets use the GET, as SEP-0002 defines it, and that puts the number in the query string. The POST is for a caller that must keep the number out of a URL: the Mergen app uses it for the check it runs after an unlink. A POST reads its body only (at most 1024 bytes) and ignores any query string.
+Wallets use the GET, as SEP-0002 defines it, and that puts the number in the query string. The POST is for a caller that must keep the number out of a URL: the Mergen app uses it for the check it runs after a made-up number is unlinked. A POST reads its body only (at most 1024 bytes) and ignores any query string.
 
 ## Which network
 
@@ -69,7 +71,7 @@ Wallets and the Stellar SDK depend on these, and the tests pin each one.
 - There is never a redirect: `/address/` is a 404.
 - The name must be `+` followed by 8 to 15 digits. The domain must equal `FEDERATION_DOMAIN`, in any letter case.
 - In a query string, a leading space in `q` is read as `+`, because a literal `+` arrives as a space. `%2B` works as sent.
-- Every miss gets the same 404, byte for byte: an unknown, unlinked or expired number, a short name, another domain, `type=id` or any other type, a missing `q`, a body that is not that JSON object, an unknown path, any other method. A caller cannot tell these apart.
+- Every miss gets the same 404, byte for byte: an unknown, unlinked or expired number, a short name, another domain, `type=id` or any other type, a missing `q`, a body that is not that JSON object, an unknown path, any other method. A caller cannot tell these apart. A POST has one exception: a number without a live record gets 200 `{ "linked": false }`, the same bytes for an unknown, an unlinked and an expired one.
 - Only a record owned by a `G…` address is served.
 - The number service must answer within 2.5 seconds, or the answer is the 503. On the main network it has 6 seconds, because there it may have to ask a second Stellar server.
 - Nothing is logged: not a URL, not a body, not a number. Observability is off in [wrangler.jsonc](wrangler.jsonc). A host that runs this service keeps its own request log, which this code does not control; see [services/hosted](../hosted/README.md#how-it-differs-from-local-development).
@@ -87,7 +89,7 @@ Wallets and the Stellar SDK depend on these, and the tests pin each one.
 ## Test
 
 ```sh
-pnpm --filter @mergenpay/bridge test       # 26 tests
+pnpm --filter @mergenpay/bridge test       # 27 tests
 pnpm --filter @mergenpay/bridge typecheck
 ```
 

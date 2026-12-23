@@ -1,20 +1,23 @@
 # services/attester: the number service
 
-The number service is the **attester** of this prototype: the party that vouches that a number belongs to a wallet. It signs a voucher that lets a wallet link a number, and answers lookups by reading the directory contract. The number is a made-up one that it hands out, or a person's real one, proved with Telegram.
+The number service is the **attester** for this prototype's made-up numbers: the party that vouches that a number belongs to a wallet. It hands such a number out and signs a voucher that lets a wallet link it. It also answers who a number leads to, by reading the directory contract.
 
-The attester's key only signs vouchers. It never sends a transaction and holds no money: the wallet that links a number sends the transaction and pays the fee.
+**It cannot vouch for a real number.** [A contract](../../contracts/telegram-attester) does that, nobody has a key to it, and this service is not asked. [Real numbers](#real-numbers) has the rest.
+
+The attester's key signs vouchers for made-up numbers and nothing else. It never sends a transaction and holds no money: the wallet that links a number sends the transaction and pays the fee.
 
 It is a Hono app ([src/app.ts](src/app.ts)) with a Cloudflare Workers entry ([src/index.ts](src/index.ts)). `pnpm dev` runs it with `wrangler dev` on port 8792. The hosted deployments run the same app inside [services/hosted](../hosted/README.md).
 
-| Where                              | What                                                                   |
-| ---------------------------------- | ---------------------------------------------------------------------- |
-| [src/routes](src/routes)           | One file per group of endpoints: checks, limits, answers               |
-| [src/telegram](src/telegram)       | The proof of a real number: nonce, Telegram's keys, the signed answer  |
-| [src/chain.ts](src/chain.ts)       | The directory contract: reads, and the voucher's signature             |
-| [src/rates.ts](src/rates.ts)       | Live rates, read from Reflector ([src/reflector.ts](src/reflector.ts)) |
-| [src/orders.ts](src/orders.ts)     | Triggering a standing order that is due                                |
-| [src/stand-in.ts](src/stand-in.ts) | The local record store, for a machine without a contract               |
-| [src/settings.ts](src/settings.ts) | What the host sets, and which lookup key that makes                    |
+| Where                                      | What                                                                   |
+| ------------------------------------------ | ---------------------------------------------------------------------- |
+| [src/routes](src/routes)                   | One file per group of endpoints: checks, limits, answers               |
+| [src/demo-numbers.ts](src/demo-numbers.ts) | The made-up numbers, the only ones a voucher can be for                |
+| [src/chain.ts](src/chain.ts)               | The directory contract: reads, and the voucher's signature             |
+| [src/lookup.ts](src/lookup.ts)             | Who a number leads to, and whose word counts for it                    |
+| [src/rates.ts](src/rates.ts)               | Live rates, read from Reflector ([src/reflector.ts](src/reflector.ts)) |
+| [src/orders.ts](src/orders.ts)             | Triggering a standing order that is due                                |
+| [src/stand-in.ts](src/stand-in.ts)         | The local record store, for a machine without a contract               |
+| [src/settings.ts](src/settings.ts)         | What the host sets, and which lookup key that makes                    |
 
 ## Three modes
 
@@ -38,11 +41,12 @@ curl -s http://localhost:8792/health
   "keyVersion": 0,
   "store": "stellar",
   "contractId": "C…",
-  "attester": "G…"
+  "attester": "G…",
+  "telegram": "C…"
 }
 ```
 
-`keyVersion` is the version of the key that identifiers are made with; 0 is the published test key. With the stand-in store, `"store"` is `"stand-in"` and the last two fields are missing. No secret is ever part of an answer.
+`keyVersion` is the version of the key that identifiers are made with; 0 is the published test key. `telegram` is the contract that vouches for real numbers, and is missing where there is none. With the stand-in store, `"store"` is `"stand-in"` and the fields after it are missing. No secret is ever part of an answer.
 
 ## On the main network
 
@@ -50,62 +54,56 @@ With `MERGEN_NETWORK=mainnet` the service only answers lookups.
 
 - It needs `DIRECTORY_CONTRACT_ID`, `ATTESTER_ADDRESS` and a lookup key of its own (`LOOKUP_SECRET` and `LOOKUP_KEY_VERSION`). While one of them is missing or malformed, `/health` and every lookup answer 503. It never falls back to the test key or to the stand-in store.
 - It never reads `ATTESTER_SECRET`, so a key that was set there by mistake does nothing. Vouchers for this network are signed on a maintainer's machine ([scripts/mainnet](../../scripts/mainnet/README.md)).
-- Everything but lookups answers 404: vouchers, real numbers, claims, funding, rates and orders.
+- It never looks at `TELEGRAM_ATTESTER`: the contract that checks Telegram's signature is for the test network only. Here the word of its one attester is for every number.
+- Everything but lookups answers 404: vouchers, claims, funding, rates and orders.
 
 ## Endpoints
 
-| Method and path                   | Request                          | Answer                                                             | Errors                                                                                                            |
-| --------------------------------- | -------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `GET /health`                     |                                  | 200, see above                                                     | 503 `unavailable`                                                                                                 |
-| `GET /v1/options`                 |                                  | 200 `{ demo, telegram }`: which numbers this host offers           |                                                                                                                   |
-| `POST /v1/demo/voucher`           | `{ owner, number? }`             | 201 `{ number, voucher }`                                          | 400 `invalid_request` or `not_a_demo_number`, 409 `pool_exhausted` or `taken`, 429 `rate_limited`, 503            |
-| `POST /v1/numbers/telegram/start` | `{ owner }`                      | 200 `{ clientId, nonce, expiresAt }`                               | 400, 429 `rate_limited`                                                                                           |
-| `POST /v1/numbers/telegram`       | `{ owner, nonce, idToken }`      | 201 `{ number, voucher }`                                          | See [A real number](#a-real-number)                                                                               |
-| `POST /v1/lookup`                 | `{ number, shared? }`            | 200 `{ status: "found", record }`, `none`, `expired` or `conflict` | 400 `invalid_number`, 429 `rate_limited`, 503 `unavailable`                                                       |
-| `GET /v1/records/:identifier`     | 64 hex characters                | 200, the same answers as a lookup                                  | 400 `invalid_identifier`, 429 `rate_limited`, 503 `unavailable`                                                   |
-| `GET /v1/rates`                   |                                  | 200 `{ at, dollarsPer, groups }`, see [Live rates](#live-rates)    | 429 `rate_limited`, 503 `unavailable`                                                                             |
-| `POST /v1/orders/run`             | `{ id }`                         | 200 `{ ran: true, hash }`                                          | 400, 409 `refused` with the contract's `code`, 429 `rate_limited`, 503 `unavailable`, 504 `timeout` with a `hash` |
-| `POST /v1/dev/fund`               | `{ address }`                    | 200 `{ funded: true, hash }`                                       | 400 `invalid_request`, 429 `rate_limited`, 502 `friendbot_failed`                                                 |
-| `POST /v1/demo/claim`             | `{ owner, ts, sig }`             | 201 `{ number, record }`                                           | 400, 401 `bad_signature`, 409 `pool_exhausted`, 429 `rate_limited`                                                |
-| `POST /v1/demo/revoke`            | `{ identifier, owner, ts, sig }` | 200 `{ revoked: true, identifier, revokedAt }`                     | 400, 401 `bad_signature`, 403 `not_owner`, 404 `not_found`                                                        |
+| Method and path               | Request                          | Answer                                                             | Errors                                                                                                            |
+| ----------------------------- | -------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                 |                                  | 200, see above                                                     | 503 `unavailable`                                                                                                 |
+| `POST /v1/demo/voucher`       | `{ owner, number? }`             | 201 `{ number, voucher }`                                          | 400 `invalid_request` or `not_a_demo_number`, 409 `pool_exhausted` or `taken`, 429 `rate_limited`, 503            |
+| `POST /v1/lookup`             | `{ number, shared? }`            | 200 `{ status: "found", record }`, `none`, `expired` or `conflict` | 400 `invalid_number`, 429 `rate_limited`, 503 `unavailable`                                                       |
+| `GET /v1/records/:identifier` | 64 hex characters                | 200, the same answers as a lookup                                  | 400 `invalid_identifier`, 429 `rate_limited`, 503 `unavailable`                                                   |
+| `GET /v1/rates`               |                                  | 200 `{ at, dollarsPer, groups }`, see [Live rates](#live-rates)    | 429 `rate_limited`, 503 `unavailable`                                                                             |
+| `POST /v1/orders/run`         | `{ id }`                         | 200 `{ ran: true, hash }`                                          | 400, 409 `refused` with the contract's `code`, 429 `rate_limited`, 503 `unavailable`, 504 `timeout` with a `hash` |
+| `POST /v1/dev/fund`           | `{ address }`                    | 200 `{ funded: true, hash }`                                       | 400 `invalid_request`, 429 `rate_limited`, 502 `friendbot_failed`                                                 |
+| `POST /v1/demo/claim`         | `{ owner, ts, sig }`             | 201 `{ number, record }`                                           | 400, 401 `bad_signature`, 409 `pool_exhausted`, 429 `rate_limited`                                                |
+| `POST /v1/demo/revoke`        | `{ identifier, owner, ts, sig }` | 200 `{ revoked: true, identifier, revokedAt }`                     | 400, 401 `bad_signature`, 403 `not_owner`, 404 `not_found`                                                        |
 
 - `POST /v1/demo/voucher` exists only where the service holds the attester's key; otherwise it answers 404. With `number` it gives that demo number, when it is free or already this owner's, so that somebody who unlinked a number can have the same one back.
 - `POST /v1/demo/claim` and `POST /v1/demo/revoke` exist only with the stand-in store; with records on Stellar they answer 404, because the owner links and unlinks with transactions of their own.
 - `number` on a lookup is written as `+` and digits, and has to be possible in its country, which is what the SDK checks before it asks. Anything else is 400 `invalid_number`.
+- With records on Stellar, `record.attester` says whose word a record is: this service's attester (`G…`) or the contract for real numbers (`C…`). Both ways to look a number up go by [the same rule](#whose-word-counts).
+- An identifier does not say what kind of number it was made from. So `GET /v1/records/:identifier` asks for a record of both, and gives our own only when the identifier is one of the thousand that made-up numbers have. When it first needs those, it works them out, which can take a few seconds.
 - `shared: true` on a lookup is for a caller that can pay one customer inside a shared account, such as an exchange's. The record then has a `muxedId`, the customer's number. The [wallet address service](../bridge/README.md) asks this way. Without it, such a number reads as `none`, because a payment to the account alone would reach nobody in it.
 - `POST /v1/orders/run` exists only with a `MANDATE_CONTRACT_ID`. Anybody may trigger an order that is due, and the contract decides who is paid, how much and when. The fee comes from an account of its own, whose key is made from the attester's and can do nothing else ([src/orders.ts](src/orders.ts)). The answer comes within 25 seconds: when the transaction is still on its way by then, it is 504 with the transaction's `hash`. An order that the contract refuses (not due, stopped, ended, not there) is answered 409 after one question to the contract, without a transaction.
 - `POST /v1/dev/fund` passes a request on to Friendbot. The app uses it only if the browser cannot reach Friendbot itself. Without a `FRIENDBOT_URL` it answers 404.
 - Every answer carries `Access-Control-Allow-Origin: *` and, except the rates, `Cache-Control: no-store`. `OPTIONS` is answered with 204, and an unknown path gets 404 `{ "error": "not_found" }`.
 
-## A real number
+## Real numbers
 
-On the test network, a person can link their own phone number after proving it with [Log in with Telegram](https://core.telegram.org/bots/telegram-login).
+On the test network a person can link their own phone number. Telegram signs an answer that names it, the person's own device makes a proof about that answer, and [a contract](../../contracts/telegram-attester) on Stellar checks both ([how it works](../../docs/ARCHITECTURE.md#proving-a-real-number)).
 
-1. The app calls `start` with the wallet's address and gets a `clientId` and a `nonce`. The nonce is an HMAC over that address and an end time ten minutes away, so nothing has to be stored.
-2. The app opens Telegram's own window with both. The person agrees to share their number, and Telegram hands the app a signed `idToken` with the nonce in it. No script of Telegram's runs in the app, and no secret of the bot is needed.
-3. The app sends `owner`, `nonce` and `idToken`. The service checks them, makes the number's identifier and signs a voucher for 30 days. The wallet links the number with it, as it does with a demo number.
+**This service has no part in it.** Nothing of such a link is sent here: not the number, not the wallet and not what Telegram answered. Of our services only the [blind lookup service](../pepper/README.md) is asked on the way, and what it gets is a blinded point and not a number.
 
-It is **switched off** (404, and `telegram: false` in `/v1/options`) unless all of this is true: the host is on the test network, it has a `TELEGRAM_CLIENT_ID`, it holds the attester's key, and its lookup key is its own. With the published test key anybody could try every number there is and read the ledger like a phone book.
+**It could not vouch for one either.** The attester's key signs a voucher in one place, `signVoucher` in [src/chain.ts](src/chain.ts). It takes neither a number nor an identifier, only the place of a made-up number in its range (+44 7700 900 000 to 999), and works the identifier out itself. [src/only-demo-numbers.test.ts](src/only-demo-numbers.test.ts) tries to get around that and reads what was signed.
 
-What the service sees, and for how long: the phone number, the wallet's address and Telegram's id for the person, while it answers one request. It writes none of them to a store, a log, an error or a URL. What stays for good is on the ledger: a blinded identifier and the wallet's address. The proof says that a Telegram account is bound to the number, not who holds the SIM today.
+**It sees a number that somebody asks it about, a real one as well.** `POST /v1/lookup` has the number in its body. So does every question to the [wallet address service](../bridge/README.md), which asks here. The number is used for that one answer, and is not stored or logged. Whoever does not want to show it takes the blind path instead, as the SDK does by default.
 
-| Answer | Error                                                                                                                                                                           | What happened                                                                                  |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| 400    | `invalid_request`, `nonce_invalid`, `nonce_expired`                                                                                                                             | Not a request, a nonce for another wallet, or more than ten minutes                            |
-| 401    | `token_malformed`, `token_algorithm`, `token_unknown_key`, `token_signature`, `token_issuer`, `token_audience`, `token_expired`, `token_not_fresh`, `token_nonce`, `token_used` | Not Telegram's answer, or not the one for this try                                             |
-| 403    | `phone_missing`, `phone_not_verified`, `phone_unsupported`                                                                                                                      | Telegram's answer, without a phone number that can be linked (`+888` is an anonymous number)   |
-| 409    | `taken`, with `until`                                                                                                                                                           | The number leads to another wallet. Its owner can unlink or move it; otherwise it is free then |
-| 429    | `rate_limited`, with `retryAfter`                                                                                                                                               | Ten tries an hour per address, ten numbers an hour per wallet                                  |
-| 503    | `unavailable`                                                                                                                                                                   | Stellar or Telegram's key list could not be reached. The same answer can be sent again         |
+### Whose word counts
 
-### Setting up the bot
+Anybody can vouch for any number in the directory, and whoever holds our key could do it without this service. So what matters is whose word a reader takes. The SDK has one rule for that, `vouchingFor` in [deployment.ts](../../packages/sdk/src/deployment.ts), and every lookup here goes by it:
 
-A person does this once, in Telegram. Use a new bot: the switch in step 2 is for good.
+| The number                            | Whose record counts           | Its identifier                   |
+| ------------------------------------- | ----------------------------- | -------------------------------- |
+| Made up, +44 7700 900 000 to 999      | This service's attester       | Version 1                        |
+| Any other, with a `TELEGRAM_ATTESTER` | The contract, and nobody else | Version 2, with the number in it |
+| Any other, without one                | This service's attester       | Version 1                        |
 
-1. Open [@BotFather](https://t.me/BotFather) and send `/newbot`. People see the bot's name and picture when they are asked to share their number.
-2. In BotFather's mini app open the bot, then Login Widget, then Switch to OpenID Connect Login.
-3. Under Allowed URLs add the site's address and the app's page, for example `https://example.com` and `https://example.com/app`. BotFather does not accept `localhost`.
-4. Copy the Client ID, which is a number and no secret, into `TELEGRAM_CLIENT_ID`. The bot token and the client secret are not needed: keep them to yourself.
+So where there is such a contract, nobody gets our own word for a real number here, neither by the number nor by its identifier. That includes the real numbers that this service vouched for until 23 December 2026: their owners have to link them again.
+
+The contract's word is worth as much as Telegram's, because it is Telegram that says who has which number. In the sandbox it is worth nothing. The Telegram there is a pretend one whose secret key is published, so anybody can link any number.
 
 ## Live rates
 
@@ -136,7 +134,7 @@ type RegisterVoucher = {
   attester: string; // this service's address
   identifier: string; // derived from the number, 64 hex
   owner: string; // the address that asked
-  expiresAt: number; // issuedAt + DEMO_TTL_HOURS (30 days for a real number), in unix seconds
+  expiresAt: number; // issuedAt + DEMO_TTL_HOURS, in unix seconds
   issuedAt: number;
   authEntry: string; // the attester's signed authorization entry, base64 XDR
 };
@@ -144,22 +142,23 @@ type RegisterVoucher = {
 
 The voucher authorizes one exact `register` call: this contract, this identifier, this owner, these two times. It can be used for about 5 minutes (60 ledgers, and the contract rejects an issue time older than 5 minutes).
 
-A voucher for a demo number is free: the service gives one to any address that asks, because demo numbers belong to nobody. It asks for no proof of the owner's key, because the contract does: a voucher is of no use to anyone who cannot also sign as the owner.
+A voucher is free: the service gives one to any address that asks, because demo numbers belong to nobody. It asks for no proof of the owner's key, because the contract does: a voucher is of no use to anyone who cannot also sign as the owner.
 
 ## Settings
 
-| Name                    | Where it is set                     | Default                               | Purpose                                                                           |
-| ----------------------- | ----------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------- |
-| `ATTESTER_SECRET`       | `.dev.vars` (written by `pnpm dev`) | empty                                 | The attester's secret key. Signs vouchers only. Never read on the main network.   |
-| `DIRECTORY_CONTRACT_ID` | `.dev.vars` (written by `pnpm dev`) | empty                                 | The directory contract                                                            |
-| `MANDATE_CONTRACT_ID`   | `.dev.vars` (written by `pnpm dev`) | empty                                 | The contract that keeps standing orders. With it, `POST /v1/orders/run` is there. |
-| `RPC_URL`               | `wrangler.jsonc`                    | `https://soroban-testnet.stellar.org` | Soroban RPC                                                                       |
-| `DEMO_TTL_HOURS`        | `wrangler.jsonc`                    | `168`                                 | How long a demo link lasts: a week                                                |
-| `DEMO_NUMBERS_PER_HOUR` | `wrangler.jsonc`                    | `100`                                 | Made-up numbers for one client in an hour. The hosted bundle gives 30.            |
-| `FRIENDBOT_URL`         | `wrangler.jsonc`                    | `https://friendbot.stellar.org`       | Where `/v1/dev/fund` sends its request                                            |
-| `IDENTIFIER_MODE`       | `wrangler.jsonc`                    | `bls-test-key`                        | How identifiers are derived. `hmac-dev` is a labelled fallback.                   |
-| `AUTH_V2`               | `wrangler.jsonc`                    | `true`                                | Signs vouchers in the address-bound form. `false` selects the older form.         |
-| `SEED_OWNER`, `SEED_AT` | `.dev.vars` (written by `pnpm dev`) | empty                                 | The sample payee of the stand-in store, and when its 90 days began                |
+| Name                    | Where it is set                     | Default                               | Purpose                                                                                                                                                                                                    |
+| ----------------------- | ----------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ATTESTER_SECRET`       | `.dev.vars` (written by `pnpm dev`) | empty                                 | The attester's secret key. Signs vouchers for made-up numbers only. Never read on the main network.                                                                                                        |
+| `DIRECTORY_CONTRACT_ID` | `.dev.vars` (written by `pnpm dev`) | empty                                 | The directory contract                                                                                                                                                                                     |
+| `MANDATE_CONTRACT_ID`   | `.dev.vars` (written by `pnpm dev`) | empty                                 | The contract that keeps standing orders. With it, `POST /v1/orders/run` is there.                                                                                                                          |
+| `RPC_URL`               | `wrangler.jsonc`                    | `https://soroban-testnet.stellar.org` | Soroban RPC                                                                                                                                                                                                |
+| `DEMO_TTL_HOURS`        | `wrangler.jsonc`                    | `168`                                 | How long a demo link lasts: a week                                                                                                                                                                         |
+| `DEMO_NUMBERS_PER_HOUR` | `wrangler.jsonc`                    | `100`                                 | Made-up numbers for one client in an hour. The hosted bundle gives 30.                                                                                                                                     |
+| `FRIENDBOT_URL`         | `wrangler.jsonc`                    | `https://friendbot.stellar.org`       | Where `/v1/dev/fund` sends its request                                                                                                                                                                     |
+| `IDENTIFIER_MODE`       | `wrangler.jsonc`                    | `bls-test-key`                        | How identifiers are derived. `hmac-dev` is a labelled fallback.                                                                                                                                            |
+| `AUTH_V2`               | `wrangler.jsonc`                    | `true`                                | Signs vouchers in the address-bound form. `false` selects the older form.                                                                                                                                  |
+| `SEED_OWNER`, `SEED_AT` | `.dev.vars` (written by `pnpm dev`) | empty                                 | The sample payee of the stand-in store, and when its 90 days began                                                                                                                                         |
+| `TELEGRAM_ATTESTER`     | `.dev.vars` (written by `pnpm dev`) | empty                                 | The contract that vouches for real numbers. With it, the attester's own word is for made-up numbers only ([whose word counts](#whose-word-counts)). While it is malformed, no record is read from Stellar. |
 
 `.dev.vars` is ignored by git. Never commit it, and never put the key on a command line.
 
@@ -172,7 +171,6 @@ The local Worker needs none of the next ones. They are for a host that only read
 | `LOOKUP_SECRET`, `LOOKUP_KEY_VERSION` | empty: the published test key                              | A lookup key of the host's own: 64 hex characters, which are a secret, and a whole number from 1. The [blind lookup service](../pepper/README.md) needs the same two. |
 | `RPC_URL_FALLBACK`                    | empty; `https://rpc.lightsail.network` on the main network | A second Soroban RPC for reads                                                                                                                                        |
 | `NETWORK_PASSPHRASE`                  | the passphrase of Stellar testnet                          | The passphrase of another test network. Ignored on the main network.                                                                                                  |
-| `TELEGRAM_CLIENT_ID`                  | empty                                                      | The Client ID of the site's Telegram bot. It is public. With it, people can link a real number.                                                                       |
 
 On the main network `RPC_URL` is `https://mainnet.sorobanrpc.com` unless it is set.
 
@@ -180,15 +178,15 @@ When there is a second RPC, the first one has 2.5 seconds for a question. If it 
 
 ## Limits and logging
 
-- Limits are counters in memory. Per client address: 30 vouchers or claims an hour, 60 lookups a minute and 2,000 a day, 60 rates a minute, 10 funding requests an hour, 30 starts and 10 proofs of a real number an hour, 12 orders a minute; the addresses of one IPv6 /64 count as one client. Per owner: 10 vouchers and 10 proofs an hour. A proof counts against its wallet, and against everyone, only when it is Telegram's answer for that wallet and was not used before: what somebody else sends in a wallet's name counts against the sender alone. Per order: 3 tries a minute. For everyone together: 120 demo vouchers and 240 proofs an hour, 6,000 lookups a minute, and for orders 600 questions to the contract and 60 orders sent a minute. The contract is asked first, as a read, whether it would run an order; one that it refuses is not sent and does not count as sent. Lookups share their allowance with the blind lookup service when both run in one process ([services/limits](../limits/src/index.ts)). They reset when the process restarts and are not shared between instances.
+- Limits are counters in memory. Per client address: as many vouchers or claims an hour as `DEMO_NUMBERS_PER_HOUR` says, 60 lookups a minute and 2,000 a day, 60 rates a minute, 10 funding requests an hour, 12 orders a minute; the addresses of one IPv6 /64 count as one client. Per owner: 10 vouchers an hour. Per order: 3 tries a minute. For everyone together: 120 vouchers an hour, 6,000 lookups a minute, and for orders 600 questions to the contract and 60 orders sent a minute. The contract is asked first, as a read, whether it would run an order; one that it refuses is not sent and does not count as sent. Lookups share their allowance with the blind lookup service when both run in one process ([services/limits](../limits/src/index.ts)). They reset when the process restarts and are not shared between instances.
 - Nothing is logged: no URL, body, number or identifier. Observability is off in [wrangler.jsonc](wrangler.jsonc).
-- A lookup by number means this service sees that number, and so does a proof of a real one. It stores nothing about either.
+- A lookup by number means this service sees that number, whether it is made up or real. It stores nothing about it.
 
 ## Test
 
 ```sh
-pnpm --filter @mergenpay/attester test       # 99 tests
+pnpm --filter @mergenpay/attester test       # 86 tests
 pnpm --filter @mergenpay/attester typecheck
 ```
 
-The tests run in the Workers runtime with a fake Soroban RPC and a fake issuer in Telegram's place. They cover the three modes: vouchers (free, taken and expired numbers, one asked for by name, an exhausted pool, an unreachable network), lookups, the signed requests of the stand-in store, expiry, and the headers. They cover a real number from the first question to the voucher, 21 answers that are refused, and every way the switch is off. They also cover the rates (both feeds, their age, a feed that is away), standing orders, the main network (nothing is signed, handed out or read from the wrong key), a lookup key of the host's own and the second RPC.
+The tests run in the Workers runtime with a fake Soroban RPC. They cover the three modes: vouchers (free, taken and expired numbers, one asked for by name, an exhausted pool, an unreachable network), lookups, the signed requests of the stand-in store, expiry, and the headers. They cover that nothing gets a voucher for a real number out of this service: no request, no old address and no mistake in its own code. They cover whose word counts for which number, by number and by identifier. They also cover the rates (both feeds, their age, a feed that is away), standing orders, the main network (nothing is signed, handed out or read from the wrong key), a lookup key of the host's own and the second RPC.

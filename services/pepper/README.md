@@ -2,15 +2,15 @@
 
 The blind lookup service lets an app derive a number's identifier without showing the number to anyone. It receives a **blinded point** (a random-looking point on BLS12-381 that the app made from the number) and returns that point multiplied by its key. It never sees a number, an identifier or the result of a lookup.
 
-The app then checks the answer against the service's public key, removes its own blinding factor and derives the identifier itself. The steps are in [packages/core](../../packages/core/README.md#how-an-identifier-is-derived).
+The app then checks the answer against the service's public key, removes its own blinding factor and derives the identifier itself. It does so to look a number up, and also before it links [a real one](../../docs/ARCHITECTURE.md#proving-a-real-number): this is the only service of ours that is asked then, and it is not told the number. The steps are in [packages/core](../../packages/core/README.md#how-an-identifier-is-derived).
 
 It is a Hono app ([src/app.ts](src/app.ts)) with a Cloudflare Workers entry ([src/index.ts](src/index.ts)). `pnpm dev` runs it with `wrangler dev` on port 8793. The hosted deployments run the same app inside [services/hosted](../hosted/README.md).
 
 ## Which key it uses
 
-**The published test key, unless it is given another one.** That is `TEST_KEY` from `@mergenpay/core`, and its secret is in the repository. Anyone can compute the identifier of any number with it, so in the demo the blind step protects nothing. It exists so that the whole lookup path runs exactly as it would with a secret key. `GET /health` and `GET /v1/key` both say `"testKey": true`.
+**The published test key, unless it is given another one.** That is `TEST_KEY` from `@mergenpay/core`, and its secret is in the repository. Anyone can compute the identifier of any number with it, so there the blind step protects nothing. It exists so that the whole lookup path runs exactly as it would with a secret key. `GET /health` and `GET /v1/key` both say `"testKey": true`.
 
-**A key of the host's own**, when `LOOKUP_SECRET` and `LOOKUP_KEY_VERSION` are set. Both endpoints then name its public half and its version, and say `"testKey": false`. The [number service](../attester/README.md) of the same host needs the same two settings, or the two services would give one number two identifiers.
+**A key of the host's own**, when `LOOKUP_SECRET` and `LOOKUP_KEY_VERSION` are set. Both endpoints then name its public half and its version, and say `"testKey": false`. The [number service](../attester/README.md) of the same host needs the same two settings, or the two services would look for one number in two places.
 
 If that key is malformed, every endpoint answers 503. The same happens on the main network (`MERGEN_NETWORK=mainnet`) while there is no key. The test key never takes the place of a key that should be there.
 
