@@ -114,18 +114,33 @@ export function namedPeople(entries: string[]): { name: string; number: string }
   return people;
 }
 
-async function findPeople(entries: string[], terminal: Terminal): Promise<Person[]> {
+/**
+ * The people, and who vouches for their numbers. A budget on Stellar goes by one attester's word,
+ * and real and made-up numbers have different ones: a mix would pay only some of the people it
+ * names. So it is refused here, before anything is made.
+ */
+async function findPeople(
+  entries: string[],
+  terminal: Terminal,
+): Promise<{ people: Person[]; attester: string | undefined }> {
   const people: Person[] = [];
+  const attesters = new Set<string | undefined>();
   for (const { name, number } of namedPeople(entries)) {
     const found = await resolvePhone(number);
     if (found.status !== "found") {
       throw new SetupError(`${name}: this number cannot be paid (${found.status}).`);
     }
-    const { identifier, mark } = found.record;
+    const { identifier, mark, attester } = found.record;
     terminal.say(`  ${name}: ${picturesInWords(mark)}`);
     people.push({ name, number: found.e164, identifier, mark });
+    attesters.add(attester);
   }
-  return people;
+  if (attesters.size > 1) {
+    throw new SetupError(
+      "Real and made-up phone numbers cannot share a budget. Make one for each: for the second, set MERGEN_ASSISTANT_DIR to another folder.",
+    );
+  }
+  return { people, attester: [...attesters][0] };
 }
 
 /** For a file that is there and cannot be read: its budget may still be live on Stellar. */
@@ -170,7 +185,7 @@ export async function setup(options: SetupOptions, terminal: Terminal): Promise<
   checkTerms(options);
 
   terminal.say("Looking the people up…");
-  const people = await findPeople(options.people, terminal);
+  const { people, attester } = await findPeople(options.people, terminal);
 
   terminal.say("Making a key for the assistant…");
   const assistant = Keypair.random();
@@ -198,6 +213,7 @@ export async function setup(options: SetupOptions, terminal: Terminal): Promise<
     signer,
     spender: assistant.publicKey(),
     people,
+    attester,
     assetId: asset.contractId,
     limit: options.limit,
     windowSeconds: options.periodDays * DAY,
