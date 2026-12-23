@@ -6,6 +6,8 @@
 Everything here is on Stellar's test network: a made-up number and free test money.
 """
 
+import re
+
 import requests  # comes with stellar-sdk
 from stellar_sdk import Keypair, Network, scval
 from stellar_sdk.contract import ContractClient
@@ -16,12 +18,18 @@ RPC = "https://soroban-testnet.stellar.org"
 # From contracts/deployments/demo.json in the Mergen repository.
 PAY = "CC5SE2YCUM22JPMCK6Q26RYWRGCDRXTWGZOUEE2GOIIQFYDYCPMG6SJA"
 XLM = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
-# Whose word counts that a number belongs to a wallet. For the demo's made-up numbers it is the
-# demo's, and for a real one that of the contract that checks what Telegram has signed. Say it
-# here, by the number: whoever answers the lookup should not choose who is believed.
-MADE_UP = "GDNNW4FTXVVXTPFDT5JJTPXPCGMP6U6QGOSRQAO3XYCQTZASL6YW4Z25"
-REAL = "CDASFWCLHTUFTF3CAFOZWIKBSOMUCYR3ON4RXY2PJP4R2DJMQUPXTOOW"
-ATTESTER = MADE_UP if NUMBER.startswith("+447700900") else REAL
+# Whose word counts that a number belongs to a wallet: for the demo's made-up numbers, the demo's.
+# Say it here: whoever answers the lookup should not choose who is believed.
+ATTESTER = "GDNNW4FTXVVXTPFDT5JJTPXPCGMP6U6QGOSRQAO3XYCQTZASL6YW4Z25"
+
+# The lookup below takes the number service's word for which record is the number's. For a
+# made-up number that is the word that counts anyway. A real number is vouched for by a contract,
+# so that nobody has to believe a service, and this lookup would bring that belief back. Mergen's
+# SDK and its command line tool find a real number without it.
+if not re.fullmatch(r"\+447700900[0-9]{3}", NUMBER):
+    raise SystemExit(
+        "Nothing was sent. This example pays made-up numbers only: +44 7700 900 000 to 999."
+    )
 
 
 # 1. Who is behind the number? It travels in the body of the request, never in the address.

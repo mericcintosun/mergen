@@ -13,6 +13,8 @@ Paid. https://stellar.expert/explorer/testnet/tx/…
 
 Run with `stellar-sdk` 13.1 on Python 3.9 and 17.0 on Python 3.12.
 
+It pays the demo's made-up numbers, +44 7700 900 000 to 999, and stops at any other. The request takes the number service's word for which record is the number's. The demo vouches for its made-up numbers itself, so nothing is lost there. A real number is vouched for by a contract, so that nobody has to believe a service: pay those with the [SDK](../../packages/sdk) or the [command line tool](../../packages/cli), which do not ask a service whose number it is.
+
 To show the three pictures of the person, take [pictures.json](../../packages/core/pictures.json) and the `mark` of the record:
 
 ```python
