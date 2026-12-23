@@ -42,6 +42,8 @@ To pay from a test wallet of your own, put its secret key into the environment v
 | `--local`          | Asks the services that `pnpm dev` starts in a checkout (`find` only)                        |
 | `--attester <url>` | Asks another number service; `--pepper <url>` is its blind lookup service (`find` only)     |
 
+With `--local` or `--attester`, `find` shows what those services answer, on their word: no contract on Stellar is read for it. That is why `pay` takes neither.
+
 | Exit code | Meaning                                                          |
 | --------- | ---------------------------------------------------------------- |
 | 0         | It worked                                                        |
