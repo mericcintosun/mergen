@@ -38,8 +38,7 @@ lookupRoutes.post("/v1/lookup", async (c) => {
   return c.json(body, code);
 });
 
-// Only the identifier arrives, and the record never includes the number. Its `attester` says
-// whose word it is, and only the caller can tell whether that one counts: they know the number.
+// Only the identifier arrives, and the record never includes the number.
 lookupRoutes.get("/v1/records/:identifier", async (c) => {
   const identifier = c.req.param("identifier");
   if (!HEX64.test(identifier)) return c.json({ error: "invalid_identifier" }, 400);

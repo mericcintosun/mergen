@@ -161,6 +161,23 @@ describe("a lookup by identifier, which does not say what kind of number it is",
     }
   });
 
+  // An app without a directory of its own asks for both identifiers of a real number, and takes
+  // what it is given. So it is not left to the app to notice whose word it was.
+  it("gives our record for a made-up number only", { timeout: 60_000 }, async () => {
+    const { asked } = directory([
+      // Such as a link from before the contract, or one that somebody made with our key.
+      { by: OURS, identifier: v1(REAL) },
+      { by: OURS, identifier: v2(REAL) },
+      { by: OURS, identifier: v1("+12125550124"), says: EXPIRED },
+      { by: OURS, identifier: v1(DEMO), says: EXPIRED },
+    ]);
+    expect(await record(v1(REAL))).toEqual({ status: "none" });
+    expect(await record(v2(REAL))).toEqual({ status: "none" });
+    expect(await record(v1("+12125550124"))).toEqual({ status: "none" });
+    expect(await record(v1(DEMO))).toMatchObject({ status: "expired" });
+    expect(asked).toHaveLength(8);
+  });
+
   it("never puts our word in the place of the contract's", async () => {
     const identifier = v2(REAL);
     const ours = { by: OURS, identifier, says: found(OURS, Keypair.random().publicKey()) };

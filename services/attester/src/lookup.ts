@@ -1,6 +1,7 @@
 import type { LookupKey } from "@mergenpay/core";
 import { toRecordView, vouchingFor } from "@mergenpay/sdk";
 import { chainOf, readChain, type Chain } from "./chain";
+import { isDemoIdentifier } from "./demo-numbers";
 import { deriveIdentifier, modeOfKey, standInMode } from "./derive";
 import { iso, UNAVAILABLE } from "./http";
 import type { Settings } from "./settings";
@@ -38,10 +39,10 @@ export async function lookupNumber(
 }
 
 /**
- * The same by identifier. An identifier does not say what kind of number it was made from, so
- * the rule cannot be applied here: both are asked whose word can count, and `attester` in the
- * record says whose it is. The contract goes first. What it vouches for are real numbers only,
- * and for those our own word must not take the place of its answer.
+ * The same by identifier, and by the same rule. An identifier does not say what kind of number
+ * it was made from, so both are asked whose word can count. What the contract says stands. Our
+ * own record is given only when the identifier turns out to be a made-up number's: whoever asks
+ * this way takes what they get, and our word for a real number must not reach them.
  */
 export async function lookupIdentifier(
   env: Settings,
@@ -50,11 +51,15 @@ export async function lookupIdentifier(
 ): Promise<Lookup> {
   const chain = chainOf(env);
   if (!chain) return lookupWithoutContract(env, identifier, key);
+  const { attester, telegram } = chain;
+  if (!telegram) return lookupOnStellar(chain, identifier, attester);
   const [proven, ours] = await Promise.all([
-    chain.telegram ? lookupOnStellar(chain, identifier, chain.telegram.contractId) : NOBODY,
-    lookupOnStellar(chain, identifier, chain.attester),
+    lookupOnStellar(chain, identifier, telegram.contractId),
+    lookupOnStellar(chain, identifier, attester),
   ]);
-  return proven === NOBODY ? ours : proven;
+  if (proven !== NOBODY) return proven;
+  if (ours === NOBODY || ours === NO_ANSWER) return ours;
+  return (await isDemoIdentifier(identifier, key)) ? ours : NOBODY;
 }
 
 async function lookupShared(chain: Chain, identifier: string, attester: string): Promise<Lookup> {
