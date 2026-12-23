@@ -16,9 +16,11 @@ import {
   SOMEBODY_ELSES,
   TEXT,
   answerFor,
+  answerOfLength,
   halves,
   identifierOf,
   inputsFor,
+  nameOf,
   padded,
   payloadOf,
   sha256,
@@ -33,64 +35,114 @@ import { circuit } from "./node.ts";
 const noir = new Noir(circuit);
 const solve = (inputs: CircuitInputs) => noir.execute(inputs);
 
-/** An answer with a longer and longer `sub`, until its text has the length that is wanted. */
-function answerOfLength(isWanted: (letters: number) => boolean): Answer {
-  for (let n = 1; n < TEXT; n++) {
-    // Three bytes are four letters. A longer name of the key reaches the lengths in between.
-    for (const kid of ["oidc-1", "oidc-10"]) {
-      const answer = answerFor(NUMBER, (claims) => ({ ...claims, sub: `"${"7".repeat(n)}"` }), {
-        header: `{"alg":"RS256","kid":"${kid}","typ":"JWT"}`,
-      });
-      if (isWanted(signedText(answer).length)) return answer;
-    }
-  }
-  throw new Error("No answer has this length.");
-}
+/** The claim that calls the number unverified, as the last one of all. */
+const unverifiedAtTheEnd = (claims: Claims): Claims => ({
+  ...without(claims, "phone_number_verified"),
+  phone_number_verified: "false",
+});
+
+/** The hexadecimal letters of an answer's nonce, without its quotes. */
+const nonceOf = (answer: Answer) => answer.claims.nonce!.slice(1, -1);
 
 describe("the circuit accepts", () => {
   const answers: [name: string, answer: () => Answer][] = [
     ["an answer as Telegram writes it", () => answerFor()],
     [
       "a header in another order",
-      () => answerFor(NUMBER, undefined, { header: '{"alg":"RS256","typ":"JWT","kid":"oidc-1"}' }),
+      () => answerFor(NUMBER, undefined, { header: '{"alg":"RS256","kid":"oidc-1","typ":"JWT"}' }),
+    ],
+    [
+      "a header that is much longer",
+      () =>
+        answerFor(NUMBER, undefined, {
+          header: `{"alg":"RS256","typ":"JWT","kid":"oidc-1","more":"${"x".repeat(600)}"}`,
+        }),
+    ],
+    [
+      "the claims in another order",
+      () => answerFor(NUMBER, (claims) => Object.fromEntries(Object.entries(claims).reverse())),
     ],
     [
       "a number with a plus",
       () => answerFor(NUMBER, (claims) => ({ ...claims, phone_number: `"+${NUMBER}"` })),
     ],
     [
-      "a person with a name, a user name and a picture",
+      "somebody with two names",
+      () => answerFor(NUMBER, (claims) => ({ ...claims, ...nameOf("Ada", "İnan") })),
+    ],
+    [
+      "somebody whose names have no letter of ASCII",
+      () => answerFor(NUMBER, (claims) => ({ ...claims, ...nameOf("Имя", "Фамилия") })),
+    ],
+    [
+      "somebody whose name is two signs and a picture",
+      () => answerFor(NUMBER, (claims) => ({ ...claims, ...nameOf("名字 🏹") })),
+    ],
+    [
+      "somebody without a picture and without a user name",
+      () =>
+        answerFor(NUMBER, (claims) => without(without(claims, "picture"), "preferred_username")),
+    ],
+    [
+      "somebody whose name holds the text of a claim",
       () =>
         answerFor(NUMBER, (claims) => ({
-          name: String.raw`"Ada \u0130nan"`,
-          given_name: '"Ada"',
-          picture: String.raw`"https:\/\/t.me\/i\/userpic\/320\/abcdefghijklmnop.jpg"`,
-          preferred_username: '"ada"',
           ...claims,
+          ...nameOf(`x","nonce":"${nonceOf(answerFor())}","phone_number":"${SOMEBODY_ELSES}","y`),
         })),
     ],
     ["the shortest number there can be", () => answerFor(SHORTEST)],
     ["the longest number there can be", () => answerFor(LONGEST)],
     [
-      "a number that is called verified",
-      () => answerFor(NUMBER, (claims) => ({ ...claims, phone_number_verified: "true" })),
+      "an answer that does not say whether the number is verified",
+      () => answerFor(NUMBER, (claims) => without(claims, "phone_number_verified")),
     ],
     [
       "the time as the last claim, with no comma behind it",
       () => answerFor(NUMBER, ({ iat, ...claims }) => ({ ...claims, iat: iat! })),
     ],
     ["another version of the lookup key", () => answerFor(NUMBER, undefined, { keyVersion: 7 })],
-    ["an answer as long as it may be", () => answerOfLength((letters) => letters === TEXT)],
   ];
   it.each(answers)("%s", async (_name, answer) => {
     await expect(solve(inputsFor(answer()))).resolves.toBeDefined();
   });
 
+  const longest: [name: string, answer: () => Answer][] = [
+    ["a name as long as there is room for", () => answerOfLength(TEXT)],
+    [
+      "a name of letters outside ASCII, as long as there is room for",
+      () => answerOfLength(TEXT, { letter: "ş" }),
+    ],
+    [
+      // Then the payload is longer than behind Telegram's header, and all of it has to be read.
+      "the longest answer behind the shortest header",
+      () => answerOfLength(TEXT, { header: '{"alg":"RS256"}' }),
+    ],
+  ];
+  it.each(longest)("%s", async (_name, answer) => {
+    const inputs = inputsFor(answer());
+    expect(inputs.length).toBe(TEXT);
+    await expect(solve(inputs)).resolves.toBeDefined();
+  });
+
   // SHA-256 reads blocks of 64 letters. From 56 on, the length does not fit into the last one any
   // more and gets a block of its own. So these are the places where a mistake would show.
-  it.each([0, 1, 55, 56, 57, 63])("a text with %i letters in its last block", async (rest) => {
-    const answer = answerOfLength((letters) => letters % 64 === rest);
-    await expect(solve(inputsFor(answer))).resolves.toBeDefined();
+  const ends = [0, 1, 55, 56, 57, 63];
+  /** The shortest text of at least `from` letters that has `rest` of them in its last block. */
+  const withRest = (from: number, rest: number) => from + ((((rest - from) % 64) + 64) % 64);
+  const usual = signedText(answerFor()).length;
+
+  it.each(ends)("a short text with %i letters in its last block", async (rest) => {
+    const inputs = inputsFor(answerOfLength(withRest(usual, rest)));
+    expect(inputs.length % 64).toBe(rest);
+    await expect(solve(inputs)).resolves.toBeDefined();
+  });
+
+  it.each(ends)("one of the longest texts, with %i letters in its last block", async (rest) => {
+    const inputs = inputsFor(answerOfLength(withRest(TEXT - 63, rest)));
+    expect(inputs.length % 64).toBe(rest);
+    expect(inputs.length).toBeGreaterThan(TEXT - 64);
+    await expect(solve(inputs)).resolves.toBeDefined();
   });
 });
 
@@ -114,7 +166,21 @@ describe("the circuit refuses an answer", () => {
     [
       "that says so in its first claim",
       "Telegram has not verified the number",
-      () => answerFor(NUMBER, (claims) => ({ phone_number_verified: "false", ...claims })),
+      () =>
+        answerFor(NUMBER, (claims) => ({
+          phone_number_verified: "false",
+          ...without(claims, "phone_number_verified"),
+        })),
+    ],
+    [
+      "that says so in its last claim",
+      "Telegram has not verified the number",
+      () => answerFor(NUMBER, unverifiedAtTheEnd),
+    ],
+    [
+      "that says so at the very end of the longest answer",
+      "Telegram has not verified the number",
+      () => answerOfLength(TEXT, { change: unverifiedAtTheEnd }),
     ],
     ["with too few digits", "too short for a phone number", () => answerFor("999010")],
     ["with too many digits", "too many digits", () => answerFor(`${LONGEST}0`)],
@@ -225,17 +291,38 @@ describe("the circuit refuses, for a real answer,", () => {
     })),
   );
 
-  /** A person can call themselves anything, also something that looks like a claim. */
-  function namedLike(name: string, inside: (text: string) => string) {
-    const injected = answerFor(NUMBER, (claims) => ({ name: inside(name), ...claims }));
-    const at = payloadOf(injected).indexOf("phone_number") - 1;
+  /**
+   * A person can call themselves anything, also something that looks like a claim. This is
+   * such an answer, and where the claim inside the name stands: at its quote.
+   */
+  function namedLike(name: string, inside: (text: string) => string, claim: string) {
+    const injected = answerFor(NUMBER, (claims) => ({ ...claims, name: inside(name) }));
+    const payload = payloadOf(injected);
+    return { injected, at: payload.indexOf(claim, payload.indexOf('"name":')) - 1 };
+  }
+  /** Somebody else's number in the name, and the proof points at it. */
+  function numberInName(inside: (text: string) => string) {
+    const name = `x","phone_number":"${SOMEBODY_ELSES}","y`;
+    const { injected, at } = namedLike(name, inside, "phone_number");
     return {
       ...inputsFor(injected),
       phone_at: at,
       identifier: halves(identifierOf(SOMEBODY_ELSES, injected)),
     };
   }
-  const NAME = `x","phone_number":"${SOMEBODY_ELSES}","y`;
+  /** The nonce of another wallet in the name, and the proof points at it. */
+  function nonceInName(inside: (text: string) => string) {
+    const other = answerFor();
+    const { injected, at } = namedLike(`x","nonce":"${nonceOf(other)}","y`, inside, "nonce");
+    return {
+      ...inputsFor(injected),
+      nonce_at: at,
+      tie: halves(other.tie),
+      tie_bytes: [...other.tie],
+      salt: [...other.salt],
+    };
+  }
+  const quotesAsCodes = (text: string) => `"${text.replaceAll('"', String.raw`\u0022`)}"`;
 
   const attacks: [name: string, why: string, inputs: () => CircuitInputs][] = [
     [
@@ -264,12 +351,22 @@ describe("the circuit refuses, for a real answer,", () => {
     [
       "a number inside the person's name",
       "a claim is not where it is said to be",
-      () => namedLike(NAME, JSON.stringify),
+      () => numberInName(JSON.stringify),
     ],
     [
       "a number inside a name whose quotes are written as codes",
       "a claim is not where it is said to be",
-      () => namedLike(NAME, (text) => `"${text.replaceAll('"', String.raw`\u0022`)}"`),
+      () => numberInName(quotesAsCodes),
+    ],
+    [
+      "a nonce inside the person's name",
+      "a claim is not where it is said to be",
+      () => nonceInName(JSON.stringify),
+    ],
+    [
+      "a nonce inside a name whose quotes are written as codes",
+      "a claim is not where it is said to be",
+      () => nonceInName(quotesAsCodes),
     ],
     [
       "one letter behind the signed text",

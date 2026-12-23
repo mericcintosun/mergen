@@ -8,10 +8,10 @@ import { TESTNET_DEPLOYMENT, startNumberProof, type Deployment } from "@mergenpa
 import { Noir } from "@noir-lang/noir_js";
 import { describe, expect, it } from "vitest";
 import sandbox from "../../../contracts/deployments/sandbox.json" with { type: "json" };
-import { halves, sha256 } from "./fake-answers.ts";
+import { TEXT, halves, sha256 } from "./fake-answers.ts";
 import { proofInputs } from "./inputs.ts";
 import { circuit } from "./node.ts";
-import { PRETEND_APP, pretendLogin } from "./pretend-telegram.ts";
+import { PRETEND_APP, pretendClaims, pretendLogin, type PretendLogin } from "./pretend-telegram.ts";
 
 const NUMBER = "+12125550123";
 /** Any wallet does. Nothing is sent: this one has the sandbox's sample number. */
@@ -40,8 +40,48 @@ const written = (address: string) =>
     ? Buffer.concat([ADDRESS!, CONTRACT!, bytesIn(address)])
     : Buffer.concat([ADDRESS!, ACCOUNT!, ED25519!, bytesIn(address)]);
 
+/** What only the person has to tell the pretend Telegram about themselves. */
+type Person = Pick<PretendLogin, "givenName" | "familyName" | "picture" | "userName">;
+
+/** How many letters Telegram signs for a login: its header of 56, a dot, and the payload. */
+const lettersFor = (login: PretendLogin) =>
+  57 + Buffer.from(pretendClaims(login)).toString("base64url").length;
+
+/**
+ * Somebody whose answer is exactly as long as the circuit has room for: a name of one letter
+ * many times over, which stands in the answer twice, and a user name that fills what is left.
+ */
+function withTheLongestName(login: PretendLogin): Person {
+  for (let user = 5; user <= 32; user++) {
+    for (let count = 1; ; count++) {
+      const person = { givenName: "x".repeat(count), userName: "u".repeat(user) };
+      const letters = lettersFor({ ...login, ...person });
+      if (letters === TEXT) return person;
+      if (letters > TEXT) break;
+    }
+  }
+  throw new Error("No name makes an answer of this length.");
+}
+
+/** Everybody here is made up. The number says how many letters Telegram signs for them. */
+const people: [who: string, person: (login: PretendLogin) => Person, letters: number][] = [
+  ["somebody with one short name, a picture and a user name", () => ({}), 675],
+  ["somebody with two names", () => ({ givenName: "Ada", familyName: "İnan" }), 681],
+  [
+    "somebody whose names have no letter of ASCII",
+    () => ({ givenName: "Имя", familyName: "Фамилия" }),
+    809,
+  ],
+  [
+    "somebody without a picture and without a user name",
+    () => ({ picture: null, userName: null }),
+    501,
+  ],
+  ["somebody whose name is as long as there is room for", withTheLongestName, TEXT],
+];
+
 describe("the SDK, Telegram's answer and the circuit", () => {
-  it("fit together", async () => {
+  it.each(people)("fit together for %s", async (_who, person, letters) => {
     const started = startNumberProof({ deployment, owner: OWNER })!;
     expect(started.clientId).toBe(PRETEND_APP);
 
@@ -53,12 +93,10 @@ describe("the SDK, Telegram's answer and the circuit", () => {
     );
     expect(started.nonce).toBe(sha256(tie, started.salt).toString("hex"));
 
-    const token = await pretendLogin({
-      number: NUMBER,
-      nonce: started.nonce,
-      app: started.clientId,
-    });
+    const login = { number: NUMBER, nonce: started.nonce, app: started.clientId };
+    const token = await pretendLogin({ ...login, ...person(login) });
     const signed = token.slice(0, token.lastIndexOf("."));
+    expect(signed).toHaveLength(letters);
     const { secretKey, keyVersion } = TEST_LOOKUP_KEY;
     const inputs = await proofInputs({
       signed,
