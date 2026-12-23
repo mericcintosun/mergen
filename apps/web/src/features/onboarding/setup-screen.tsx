@@ -5,7 +5,7 @@
  * Where the browser cannot keep a wallet, the same press makes a test wallet instead, and the
  * first step says so before anything happens.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUpRight } from "lucide-react";
 import { m } from "motion/react";
@@ -179,6 +179,8 @@ function AskTelegram(question: { clientId: string; nonce: string }) {
   const link = useRef<HTMLAnchorElement>(null);
   /** From a press on the link until Telegram's page has said something. */
   const away = useRef(false);
+  /** The link's menu was opened. It can open a tab too, and tells this page nothing about it. */
+  const menu = useRef(false);
 
   const ask = async () => {
     setProblem(null);
@@ -196,13 +198,20 @@ function AskTelegram(question: { clientId: string; nonce: string }) {
     link.current?.focus();
     const stop = hearTelegram((reply) => {
       away.current = false;
+      menu.current = false;
       if (reply.ok) actions.answerProof(reply.idToken);
       else setProblem("refused");
     });
     // A page behind a link cannot be watched, so nobody knows when it was closed. What can be
     // known: the person is looking at this page again, and nothing has come.
     const back = () => {
-      if (!away.current || document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible") {
+        // Leaving this page after the link's menu is taken for a visit to the tab it opened.
+        if (menu.current) away.current = true;
+        menu.current = false;
+        return;
+      }
+      if (!away.current) return;
       away.current = false;
       setProblem("no_answer");
     };
@@ -214,6 +223,15 @@ function AskTelegram(question: { clientId: string; nonce: string }) {
       document.removeEventListener("visibilitychange", back);
     };
   }, [byLink, actions]);
+
+  /**
+   * The middle button, or a press with a key held, opens a tab that the browser gives no way
+   * back to this page: its answer would go nowhere. So the app makes a plain press of it.
+   */
+  const pressPlainly = (event: MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    event.currentTarget.click();
+  };
 
   return (
     <div className="flex flex-col gap-1">
@@ -227,8 +245,16 @@ function AskTelegram(question: { clientId: string; nonce: string }) {
           <a
             ref={link}
             {...telegramLink({ ...question, language })}
-            onClick={() => {
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+                return pressPlainly(event);
               away.current = true;
+            }}
+            onAuxClick={(event) => {
+              if (event.button === 1) pressPlainly(event);
+            }}
+            onContextMenu={() => {
+              menu.current = true;
             }}
           >
             {t("setup.telegramLink")}
