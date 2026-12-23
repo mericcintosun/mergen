@@ -3,10 +3,16 @@ Vendored third-party dependency, unchanged
 
   Library:  sha256 (Noir)
   Upstream: https://github.com/noir-lang/sha256
-  Version:  tag v0.1.4
+  Version:  tag v0.3.0, commit 9442e5b6856f98b2ec029882d7e90199ecff91ba
   License:  Apache License 2.0 (see LICENSE)
   Audits:   we know of none
   Used by:  circuits/telegram-number, for each of the three hashes it makes
+
+Why this version
+----------------
+It is upstream's latest release (9 December 2025), and Noir 1.0.0 compiles it
+without a warning. Version 0.1.4, which stood here before, is not compiled by
+Noir 1.0.0 any more: it shifts a number of 32 bits by one of 8 bits.
 
 Where the licence is from
 -------------------------
@@ -17,19 +23,25 @@ it here, and it is the standard text of that licence.
 Files
 -----
 Nargo.toml, README.md and src/ are upstream's bytes. (Its README names an older
-version. That is how it stands in the tag.) LICENSE and NOTICE are ours. The
-SHA-256 of each file of upstream's:
+version. That is how it stands in the tag.) src/ is copied whole: it also has
+SHA-224, which the circuit does not use, and upstream's tests. LICENSE and
+NOTICE are ours. The SHA-256 of each file of upstream's:
 
   b74e83c6dd7560e15a7c7fb5352f1a64d81e44d0981f4281115e510e3efe550f  Nargo.toml
   23bef155401f0639500ba201cf9a13ec4cfa65df39e98391acc4caabb95dfdb9  README.md
-  bb76a63740bb2271062f83f7c11efabb74189d52642e440725ddfb69ca9ec9a3  src/lib.nr
-  f60e43bc4b4e2e684a23c2eefa9569696e11eb5e5ddab1b5ea622d43cf6a3b54  src/sha256.nr
-  202774394c329682404b303cdf4a82d0513aecd7d2c0e62e1a44947eb049bfdb  src/sha256/constants.nr
-  a976f1034377d44a1683b32b027cfa3b68c8fb914927d24c29230a26c305cea3  src/sha256/tests.nr
+  43ff6655816a654e5c84e003e7e65564e8898532f17953629ff9f07901c1c882  src/lib.nr
+  eb84f48fe4cd39794d70dec4489483e131936372c0f1c135123098362f46ab13  src/sha224.nr
+  4cfecdc823beb9bf74e5182571c06257128e9ba2948b3fb0ab40bc7c8708c3ef  src/sha224/constants.nr
+  9c72ffb251fdb9fc95a289a4424e8edd3f9b358736c196879299f6dc0616a21e  src/sha224/oracle_tests.nr
+  46b9f2522b0edf67cf9d9d044956bc8b7f1e3a37ea5c7fdc16963ca07504b2f2  src/sha224/tests.nr
+  c3a66f2eac7f4b38b866518264f755ea2e0b95d33fd21df044f65297e08640e8  src/sha256.nr
+  b81c3bf36548c49b185e09864b0479c021d8dcc1ae3c5842a7e311eebbf85f62  src/sha256/constants.nr
+  e94488054568bb94cae00bb4bc4219025f08110042c37a2a0cd767139e2de851  src/sha256/oracle_tests.nr
+  f4827a20f4543899bc653b991523c95e830437fc30988426b6b86a44428d6d40  src/sha256/tests.nr
 
 To compare them with upstream:
 
-  git clone --branch v0.1.4 https://github.com/noir-lang/sha256 /tmp/sha256
+  git clone --branch v0.3.0 https://github.com/noir-lang/sha256 /tmp/sha256
   diff -r /tmp/sha256/src circuits/vendor/sha256/src
 
 Updating
@@ -37,5 +49,4 @@ Updating
 Do not edit these files, and do not take another version to be up to date. The
 circuit's key is made from them, and a contract on Stellar has that key built
 in: with one changed step it is another key, and that needs another contract.
-circuits/README.md says what that takes, and what the compiler's warnings about
-this library mean.
+circuits/README.md says what that takes.
