@@ -25,7 +25,7 @@ const {
 } = stellar;
 
 /** What is offered for a place in a ledger, per operation: 0.001 XLM, far above the minimum. */
-const INCLUSION_FEE = "10000";
+export const INCLUSION_FEE = "10000";
 /** Extra room in what a contract call may cost. What is not used comes back. */
 const MARGIN = 1.15;
 /**

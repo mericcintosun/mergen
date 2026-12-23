@@ -24,7 +24,7 @@
 
 import { randomBytes, randomInt } from "node:crypto";
 import { builtPackage, readDeployment } from "./lib/contracts.mjs";
-import { XLM, args, ledgerOf } from "./lib/ledger.mjs";
+import { INCLUSION_FEE, XLM, args, ledgerOf } from "./lib/ledger.mjs";
 import { EXPLORER, TESTNET, fund } from "./lib/settings.mjs";
 import { stellar } from "./lib/stellar.mjs";
 
@@ -96,12 +96,12 @@ const lookUp = (number) => sdk.resolvePhone(number, places);
 /** The numbers +1 212 555 0100 to 0199 are for fiction. `n` counts through them. */
 const madeUp = (n) => `+12125550${100 + (n % 100)}`;
 
-/** One of them that nobody has linked in the sandbox. */
+/** One of them that nobody has linked in the sandbox now. */
 async function freeNumber() {
   const first = randomInt(100);
   for (let n = first; n < first + 100; n++) {
     const { status } = await lookUp(madeUp(n));
-    if (status === "none") return madeUp(n);
+    if (status === "none" || status === "expired") return madeUp(n);
     if (status === "unavailable") fail("Stellar's test network did not answer.");
   }
   return fail("all hundred made-up numbers are linked in the sandbox.");
@@ -272,7 +272,7 @@ async function mustRefuse(what, code, { sender = person, changed = {}, shown = e
   );
   const account = await ledger.server.getAccount(sender.publicKey());
   const tx = new TransactionBuilder(account, {
-    fee: "10000",
+    fee: INCLUSION_FEE,
     networkPassphrase: TESTNET.passphrase,
   })
     .addOperation(sdk.buildRegisterOperation(voucher, wanted))
