@@ -18,6 +18,7 @@ import {
   readBudget,
   resolvePhone,
   stopAssistant,
+  vouchingFor,
   type TransactionSigner,
 } from "@mergenpay/sdk";
 import {
@@ -118,22 +119,26 @@ export function namedPeople(entries: string[]): { name: string; number: string }
  * The people, and who vouches for their numbers. A budget on Stellar goes by one attester's word,
  * and real and made-up numbers have different ones: a mix would pay only some of the people it
  * names. So it is refused here, before anything is made.
+ *
+ * Whose word that is, is worked out here from each number, by the rule that reads it. The budget
+ * keeps it for months, and the assistant pays whoever that one names: no answer of a look-up may
+ * say it.
  */
 async function findPeople(
   entries: string[],
   terminal: Terminal,
 ): Promise<{ people: Person[]; attester: string | undefined }> {
   const people: Person[] = [];
-  const attesters = new Set<string | undefined>();
+  const attesters = new Set<string>();
   for (const { name, number } of namedPeople(entries)) {
     const found = await resolvePhone(number);
     if (found.status !== "found") {
       throw new SetupError(`${name}: this number cannot be paid (${found.status}).`);
     }
-    const { identifier, mark, attester } = found.record;
+    const { identifier, mark } = found.record;
     terminal.say(`  ${name}: ${picturesInWords(mark)}`);
     people.push({ name, number: found.e164, identifier, mark });
-    attesters.add(attester);
+    attesters.add(vouchingFor(found.e164, TESTNET_DEPLOYMENT).attester);
   }
   if (attesters.size > 1) {
     throw new SetupError(

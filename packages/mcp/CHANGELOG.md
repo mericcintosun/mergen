@@ -4,6 +4,7 @@
 
 - The assistant can pay real phone numbers, now that a contract vouches for them and not a company. Version 0.2.3 does not find those.
 - `setup` makes the budget by whoever vouches for its people. Real and made-up numbers have different ones, so it refuses a mix, before a key or a wallet is made.
+- Who vouches for a number, `setup` works out on your computer, from the number. No answer of a lookup says it: the budget keeps it for as long as it runs, and the assistant pays whoever that one names.
 - A budget from before with a real number in it goes on by the old link, until that ends. Take it away with `stop` and set it up again.
 
 ## 0.2.3
