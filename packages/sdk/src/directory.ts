@@ -150,21 +150,36 @@ export function registerInvocation(v: {
   });
 }
 
-/** The number of the newest closed ledger. Throws MergenError("unavailable"). */
-export async function latestLedger(cfg: {
-  rpcUrl: string;
-  fetch?: DirectoryConfig["fetch"];
-}): Promise<number> {
+type LedgerSource = { rpcUrl: string; fetch?: DirectoryConfig["fetch"] };
+
+/** Asks the server for its newest closed ledger. Throws MergenError("unavailable"). */
+async function askForLedger(cfg: LedgerSource): Promise<{ sequence: number; closeTime: unknown }> {
   const res = await requestJson(getFetch(cfg.fetch), cfg.rpcUrl, {
     method: "POST",
     body: { jsonrpc: "2.0", id: 1, method: "getLatestLedger" },
   });
   const result = res && res.status === 200 && isObject(res.body) ? res.body.result : null;
-  const sequence = isObject(result) ? result.sequence : null;
+  const { sequence, closeTime } = isObject(result) ? result : {};
   if (typeof sequence !== "number" || !Number.isInteger(sequence) || sequence <= 0) {
     throw new MergenError("unavailable");
   }
-  return sequence;
+  return { sequence, closeTime };
+}
+
+/** The number of the newest closed ledger. Throws MergenError("unavailable"). */
+export const latestLedger = async (cfg: LedgerSource): Promise<number> =>
+  (await askForLedger(cfg)).sequence;
+
+/**
+ * What time it is for Stellar: when the newest ledger closed, in unix seconds, and its number.
+ * The contracts go by this clock, while the clock of a phone can be minutes off. Throws
+ * MergenError("unavailable").
+ */
+export async function ledgerClock(cfg: LedgerSource): Promise<{ sequence: number; now: number }> {
+  const { sequence, closeTime } = await askForLedger(cfg);
+  const now = Number(closeTime);
+  if (!isUnixTime(now)) throw new MergenError("unavailable");
+  return { sequence, now };
 }
 
 /**

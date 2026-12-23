@@ -19,6 +19,7 @@ import { MergenError, contractErrorCode } from "./errors";
 import {
   buildRegisterOperation,
   latestLedger,
+  ledgerClock,
   readDirectory,
   registerArgs,
   registerInvocation,
@@ -357,6 +358,70 @@ describe("buildRegisterOperation", () => {
   });
 });
 
+describe("a voucher of a contract, which has no key to sign with", () => {
+  const TELEGRAM = StrKey.encodeContract(new Uint8Array(32).fill(6));
+  const bytes = (length: number) =>
+    nativeToScVal(new Uint8Array(length).fill(1), { type: "bytes" });
+  /** What the contract looks at stands where a signature would. */
+  const evidence = xdr.ScVal.scvMap([
+    symbolEntry("digest", bytes(32)),
+    symbolEntry("made_at", u64(1_799_990_000)),
+    symbolEntry("proof", bytes(16_224)),
+    symbolEntry("signature", bytes(256)),
+  ]);
+  const by = (
+    signature: xdr.ScVal,
+    over: { address?: string; wallet?: string; signedFor?: string } = {},
+  ): RegisterVoucher => {
+    const { address = TELEGRAM, wallet = owner.publicKey() } = over;
+    const fields = {
+      contractId: CONTRACT,
+      attester: TELEGRAM,
+      identifier: IDENTIFIER,
+      owner: wallet,
+      expiresAt: 1_800_000_000,
+      issuedAt: 1_799_990_000,
+    };
+    const entry = new xdr.SorobanAuthorizationEntry({
+      credentials: xdr.SorobanCredentials.sorobanCredentialsAddress(
+        new xdr.SorobanAddressCredentials({
+          address: new Address(address).toScAddress(),
+          nonce: 5n,
+          signatureExpirationLedger: 1000,
+          signature,
+        }),
+      ),
+      rootInvocation: registerInvocation({ ...fields, owner: over.signedFor ?? wallet }),
+    });
+    return { ...fields, authEntry: entry.toXdr("base64") };
+  };
+  const smart = OTHER_CONTRACT;
+  const expected = { ...expectation, attester: TELEGRAM };
+
+  it("is taken with the evidence in it, for an account and for a contract account", () => {
+    const operation = buildRegisterOperation(by(evidence), expected);
+    if (operation.body.type !== "invokeHostFunction") throw new Error("not a call");
+    const [, entry] = operation.body.invokeHostFunctionOp.auth;
+    // The evidence goes out as it came in: the contract reads every byte of it.
+    expect(entry!.toXdr("base64")).toBe(by(evidence).authEntry);
+    const forSmart = by(evidence, { wallet: smart });
+    expect(() => buildRegisterOperation(forSmart, { ...expected, owner: smart })).not.toThrow();
+  });
+
+  it("is refused without evidence, of another contract, or for another wallet", () => {
+    for (const [what, voucher] of [
+      ["nothing in it", by(xdr.ScVal.scvVoid())],
+      ["an empty list in it", by(xdr.ScVal.scvVec([]))],
+      ["another contract's", by(evidence, { address: smart })],
+      ["for another wallet", by(evidence, { signedFor: smart })],
+    ] as const) {
+      expect(() => buildRegisterOperation(voucher, expected), what).toThrow("bad_voucher");
+    }
+    // And one of the number service does not pass for the contract's.
+    expect(() => buildRegisterOperation(by(evidence), expectation)).toThrow("bad_voucher");
+  });
+});
+
 describe("signRegisterVoucher", () => {
   it("makes a voucher the owner's side accepts, signed by the attester and dated", async () => {
     const voucher = await signRegisterVoucher({
@@ -398,6 +463,28 @@ describe("latestLedger", () => {
     await expect(latestLedger({ rpcUrl: RPC_URL, fetch: empty })).rejects.toBeInstanceOf(
       MergenError,
     );
+  });
+});
+
+describe("Stellar's own clock", () => {
+  const says = (result: unknown): typeof fetch =>
+    (async () => Response.json({ jsonrpc: "2.0", id: 1, result })) as typeof fetch;
+
+  it("is when the newest ledger closed, which a server gives as text", async () => {
+    const answer = { sequence: 987654, protocolVersion: 30, closeTime: "1798000563" };
+    await expect(ledgerClock({ rpcUrl: RPC_URL, fetch: says(answer) })).resolves.toEqual({
+      sequence: 987654,
+      now: 1_798_000_563,
+    });
+  });
+
+  it("is never made up: a server that does not tell the time is of no use", async () => {
+    for (const closeTime of [undefined, null, "", "soon", "0", "1798000563.5"]) {
+      const fetchImpl = says({ sequence: 987654, closeTime });
+      await expect(ledgerClock({ rpcUrl: RPC_URL, fetch: fetchImpl })).rejects.toMatchObject({
+        reason: "unavailable",
+      });
+    }
   });
 });
 

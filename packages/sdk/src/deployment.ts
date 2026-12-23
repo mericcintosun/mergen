@@ -44,7 +44,8 @@ export type Deployment = Readonly<{
   domain: string;
   /**
    * The attester whose records count (G...). Put your own here to go by your own word. The
-   * demo's counts for made-up numbers only: see `telegram`.
+   * demo's counts for made-up numbers only: see `telegram`. With `telegram.contractId` here,
+   * nothing counts but the numbers that Telegram has signed for.
    */
   attester: string;
   /** The contract whose records count for every real number, or null without one. */
@@ -134,6 +135,19 @@ export function directoryOf(deployment: Deployment): DirectoryTarget {
   return { rpcUrl, networkPassphrase, contractId: directory, attester, telegram };
 }
 
+type Vouching = Pick<DirectoryTarget, "attester" | "telegram">;
+
+/**
+ * The contract that vouches for real numbers here, or null when `attester` vouches for every
+ * number. It counts beside the attester that it was set up for, and where it is named as the
+ * attester itself: an app can do that to take nothing but what Telegram has signed.
+ */
+export function telegramOf({ attester, telegram }: Vouching): TelegramAttester | null {
+  return telegram && (attester === telegram.insteadOf || attester === telegram.contractId)
+    ? telegram
+    : null;
+}
+
 /**
  * Whose word counts for a number, and under which of its two identifiers it is stored. Where a
  * Telegram contract is named, it alone vouches for real numbers, and the attester it stands
@@ -141,10 +155,11 @@ export function directoryOf(deployment: Deployment): DirectoryTarget {
  */
 export function vouchingFor(
   e164: string,
-  directory: Pick<DirectoryTarget, "attester" | "telegram">,
+  directory: Vouching,
 ): { attester: string; version: IdentifierVersion } {
-  const { attester, telegram } = directory;
-  return telegram?.insteadOf === attester && !isDemoNumber(e164)
+  const { attester } = directory;
+  const telegram = telegramOf(directory);
+  return telegram && (attester === telegram.contractId || !isDemoNumber(e164))
     ? { attester: telegram.contractId, version: 2 }
     : { attester, version: 1 };
 }

@@ -119,6 +119,19 @@ describe("a link that reached Stellar", () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
+  it("is told from the record that was there before, when somebody links their number again", async () => {
+    register.mockResolvedValue({ hash: HASH });
+    const now = found(owner.publicKey());
+    const old = structuredClone(now);
+    if (old.status === "found") old.record.expiresAt = ISSUED + 86_400;
+    read.mockResolvedValueOnce(old).mockResolvedValueOnce(old).mockResolvedValue(now);
+    expect(await claim()).toMatchObject({
+      ok: true,
+      record: { expiresAt: new Date(EXPIRES * 1000).toISOString() },
+    });
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
   it("is never made up: without a reading there is no mark, so it says where to look", async () => {
     register.mockResolvedValue({ hash: HASH });
     read.mockResolvedValue({ status: "unavailable" });
@@ -169,6 +182,15 @@ describe("a link that did not happen", () => {
       register.mockRejectedValue(new MergenError(reason));
       expect(await claim()).toEqual({ ok: false, error: "unavailable" });
     }
+  });
+
+  it("tells a permission that Stellar does not accept from a wallet that says no", async () => {
+    const refused = (refusedBy: string) =>
+      register.mockRejectedValue(new MergenError("declined", null, null, { refusedBy }));
+    refused(attester.publicKey());
+    expect(await claim()).toEqual({ ok: false, error: "bad_voucher" });
+    refused(owner.publicKey());
+    expect(await claim()).toEqual({ ok: false, error: "declined" });
   });
 
   it("asks for another number when somebody else linked the offered one first", async () => {

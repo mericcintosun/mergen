@@ -43,8 +43,7 @@ const address = (id: string) => new Address(id).toScVal();
 afterEach(() => void vi.restoreAllMocks());
 
 describe("what a contract account holds", () => {
-  const read = () =>
-    readContractBalances({ ...target, account: SMART, assets, attester: payer.publicKey() });
+  const read = () => readContractBalances({ ...target, account: SMART, assets });
 
   it("is asked of each token, and told in whole units", async () => {
     simulate.mockImplementation(async ({ contractId }, method, args) => {

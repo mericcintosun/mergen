@@ -1,6 +1,13 @@
-import { StrKey } from "@stellar/stellar-sdk";
+import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
-import { TESTNET_DEPLOYMENT, directoryOf, mandateOf, settlePlaces } from "./deployment";
+import {
+  TESTNET_DEPLOYMENT,
+  directoryOf,
+  mandateOf,
+  settlePlaces,
+  telegramOf,
+  vouchingFor,
+} from "./deployment";
 
 const contract = (byte: number) => StrKey.encodeContract(new Uint8Array(32).fill(byte));
 
@@ -16,6 +23,59 @@ describe("the public demo", () => {
     expect(demo.assets.map((a) => a.code).sort()).toEqual(["USDC", "XLM"]);
     expect(demo.lookupKey.publicKey).toHaveLength(96);
     expect(demo.attesterUrl).toMatch(/^https:/);
+    expect(StrKey.isValidContract(demo.telegram!.contractId)).toBe(true);
+    expect(demo.telegram).toMatchObject({ app: expect.stringMatching(/^\d+$/) as unknown });
+    expect(demo.telegram!.insteadOf).toBe(demo.attester);
+  });
+});
+
+describe("whose word counts for a number", () => {
+  const REAL = "+12125550123";
+  const DEMO = "+447700900214";
+  const { attester, telegram } = directoryOf(TESTNET_DEPLOYMENT);
+  const byService = { attester, version: 1 };
+  const byContract = { attester: telegram!.contractId, version: 2 };
+
+  it("is the contract's for a real number and the number service's for a made-up one", () => {
+    expect(vouchingFor(REAL, { attester, telegram })).toEqual(byContract);
+    expect(vouchingFor(DEMO, { attester, telegram })).toEqual(byService);
+    // The made-up ones are a thousand numbers and no more.
+    for (const [number, vouching] of [
+      ["+447700900000", byService],
+      ["+447700900999", byService],
+      ["+447700901000", byContract],
+      ["+447700899999", byContract],
+      ["+4477009000001", byContract],
+    ] as const) {
+      expect(vouchingFor(number, { attester, telegram }), number).toEqual(vouching);
+    }
+  });
+
+  it("is an app's own for every number, when it names an attester of its own", () => {
+    const own = Keypair.random().publicKey();
+    for (const number of [REAL, DEMO]) {
+      expect(vouchingFor(number, { attester: own, telegram })).toEqual({
+        attester: own,
+        version: 1,
+      });
+    }
+    expect(telegramOf({ attester: own, telegram })).toBeNull();
+    // The documented way to say so: the demo with another attester in it.
+    const deployment = { ...TESTNET_DEPLOYMENT, attester: own };
+    expect(vouchingFor(REAL, directoryOf(deployment))).toEqual({ attester: own, version: 1 });
+  });
+
+  it("is the attester's for every number, where there is no contract", () => {
+    for (const none of [null, undefined]) {
+      expect(vouchingFor(REAL, { attester, telegram: none })).toEqual(byService);
+      expect(telegramOf({ attester, telegram: none })).toBeNull();
+    }
+  });
+
+  it("is the contract's alone, when it is named as the attester", () => {
+    const only = { attester: telegram!.contractId, telegram };
+    expect(vouchingFor(REAL, only)).toEqual(byContract);
+    expect(vouchingFor(DEMO, only)).toEqual(byContract);
   });
 });
 
