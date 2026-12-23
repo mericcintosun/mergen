@@ -188,6 +188,67 @@ describe("finding a number", () => {
   });
 });
 
+describe("finding a number without a directory, where the service alone knows who vouches", () => {
+  /** What the service has, by identifier. Everything that it was asked is kept. */
+  function find(number: string, has: Record<string, "found" | "expired">) {
+    const asked: string[] = [];
+    const service = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.startsWith(PEPPER_URL)) return network(input, init);
+      const identifier = url.slice(`${SERVICE_URL}/v1/records/`.length);
+      asked.push(identifier);
+      const status = has[identifier] ?? "none";
+      const day = "2026-12-23T00:00:00.000Z";
+      const record = {
+        identifier,
+        owner: ownerIn(REAL, 2, TELEGRAM),
+        claimedAt: day,
+        ownerSince: day,
+        expiresAt: "2027-01-22T00:00:00.000Z",
+        mark: 77,
+        markSince: day,
+        store: "stellar",
+        identifierMode: "bls",
+      };
+      return Response.json(
+        status === "found" ? { status, record } : { status, expiredAt: "2026-12-22T00:00:00.000Z" },
+      );
+    }) as typeof fetch;
+    const { pepperUrl, lookupKey } = places;
+    const opts = { attesterUrl: SERVICE_URL, pepperUrl, lookupKey, fetch: service };
+    return resolvePhone(number, opts).then((answer) => ({ answer, asked }));
+  }
+
+  it("asks for the identifier of a proof first, and then for the one of a key", async () => {
+    const [proven, keyed] = [idOf(REAL, 2), idOf(REAL, 1)];
+    const both = await find(REAL, { [proven]: "found", [keyed]: "found" });
+    expect(both.answer).toMatchObject({ status: "found", record: { identifier: proven } });
+    expect(both.asked).toEqual([proven]);
+
+    const own = await find(REAL, { [keyed]: "found" });
+    expect(own.answer).toMatchObject({ status: "found", record: { identifier: keyed } });
+    expect(own.asked).toEqual([proven, keyed]);
+
+    expect(await find(REAL, {})).toEqual({
+      answer: { status: "none", path: "blind" },
+      asked: [proven, keyed],
+    });
+  });
+
+  it("does not take a key's word in place of a proof that has run out", async () => {
+    const [proven, keyed] = [idOf(REAL, 2), idOf(REAL, 1)];
+    const { answer, asked } = await find(REAL, { [proven]: "expired", [keyed]: "found" });
+    expect(answer).toMatchObject({ status: "expired" });
+    expect(asked).toEqual([proven]);
+  });
+
+  it("asks once for a made-up number, which only has one", async () => {
+    const { answer, asked } = await find(DEMO, { [idOf(DEMO, 1)]: "found" });
+    expect(answer.status).toBe("found");
+    expect(asked).toEqual([idOf(DEMO, 1)]);
+  });
+});
+
 /** The function that was called, and its arguments. */
 function sent() {
   const [, , operation] = send.mock.lastCall!;

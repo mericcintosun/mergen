@@ -1,8 +1,15 @@
-import { isIdentifier, isMark, toE164, type CountryCode, type RecordView } from "@mergenpay/core";
+import {
+  isDemoNumber,
+  isIdentifier,
+  isMark,
+  toE164,
+  type CountryCode,
+  type RecordView,
+} from "@mergenpay/core";
 import { settlePlaces, vouchingFor, type Places, type SettledPlaces } from "./deployment";
 import { isWalletAddress, readDirectory, toRecordView, type DirectoryRead } from "./directory";
 import { getFetch, isObject, joinUrl, requestJson, retryAfterOf, type JsonResponse } from "./http";
-import { blindIdentifier } from "./identify";
+import { blindPepper, identifierOf } from "./identify";
 
 /**
  * "blind": only a blinded point left the device (the number was not sent).
@@ -83,28 +90,29 @@ async function resolveServer(
 
 async function resolveBlind(
   e164: string,
-  places: SettledPlaces,
+  { attesterUrl, pepperUrl = "", lookupKey, directory }: SettledPlaces,
   fetchImpl?: typeof fetch,
 ): Promise<ResolveResult> {
-  const { pepperUrl = "", lookupKey, directory } = places;
-  const vouching = directory && vouchingFor(e164, directory);
-  const own = await blindIdentifier(e164, {
-    pepperUrl,
-    lookupKey,
-    version: vouching?.version,
-    fetch: fetchImpl,
-  });
-  if (own.status !== "ok") return own;
-  const { identifier } = own;
+  const found = await blindPepper(e164, { pepperUrl, lookupKey, fetch: fetchImpl });
+  if (found.status !== "ok") return found;
 
-  if (directory && vouching) {
-    const { attester } = vouching;
+  if (directory) {
+    const { attester, version } = vouchingFor(e164, directory);
+    const identifier = identifierOf(e164, found, version);
     const read = await readDirectory(identifier, { ...directory, attester, fetch: fetchImpl });
     return fromDirectory(read, e164, identifier);
   }
-  const url = joinUrl(places.attesterUrl, `/v1/records/${identifier}`);
-  const res = await requestJson(getFetch(fetchImpl), url, { method: "GET" });
-  return toResult(res, "blind", e164, identifier);
+  // Without a directory only the service knows who vouches for real numbers, so it is asked for
+  // both identifiers that one can have: the one of a proof first, and then the one of a key.
+  let answer: ResolveResult = { status: "none", path: "blind" };
+  for (const version of isDemoNumber(e164) ? ([1] as const) : ([2, 1] as const)) {
+    const identifier = identifierOf(e164, found, version);
+    const url = joinUrl(attesterUrl, `/v1/records/${identifier}`);
+    const res = await requestJson(getFetch(fetchImpl), url, { method: "GET" });
+    answer = toResult(res, "blind", e164, identifier);
+    if (answer.status !== "none") break;
+  }
+  return answer;
 }
 
 function fromDirectory(read: DirectoryRead, e164: string, identifier: string): ResolveResult {
