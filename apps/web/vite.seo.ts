@@ -236,8 +236,10 @@ export function seoPages(siteUrl: string): Plugin {
             `    <link rel="preload" as="font" type="font/woff2" crossorigin href="${base}${fontOf(name)}" />\n`,
         );
 
-      // index.html already loads the entry and asks for what the entry imports.
-      const loadedAnyway = withImports(chunks.filter((c) => c.isEntry).map((c) => c.fileName));
+      // index.html already loads its entry and asks for what the entry imports. (The sandbox has
+      // a second page with an entry of its own: vite.pretend-telegram.ts.)
+      const entry = chunks.filter((c) => c.isEntry && c.facadeModuleId?.endsWith("/index.html"));
+      const loadedAnyway = withImports(entry.map((c) => c.fileName));
 
       const write = (page: SitePage, language: Language, screen: string) => {
         const hint = (fileName: string, priority = "") =>

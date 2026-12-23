@@ -25,7 +25,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const ask = () => askTelegram(question);
+const ask = () => askTelegram(question, `${TELEGRAM}/auth`);
 /** A message that arrives at this page, from anybody. */
 function message(data: unknown, from: { origin?: string; source?: unknown } = {}): void {
   const { origin = TELEGRAM, source = popup } = from;
@@ -53,6 +53,18 @@ describe("asking Telegram for the person's own number", () => {
     message(yes);
     expect(await answer).toEqual({ ok: true, idToken: "id-token" });
     expect(popup.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks the pretend Telegram of this site in a build for the sandbox", async () => {
+    const answer = askTelegram(question);
+    const address = new URL(String(vi.mocked(window.open).mock.calls[0]![0]));
+    expect(address.origin).toBe(window.location.origin);
+    expect(address.pathname).toBe("/pretend-telegram");
+    expect(address.searchParams.get("nonce")).toBe("nonce-1");
+    // The real one has no say there.
+    message({ ...yes, result: "forged" });
+    message(yes, { origin: window.location.origin });
+    expect(await answer).toEqual({ ok: true, idToken: "id-token" });
   });
 
   it("listens to nobody but that window, while it shows Telegram", async () => {

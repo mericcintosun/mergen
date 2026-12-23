@@ -7,6 +7,7 @@
     "**/*.css",
     "./src/i18n/index.ts",
     "./src/main.tsx",
+    "./src/pretend-telegram.ts",
     "./src/app/router.tsx",
     "./src/lib/phone-library.ts"
   ],
