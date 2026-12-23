@@ -14,14 +14,14 @@ node examples/real-number/link.mjs
 Making two wallets with free test money…
 Making the proof that +12125550151 is theirs…
 Linked until 2027-01-22: bread, bus, frog
-Vouched for by the contract CAOZWYWSYCFBKKRDCLAYENOL45MIOMY63YKZUT22RNLO2X4VCEZGDQ2I
+Vouched for by the contract CBMBFHZ23LKCG2OVP4G4DHXOWQ3MYXDJS5ANADNCVX3ITKWOK6G6NPVO
 paid https://stellar.expert/explorer/testnet/tx/…
 Unlinked.
 ```
 
 - **The login is a pretend one,** and the number is made up, so nobody needs a phone for this. The [pretend Telegram](../../packages/telegram-proof/src/pretend-telegram.ts) has a key that everybody can read, and the contract used here goes by that key. So its word means nothing. The contract of the public demo has the key of the real Telegram. The rest is the same.
 - **No server sees the number.** The lookup service gets a blinded point, and Stellar gets Telegram's signature and the proof. Neither shows the number.
-- **It is for trying out.** Nobody has audited the contract or the circuit, and the tools that make the proofs have [known mistakes](../../SECURITY.md#known-and-not-solved-yet).
+- **It is for trying out.** Nobody outside has checked the contract, the circuit or the checker as it is used here, and the curve under the proofs [has been called insecure](../../SECURITY.md#known-and-not-solved-yet).
 - **In a page,** the login is a window of Telegram's, and `browserProver()` makes the proof. [The guide](../../docs/INTEGRATE.md#real-phone-numbers) says what an app has to do, and what this does not promise.
-- **Linking cost 0.04 XLM,** and doing it again before the link ends 0.01. Both were measured on the test network on 2026-12-23. The proof took about 3 seconds in Node, 5.3 in Chromium and 8.8 in WebKit, on one new laptop with an M4 chip. No phone has been measured.
-- **The first run may take longer.** On a computer that has never made such a proof, it fetches 8 MB of points from a public ceremony that Aztec held in 2019.
+- **Linking cost 0.06 XLM** with the present contract, and 0.04 earlier on that day: the price of storage on the test network moves. Doing it again before the link ends cost 0.01 with the contract before. All of it was measured on the test network on 2026-12-23. The proof took 2 to 2.5 seconds in Node with four threads, 5 to 6 in Chromium and 6 to 7 in WebKit, on one new laptop with an M4 chip. No phone has been measured.
+- **The first run may take longer.** On a computer that has never made such a proof, it fetches 16.8 MB of points from a public ceremony that Aztec held in 2019.

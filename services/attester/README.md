@@ -103,7 +103,7 @@ Anybody can vouch for any number in the directory, and whoever holds our key cou
 
 So where there is such a contract, nobody gets our own word for a real number here, neither by the number nor by its identifier. That includes the real numbers that this service vouched for itself, before the contract took its place: their owners have to link them again.
 
-The contract's word rests on Telegram's, because it is Telegram that says who has which number. It also rests on proofs that are [not safe enough yet](../../SECURITY.md#known-and-not-solved-yet) for anything of value. In the sandbox it is worth nothing. The Telegram there is a pretend one whose secret key is published, so anybody can link any number.
+The contract's word rests on Telegram's, because it is Telegram that says who has which number. It also rests on proofs that nobody outside has checked, on a curve that [has been called insecure](../../SECURITY.md#known-and-not-solved-yet): it is a trial, and not for anything of value. In the sandbox it is worth nothing. The Telegram there is a pretend one whose secret key is published, so anybody can link any number.
 
 ## Live rates
 
@@ -178,7 +178,7 @@ When there is a second RPC, the first one has 2.5 seconds for a question. If it 
 
 ## Limits and logging
 
-- Limits are counters in memory. Per client address: as many vouchers or claims an hour as `DEMO_NUMBERS_PER_HOUR` says, 60 lookups a minute and 2,000 a day, 60 rates a minute, 10 funding requests an hour, 12 orders a minute; the addresses of one IPv6 /64 count as one client. Per owner: 10 vouchers an hour. Per order: 3 tries a minute. For everyone together: 120 vouchers an hour, 6,000 lookups a minute, and for orders 600 questions to the contract and 60 orders sent a minute. The contract is asked first, as a read, whether it would run an order; one that it refuses is not sent and does not count as sent. Lookups share their allowance with the blind lookup service when both run in one process ([services/limits](../limits/src/index.ts)). They reset when the process restarts and are not shared between instances.
+- Limits are counters in memory. Per client address: as many vouchers or claims an hour as `DEMO_NUMBERS_PER_HOUR` says, 60 lookups a minute and 2,000 a day, 60 rates a minute, 10 funding requests an hour, 12 orders a minute; the addresses of one IPv6 /64 count as one client, and all the clients of one /48 together get what ten clients get. Per owner: 10 vouchers an hour. Per order: 3 tries a minute. For everyone together: 120 vouchers an hour, 6,000 lookups a minute, and for orders 600 questions to the contract and 60 orders sent a minute. The contract is asked first, as a read, whether it would run an order; one that it refuses is not sent and does not count as sent. Lookups share their allowance with the blind lookup service when both run in one process ([services/limits](../limits/src/index.ts)). They reset when the process restarts and are not shared between instances.
 - Nothing is logged: no URL, body, number or identifier. Observability is off in [wrangler.jsonc](wrangler.jsonc).
 - A lookup by number means this service sees that number, whether it is made up or real. It stores nothing about it.
 
