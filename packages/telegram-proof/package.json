@@ -11,7 +11,12 @@
     "./browser": "./src/browser.ts",
     "./node": "./src/node.ts",
     "./pretend": "./src/pretend-telegram.ts",
+    "./vite": "./src/vite.ts",
     "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "node scripts/files.mjs",
+    "typecheck": "tsc && tsc -p tsconfig.worker.json && tsc -p tsconfig.node.json"
   },
   "dependencies": {
     "@aztec/bb.js": "0.87.0",

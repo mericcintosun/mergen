@@ -14,3 +14,6 @@ playwright-report
 
 # Original generated images; the exported files next to this folder are the ones in use.
 design/images/source/
+
+# Large files that packages/telegram-proof/scripts/files.mjs makes and checks.
+packages/telegram-proof/files/

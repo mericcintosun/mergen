@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Browser code: no Node types, so a Node built-in cannot slip in. What runs elsewhere has a
+    // file of its own: tsconfig.worker.json and tsconfig.node.json.
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": [],
+    "noEmit": true,
+    // There is no build: Node and Vite read these files as they are.
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true
+  },
+  "include": ["src"],
+  "exclude": ["src/worker.ts", "src/node.ts", "src/vite.ts", "src/**/*.test.ts"]
+}

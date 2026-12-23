@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "allowJs": true,
+    "checkJs": true
+  },
+  "include": ["src/node.ts", "src/vite.ts", "src/**/*.test.ts", "scripts"],
+  "exclude": []
+}

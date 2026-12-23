@@ -3,3 +3,5 @@ dist
 target
 .wrangler
 **/worker-configuration.d.ts
+packages/telegram-proof/circuit
+packages/telegram-proof/files
