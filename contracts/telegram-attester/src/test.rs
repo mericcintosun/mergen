@@ -16,7 +16,10 @@ use soroban_sdk::{
     testutils::{storage::Instance as _, Ledger as _},
     token::TokenClient,
     vec,
-    xdr::{AccountId, PublicKey, ScAddress},
+    xdr::{
+        AccountId, HostFunction, InvokeHostFunctionOp, Limits, PublicKey, ScAddress,
+        SorobanAuthorizedFunction, WriteXdr,
+    },
     IntoVal,
 };
 use std::slice::from_ref;
@@ -540,19 +543,41 @@ fn nobody_can_give_it_a_number() {
 #[test]
 fn a_link_fits_into_a_transaction_with_room_to_spare() {
     let w = World::new();
-    let linked = w.link(&w.link_of(&FIRST), &w.evidence_of(&FIRST));
+    let link = w.link_of(&FIRST);
+    let call = w.register_call(&link);
+    let approvals = [
+        w.approve(&w.telegram, w.evidence_of(&FIRST), call.clone()),
+        w.sign(&w.owner, call.clone()),
+    ];
+    let linked = w.register(&link, &approvals);
     let cost = w.env.cost_estimate().resources();
     assert!(linked.is_ok());
     // What the network does for the contract: hashes, and the arithmetic and the points of the
-    // proof. A test does not count the contract's own work, the RSA among it, so the network
-    // counts more (scripts/chain-telegram.mjs prints it). A transaction may take 400 million.
-    let instructions = 60_000_000..150_000_000;
+    // proof. Here that is 97 million instructions: 81 for the proof, and 15 for drawing the mark
+    // of somebody new. A test does not count the contract's own work, the RSA among it. Testnet
+    // counted 158 million for a link (scripts/chain-telegram.mjs makes one), and a transaction
+    // may take 400 million.
+    let instructions = 90_000_000..110_000_000;
     assert!(instructions.contains(&cost.instructions), "{cost:?}");
+    // 3.9 MB of memory here, and 7 on testnet. A transaction may take 41.9.
+    assert!(cost.mem_bytes < 5_000_000, "{cost:?}");
     // The number's record and the two approvals, which work once. The proof is stored nowhere.
     assert_eq!(cost.write_entries, 3);
     assert!(cost.write_bytes < 1_500, "{cost:?}");
     // The owner's account. All else is in the network's memory.
     assert!(cost.disk_read_bytes < 500, "{cost:?}");
+
+    // What is sent: the call with its two approvals, 10,884 bytes here. The proof is 9,536 of
+    // them. On testnet the whole transaction had 12,092 bytes, and it may have 132,096.
+    let SorobanAuthorizedFunction::ContractFn(function) = call.function else {
+        panic!("not a call to a contract");
+    };
+    let sent = InvokeHostFunctionOp {
+        host_function: HostFunction::InvokeContract(function),
+        auth: approvals.to_vec().try_into().unwrap(),
+    };
+    let bytes = sent.to_xdr(Limits::none()).unwrap().len();
+    assert!(bytes < 11_500, "{bytes}");
 }
 
 // ---------------------------------------------------------------- the contract itself
