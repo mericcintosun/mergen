@@ -120,6 +120,17 @@ const network = (async (input: RequestInfo | URL, init?: RequestInit) => {
 const telegram = { contractId: TELEGRAM, app: "1234567890", insteadOf: SERVICE };
 const directory = { rpcUrl: RPC_URL, contractId: DIRECTORY, attester: SERVICE, telegram };
 const places = { attesterUrl: SERVICE_URL, pepperUrl: PEPPER_URL, lookupKey: key, directory };
+/** The same places as one deployment, the way `payPhoneNumber` takes them. */
+const deployment: Deployment = {
+  ...TESTNET_DEPLOYMENT,
+  rpcUrl: RPC_URL,
+  attesterUrl: SERVICE_URL,
+  pepperUrl: PEPPER_URL,
+  attester: SERVICE,
+  telegram,
+  directory: DIRECTORY,
+  lookupKey: key,
+};
 
 describe("finding a number", () => {
   const find = (number: string, over: Partial<typeof directory> | { telegram: null } = {}) =>
@@ -164,32 +175,87 @@ describe("finding a number", () => {
     });
     expect(await find(DEMO, { attester: TELEGRAM })).toEqual({ status: "none", path: "blind" });
   });
+});
 
-  it("does not let a service say whose word counts", async () => {
-    // Without a blind lookup service the number service finds the record itself. An attester that
-    // it names is not taken over: the pay contract holds the payment against this app's own.
-    const record = {
-      identifier: idOf(REAL, 2),
-      owner: ownerIn(REAL, 2, TELEGRAM),
-      attester: PARTNER,
-      source: "demo",
-      claimedAt: "2026-12-23T00:00:00.000Z",
-      ownerSince: "2026-12-23T00:00:00.000Z",
-      expiresAt: "2027-01-22T00:00:00.000Z",
-      mark: 77,
-      markSince: "2026-12-23T00:00:00.000Z",
-      store: "stellar",
-      identifierMode: "bls",
-    };
-    const service = (async () => Response.json({ status: "found", record })) as typeof fetch;
-    const ask = (place: Parameters<typeof resolvePhone>[1]) =>
-      resolvePhone(REAL, { ...place, attesterUrl: SERVICE_URL, fetch: service });
-    expect(await ask({ directory })).toMatchObject({
-      path: "server",
-      record: { attester: TELEGRAM },
+describe("finding a number where no blind lookup is used", () => {
+  /** A number service that says the same of every number: a wallet and an attester of its own. */
+  const theirs = person();
+  const record = {
+    identifier: idOf(REAL, 2),
+    owner: theirs,
+    attester: PARTNER,
+    source: "demo",
+    claimedAt: "2026-12-23T00:00:00.000Z",
+    ownerSince: "2026-12-23T00:00:00.000Z",
+    expiresAt: "2027-01-22T00:00:00.000Z",
+    mark: 77,
+    markSince: "2026-12-23T00:00:00.000Z",
+    store: "stellar",
+    identifierMode: "bls",
+  };
+  const service = vi.fn(async () => Response.json({ status: "found", record }));
+  const ask = (number: string, place: Parameters<typeof resolvePhone>[1]) =>
+    resolvePhone(number, { ...place, attesterUrl: SERVICE_URL, fetch: service as typeof fetch });
+
+  beforeEach(() => void service.mockClear());
+
+  it("takes no service's word for a real number that a contract vouches for", async () => {
+    // The service could name the wallet of another number that the contract knows, and the
+    // payment would pass. So it is not asked, and the number does not leave this device.
+    expect(await ask(REAL, { directory })).toEqual({ status: "unavailable" });
+    expect(await ask(REAL, { directory, pepperUrl: "" })).toEqual({ status: "unavailable" });
+    const strict = { ...directory, attester: TELEGRAM };
+    expect(await ask(REAL, { directory: strict })).toEqual({ status: "unavailable" });
+    expect(await ask(DEMO, { directory: strict })).toEqual({ status: "unavailable" });
+    expect(service).not.toHaveBeenCalled();
+  });
+
+  it("pays no real number that way", async () => {
+    prepare.mockReset();
+    const payer = Keypair.random();
+    const paid = await payPhoneNumber({
+      deployment: { ...deployment, pepperUrl: "" },
+      fetch: service as typeof fetch,
+      number: REAL,
+      amount: "1",
+      asset: "XLM",
+      from: payer.publicKey(),
+      signTransaction: signWithKey(payer),
+      confirm: () => true,
     });
-    const found = await ask({}); // a service that keeps its records itself
-    expect(found.status === "found" && found.record.attester).toBeUndefined();
+    expect(paid).toMatchObject({ status: "not_paid", reason: "unavailable" });
+    expect(prepare).not.toHaveBeenCalled();
+    expect(service).not.toHaveBeenCalled();
+  });
+
+  it("goes by the number service for a made-up number, and by this app's attester", async () => {
+    // An attester that the service names is not taken over.
+    expect(await ask(DEMO, { directory })).toMatchObject({
+      status: "found",
+      path: "server",
+      destination: theirs,
+      record: { attester: SERVICE },
+    });
+    expect(service).toHaveBeenCalledTimes(1);
+  });
+
+  it("changes nothing for an app with an attester of its own, or without the contract", async () => {
+    for (const number of [REAL, DEMO]) {
+      const own = { ...directory, attester: PARTNER };
+      expect(await ask(number, { directory: own })).toMatchObject({
+        path: "server",
+        record: { attester: PARTNER },
+      });
+      const before = { ...directory, telegram: null };
+      expect(await ask(number, { directory: before })).toMatchObject({
+        path: "server",
+        record: { attester: SERVICE },
+      });
+      // A service that keeps its records itself: nobody on Stellar vouches for them.
+      const found = await ask(number, {});
+      expect(found).toMatchObject({ status: "found", path: "server" });
+      expect(found.status === "found" && found.record.attester).toBeUndefined();
+    }
   });
 });
 
@@ -207,6 +273,7 @@ describe("finding a number without a directory, where the service alone knows wh
       const record = {
         identifier,
         owner: ownerIn(REAL, 2, TELEGRAM),
+        attester: PARTNER,
         claimedAt: day,
         ownerSince: day,
         expiresAt: "2027-01-22T00:00:00.000Z",
@@ -229,6 +296,8 @@ describe("finding a number without a directory, where the service alone knows wh
     const both = await find(REAL, { [proven]: "found", [keyed]: "found" });
     expect(both.answer).toMatchObject({ status: "found", record: { identifier: proven } });
     expect(both.asked).toEqual([proven]);
+    // Whoever the service names as the attester is not handed on.
+    expect(both.answer.status === "found" && both.answer.record.attester).toBeUndefined();
 
     const own = await find(REAL, { [keyed]: "found" });
     expect(own.answer).toMatchObject({ status: "found", record: { identifier: keyed } });
@@ -278,18 +347,6 @@ const lying = (async (input: RequestInfo | URL, init?: RequestInit) => {
       : { results: [{ xdr: resolved(THIEF.attester, THIEF.wallet) }] };
   return Response.json({ jsonrpc: "2.0", id: 1, result });
 }) as typeof fetch;
-
-/** The same places as one deployment, the way `payPhoneNumber` takes them. */
-const deployment: Deployment = {
-  ...TESTNET_DEPLOYMENT,
-  rpcUrl: RPC_URL,
-  attesterUrl: SERVICE_URL,
-  pepperUrl: PEPPER_URL,
-  attester: SERVICE,
-  telegram,
-  directory: DIRECTORY,
-  lookupKey: key,
-};
 
 describe("a payment names whoever the reading rule names for its number", () => {
   const payer = Keypair.random();
