@@ -286,6 +286,31 @@ describe("where the browser opens no window for the page", () => {
     return left;
   }
 
+  /**
+   * A press of another kind on the link. What comes back is every press that the app left to the
+   * browser, each stopped there as in `pressLink`.
+   */
+  async function pressWith(type: string, how: MouseEventInit = {}): Promise<MouseEvent[]> {
+    const left: MouseEvent[] = [];
+    const afterTheApp = (event: Event) => {
+      if (!event.defaultPrevented) left.push(event as MouseEvent);
+      event.preventDefault();
+    };
+    const kinds = ["click", "auxclick", "contextmenu"];
+    for (const kind of kinds) document.addEventListener(kind, afterTheApp);
+    const press = new MouseEvent(type, { bubbles: true, cancelable: true, ...how });
+    await act(async () => void link()!.dispatchEvent(press));
+    for (const kind of kinds) document.removeEventListener(kind, afterTheApp);
+    return left;
+  }
+  /** The person goes to another tab, or returns from it. */
+  async function tabIs(shown: boolean) {
+    const state = vi.spyOn(document, "visibilityState", "get");
+    state.mockReturnValue(shown ? "visible" : "hidden");
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    state.mockRestore();
+  }
+
   it("offers Telegram as a link in the place of the button, to the same address", async () => {
     const page = await blocked();
     expect(open).toHaveBeenCalledTimes(1);
@@ -376,6 +401,48 @@ describe("where the browser opens no window for the page", () => {
     await pressLink();
     await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
     expect(page.says("setup.telegramErrors.no_answer")).toBe(true);
+  });
+
+  it("makes a plain press of one that would open a tab with no way back", async () => {
+    const page = await blocked();
+    // The middle button. The browser gives such a tab no way to answer, so the app presses.
+    const plain = [{ type: "click", button: 0, held: false }];
+    const seen = (left: MouseEvent[]) =>
+      left.map(({ type, button, metaKey, ctrlKey, shiftKey, altKey }) => ({
+        type,
+        button,
+        held: metaKey || ctrlKey || shiftKey || altKey,
+      }));
+    expect(seen(await pressWith("auxclick", { button: 1 }))).toEqual(plain);
+    await comesBack();
+    expect(page.says("setup.telegramErrors.no_answer")).toBe(true);
+
+    // The same with a key held, which opens a tab or a window of that kind too.
+    for (const key of ["metaKey", "ctrlKey", "shiftKey", "altKey"] as const)
+      expect(seen(await pressWith("click", { [key]: true })), key).toEqual(plain);
+    // Other buttons open nothing, and stay the browser's.
+    expect(seen(await pressWith("auxclick", { button: 2 }))).toMatchObject([{ type: "auxclick" }]);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes leaving the page after the link's menu for a visit to Telegram", async () => {
+    const page = await blocked();
+    // The menu is the browser's. It can open the link in a tab, and tells the page nothing.
+    expect(await pressWith("contextmenu", { button: 2 })).toHaveLength(1);
+    // The menu closed again: nobody went anywhere.
+    await comesBack();
+    expect(page.says("setup.telegramErrors.blocked")).toBe(true);
+
+    await tabIs(false);
+    await tabIs(true);
+    expect(page.says("setup.telegramErrors.no_answer")).toBe(true);
+    expect(page.all('[role="alert"]')).toHaveLength(1);
+
+    // Without the menu, another tab is only another tab.
+    await hears({ event: "auth_result", error: "access_denied" });
+    await tabIs(false);
+    await tabIs(true);
+    expect(page.says("setup.telegramErrors.refused")).toBe(true);
   });
 
   it("stops listening when the person takes a made-up number instead", async () => {
