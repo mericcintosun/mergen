@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { phoneForSpeech } from "@/lib/format";
 import { createInitialState } from "@/state/machine";
 import {
@@ -22,7 +22,11 @@ import { askTelegram } from "./telegram";
 
 const support = vi.hoisted(() => ({ passkeySupport: vi.fn(), unlockMethod: vi.fn() }));
 vi.mock("@mergenpay/passkey/support", () => support);
-vi.mock("./telegram", () => ({ askTelegram: vi.fn() }));
+// Only the window is a stand-in here. The link and what listens behind it are the real ones.
+vi.mock("./telegram", async (original) => ({
+  ...(await original<typeof import("./telegram")>()),
+  askTelegram: vi.fn(),
+}));
 
 beforeEach(() => {
   support.passkeySupport.mockResolvedValue("yes");
@@ -105,14 +109,14 @@ describe("the first screen", () => {
   });
 });
 
-describe("a number of the person's own", () => {
-  /** The screen that offers to go to Telegram. */
-  const chosen = async (world: World = {}) => {
-    const page = await show(<SetupScreen />, world);
-    await page.press("setup.ownNumber");
-    return page;
-  };
+/** The screen that offers to go to Telegram. */
+const chosen = async (world: World = {}) => {
+  const page = await show(<SetupScreen />, world);
+  await page.press("setup.ownNumber");
+  return page;
+};
 
+describe("a number of the person's own", () => {
   it("needs one more thing of the person, and says so", async () => {
     const page = await chosen();
     expect(page.says("setup.leadOwn")).toBe(true);
@@ -142,12 +146,14 @@ describe("a number of the person's own", () => {
     vi.mocked(askTelegram).mockResolvedValueOnce({ ok: false, reason: "closed" });
     await page.press("setup.telegram");
     expect(page.all('[role="alert"]')).toHaveLength(0);
-    for (const reason of ["blocked", "inside_telegram", "refused"] as const) {
+    for (const reason of ["inside_telegram", "refused"] as const) {
       vi.mocked(askTelegram).mockResolvedValueOnce({ ok: false, reason });
       await page.press("setup.telegram");
       expect(page.says(`setup.telegramErrors.${reason}`)).toBe(true);
     }
     expect(page.find("setup.telegram")).not.toBeNull();
+    // A link would help with none of these.
+    expect(page.find("setup.telegramLink")).toBeNull();
   });
 
   it("is checked by the device, which says how long that takes and how long it has been", async () => {
@@ -213,6 +219,158 @@ describe("a number of the person's own", () => {
     expect(page.says("open.errors.cancelled")).toBe(true);
     await page.press("setup.confirm", { method: "Touch ID" });
     expect(page.state().mine).toMatchObject({ kind: "linked", claim: { number: REAL } });
+  });
+});
+
+describe("where the browser opens no window for the page", () => {
+  const yes = { event: "auth_result", result: "id-token" };
+  let open: MockInstance<Window["open"]>;
+
+  beforeEach(async () => {
+    // The whole way from the press: the real code asks, and gets what a page blocker leaves of
+    // `window.open`. Whatever the browser's own settings say, it opens nothing and gives nothing.
+    const real = await vi.importActual<typeof import("./telegram")>("./telegram");
+    vi.mocked(askTelegram).mockImplementation(real.askTelegram);
+    open = vi.spyOn(window, "open").mockReturnValue(null);
+  });
+  afterEach(() => open.mockRestore());
+
+  /** The screen after a press that opened nothing. */
+  const blocked = async (world: World = {}) => {
+    const page = await chosen(world);
+    await page.press("setup.telegram");
+    return page;
+  };
+  const link = () => document.querySelector<HTMLAnchorElement>("a[target]");
+
+  /** What a page says to this one, from the tab that the browser opened for the link. */
+  async function hears(data: object, origin = window.location.origin) {
+    const tab = { close: vi.fn() };
+    const message = Object.assign(new Event("message"), {
+      data: JSON.stringify(data),
+      origin,
+      source: tab,
+    });
+    await act(async () => void window.dispatchEvent(message));
+    return tab;
+  }
+  /** The person looks at this page again. */
+  const comesBack = () => act(async () => void window.dispatchEvent(new Event("focus")));
+
+  /**
+   * A press on the link, as far as the app has a part in it. True when the app left the rest to
+   * the browser. The one of these tests would go and fetch the page, so it is stopped there.
+   */
+  async function pressLink(): Promise<boolean> {
+    let left = false;
+    const afterTheApp = (event: Event) => {
+      left = !event.defaultPrevented;
+      event.preventDefault();
+    };
+    document.addEventListener("click", afterTheApp, { once: true });
+    await act(async () => link()!.click());
+    return left;
+  }
+
+  it("offers Telegram as a link in the place of the button, to the same address", async () => {
+    const page = await blocked();
+    expect(open).toHaveBeenCalledTimes(1);
+    const [address, name] = open.mock.calls[0]!;
+    expect(page.says("setup.telegramErrors.blocked")).toBe(true);
+    expect(page.all('[role="alert"]')).toHaveLength(1);
+
+    expect(page.find("setup.telegramLink")).toBe(link());
+    expect(link()?.href).toBe(String(address));
+    expect(Object.fromEntries(new URL(link()!.href).searchParams)).toEqual({
+      response_type: "post_message",
+      client_id: "42",
+      redirect_uri: `${window.location.origin}/app`,
+      scope: "openid phone",
+      nonce: "nonce-1",
+      lang: "en",
+    });
+    // The same window by name, and its page may answer this one.
+    expect(link()?.target).toBe(name);
+    expect(link()?.target).toBe("mergen_telegram");
+    expect(link()?.rel).toBe("opener");
+
+    // The button would open nothing again. The link is the one thing to press, and it is where
+    // the keyboard is.
+    expect(page.find("setup.telegram")).toBeNull();
+    expect(page.all('[data-slot="button"][data-variant="default"]')).toEqual([link()]);
+    expect(document.activeElement).toBe(link());
+    expect(page.find("setup.madeUp")).not.toBeNull();
+  });
+
+  it("leaves the press on the link to the browser, and opens nothing itself", async () => {
+    await blocked();
+    expect(await pressLink()).toBe(true);
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the answer that Telegram's page hands to this one, and goes on", async () => {
+    const page = await blocked();
+    const tab = await hears(yes);
+    expect(page.sdk.claimProvenNumber).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ idToken: "id-token" }),
+    );
+    expect(page.state().mine).toMatchObject({ claim: { number: REAL, source: "telegram" } });
+    expect(tab.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes no answer from any other origin", async () => {
+    const page = await blocked();
+    const tab = await hears({ ...yes, result: "forged" }, "https://oauth.telegram.org");
+    await hears({ ...yes, result: "forged" }, "https://example.com");
+    expect(page.sdk.claimProvenNumber).not.toHaveBeenCalled();
+    expect(tab.close).not.toHaveBeenCalled();
+    expect(page.state().mine).toMatchObject({ kind: "setup", proof: { nonce: "nonce-1" } });
+    expect(page.says("setup.telegramErrors.blocked")).toBe(true);
+    expect(link()).not.toBeNull();
+  });
+
+  it("says so when Telegram shared nothing, and the link is there for another try", async () => {
+    const page = await blocked();
+    await hears({ event: "auth_result", error: "access_denied" });
+    expect(page.says("setup.telegramErrors.refused")).toBe(true);
+    expect(page.says("setup.telegramErrors.blocked")).toBe(false);
+    expect(page.sdk.claimProvenNumber).not.toHaveBeenCalled();
+    expect(link()).not.toBeNull();
+    await hears(yes);
+    expect(page.state().mine).toMatchObject({ claim: { number: REAL, source: "telegram" } });
+  });
+
+  it("says what can help when the person is back and nothing has come", async () => {
+    const page = await blocked();
+    // Nothing was pressed yet, so nothing is missing.
+    await comesBack();
+    expect(page.says("setup.telegramErrors.blocked")).toBe(true);
+
+    await pressLink();
+    await comesBack();
+    expect(page.says("setup.telegramErrors.no_answer")).toBe(true);
+    expect(page.all('[role="alert"]')).toHaveLength(1);
+    expect(link()).not.toBeNull();
+
+    // A no is an answer. Coming back after it changes nothing.
+    await pressLink();
+    await hears({ event: "auth_result", error: "access_denied" });
+    await comesBack();
+    expect(page.says("setup.telegramErrors.refused")).toBe(true);
+
+    // A phone says that its tab is shown again, and nothing about a window.
+    await pressLink();
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")));
+    expect(page.says("setup.telegramErrors.no_answer")).toBe(true);
+  });
+
+  it("stops listening when the person takes a made-up number instead", async () => {
+    const page = await blocked();
+    await page.press("setup.madeUp");
+    expect(page.state().mine).toMatchObject({ claim: { number: OWN, source: "demo" } });
+    const tab = await hears(yes);
+    expect(tab.close).not.toHaveBeenCalled();
+    expect(page.sdk.claimProvenNumber).not.toHaveBeenCalled();
   });
 });
 
