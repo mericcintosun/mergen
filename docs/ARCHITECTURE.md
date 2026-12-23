@@ -4,7 +4,7 @@ With Mergen, people on Stellar pay a phone number. The number leads to the walle
 
 This document says how that is built: the parts, what travels between them, where each piece of state lives, and what is weak. What the product does and how to check it is in the [README](../README.md). How to use it from your own app is in [INTEGRATE.md](INTEGRATE.md).
 
-Everything here runs on **Stellar's test network**, with test money. [On the main network](#on-the-main-network) says what is different there. Where this document gives a number, it comes from the code, or it was measured on 2026-12-17.
+Everything here runs on **Stellar's test network**, with test money. [On the main network](#on-the-main-network) says what is different there. Where this document gives a number, it comes from the code, or it was measured on 2026-12-17, and on 2026-12-23 for [real phone numbers](#proving-a-real-number).
 
 ## Contents
 
@@ -37,6 +37,8 @@ flowchart TB
     apps["Our web app, or any app with the SDK"]
   end
 
+  telegram["Telegram: who has which real number"]
+
   subgraph services["Three small services"]
     addresses["Wallet address service"]
     numbers["Number service"]
@@ -47,39 +49,46 @@ flowchart TB
     mandate["Mandate: pays later"]
     pay["Pay: pays now"]
     directory["Directory: whose number is it"]
+    attester["Telegram attester: is a real number theirs"]
     prices["Reflector: prices"]
   end
 
   wallet -- "+number*domain" --> addresses
-  apps -- "a voucher, rates" --> numbers
+  apps -- "a voucher for a made-up number, rates" --> numbers
   apps -- "a blinded point" --> blind
+  apps -- "a login" --> telegram
   addresses -- "who has it?" --> numbers
   numbers -- "reads" --> directory
   apps -- "link, move, pay, turn off" --> stellar
   mandate -- "reads the number again" --> directory
   pay -- "reads the number again" --> directory
   pay -- "reads the price" --> prices
+  directory -- "asks before it links a real number" --> attester
 ```
 
-| Path                                               | What it is                                                                                 | Where it runs                  |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------ |
-| [contracts/directory](../contracts)                | Which wallet a number leads to, and who holds it                                           | Stellar                        |
-| [contracts/pay](../contracts)                      | Pays a number, and checks it again inside the payment                                      | Stellar                        |
-| [contracts/mandate](../contracts)                  | Payments later: standing orders, and a budget for an assistant                             | Stellar                        |
-| [contracts/interface](../contracts)                | The types, errors and clients that another contract needs                                  | Any contract                   |
-| [services/attester](../services/attester)          | The number service: vouches for numbers, answers lookups, keeps rates, triggers orders     | A Cloudflare Worker, or hosted |
-| [services/pepper](../services/pepper)              | The blind lookup service: helps to find a number without learning it                       | A Cloudflare Worker, or hosted |
-| [services/bridge](../services/bridge)              | The wallet address service: Stellar's standard address lookup (SEP-0002)                   | A Cloudflare Worker, or hosted |
-| [services/hosted](../services/hosted)              | The same three behind one handler, for a deployment on one origin                          | One Node function              |
-| [services/limits](../services/limits/src/index.ts) | How often a caller may ask, for two of the services                                        | Wherever they run              |
-| [packages/core](../packages/core)                  | Phone numbers, the blind evaluation, identifiers, pictures. No network code                | Browser, services, scripts     |
-| [packages/sdk](../packages/sdk)                    | Everything an app needs: pay, look up, link, move, unlink, orders, budgets, rates          | Browser, services, scripts     |
-| [packages/passkey](../packages/passkey)            | A Stellar account that opens with a fingerprint, a face or a screen lock                   | Browser                        |
-| [packages/cli](../packages/cli)                    | `mergen find` and `mergen pay`, from a terminal                                            | Node                           |
-| [packages/mcp](../packages/mcp)                    | A server that lets an AI assistant pay people, within a budget that Stellar enforces       | Node                           |
-| [apps/web](../apps/web)                            | The site and the app                                                                       | Browser                        |
-| [examples](../examples)                            | Ten small programs that use the packages as an outsider would                              | Wherever you copy them         |
-| [scripts](../scripts)                              | Set-up, deployment, the proof, the check of the deployed code, and the main-network launch | Node                           |
+| Path                                                        | What it is                                                                                     | Where it runs                      |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------- |
+| [contracts/directory](../contracts)                         | Which wallet a number leads to, and who holds it                                               | Stellar                            |
+| [contracts/pay](../contracts)                               | Pays a number, and checks it again inside the payment                                          | Stellar                            |
+| [contracts/mandate](../contracts)                           | Payments later: standing orders, and a budget for an assistant                                 | Stellar                            |
+| [contracts/telegram-attester](../contracts)                 | Vouches for real numbers. It checks what Telegram has signed, and nobody has a key to it       | Stellar                            |
+| [contracts/vendor/ultrahonk](../contracts/vendor/ultrahonk) | Checks zero-knowledge proofs. Not ours, copied in                                              | Inside that contract               |
+| [circuits/telegram-number](../circuits/telegram-number)     | What such a proof shows about Telegram's answer                                                | Built into that contract, as a key |
+| [contracts/interface](../contracts)                         | The types, errors and clients that another contract needs                                      | Any contract                       |
+| [services/attester](../services/attester)                   | The number service: vouches for made-up numbers, answers lookups, keeps rates, triggers orders | A Cloudflare Worker, or hosted     |
+| [services/pepper](../services/pepper)                       | The blind lookup service: helps to find a number without learning it                           | A Cloudflare Worker, or hosted     |
+| [services/bridge](../services/bridge)                       | The wallet address service: Stellar's standard address lookup (SEP-0002)                       | A Cloudflare Worker, or hosted     |
+| [services/hosted](../services/hosted)                       | The same three behind one handler, for a deployment on one origin                              | One Node function                  |
+| [services/limits](../services/limits/src/index.ts)          | How often a caller may ask, for two of the services                                            | Wherever they run                  |
+| [packages/core](../packages/core)                           | Phone numbers, the blind evaluation, identifiers, pictures. No network code                    | Browser, services, scripts         |
+| [packages/sdk](../packages/sdk)                             | Everything an app needs: pay, look up, link, move, unlink, orders, budgets, rates              | Browser, services, scripts         |
+| [packages/passkey](../packages/passkey)                     | A Stellar account that opens with a fingerprint, a face or a screen lock                       | Browser                            |
+| [packages/telegram-proof](../packages/telegram-proof)       | Makes the proof for a real number, on the person's device                                      | Browser, Node                      |
+| [packages/cli](../packages/cli)                             | `mergen find` and `mergen pay`, from a terminal                                                | Node                               |
+| [packages/mcp](../packages/mcp)                             | A server that lets an AI assistant pay people, within a budget that Stellar enforces           | Node                               |
+| [apps/web](../apps/web)                                     | The site and the app                                                                           | Browser                            |
+| [examples](../examples)                                     | Ten small programs that use the packages as an outsider would                                  | Wherever you copy them             |
+| [scripts](../scripts)                                       | Set-up, deployment, the proof, the check of the deployed code, and the main-network launch     | Node                               |
 
 Almost every folder has a README with its interface and its tests. This document does not repeat them.
 
@@ -87,13 +96,14 @@ Almost every folder has a README with its interface and its tests. This document
 
 The phone number is kept out of every place that does not need it.
 
-| Part                   | The phone number                                                                                             | Keys it holds                                                                                                                                              | Money                                             |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| The browser            | Yes, in memory. One copy outlives the tab, sealed so that only the person's passkey opens it                 | The test wallets' keys, in memory. The passkey wallet's key, for a moment; that of a smart wallet never leaves the passkey. A browser wallet keeps its own | Signs for its own wallets                         |
-| Number service         | The demo numbers it hands out, a number sent to `POST /v1/lookup`, and a real one in a proof. It stores none | The attester key, which signs vouchers, and two keys made from it: one for nonces, one that pays order fees. The lookup key                                | Pays the fee of orders it triggers, in test money |
-| Blind lookup service   | No. It gets a random-looking point                                                                           | The lookup key                                                                                                                                             | None                                              |
-| Wallet address service | Yes, in every question. It keeps nothing                                                                     | None                                                                                                                                                       | None                                              |
-| The contracts          | No. They see an identifier, 32 bytes that do not show the number                                             | None                                                                                                                                                       | They move it and never hold it                    |
+| Part                   | The phone number                                                                                                                     | Keys it holds                                                                                                                                              | Money                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| The browser            | Yes, in memory. One copy outlives the tab, sealed so that only the person's passkey opens it                                         | The test wallets' keys, in memory. The passkey wallet's key, for a moment; that of a smart wallet never leaves the passkey. A browser wallet keeps its own | Signs for its own wallets                         |
+| Number service         | The demo numbers it hands out, and a number sent to `POST /v1/lookup`. It stores none. When a real number is linked, it is not asked | The attester key, which signs vouchers for made-up numbers, and one made from it, which pays order fees. The lookup key                                    | Pays the fee of orders it triggers, in test money |
+| Blind lookup service   | No. It gets a random-looking point                                                                                                   | The lookup key                                                                                                                                             | None                                              |
+| Wallet address service | Yes, in every question. It keeps nothing                                                                                             | None                                                                                                                                                       | None                                              |
+| Telegram               | A real one: it says whose it is. It can also find out [which wallet](#what-it-does-not-do) was linked                                | The key that it signs its answers with                                                                                                                     | None                                              |
+| The contracts          | No. They see an identifier, 32 bytes that do not show the number                                                                     | None                                                                                                                                                       | They move it and never hold it                    |
 
 Soroban RPC, Horizon, Friendbot and Reflector are public services and not part of this project. Nothing here sends them a phone number.
 
@@ -113,7 +123,7 @@ The directory ([contracts/directory](../contracts/README.md#the-directory-contra
 | `discoverable` | The owner agreed to be found by name lookups                                                            |
 | `key_version`  | Which lookup key made the identifier                                                                    |
 
-**Attesters.** An attester is whoever vouches that a number belongs to a wallet. Anybody can be one, and the contract keeps no list of them. A reader names the attesters it trusts, one to eight, each time it calls `resolve`. Records of attesters that are not on the list do not exist for that reader. When two that are on it name different wallets for a number, the answer is `Conflict`, and nothing is paid.
+**Attesters.** An attester is whoever vouches that a number belongs to a wallet: somebody with a key, or a contract with rules. This project has one of each, our number service for made-up numbers and [a contract that nobody controls](#proving-a-real-number) for real ones. Anybody can be an attester, and the directory keeps no list of them. A reader names the attesters it trusts, one to eight, each time it calls `resolve`. Records of attesters that are not on the list do not exist for that reader. When two that are on it name different wallets for a number, the answer is `Conflict`, and nothing is paid.
 
 **Who can change a record:**
 
@@ -127,7 +137,7 @@ The directory ([contracts/directory](../contracts/README.md#the-directory-contra
 - **A move does not involve the attester.** It can neither refuse nor delay it. A link that has ended cannot be moved.
 - **Whoever controls the old wallet can move the number**, a thief included. So an app may say "moved by the wallet it had before" and never "safe". `owner_since` starts again, so a payer who does not know the mark is still warned about a new wallet.
 - **Unlinking does not involve the attester either.** The owner's `revoke` deletes the record, and nothing is left behind.
-- **When the attester deletes a live record**, the number stays reserved for the owner it had: as long as they had held it, and at most 7 days. If they come back in that time, they are the same person, with the same mark. This slows down somebody who has stolen the attester's key.
+- **When the attester deletes a live record**, the number stays reserved for the owner it had: as long as they had held it, and at most 7 days. If they come back in that time, they are the same person, with the same mark. This slows down somebody who has stolen the attester's key. The contract that vouches for real numbers never deletes one.
 - **Nobody can change the code.** The directory was created without an admin, so `upgrade` fails with `NoAdmin`.
 
 The contract has no function that lists records, or that finds a number from a wallet. Every function, event and error code is in [contracts/README.md](../contracts/README.md).
@@ -165,7 +175,9 @@ The list is frozen. Another order or another picture would change what people se
 
 ### What a dishonest attester can do
 
-An attester can vouch for the wrong wallet when **nobody has linked the number**. That is what "trusting an attester" means, and no contract can take it away.
+This is about an attester with a key, such as ours for the made-up numbers. The contract for real numbers has none, and [other things can go wrong there](#who-can-still-cheat-and-who-cannot-any-more).
+
+An attester with a key can vouch for the wrong wallet when **nobody has linked the number**. That is what "trusting an attester" means, and the directory cannot take it away.
 
 With a number that is linked it can do less:
 
@@ -227,7 +239,7 @@ A number inside a shared account cannot be paid from here (`SharedAccount`): a t
 
 [contracts/examples/one-per-number](../contracts/examples/one-per-number/src/lib.rs) is a contract that uses the directory and nothing else of Mergen, as an app of yours would. It gives a fixed amount to whoever shows that a number leads to their wallet, once for each number. It never sees a number.
 
-It counts numbers and not people, and only as well as the attester checks them. That is why the attester is fixed when the contract is created and not named by the caller: anybody can vouch for themselves. It is on the test network, and [examples/contract-claim](../examples/contract-claim) claims from it.
+It counts numbers and not people, and only as well as the attester checks them. That is why the attester is fixed when the contract is created and not named by the caller: anybody can vouch for themselves. It has to be one with a key: the contract for real numbers [does not say that a number has only one identifier](#what-it-does-not-do). So this example gives to made-up numbers. It is on the test network, and [examples/contract-claim](../examples/contract-claim) claims from it.
 
 ## Finding a number without showing it
 
@@ -237,7 +249,7 @@ The directory stores identifiers, not numbers. An app works one out with the hel
 
 1. The app hashes the number to a point on BLS12-381 and multiplies it with a random value. Only that blinded point leaves the device.
 2. The service multiplies the point with its secret key and sends it back.
-3. The app checks the answer against the service's **public** key, removes its random value, and derives the identifier from what is left.
+3. The app checks the answer against the service's **public** key and removes its random value. What is left is the **pepper**: 32 bytes that belong to this one number. The identifier is their SHA-256. For a real number [the number itself goes in as well](#why-the-number-is-inside-its-identifier).
 
 An answer that fails the check is never used, and the app never falls back to sending the number. The exact steps, constants and test vectors are in [packages/core](../packages/core/README.md#how-an-identifier-is-derived). An app that already sends numbers somewhere can use `POST /v1/lookup` instead: then the number service sees the number, and keeps nothing.
 
@@ -245,13 +257,14 @@ An answer that fails the check is never used, and the app never falls back to se
 
 The version of the lookup key is part of every identifier, and the directory writes it on every record. A directory is made for one key. With another one, every number would be looked for in the wrong place.
 
-|                    | `sandbox`                                                                 | `demo`                                                                                |
-| ------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Who uses it        | `pnpm dev`, the tests, contributors                                       | The public site, and the packages when they are given no address                      |
-| Lookup key         | The **published test key**, version 0. Anybody can compute any identifier | A secret key, version 1. Its public half is in the file                               |
-| What it hides      | Nothing                                                                   | The numbers, from everybody who only reads the public record                          |
-| What can be linked | Made-up numbers                                                           | Made-up numbers, and real ones where [a proof](#proving-a-real-number) is switched on |
-| Addresses          | [sandbox.json](../contracts/deployments/sandbox.json)                     | [demo.json](../contracts/deployments/demo.json)                                       |
+|                    | `sandbox`                                                                                                                                                          | `demo`                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
+| Who uses it        | `pnpm dev`, the tests, contributors                                                                                                                                | The public site, and the packages when they are given no address            |
+| Lookup key         | The **published test key**, version 0. Anybody can compute any identifier                                                                                          | A secret key, version 1. Its public half is in the file                     |
+| What it hides      | Nothing                                                                                                                                                            | The numbers, from everybody who only reads the public record                |
+| What can be linked | Made-up numbers, and any other with a pretend login                                                                                                                | Made-up numbers, and [a real one](#proving-a-real-number) by whoever has it |
+| Which Telegram     | A **pretend one**, whose key is public on purpose ([pretend-telegram.ts](../packages/telegram-proof/src/pretend-telegram.ts)). Anybody can sign any number with it | The real one, with the key that it publishes                                |
+| Addresses          | [sandbox.json](../contracts/deployments/sandbox.json)                                                                                                              | [demo.json](../contracts/deployments/demo.json)                             |
 
 Both run the same code: `pnpm chain:verify` builds the contracts from this checkout and compares them with what the network has, byte for byte. Both use the same price feed and the same tokens: XLM, and Circle's test dollar.
 
@@ -260,10 +273,14 @@ Both run the same code: `pnpm chain:verify` builds the contracts from this check
 - **From the public record:** with a secret key, nobody can turn a list of numbers into identifiers without asking one of our services for each one, and [they answer only so often](#limits-on-callers).
 - **From the blind lookup service:** it sees a point that looks random, the address of the caller and the time. It sees no number, no identifier and no result.
 - **Not from somebody who knows the number.** They can find the wallet. That is what the product is for.
+- **Not from whoever holds the lookup key.** They can work out the identifier of every number there is, and look which ones are on the ledger. For the demo, that is us.
+- **Not from Telegram, for a real number.** It can [find out which wallet](#what-it-does-not-do) its user linked.
 
 ## The flows
 
 ### Link a number
+
+This is how a made-up number is linked. A real one has [a way of its own](#how-a-real-number-is-linked): no voucher, and no number service.
 
 ```mermaid
 sequenceDiagram
@@ -287,7 +304,7 @@ sequenceDiagram
   A->>S: read the record back
 ```
 
-1. `POST /v1/demo/voucher` picks a free made-up number. For a real one, see [Proving a real number](#proving-a-real-number).
+1. `POST /v1/demo/voucher` picks a free made-up number, or takes the one that was asked for. It cannot sign for any other.
 2. A **voucher** is the attester's signature under one exact `register` call: this contract, this identifier, this owner, these two times. It is good for about 5 minutes, and useless to anybody who cannot also sign as the owner.
 3. The SDK builds the call it expects and requires the signed one to be the same, byte for byte. It also works out the identifier by its own means, so a voucher for another number is never used. (With the sandbox it uses the published test key for that and asks nobody.)
 4. `link` on the pay contract registers the number and opens the line for dollars. The owner approves both once and pays the fee: about 0.03 XLM for a link of 7 days. If any part fails, nothing is kept.
@@ -397,7 +414,7 @@ sequenceDiagram
   C-->>P: refused, and nothing moves
 ```
 
-After an unlink, the app asks two readers whether they still find the number: the number service (`POST /v1/lookup`) and the wallet address service (`POST /address`). It says "Checked just now" when both find nothing.
+After an unlink, the app asks two readers whether they still find the number: the number service (`POST /v1/lookup`) and the wallet address service (`POST /address`). It says "Checked just now" when both find nothing. Both are told the number for that. So a person's own number is only looked up the blind way, as every payer's app does it.
 
 `pnpm chain:proof` runs all of this against the test network and prints a link to every transaction: a link, a payment, a standing order, a move, a payment signed before the move that fails, the order paying the new wallet, an unlink, and a payment signed before the unlink that fails. "Fails" means that a ledger took the transaction and the call in it failed there.
 
@@ -425,19 +442,202 @@ Nothing is sent to the main network for this. Reading is a simulated call.
 
 ## Proving a real number
 
-On the test network a person can link their own phone number. They prove it with [Log in with Telegram](https://core.telegram.org/bots/telegram-login), and the number service vouches for it.
+On the test network a person can link their own phone number, and nobody has to take our word for it. [Telegram](https://core.telegram.org/bots/telegram-login) says who has which number, and a contract on Stellar checks that Telegram said it.
 
-1. The app calls `POST /v1/numbers/telegram/start` with the wallet's address. It gets the bot's public Client ID and a **nonce**: an HMAC over that address and an end time ten minutes away. The service stores nothing.
-2. The app opens Telegram's own window. The person sees what is asked for, and agrees. Telegram hands the page a signed answer that has the number and the nonce in it. No script of Telegram's runs in the app.
-3. The app sends the answer to `POST /v1/numbers/telegram`. The service checks it and signs a voucher for 30 days. The wallet links the number with it.
+Until 23 December 2026 our number service looked at Telegram's answer and vouched for the number with its key. Everybody had to believe that it had looked. Now a contract looks, and nobody has a key to it. It never gets the answer itself: the number is in there, and everybody can read the ledger. It gets Telegram's signature and a **zero-knowledge proof**, which the person's own device makes. The proof shows that the answer says what it has to say, and shows nothing else that is in it.
 
-**What is checked:** that Telegram signed it (RS256, with a key from Telegram's own list, of 2048 bits or more), that it was made for our bot, for this wallet and for this try, that it is at most ten minutes old and was not used before, and that it has a phone number which Telegram does not call unverified. Anonymous Telegram numbers (+888) are refused. Then the app checks in turn that the voucher is for exactly the number in the answer.
+| Part                                                                                | What it is                                                                                         |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| [circuits/telegram-number](../circuits/telegram-number/src/main.nr)                 | The **circuit**: the rules that a proof shows to be kept, written in Noir                          |
+| [packages/telegram-proof](../packages/telegram-proof)                               | The **prover**: makes the proof, in a browser or in Node. Also the pretend Telegram, for the tests |
+| [packages/sdk/src/proof.ts](../packages/sdk/src/proof.ts)                           | Starts the login, reads the answer on the device, and links                                        |
+| [contracts/telegram-attester](../contracts/telegram-attester/src/lib.rs)            | The **contract** that vouches for real numbers                                                     |
+| [contracts/telegram-attester/src/rsa.rs](../contracts/telegram-attester/src/rsa.rs) | Checks Telegram's signature. Stellar has no function of its own for this kind                      |
+| [contracts/vendor/ultrahonk](../contracts/vendor/ultrahonk/NOTICE)                  | The **checker**: decides whether a proof is good. Other people's work, copied in                   |
 
-**What is stored: nothing.** The service sees the number, the wallet's address and Telegram's id for the person while it answers one request. It writes none of them to a store, a log or an error.
+### How a real number is linked
 
-**When it is there at all:** only on the test network, only with a bot (`TELEGRAM_CLIENT_ID`), and only with a secret lookup key. With the published test key, anybody could try every number there is and read the public record like a phone book.
+```mermaid
+sequenceDiagram
+  autonumber
+  participant T as Telegram
+  participant A as App, on the person's device
+  participant B as Blind lookup service
+  participant W as Owner's wallet
+  participant S as Stellar
 
-It proves that a Telegram account is bound to the number. It does not prove who holds the SIM card today.
+  Note over A: Makes a nonce from 16 secret bytes and the wallet's address
+  A->>T: log in, with this nonce
+  T-->>A: a signed answer with the number and the nonce
+  A->>B: the blinded number
+  B-->>A: the blind answer
+  Note over A: Works the identifier out and makes the proof
+  A->>W: approve the link
+  W-->>A: signed
+  A->>S: link, with Telegram's signature and the proof
+  Note over S: The directory asks the contract, and the contract checks both
+  A->>S: read the record back
+```
+
+1. `startNumberProof` makes the **nonce**, a word that Telegram will sign together with the number. It asks nobody.
+2. The app opens Telegram's own window. The person sees what is asked for, and agrees. Telegram hands the page an **id token**: a text that says who signed it, for which bot, when, with which nonce and for which phone number, and an RSA signature under that text (RS256). No script of Telegram's runs in the app.
+3. `claimProvenNumber` reads the answer on the device. It stops when the answer is for another bot or another nonce, when it is too old, when it names no number, or when the signature does not fit the key that the contract holds. So no proof is made for nothing.
+4. The blind lookup service helps to work the identifier out, and does not learn the number. If the number leads to another wallet already, it ends here.
+5. The device makes the proof. A device that cannot do it gets the error `no_proof`. No server does it instead, because that server would see the number.
+6. The owner's wallet approves `link` on the pay contract, as for any other number. The directory then asks the attester for its approval. The attester is a contract, so Stellar runs its `__check_auth`, and the evidence stands where a signature would.
+
+Our servers see that somebody fetches the prover's files and asks for a blind answer. They get neither the number nor Telegram's answer.
+
+### What ties an answer to one wallet
+
+```text
+tie   = SHA-256( "mergen/telegram-link/v1" ‖ SHA-256(network passphrase) ‖ the contract's address ‖ the owner's address )
+nonce = SHA-256( tie ‖ salt ), as 64 small hexadecimal letters
+```
+
+Both addresses are the XDR bytes of an `ScVal`, and anybody can ask the contract for `tie(owner)`. The `salt` is 16 random bytes that never leave the device.
+
+- **The tie makes an answer worthless to everybody else.** Another wallet, another network or another contract has another tie, and the nonce in the answer does not fit it.
+- **The salt keeps the number from being guessed.** The SHA-256 of the answer is on the ledger. Whoever knew the rest of the answer could put in one phone number after the other until the hash fits. They cannot do it without the nonce, and they cannot work the nonce out without the salt.
+
+### Why the number is inside its identifier
+
+A number has two identifiers. Which one is used depends on who vouches for it:
+
+| Version | How it is made                                                              | Who vouches                                                           |
+| ------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| 1       | `SHA-256( "mergen/v1/id" ‖ key version ‖ pepper )`                          | An attester with a key: ours, for made-up numbers, or one of your own |
+| 2       | `SHA-256( "mergen/v2/id" ‖ key version ‖ pepper ‖ the number, as 7 bytes )` | The contract, for real numbers                                        |
+
+The **pepper** is what is left of [the blind answer](#how-an-identifier-is-made): 32 bytes that belong to this one number. Nobody can work them out without the lookup service.
+
+The proof does not show where the pepper comes from. That would take arithmetic on another curve inside the circuit, and it does not fit into the 9,459 steps that are left there. So whoever makes the proof can put in any 32 bytes. In version 1 that would be an attack: anybody can ask for the pepper of anybody's number, put it into the proof about their own login, and link somebody else's number to their own wallet. In version 2 the number that Telegram signed goes in as well. A wrong pepper then gives another identifier for the person's _own_ number, and nobody ever looks for that one.
+
+### What the circuit shows
+
+The proof is about these public values. The contract has every one of them without asking the person who made it:
+
+| Public value | What it is                                    | Where the contract has it from                        |
+| ------------ | --------------------------------------------- | ----------------------------------------------------- |
+| `signed`     | SHA-256 of the answer: what Telegram signed   | The evidence. Telegram's signature has to fit it      |
+| `identifier` | What the directory keeps the number under     | The call that it approves                             |
+| `tie`        | One wallet, one network and one contract      | It works this out itself, from the owner in that call |
+| `app`        | The Telegram bot that the answer was made for | Its own storage                                       |
+| `made_at`    | When Telegram made the answer                 | The evidence. The proof has to fit it                 |
+
+The first three are two numbers each, because 32 bytes can be larger than the field that the proof counts in. That makes eight.
+
+**Private values**, which nobody gets to see: the answer itself, up to 768 letters, and its length; where in it each claim stands; the salt; the tie, as bytes; the pepper and the version of its key.
+
+**What it checks:**
+
+1. The SHA-256 of the answer is `signed`, and nothing stands behind the letters that were signed. Otherwise anybody could write a claim of their own there.
+2. The answer is read from its one dot on, so the reading cannot start in the middle.
+3. It is from Telegram's login (`iss`), for this bot (`aud` is `app`), and from this moment (`iat` is `made_at`).
+4. Its nonce is the SHA-256 of the tie and the salt.
+5. It has a phone number of 7 to 15 digits that does not begin with a zero. Nowhere does it say that the number is not verified.
+6. `identifier` is version 2 of that number's identifier.
+
+A claim is found by its text, such as `"iat":`, with both quotes. That is safe: inside a text of JSON every quote has a backslash before it. So nobody can put a claim into their own name.
+
+### What the contract checks, and in which order
+
+The contract was created with three things that never change: the directory, the bot, and Telegram's public key. When the directory asks for its approval, it checks:
+
+1. **It is one `register` call, of its own directory, with itself as the attester.** Everything else is refused with `NotALink`: deleting a record, moving money, anything.
+2. **Telegram's answer is fresh.** At most 15 minutes old, and at most 60 seconds ahead of the ledger's clock (`NotFresh`).
+3. **The link ends in time.** At most 31 days after the answer (`TooLong`). The SDK asks for 30.
+4. **Telegram signed it.** RSA with 2048 bits and SHA-256, under the key that the contract holds (`BadSignature`).
+5. **The proof is good** for the values above, which the contract puts together itself (`BadProof`).
+
+The wallet approves the same call on its own. That covers what the proof does not: the customer number inside a shared account, and whether the owner may be found by name lookups. It also means that evidence which somebody copies from the ledger is worth nothing without that wallet.
+
+Anybody can ask the contract for its `config` (the directory, the bot and Telegram's key), for its `circuit` (the SHA-256 of the circuit's key), and to `check` a piece of evidence.
+
+### Whose word counts for which number
+
+A reader has to ask for the right identifier and trust the right attester. One function of the SDK decides both, `vouchingFor` in [deployment.ts](../packages/sdk/src/deployment.ts), and every lookup goes through it. It depends on the `attester` that an app names:
+
+| The number                       | Ours, as in the demo              | The contract                | One of your own          |
+| -------------------------------- | --------------------------------- | --------------------------- | ------------------------ |
+| Made up, +44 7700 900 000 to 999 | Our number service, version 1     | Nobody. None is found       | That attester, version 1 |
+| Any other                        | **The contract alone**, version 2 | **The contract**, version 2 | That attester, version 1 |
+
+- **A record of ours for a real number is not found.** We could still write one into the directory, because anybody can vouch there. Nobody who goes by the rule reads it. That is also true of the real numbers that our service vouched for between 20 and 23 December: their owners have to link them again.
+- **Made-up numbers keep the key.** Nobody has a Telegram account with one, so nobody could prove it.
+- **A payment names the attester that the lookup named** (`record.attester`), and the pay contract asks for the same one again. An order or a budget has one attester, so real and made-up numbers do not go into the same one.
+
+### What it costs
+
+Measured on 23 December 2026, on the test network.
+
+| What                  | How much                                                                                                                                                 |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Time on the device    | 5 to 15 seconds for the proof. It runs in one thread: more would need a header that cuts the page off from Telegram's window                             |
+| Memory on the device  | About 375 MB while it runs                                                                                                                               |
+| Files that it fetches | About 12 MB, once                                                                                                                                        |
+| Work on Stellar       | About 165 million instructions, 41% of what one transaction may use. Telegram's signature takes about 24 million of them, and the proof most of the rest |
+| Fee                   | About 0.04 XLM                                                                                                                                           |
+| Size                  | The proof has 16,224 bytes, the whole transaction about 18 KB. The network takes 132 KB                                                                  |
+| The circuit           | 121,613 of 131,072 steps                                                                                                                                 |
+| The contract          | 35,759 bytes                                                                                                                                             |
+
+### Who can still cheat, and who cannot any more
+
+**Who still can:**
+
+- **Telegram, and whoever gets its signing key.** It could say that a number belongs to somebody else, and nobody would notice. We took our own word out, not Telegram's. It can also stop answering for our bot, and then nobody can link or renew a real number.
+- **Whoever takes over somebody's Telegram account.** They can link the number while it is free. While it is linked, they cannot take it ([why](#what-we-decided-against)).
+- **A dishonest page, at the moment of linking.** It could show the person one wallet and ask Telegram for an answer for another, or send the number away. Telegram answers only to the addresses that are registered for our bot, so this would have to be our own page, or somebody who took it over. What the page should do is in this repository. That it does so at that moment is something the person has to believe.
+- **Whoever publishes the page and the packages, which is us.** They name the contract whose word counts, and a dishonest version could name another one. Everybody can see which one a version names, and `pnpm chain:verify` shows what is there.
+- **A mistake** in the circuit, in the checker or in the contract. It could let a wrong proof through. The circuit and the contract are not audited, and the checker only in part ([SECURITY.md](../SECURITY.md#what-is-audited-and-what-is-not)).
+- **Everybody who took part in Ignition, together.** The proofs need numbers from this public ceremony, which Aztec held in 2019. They are sound as long as one of its many participants threw their secret away.
+
+**Who cannot any more:**
+
+- **We.** No key of ours counts for a real number, and the contract cannot be changed. Our number service has no code left that could sign for one. We can neither link a real number nor move it.
+- **A thief with the attester's key.** It counts for made-up numbers only.
+- **A thief with the lookup key.** They can find out which numbers are linked, by trying them. They cannot make a link.
+- **Somebody who copies an answer or a proof.** It is for one wallet, on one network, with one contract, and that wallet has to approve.
+- **The blind lookup service.** It can refuse to answer, and then a number can neither be linked nor found. A wrong answer does not fit its public key and is thrown away.
+
+### What it does not do
+
+- **It does not hide the wallet from Telegram.** Telegram knows the answer that it signed, and the SHA-256 of that answer is on the ledger. So it can find out which wallet its user linked. Whoever holds the lookup key, which is us, can do that too, by [trying every number](#what-this-hides-and-from-whom). Nobody else can.
+- **It does not say that a number has only one identifier.** With a wrong pepper, a person gets another one for their own number, and then one more. That is harmless when somebody pays a number that they know. But a contract that gives something **once for each number** must not take this contract's word: one person could come again and again. Our [example of such a contract](#an-example-one-gift-for-each-number) stays with an attester that has a key and works the identifier out itself.
+- **It does not say who has the SIM card today.** It says that a Telegram account had this number a few minutes ago. Numbers change hands, so a real link ends after 30 days, and the person logs in again.
+
+### What we decided against
+
+- **A server that reads the answer and vouches for the number.** We had that. It is simpler, it works on every device, and it costs the person nothing. But everybody has to believe whoever runs it, and a stolen key can link any number.
+- **An answer that is made for blockchains.** Telegram also signs with EdDSA and ES256K, which a contract can check more easily. It then leaves the phone number out, "since tokens signed with these algorithms may be relayed on-chain". Telegram is right about that: everybody could read the number there. We use an ordinary answer and never put it on the ledger.
+- **An answer signed with ES256.** Stellar can check that kind with a function of its own. It would save most of the 24 million instructions for the signature, and nothing of the proof, which takes several times as many. RS256 is Telegram's default, so a bot needs no setting for it.
+- **A contract that can end a link.** Telegram's word could also be used to free a number at once when it has a new owner. Then whoever takes over a Telegram account could take the number at once as well, together with the payments to it. So a live link ends only by the wallet that has it, or after 30 days. The price: the new owner of a phone number waits, for up to 30 days.
+- **A proof about the lookup key.** It would show that a number has one identifier only. It would also make the circuit many times larger, for something that payments [do not need](#why-the-number-is-inside-its-identifier).
+
+### When Telegram changes its key, or we change the circuit
+
+The contract has one key of Telegram's and one circuit, for good. Whoever could change them could put in a key of their own.
+
+So when Telegram signs with a new key, nobody can link or renew a number with this contract any more. The links that are there go on until they end. A maintainer then writes the new key's name into [settings.mjs](../scripts/lib/settings.mjs) and runs `pnpm chain:deploy demo --only telegram`. That makes a new contract with the key as Telegram publishes it, and the page and the packages have to name it. Links that the old contract approved do not count with the new one: people log in once more. The same is true of a new circuit.
+
+### Similar work
+
+- **[zkLogin](https://docs.sui.io/concepts/cryptography/zklogin)** on Sui made the pattern known: a login that somebody else has signed, a nonce that ties it to a key, a salt, and a zero-knowledge proof.
+- **[libID](https://github.com/libid-org/libID-circuits)** checks Telegram's RS256 answers in a circuit, for networks like Ethereum. Its proof shows the user's id and name at Telegram. Ours shows neither, and is about the phone number.
+- **On Stellar** we found [a login demo](https://stellar-zklogin-demo.pages.dev) in which a server checks the login, and a contract checks a proof about what the server said. We found none in which a contract checks the signature of the login itself, and none that links phone numbers this way. We looked on 23 December 2026 and can have missed one.
+- **The checker** is [Nethermind's](https://github.com/NethermindEth/rs-soroban-ultrahonk). The part that lets it check proofs which hide something is from [Perch](https://github.com/stellar-registry/perch).
+
+### Check it yourself
+
+| Command                                                  | What it shows                                                                                                                                                                                                 |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm circuit:check`                                     | The circuit in this repository is the one that the contract checks                                                                                                                                            |
+| `cd contracts && cargo test -p mergen-telegram-attester` | Two real proofs link a number. Evidence for another wallet, number, bot, contract or network is refused, and so is a changed proof or signature. The RSA check gets all 257 cases of Project Wycheproof right |
+| `pnpm chain:telegram`                                    | The whole way on the test network, with the pretend Telegram and throwaway keys                                                                                                                               |
+| `pnpm chain:verify`                                      | The contracts on Stellar are the code in this repository, byte for byte                                                                                                                                       |
+
+The key in the demo's contract is the one that Telegram publishes as `oidc-1` at [oauth.telegram.org](https://oauth.telegram.org/.well-known/jwks.json): ask the contract for its `config`, and compare the 256 bytes.
 
 ## The passkey wallet
 
@@ -604,18 +804,16 @@ All three services send `Access-Control-Allow-Origin: *`, so a page on any site 
 
 [services/attester](../services/attester/README.md), port 8792 on your machine, `/svc/attester` on the host. Requests, answers and errors in full are in [its README](../services/attester/README.md#endpoints).
 
-| Route                                                          | What it does                                                                 |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `GET /health`                                                  | Which network, key version, contract and attester this host works with       |
-| `GET /v1/options`                                              | Which kinds of number it offers: `{ demo, telegram }`                        |
-| `POST /v1/demo/voucher`                                        | A voucher for a made-up number: a free one, or the one that is asked for     |
-| `POST /v1/numbers/telegram/start`, `POST /v1/numbers/telegram` | [A real number](#proving-a-real-number)                                      |
-| `POST /v1/lookup`                                              | Who a number leads to. The number goes in the body, and this service sees it |
-| `GET /v1/records/:identifier`                                  | The same, by identifier                                                      |
-| `GET /v1/rates`                                                | [Live rates](#live-rates)                                                    |
-| `POST /v1/orders/run`                                          | Triggers a standing order that is due                                        |
-| `POST /v1/dev/fund`                                            | Free test money, for browsers that cannot reach Friendbot                    |
-| `POST /v1/demo/claim`, `POST /v1/demo/revoke`                  | Only with the local stand-in store, on a machine without a contract          |
+| Route                                         | What it does                                                                 |
+| --------------------------------------------- | ---------------------------------------------------------------------------- |
+| `GET /health`                                 | Which network, key version, contract and attester this host works with       |
+| `POST /v1/demo/voucher`                       | A voucher for a made-up number: a free one, or the one that is asked for     |
+| `POST /v1/lookup`                             | Who a number leads to. The number goes in the body, and this service sees it |
+| `GET /v1/records/:identifier`                 | The same, by identifier                                                      |
+| `GET /v1/rates`                               | [Live rates](#live-rates)                                                    |
+| `POST /v1/orders/run`                         | Triggers a standing order that is due                                        |
+| `POST /v1/dev/fund`                           | Free test money, for browsers that cannot reach Friendbot                    |
+| `POST /v1/demo/claim`, `POST /v1/demo/revoke` | Only with the local stand-in store, on a machine without a contract          |
 
 A lookup answers `{ status, record }`. `status` is `found`, `none`, `expired` or `conflict`:
 
@@ -623,6 +821,7 @@ A lookup answers `{ status, record }`. `status` is `found`, `none`, `expired` or
 type RecordView = {
   identifier: string; // 64 hex characters, never the number
   owner: string; // the wallet to pay (G…, or C… for a smart wallet)
+  attester?: string; // who vouches: an account (G…), or the contract for real numbers (C…)
   ownerSince: string; // since when the number leads to this wallet
   mark: number; // the person; picturesOf(mark) gives the three pictures
   markSince: string; // since when this person has the number
@@ -630,7 +829,7 @@ type RecordView = {
   expiresAt: string; // when the link ends
   store: "stellar" | "stand-in"; // where it was read
   identifierMode: "bls" | "bls-test-key" | "hmac-dev"; // "bls-test-key" hides nothing
-  source: "demo"; // always this; it does not say how the number was checked
+  source: "demo"; // always this; `attester` says who has checked the number
 };
 ```
 
@@ -666,7 +865,6 @@ Every answer about a number says which wallet it leads to. So the number of answ
 | Who a number leads to       | 60 a minute and 2,000 a day               | 6,000 a minute     |
 | Live rates                  | 60 a minute                               | No limit           |
 | A made-up number            | 30 an hour, and 10 an hour for one wallet | 120 an hour        |
-| A real number               | 10 an hour, and 10 an hour for one wallet | 240 an hour        |
 | Triggering a standing order | 12 a minute, and 3 a minute for one order | 60 a minute        |
 | Test money                  | 10 an hour                                | No limit           |
 
@@ -683,6 +881,8 @@ The counters are in the memory of each running copy: they start again when it do
 | [`@mergenpay/cli`](../packages/cli/README.md)         | Terminals: `find` and `pay`                                          |
 | [`@mergenpay/mcp`](../packages/mcp/README.md)         | AI assistants, within a budget on Stellar                            |
 | [`@mergenpay/core`](../packages/core/README.md)       | The shared rules, without network code                               |
+
+[packages/telegram-proof](../packages/telegram-proof), which makes [the proof for a real number](#proving-a-real-number), is not on npm. It is source code for apps in this repository.
 
 Without an address, the SDK works with the public demo on the test network. Every transaction is for the test network unless the caller names another one. [examples](../examples/README.md) has a small program for each way to use them, and CI installs those from the packed packages for every pull request.
 
@@ -706,14 +906,16 @@ pnpm dev
 - **What the preparation does** ([chain-setup.mjs](../scripts/chain-setup.mjs)): the first time, it makes an attester key for this machine and links the sample number, +44 7700 900 100, under it in the sandbox. It writes `services/attester/.dev.vars` and `apps/web/.env.local`, which git ignores. A key that is there is always kept. Later it only checks that the sample is still linked.
 - **Without the test network**, the app still starts. Numbers cannot be linked until `pnpm chain:setup` works. On a machine that has never been prepared, the number service keeps records in a local store that stands in for the contract ([stand-in.ts](../services/attester/src/stand-in.ts)), which the app does not use.
 
-| Command                                 | What it does                                                                                   | Sends transactions                                   |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `pnpm chain:setup`                      | Prepares this machine, as `pnpm dev` does                                                      | Once, and again when the sample has ended            |
-| `pnpm chain:proof`                      | [Shows what the contracts promise](#turn-it-off), with links                                   | Yes, with throwaway keys                             |
-| `pnpm chain:verify`                     | Compares the code on Stellar with this checkout                                                | No                                                   |
-| `pnpm chain:keepalive`                  | Extends how long the test network stores the contracts. Needs no key of this project           | Yes, from a throwaway account                        |
-| `pnpm chain:deploy`                     | Puts new contracts on the test network and rewrites a deployment file                          | Yes, with throwaway keys                             |
-| `pnpm mainnet`, `pnpm mainnet:rehearse` | [The main-network launch](../scripts/mainnet/README.md), and its rehearsal on the test network | On the main network only with a person at a terminal |
+| Command                                 | What it does                                                                                            | Sends transactions                                   |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `pnpm chain:setup`                      | Prepares this machine, as `pnpm dev` does                                                               | Once, and again when the sample has ended            |
+| `pnpm chain:proof`                      | [Shows what the contracts promise](#turn-it-off), with links                                            | Yes, with throwaway keys                             |
+| `pnpm chain:telegram`                   | Links [a real number](#proving-a-real-number) with a pretend login, and shows what the contract refuses | Yes, with throwaway keys                             |
+| `pnpm chain:verify`                     | Compares the code on Stellar with this checkout                                                         | No                                                   |
+| `pnpm circuit:check`                    | Builds the circuit again and compares it with what the contract checks                                  | No                                                   |
+| `pnpm chain:keepalive`                  | Extends how long the test network stores the contracts. Needs no key of this project                    | Yes, from a throwaway account                        |
+| `pnpm chain:deploy`                     | Puts new contracts on the test network and rewrites a deployment file                                   | Yes, with throwaway keys                             |
+| `pnpm mainnet`, `pnpm mainnet:rehearse` | [The main-network launch](../scripts/mainnet/README.md), and its rehearsal on the test network          | On the main network only with a person at a terminal |
 
 ## Configuration
 
@@ -723,19 +925,19 @@ Nothing has to be set to run the project. The tables below are for somebody who 
 
 Read when the site is built ([config.ts](../apps/web/src/lib/config.ts)). The directory and the pay and mandate contracts come from the deployment file and cannot be set one by one, because they belong together.
 
-| Name                      | Default                                                        | What it does                                                                         |
-| ------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `VITE_MERGEN_DEPLOYMENT`  | `sandbox`                                                      | `demo` builds for the public site's contracts. Anything else builds for the sandbox  |
-| `VITE_DIRECTORY_ATTESTER` | The attester in the deployment file; `pnpm dev` writes its own | Whose records count                                                                  |
-| `VITE_ATTESTER_URL`       | `/svc/attester`                                                | The number service                                                                   |
-| `VITE_PEPPER_URL`         | `/svc/pepper`                                                  | The blind lookup service. An empty value sends numbers to the number service instead |
-| `VITE_BRIDGE_URL`         | `/svc/wallets`                                                 | The wallet address service                                                           |
-| `VITE_FEDERATION_DOMAIN`  | The page's own domain; `sandbox.localhost` on a local one      | The domain after the `*` in an address                                               |
-| `VITE_RPC_URL`            | `rpcUrl` in the deployment file                                | Soroban RPC                                                                          |
-| `VITE_HORIZON_URL`        | `https://horizon-testnet.stellar.org`                          | Horizon                                                                              |
-| `VITE_FRIENDBOT_URL`      | `https://friendbot.stellar.org`                                | Free test money                                                                      |
-| `VITE_EXPLORER_URL`       | `https://stellar.expert/explorer/testnet`                      | The explorer behind "View on Stellar"                                                |
-| `VITE_SITE_URL`           | `https://mergen-pi.vercel.app`                                 | The site's public address, for canonical links, the sitemap and link previews        |
+| Name                      | Default                                                        | What it does                                                                                     |
+| ------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `VITE_MERGEN_DEPLOYMENT`  | `sandbox`                                                      | `demo` builds for the public site's contracts. Anything else builds for the sandbox              |
+| `VITE_DIRECTORY_ATTESTER` | The attester in the deployment file; `pnpm dev` writes its own | Whose records count for made-up numbers. For real ones it is the contract in the deployment file |
+| `VITE_ATTESTER_URL`       | `/svc/attester`                                                | The number service                                                                               |
+| `VITE_PEPPER_URL`         | `/svc/pepper`                                                  | The blind lookup service. An empty value sends numbers to the number service instead             |
+| `VITE_BRIDGE_URL`         | `/svc/wallets`                                                 | The wallet address service                                                                       |
+| `VITE_FEDERATION_DOMAIN`  | The page's own domain; `sandbox.localhost` on a local one      | The domain after the `*` in an address                                                           |
+| `VITE_RPC_URL`            | `rpcUrl` in the deployment file                                | Soroban RPC                                                                                      |
+| `VITE_HORIZON_URL`        | `https://horizon-testnet.stellar.org`                          | Horizon                                                                                          |
+| `VITE_FRIENDBOT_URL`      | `https://friendbot.stellar.org`                                | Free test money                                                                                  |
+| `VITE_EXPLORER_URL`       | `https://stellar.expert/explorer/testnet`                      | The explorer behind "View on Stellar"                                                            |
+| `VITE_SITE_URL`           | `https://mergen-pi.vercel.app`                                 | The site's public address, for canonical links, the sitemap and link previews                    |
 
 The content security policy in [vercel.json](../vercel.json) names the three Stellar servers the app may call. A build that is pointed at others needs them added there.
 
@@ -743,23 +945,22 @@ The content security policy in [vercel.json](../vercel.json) names the three Ste
 
 On a developer's machine they are in [wrangler.jsonc](../services/attester/wrangler.jsonc) and `.dev.vars`. A host gives them to all three services at once ([below](#a-host)).
 
-| Name                                  | Default                                                    | What it does                                                                                                       |
-| ------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `ATTESTER_SECRET`                     | empty; `pnpm dev` writes one                               | **Secret.** The attester's key. Signs vouchers, and two more keys are made from it. Never read on the main network |
-| `ATTESTER_ADDRESS`                    | empty                                                      | The attester's public address, for a host that only answers lookups                                                |
-| `DIRECTORY_CONTRACT_ID`               | empty; `pnpm dev` writes the sandbox's                     | The directory                                                                                                      |
-| `MANDATE_CONTRACT_ID`                 | empty; `pnpm dev` writes the sandbox's                     | With it, the service can trigger standing orders                                                                   |
-| `LOOKUP_SECRET`, `LOOKUP_KEY_VERSION` | empty: the published test key                              | **Secret.** A lookup key of the host's own, 64 hex characters, and its version from 1                              |
-| `TELEGRAM_CLIENT_ID`                  | empty                                                      | The public Client ID of a Telegram bot. With it and a lookup key of its own, people can link a real number         |
-| `DEMO_TTL_HOURS`                      | `168`                                                      | How long a made-up number stays linked                                                                             |
-| `RPC_URL`                             | `https://soroban-testnet.stellar.org`                      | Soroban RPC                                                                                                        |
-| `RPC_URL_FALLBACK`                    | empty; `https://rpc.lightsail.network` on the main network | Asked once when the first one cannot answer within 2.5 seconds                                                     |
-| `FRIENDBOT_URL`                       | `https://friendbot.stellar.org`                            | Where `POST /v1/dev/fund` and the account that runs orders get test money                                          |
-| `MERGEN_NETWORK`                      | empty: the test network                                    | `mainnet` for the main network                                                                                     |
-| `NETWORK_PASSPHRASE`                  | Stellar testnet's                                          | For another test network                                                                                           |
-| `AUTH_V2`                             | `true`                                                     | Signs vouchers in the form that names the attester's address. `false` is the form before protocol 30               |
-| `IDENTIFIER_MODE`                     | `bls-test-key`                                             | `hmac-dev` is a labelled fallback of the stand-in store                                                            |
-| `SEED_OWNER`, `SEED_AT`               | empty; `pnpm dev` writes them                              | The sample number of the stand-in store                                                                            |
+| Name                                  | Default                                                    | What it does                                                                                                                         |
+| ------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `ATTESTER_SECRET`                     | empty; `pnpm dev` writes one                               | **Secret.** The attester's key. Signs vouchers for made-up numbers, and one more key is made from it. Never read on the main network |
+| `ATTESTER_ADDRESS`                    | empty                                                      | The attester's public address, for a host that only answers lookups                                                                  |
+| `DIRECTORY_CONTRACT_ID`               | empty; `pnpm dev` writes the sandbox's                     | The directory                                                                                                                        |
+| `MANDATE_CONTRACT_ID`                 | empty; `pnpm dev` writes the sandbox's                     | With it, the service can trigger standing orders                                                                                     |
+| `LOOKUP_SECRET`, `LOOKUP_KEY_VERSION` | empty: the published test key                              | **Secret.** A lookup key of the host's own, 64 hex characters, and its version from 1                                                |
+| `DEMO_TTL_HOURS`                      | `168`                                                      | How long a made-up number stays linked                                                                                               |
+| `RPC_URL`                             | `https://soroban-testnet.stellar.org`                      | Soroban RPC                                                                                                                          |
+| `RPC_URL_FALLBACK`                    | empty; `https://rpc.lightsail.network` on the main network | Asked once when the first one cannot answer within 2.5 seconds                                                                       |
+| `FRIENDBOT_URL`                       | `https://friendbot.stellar.org`                            | Where `POST /v1/dev/fund` and the account that runs orders get test money                                                            |
+| `MERGEN_NETWORK`                      | empty: the test network                                    | `mainnet` for the main network                                                                                                       |
+| `NETWORK_PASSPHRASE`                  | Stellar testnet's                                          | For another test network                                                                                                             |
+| `AUTH_V2`                             | `true`                                                     | Signs vouchers in the form that names the attester's address. `false` is the form before protocol 30                                 |
+| `IDENTIFIER_MODE`                     | `bls-test-key`                                             | `hmac-dev` is a labelled fallback of the stand-in store                                                                              |
+| `SEED_OWNER`, `SEED_AT`               | empty; `pnpm dev` writes them                              | The sample number of the stand-in store                                                                                              |
 
 ### The other two services
 
@@ -778,11 +979,11 @@ On a developer's machine they are in [wrangler.jsonc](../services/attester/wrang
 
 ### The secrets
 
-The demo has two. Neither is ever printed, committed or put on a command line.
+The demo has two. Neither is ever printed, committed or put on a command line. Neither can link a real number.
 
 | Secret                                 | Where it is                                                   | What somebody could do with it                                                                  |
 | -------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| The attester's key (`ATTESTER_SECRET`) | `services/attester/.dev.vars`, and the host's secret settings | See [What a dishonest attester can do](#what-a-dishonest-attester-can-do)                       |
+| The attester's key (`ATTESTER_SECRET`) | `services/attester/.dev.vars`, and the host's secret settings | With made-up numbers, [what a dishonest attester can do](#what-a-dishonest-attester-can-do)     |
 | The lookup key (`LOOKUP_SECRET`)       | `services/hosted/.demo.vars`, and the host's secret settings  | Work out which numbers are linked, by trying them. If it is lost, no link can be found any more |
 
 ## Hosting
@@ -817,13 +1018,14 @@ The launch spent 30.38 XLM for good, nearly all of it on storing the code: 15.69
 
 What is different there:
 
-|                       | Test network                        | Main network                                                                       |
-| --------------------- | ----------------------------------- | ---------------------------------------------------------------------------------- |
-| Who can link a number | Anybody                             | Only the maintainers, by hand                                                      |
-| The attester's key    | On the host, in its secret settings | On a maintainer's machine, never on a server                                       |
-| The host              | The site, the app and the services  | Lookups only. No app, no test money, no vouchers                                   |
-| The address lookup    | Answers with the memo `TESTNET`     | Answers without a memo                                                             |
-| A missing setting     | Some parts answer 503               | Everything answers 503. It never falls back to the test network or to the test key |
+|                       | Test network                                          | Main network                                                                       |
+| --------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Who can link a number | Anybody                                               | Only the maintainers, by hand                                                      |
+| The attester's key    | On the host, in its secret settings                   | On a maintainer's machine, never on a server                                       |
+| The host              | The site, the app and the services                    | Lookups only. No app, no test money, no vouchers                                   |
+| Real numbers          | [A contract](#proving-a-real-number) vouches for them | None. That contract is not audited, so it stays on the test network                |
+| The address lookup    | Answers with the memo `TESTNET`                       | Answers without a memo                                                             |
+| A missing setting     | Some parts answer 503                                 | Everything answers 503. It never falls back to the test network or to the test key |
 
 Only made-up numbers are linked there. The public history keeps every link for good, so a real person's number does not belong in it.
 
@@ -833,15 +1035,17 @@ Only made-up numbers are linked there. The public history keeps every link for g
 
 - **Anybody who knows a number can find the wallet behind it.** That is the purpose, and it stays true.
 - **Payments are public.** Stellar shows which wallet paid which, how much, and the note. Somebody who knows a number can see what its wallet receives.
-- **An attester is trusted for numbers that nobody has linked.** It can vouch for the wrong wallet. There is one attester in this deployment, and it is ours. The contracts allow several, and readers choose.
-- **A proof is about a moment.** A number can get a new owner at the phone company while its old link is still live. That is why links end: a real number after 30 days.
+- **Somebody is trusted for numbers that nobody has linked.** For a real number that is Telegram, and [not us](#who-can-still-cheat-and-who-cannot-any-more). For a made-up one it is our attester, which could vouch for the wrong wallet. The contracts allow more attesters, and readers choose.
+- **Telegram can find out which wallet its user linked.** It knows the answer that it signed. [Nobody else can](#what-it-does-not-do), except with the lookup key.
+- **A login is about a moment.** A number can get a new owner at the phone company while its old link is still live. That is why links end, a real one after 30 days. Until then the new owner cannot link it.
 - **A thief with an open wallet can move the number, and the pictures stay.** The payer sees only that the wallet is new.
 - **A plain payment is not checked.** A wallet that uses the standard address lookup can still pay an address it looked up before an unlink, and shows no pictures.
 - **Three pictures are not a signature.** Two people have the same three with a chance of one in about two million. Code compares the whole mark.
 
 **What this prototype does not do yet:**
 
-- **Nothing here is audited**, neither the contracts nor the cryptography around them.
+- **Nothing of ours is audited**: not the contracts, not the circuit, not the cryptography around them. The checker of the proofs was audited [without the part that we need most](../SECURITY.md#what-is-audited-and-what-is-not).
+- **A real number needs a device that can make the proof**, with about 375 MB of memory to spare. There is no other way in.
 - **One server holds the lookup key.** Whoever gets it can work out which numbers are linked, by trying them. Somebody without it can only ask our services about one number after the other. [The limits](#limits-on-callers) make that slow, and not impossible for somebody with many networks.
 - **The lookup key cannot be changed.** A new key means a new directory, and every number has to be linked again.
 - **Limits on callers are kept in memory**, in each copy of a service. They start again when it restarts.
@@ -851,4 +1055,4 @@ Only made-up numbers are linked there. The public history keeps every link for g
 - **A standing order waits for somebody to trigger it.** There is no service that watches for due payments.
 - **Browser wallets were tested with a stand-in**, and passkeys with Chromium's virtual device. Real extensions and phones have to be tried by hand.
 - **Contracts are stored for a limited time.** Somebody has to extend it, which `pnpm chain:keepalive` does. The test network is also reset from time to time. Then everything has to be deployed again, and the examples with other companies have to run again: the landing page links to a payment of theirs ([partners.ts](../apps/web/src/pages/landing/partners.ts)).
-- **The contracts cannot be changed.** A fix means new contracts, new addresses, and linking again.
+- **The contracts cannot be changed.** A fix means new contracts, new addresses, and linking again. So does [a new key of Telegram's](#when-telegram-changes-its-key-or-we-change-the-circuit), for real numbers.
