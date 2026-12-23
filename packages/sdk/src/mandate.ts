@@ -56,7 +56,7 @@ export async function callMandate(
   const operation = new Contract(mandate).call(method, ...args);
   const options = { maxFeeXlm: MAX_FEE_XLM };
   return typeof signer === "object" && "feePayer" in signer
-    ? sendAs(directory, signer, operation, options)
+    ? sendAs({ ...directory, fetch: opts.fetch }, signer, operation, options)
     : send(directory, source, operation, signer, options);
 }
 

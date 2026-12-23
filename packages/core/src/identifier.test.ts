@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { blind, evaluate, evaluateDirect, unblindAndVerify } from "./blind";
 import { bytesToHex, concatBytes, u32be, utf8ToBytes } from "./encoding";
-import { deriveIdentifier, derivePepper, identifierForNumber } from "./identifier";
+import {
+  deriveIdentifier,
+  deriveNumberIdentifier,
+  derivePepper,
+  identifierForNumber,
+} from "./identifier";
 import { SAMPLE_NUMBER } from "./phone";
 import { TEST_KEY } from "./test-key";
 
@@ -68,5 +73,52 @@ describe("identifier", () => {
 
   it("refuses non-E.164 input", () => {
     expect(() => identifierForNumber("07700900214", sk, v)).toThrow(TypeError);
+  });
+});
+
+// Real numbers. The vectors come from a second implementation: the one that made the inputs for
+// the first proofs of circuits/telegram-number, so these are the bytes that the circuit works
+// out. A change here means that no proof fits any more. Made-up numbers only.
+describe("identifier v2, which has the number inside", () => {
+  const pepper = Uint8Array.from({ length: 32 }, (_, i) => i);
+
+  it("is stable for fixed vectors, from the shortest number to the longest", () => {
+    for (const [number, keyVersion, identifier] of [
+      ["+12125550123", 0, "5792686694b283e9f6dfb1429fb48067ba813454e2cd0f85565f18e77baefe03"],
+      ["+12125550123", 1, "15c79127c7fc9186d424dd28ace17e735346e99105e1004c1eb4def89b3164ce"],
+      ["+12125550199", 1, "995cbff87dae5af4b476aa3148ee54bd79200533e3569c33ad4dc781b0c40cd7"],
+      ["+1212555", 1, "5b14e1dbd6149f05cbcd05a772474d372574231d9f06dd82d8bd4f5455ebdb9c"],
+      [
+        "+121255501234567",
+        4_294_967_295,
+        "b5a68235f229bb3b39fa01b6a7cfca6d639bd14693313d0c2bd0350a53840cb7",
+      ],
+    ] as const) {
+      expect(deriveNumberIdentifier(number, pepper, keyVersion)).toBe(identifier);
+    }
+  });
+
+  it("comes from the same pepper as v1, and is another identifier", () => {
+    const real = identifierForNumber("+12125550123", sk, v, "bls-test-key", 2);
+    expect(real).toBe("d4387d8b0f37a36be075b803f36d37ac874bed0863a4fa1214d437c05f40f91d");
+    expect(identifierForNumber("+12125550123", sk, v)).not.toBe(real);
+    expect(identifierForNumber(SAMPLE_NUMBER, sk, v, "bls-test-key", 2)).toBe(
+      "d34549e04837fb8aa8dd35ce8cb0be5b5248bf416ab3e0bc69617a2fcd1db177",
+    );
+  });
+
+  it("matches an independent WebCrypto computation", async () => {
+    // 12125550123 is 0x2d2bd362b, here in seven bytes.
+    const digits = Uint8Array.of(0x00, 0x00, 0x02, 0xd2, 0xbd, 0x36, 0x2b);
+    const text = concatBytes(utf8ToBytes("mergen/v2/id"), u32be(1), pepper, digits);
+    const id = new Uint8Array(await crypto.subtle.digest("SHA-256", text));
+    expect(bytesToHex(id)).toBe(deriveNumberIdentifier("+12125550123", pepper, 1));
+  });
+
+  it("refuses what is no number, and a pepper of another length", () => {
+    for (const bad of ["12125550123", "+0212555", "+1212555012345678", "+1 212 555", ""]) {
+      expect(() => deriveNumberIdentifier(bad, pepper, 1)).toThrow(TypeError);
+    }
+    expect(() => deriveNumberIdentifier("+12125550123", pepper.slice(1), 1)).toThrow(TypeError);
   });
 });

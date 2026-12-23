@@ -54,9 +54,9 @@ export async function readPrice(
   symbol: string,
   opts: { deployment?: Deployment; fetch?: typeof fetch } = {},
 ): Promise<{ dollars: number; at: string } | null> {
-  const { prices, rpcUrl, networkPassphrase, attester } = opts.deployment ?? TESTNET_DEPLOYMENT;
+  const { prices, rpcUrl, networkPassphrase } = opts.deployment ?? TESTNET_DEPLOYMENT;
   if (!prices) return null;
-  const feed = { rpcUrl, networkPassphrase, contractId: prices, attester, fetch: opts.fetch };
+  const feed = { rpcUrl, networkPassphrase, contractId: prices, fetch: opts.fetch };
   const asset = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Other"), xdr.ScVal.scvSymbol(symbol)]);
   const [last, decimals] = await Promise.all([
     simulate(feed, "lastprice", [asset]),

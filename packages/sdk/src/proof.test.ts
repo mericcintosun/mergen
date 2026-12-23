@@ -1,129 +1,722 @@
-import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import {
+  Account,
+  Address,
+  Keypair,
+  Networks,
+  SorobanDataBuilder,
+  StrKey,
+  TransactionBuilder,
+  hash,
+  inspectAuthEntry,
+  nativeToScVal,
+  rpc,
+  scValToNative,
+  xdr,
+  type Transaction,
+} from "@stellar/stellar-sdk";
+import {
+  base64ToBytes,
+  bytesToBase64,
   bytesToHex,
+  concatBytes,
   evaluate,
   hexToBytes,
   identifierForNumber,
   lookupKeyFromHex,
   newLookupSecret,
+  utf8ToBytes,
 } from "@mergenpay/core";
-import { describe, expect, it } from "vitest";
-import { signRegisterVoucher } from "./directory";
-import { claimProvenNumber, numberInToken, startNumberProof } from "./proof";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import contractSource from "../../../contracts/telegram-attester/src/lib.rs?raw";
+import {
+  PRETEND_APP,
+  PRETEND_KEY,
+  pretendClaims,
+  pretendLogin,
+  pretendToken,
+} from "../../telegram-proof/src/pretend-telegram";
+import type { ContractOwner, Owner } from "./owner";
+import { claimProvenNumber, numberInToken, startNumberProof, type MakeProof } from "./proof";
 
-// What is refused before anything is sent to the network. Numbers of the fiction ranges only:
-// +1 202 555 01xx stands in for a number that a person would prove.
-const NUMBER = "+12025550123";
-const SERVICE = "https://numbers.example";
-const PEPPER = "https://blind.example";
-const CONTRACT = StrKey.encodeContract(new Uint8Array(32).fill(7));
+// Linking a real number, from the login to the record, with a pretend Telegram and a stand-in for
+// Stellar that keeps what is sent to it. The proof itself is made and checked for real in
+// packages/telegram-proof and contracts/telegram-attester. Made-up numbers only (+1 212 555 01xx).
+
+const NUMBER = "+12125550123";
+const DIGITS = NUMBER.slice(1);
+const PEPPER_URL = "https://blind.example";
+const RPC_URL = "https://rpc.example";
 const key = lookupKeyFromHex(newLookupSecret(), 1);
-const attester = Keypair.random();
-const owner = Keypair.random();
+const IDENTIFIER = identifierForNumber(NUMBER, key.secretKey, key.keyVersion, "bls", 2);
 
-const base64url = (value: unknown) =>
-  btoa(JSON.stringify(value)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-const tokenFor = (digits: unknown) => `${base64url({})}.${base64url({ phone_number: digits })}.sig`;
+const contract = (byte: number) => StrKey.encodeContract(new Uint8Array(32).fill(byte));
+const DIRECTORY = contract(7);
+const PAY = contract(9);
+const attester = Keypair.random().publicKey();
 
-function voucher(number: string) {
-  return signRegisterVoucher({
-    attesterSecret: attester.secret(),
-    contractId: CONTRACT,
-    identifier: identifierForNumber(number, key.secretKey, key.keyVersion, "bls"),
-    owner: owner.publicKey(),
-    expiresAt: 1_800_000_000,
-    issuedAt: 1_799_990_000,
-    validUntilLedger: 1000,
-  });
+/**
+ * The sandbox's contract on the test network, and what its own `tie(owner)` answered on
+ * 2026-12-23 for an account and for a contract. A login word that is made with other bytes is
+ * worth nothing to the contract.
+ */
+const TELEGRAM = "CAOZWYWSYCFBKKRDCLAYENOL45MIOMY63YKZUT22RNLO2X4VCEZGDQ2I";
+const TIES = {
+  GAHB4NJZPQZ4N74SNJHGTJPOD7LAHBGTEWYDVQEHTTNDB6NFYXJHKPZB:
+    "b739bb28e9e9358d60a3620db2051ff79a8867a9bbc775fb947c4d61a3e70ad6",
+  CCCYDQJAD2ASYR5LDYQJWHFNWIIWAMBNXJCMNBUYUJCTKA2Q73D76ZSX:
+    "fe08026eef691abbd13122577eafe1b052592bd851c1ca1b86670dd53a2e555e",
+};
+
+const telegram = { contractId: TELEGRAM, app: PRETEND_APP, insteadOf: attester };
+const directory = { rpcUrl: RPC_URL, contractId: DIRECTORY, attester, telegram };
+const places = {
+  attesterUrl: "https://numbers.example",
+  pepperUrl: PEPPER_URL,
+  lookupKey: key,
+  directory,
+  pay: {
+    payContractId: PAY,
+    assets: [
+      { code: "XLM", contractId: contract(3), issuer: null },
+      { code: "USDC", contractId: contract(4), issuer: Keypair.random().publicKey() },
+    ],
+  },
+};
+
+/* --------------------------------------------------------------- a stand-in for Stellar */
+
+const NOW = 1_798_000_000;
+const DAY = 86_400;
+type Held = { owner: string; expiresAt: number };
+
+const stellar = {
+  now: NOW,
+  sequence: 5000,
+  record: null as Held | null,
+  /** How many readings after a link still show the ledger before it. */
+  behind: 0,
+  /** What the simulation of a link answers when Stellar refuses it. */
+  refusal: null as { error: string; events?: string[] } | null,
+  config: { app: PRETEND_APP, directory: DIRECTORY },
+};
+/** Everything that was asked of anybody, in order. */
+let asked: { what: string; to: string; body: unknown }[] = [];
+/** What happened, in order: the questions, and what the caller was told or asked to do. */
+let story: string[] = [];
+
+function callIn(envelope: string) {
+  const [operation] = (TransactionBuilder.fromXDR(envelope, Networks.TESTNET) as Transaction)
+    .operations;
+  if (operation?.type !== "invokeHostFunction") throw new Error("not a call");
+  if (operation.func.type !== "hostFunctionTypeInvokeContract") throw new Error("not a call");
+  const { contractAddress, functionName, args } = operation.func.invokeContract;
+  return {
+    contract: Address.fromScAddress(contractAddress).toString(),
+    name: functionName.toString(),
+    args,
+    auth: operation.auth ?? [],
+  };
 }
 
-function claim(status: number, body: unknown, idToken = tokenFor("12025550123")) {
-  const calls: { url: string; body: unknown }[] = [];
-  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const sent = JSON.parse(String(init?.body)) as { blinded?: string };
-    calls.push({ url: String(input), body: sent });
-    if (String(input).startsWith(PEPPER)) {
-      const evaluated = evaluate(hexToBytes(sent.blinded!), key.secretKey);
-      return Response.json({ evaluated: bytesToHex(evaluated) });
-    }
-    return Response.json(body, { status });
-  }) as typeof fetch;
-  const shown: string[] = [];
-  const result = claimProvenNumber({
-    attesterUrl: SERVICE,
-    pepperUrl: PEPPER,
-    lookupKey: key,
-    // A closed port: a claim that gets this far fails here, and not on a real network.
-    directory: {
-      rpcUrl: "http://127.0.0.1:9",
-      contractId: CONTRACT,
-      attester: attester.publicKey(),
-    },
+const map = (fields: Record<string, xdr.ScVal>) =>
+  xdr.ScVal.scvMap(
+    Object.entries(fields).map(
+      ([name, val]) => new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(name), val }),
+    ),
+  );
+const address = (text: string) => new Address(text).toScVal();
+const u64 = (value: number | string) => nativeToScVal(BigInt(value), { type: "u64" });
+const bytes = (value: Uint8Array) => nativeToScVal(value, { type: "bytes" });
+
+const recordVal = ({ owner, expiresAt }: Held) =>
+  map({
+    attester: address(TELEGRAM),
+    record: map({
+      discoverable: xdr.ScVal.scvBool(true),
+      expires_at: u64(expiresAt),
+      key_version: xdr.ScVal.scvU32(1),
+      mark: xdr.ScVal.scvU32(77),
+      mark_since: u64(NOW),
+      muxed_id: xdr.ScVal.scvVoid(),
+      owner: address(owner),
+      owner_since: u64(NOW),
+      verified_at: u64(NOW),
+    }),
+  });
+
+const answered = (value: xdr.ScVal) => ({
+  latestLedger: stellar.sequence,
+  minResourceFee: "100",
+  transactionData: new SorobanDataBuilder().build().toXDR("base64"),
+  results: [{ auth: [], xdr: value.toXdr("base64") }],
+  events: [],
+});
+const refused = (error: string, events: string[] = []) => ({
+  latestLedger: stellar.sequence,
+  error,
+  events,
+});
+
+/** The record before the last link, for readers that have not seen it yet. */
+let before: Held | null = null;
+
+function simulated(envelope: string) {
+  const { name } = callIn(envelope);
+  if (name === "config") {
+    const { app, directory: vouchesIn } = stellar.config;
+    return answered(
+      map({ app: u64(app), directory: address(vouchesIn), telegram_key: bytes(PRETEND_KEY) }),
+    );
+  }
+  if (name === "resolve") {
+    const seen = stellar.behind-- > 0 ? before : stellar.record;
+    return seen ? answered(recordVal(seen)) : refused("HostError: Error(Contract, #100)");
+  }
+  return stellar.refusal
+    ? refused(stellar.refusal.error, stellar.refusal.events)
+    : answered(xdr.ScVal.scvVoid());
+}
+
+/** The directory writes what a link says. */
+function applied(envelope: string) {
+  const { args } = callIn(envelope);
+  before = stellar.record;
+  stellar.record = {
+    owner: scValToNative(args[2]!) as string,
+    expiresAt: Number(scValToNative(args[5]!)),
+  };
+  return {
+    status: "PENDING",
+    hash: "cd".repeat(32),
+    latestLedger: stellar.sequence,
+    latestLedgerCloseTime: String(stellar.now),
+  };
+}
+
+const network = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const to = String(input);
+  const body = JSON.parse(String(init?.body)) as {
+    blinded: string;
+    method: string;
+    params: { transaction: string };
+  };
+  if (to.startsWith(PEPPER_URL)) {
+    asked.push({ what: "pepper", to, body });
+    story.push("pepper");
+    const evaluated = evaluate(hexToBytes(body.blinded), key.secretKey);
+    return Response.json({ evaluated: bytesToHex(evaluated) });
+  }
+  const { method, params } = body;
+  const what = method === "simulateTransaction" ? callIn(params.transaction).name : method;
+  asked.push({ what, to, body });
+  story.push(what);
+  const result =
+    method === "getLatestLedger"
+      ? { sequence: stellar.sequence, closeTime: String(stellar.now) }
+      : method === "sendTransaction"
+        ? applied(params.transaction)
+        : simulated(params.transaction);
+  return Response.json({ jsonrpc: "2.0", id: 1, result });
+});
+
+const later = globalThis.setTimeout;
+
+beforeEach(() => {
+  Object.assign(stellar, { now: NOW, record: null, behind: 0, refusal: null });
+  // The SDK remembers the newest ledger that it has seen, so the ledgers go on between tests.
+  stellar.sequence += 100;
+  stellar.config = { app: PRETEND_APP, directory: DIRECTORY };
+  asked = [];
+  story = [];
+  before = null;
+  network.mockClear();
+  vi.stubGlobal("fetch", network);
+  // The pauses between two looks at a ledger are not worth waiting for here.
+  vi.stubGlobal("setTimeout", (run: () => void) => later(run, 0));
+  vi.spyOn(rpc.Server.prototype, "getAccount").mockImplementation(
+    async (id) => new Account(id, "7"),
+  );
+  vi.spyOn(rpc.Server.prototype, "getTransaction").mockImplementation(
+    async () =>
+      ({
+        status: "SUCCESS",
+        latestLedgerCloseTime: stellar.now,
+        ledger: stellar.sequence,
+      }) as unknown as rpc.Api.GetTransactionResponse,
+  );
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+/* ------------------------------------------------------------------------- the person */
+
+const wallet = Keypair.random();
+const PROOF = new Uint8Array(16_224).fill(5);
+const makeProof = vi.fn<MakeProof>(async () => PROOF);
+
+/** Logs in at the pretend Telegram and links, with whatever a test changes on the way. */
+async function link(
+  over: Partial<Parameters<typeof claimProvenNumber>[0]> & {
+    login?: Partial<Parameters<typeof pretendLogin>[0]>;
+  } = {},
+) {
+  const { login, ...changed } = over;
+  const owner: Owner = changed.owner ?? wallet;
+  const begun = startNumberProof({
+    ...places,
+    owner: "publicKey" in owner ? owner.publicKey() : owner.address,
+  });
+  if (!begun) throw new Error("no contract vouches for real numbers here");
+  const idToken =
+    changed.idToken ??
+    (await pretendLogin({ number: NUMBER, nonce: begun.nonce, madeAt: NOW - 20, ...login }));
+  const result = await claimProvenNumber({
+    ...places,
     owner,
-    nonce: "n",
+    salt: begun.salt,
     idToken,
-    onNumber: (number) => shown.push(number),
-    fetch: fetchImpl,
+    makeProof: (request) => {
+      story.push("makeProof");
+      return makeProof(request);
+    },
+    onNumber: (number) => story.push(number),
+    fetch: network,
+    ...changed,
   });
-  return result.then((r) => ({ result: r, calls, shown }));
+  return { result, salt: begun.salt, idToken };
 }
+
+beforeEach(() => void makeProof.mockReset().mockResolvedValue(PROOF));
+
+/** The link as it was sent, with the contract's approval in it. */
+function sentLink() {
+  const sent = asked.find(({ what }) => what === "sendTransaction")!;
+  const {
+    contract: called,
+    name,
+    args,
+    auth,
+  } = callIn((sent.body as { params: { transaction: string } }).params.transaction);
+  return { called, name, args, auth, approval: auth[1]! };
+}
+
+/* ------------------------------------------------------------------------------ tests */
 
 describe("starting a proof", () => {
-  const start = (status: number, body: unknown) =>
-    startNumberProof({
-      attesterUrl: SERVICE,
-      owner: owner.publicKey(),
-      fetch: (async () => Response.json(body, { status })) as unknown as typeof fetch,
-    });
-
-  it("hands over what the login window needs", async () => {
-    const body = { clientId: 123456, nonce: "n", expiresAt: "2026-12-17T01:00:00Z" };
-    expect(await start(200, body)).toEqual({ ...body, clientId: "123456" });
+  it("makes the login's word out of the contract's own tie, for accounts and for contracts", () => {
+    for (const [owner, tie] of Object.entries(TIES)) {
+      const begun = startNumberProof({ ...places, owner })!;
+      expect(begun.clientId).toBe(PRETEND_APP);
+      expect(begun.salt).toHaveLength(16);
+      expect(begun.nonce).toBe(bytesToHex(hash(concatBytes(hexToBytes(tie), begun.salt))));
+    }
+    expect(network).not.toHaveBeenCalled();
   });
 
-  it("is null where real numbers are not taken", async () => {
-    expect(await start(404, { error: "not_found" })).toBeNull();
-    expect(await start(200, { clientId: 1 })).toBeNull();
+  it("is another word each time, and for another wallet, network or contract", () => {
+    const owner = wallet.publicKey();
+    const tieIn = (changed: Partial<typeof directory> & { networkPassphrase?: string }) => {
+      vi.spyOn(crypto, "getRandomValues").mockImplementation((array) => array);
+      const begun = startNumberProof({ ...places, directory: { ...directory, ...changed }, owner });
+      vi.mocked(crypto.getRandomValues).mockRestore();
+      return begun!.nonce;
+    };
+    const elsewhere = { telegram: { ...telegram, contractId: contract(8) } };
+    const words = [
+      startNumberProof({ ...places, owner })!.nonce,
+      startNumberProof({ ...places, owner })!.nonce,
+      tieIn({}),
+      tieIn({ networkPassphrase: Networks.PUBLIC }),
+      tieIn(elsewhere),
+    ];
+    expect(new Set(words).size).toBe(words.length);
+    expect(tieIn({ networkPassphrase: Networks.TESTNET })).toBe(tieIn({}));
+  });
+
+  it("is null where no contract vouches for real numbers", () => {
+    const owner = wallet.publicKey();
+    const without = { ...directory, telegram: null };
+    expect(startNumberProof({ ...places, directory: without, owner })).toBeNull();
+    // Somebody who goes by an attester of their own does not go by this contract.
+    const own = { ...directory, attester: Keypair.random().publicKey() };
+    expect(startNumberProof({ ...places, directory: own, owner })).toBeNull();
+    expect(startNumberProof({ attesterUrl: "https://numbers.example", owner })).toBeNull();
   });
 });
 
-describe("linking a proven number", () => {
-  it("shows the number once the voucher is checked, by a lookup of its own", async () => {
-    const { shown, calls } = await claim(201, { number: NUMBER, voucher: await voucher(NUMBER) });
-    expect(shown).toEqual([NUMBER]);
-    expect(calls.map((c) => c.url)).toEqual([
-      `${SERVICE}/v1/numbers/telegram`,
-      `${PEPPER}/v1/evaluate`,
+describe("linking a real number", () => {
+  it("asks, shows the number, has the proof made, sends and reads back, in this order", async () => {
+    const { result } = await link();
+    expect(result).toMatchObject({
+      ok: true,
+      number: NUMBER,
+      hash: expect.stringMatching(/^[0-9a-f]{64}$/) as unknown,
+      record: {
+        identifier: IDENTIFIER,
+        owner: wallet.publicKey(),
+        attester: TELEGRAM,
+        mark: 77,
+      },
+    });
+    expect(story.slice(0, 3).sort()).toEqual(["config", "getLatestLedger", "pepper"]);
+    expect(story.slice(3)).toEqual([
+      "resolve",
+      NUMBER,
+      "makeProof",
+      "getLatestLedger",
+      "link",
+      "sendTransaction",
+      "resolve",
     ]);
-    // The blind service is asked about a point, never about the number.
-    expect(JSON.stringify(calls[1])).not.toContain("2025550123");
+    // The number service has no part in it.
+    expect(asked.filter(({ to }) => to.includes("numbers.example"))).toEqual([]);
   });
 
-  it("refuses a voucher for another number than the one in the token", async () => {
-    const other = "+12025550199";
-    const named = await claim(201, { number: other, voucher: await voucher(other) });
-    expect(named.result).toEqual({ ok: false, error: "bad_voucher" });
-    const hidden = await claim(201, { number: NUMBER, voucher: await voucher(other) });
-    expect(hidden.result).toEqual({ ok: false, error: "bad_voucher" });
-    expect([...named.shown, ...hidden.shown]).toEqual([]);
+  it("gives the prover what the circuit needs, and the contract what it looks at", async () => {
+    const owner = "GAHB4NJZPQZ4N74SNJHGTJPOD7LAHBGTEWYDVQEHTTNDB6NFYXJHKPZB";
+    const { salt, idToken } = await link({
+      // Only the address matters up to the signature, which this wallet does not give.
+      owner: { address: owner, signTransaction: () => Promise.reject(new Error("no")) },
+    });
+    const request = makeProof.mock.lastCall![0];
+    const signed = idToken.slice(0, idToken.lastIndexOf("."));
+    expect(request).toMatchObject({ signed, keyVersion: 1, salt });
+    expect(bytesToHex(request.tie)).toBe(TIES[owner]);
+    const text = concatBytes(utf8ToBytes("mergen/v2/id"), Uint8Array.of(0, 0, 0, 1));
+    const digits = hexToBytes(BigInt(DIGITS).toString(16).padStart(14, "0"));
+    expect(bytesToHex(hash(concatBytes(text, request.pepper, digits)))).toBe(IDENTIFIER);
   });
 
-  it("passes on what the service says", async () => {
-    for (const [status, body, error] of [
-      [401, { error: "not_proven" }, "not_proven"],
-      [400, { error: "invalid_request" }, "not_proven"],
-      [409, { error: "taken" }, "taken"],
-      [404, { error: "not_found" }, "unavailable"],
-      [503, { error: "unavailable" }, "unavailable"],
+  it("puts the evidence where a signature would be, in the shape that the contract reads", async () => {
+    const { idToken } = await link();
+    const { called, name, args, auth, approval } = sentLink();
+    expect([called, name]).toEqual([PAY, "link"]);
+    const [attestedBy, identifier, owner, muxed, discoverable, expiresAt, issuedAt] = args.map(
+      (arg) => scValToNative(arg) as unknown,
+    );
+    expect(attestedBy).toBe(TELEGRAM);
+    expect(bytesToHex(identifier as Uint8Array)).toBe(IDENTIFIER);
+    expect(owner).toBe(wallet.publicKey());
+    expect([muxed, discoverable]).toEqual([null, true]);
+    // The end counts from Telegram's answer, and the beginning is the ledger's own time.
+    expect(expiresAt).toBe(BigInt(NOW - 20 + 30 * DAY));
+    expect(issuedAt).toBe(BigInt(NOW));
+
+    expect(auth).toHaveLength(2);
+    expect(inspectAuthEntry(approval)).toMatchObject({ address: TELEGRAM, signed: true });
+    const { credentials } = approval;
+    if (credentials.type !== "sorobanCredentialsAddress") throw new Error("another kind");
+    expect(credentials.address.signatureExpirationLedger).toBe(stellar.sequence + 60);
+    const evidence = credentials.address.signature;
+    if (evidence.type !== "scvMap") throw new Error("not a struct");
+    const fields = evidence.map!.map(({ key: field, val }) => [scValToNative(field), val.type]);
+    expect(fields).toEqual([
+      ["digest", "scvBytes"],
+      ["made_at", "scvU64"],
+      ["proof", "scvBytes"],
+      ["signature", "scvBytes"],
+    ]);
+    // The same names as in the contract's source, which writes them in this order as well.
+    const struct = /pub struct Evidence \{([^}]*)\}/.exec(contractSource)![1]!;
+    const named = [...struct.matchAll(/pub (\w+): (\w+)/g)].map(([, field, type]) => [field, type]);
+    expect(named).toEqual([
+      ["digest", "BytesN"],
+      ["made_at", "u64"],
+      ["proof", "Bytes"],
+      ["signature", "BytesN"],
+    ]);
+
+    const shown = scValToNative(evidence) as Record<string, unknown>;
+    const [header, payload, signature] = idToken.split(".");
+    expect(bytesToHex(shown.digest as Uint8Array)).toBe(
+      bytesToHex(hash(utf8ToBytes(`${header}.${payload}`))),
+    );
+    expect(shown.made_at).toBe(BigInt(NOW - 20));
+    expect(shown.proof).toEqual(PROOF);
+    const inBase64 = signature!.replace(/-/g, "+").replace(/_/g, "/");
+    expect(bytesToBase64(shown.signature as Uint8Array).replace(/=+$/, "")).toBe(inBase64);
+
+    // What is approved is the directory's `register` with these arguments, and nothing else.
+    const root = approval.rootInvocation;
+    if (root.function.type !== "sorobanAuthorizedFunctionTypeContractFn") throw new Error("no");
+    const { contractAddress, functionName, args: approved } = root.function.contractFn;
+    expect(Address.fromScAddress(contractAddress).toString()).toBe(DIRECTORY);
+    expect(functionName.toString()).toBe("register");
+    expect(approved.map((arg) => arg.toXdr("base64"))).toEqual(
+      args.slice(0, 7).map((arg) => arg.toXdr("base64")),
+    );
+    expect(root.subInvocations).toEqual([]);
+  });
+
+  it("tells nobody the number, the answer or the secrets", async () => {
+    const { salt, idToken } = await link();
+    const { pepper } = makeProof.mock.lastCall![0];
+    const text = (value: Uint8Array) => String.fromCharCode(...value);
+    const secrets = {
+      "the number": DIGITS,
+      "the number as bytes": text(hexToBytes(BigInt(DIGITS).toString(16).padStart(10, "0"))),
+      "the answer": idToken.split(".")[1]!,
+      "what the answer says": "phone_number",
+      "the pepper": text(pepper),
+      "the salt": text(salt),
+    };
+    const asBytes = (said: string, read: (said: string) => Uint8Array) => {
+      try {
+        return text(read(said));
+      } catch {
+        return ""; // it stands for no bytes in this form
+      }
+    };
+    /** Every text in a request, as it is, and as the bytes it may stand for. */
+    const readings = (value: unknown): string[] => {
+      if (typeof value === "object" && value !== null)
+        return Object.values(value).flatMap(readings);
+      const said = String(value);
+      return [said, asBytes(said, hexToBytes), asBytes(said, base64ToBytes)];
+    };
+    expect(asked.length).toBeGreaterThan(7);
+    for (const { to, body } of asked) {
+      for (const [name, secret] of Object.entries(secrets)) {
+        const told = [to, ...readings(body)].some((reading) => reading.includes(secret));
+        expect(told, `${name} in a request to ${to}`).toBe(false);
+      }
+    }
+    // The search does find what is there.
+    const evidence = asked.flatMap(({ body }) => readings(body));
+    expect(evidence.some((reading) => reading.includes(text(PROOF)))).toBe(true);
+  });
+
+  it("goes by Stellar's clock, however wrong the one of this device is", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: (NOW - 3 * DAY) * 1000 });
+    // The proof takes 40 seconds, and the ledgers go on.
+    makeProof.mockImplementation(async () => {
+      Object.assign(stellar, { now: NOW + 40, sequence: stellar.sequence + 8 });
+      return PROOF;
+    });
+    expect((await link()).result).toMatchObject({ ok: true });
+    const { args, approval } = sentLink();
+    expect(args.slice(5, 7).map((arg) => scValToNative(arg) as unknown)).toEqual([
+      BigInt(NOW - 20 + 30 * DAY),
+      BigInt(NOW + 40),
+    ]);
+    const { credentials } = approval;
+    if (credentials.type !== "sorobanCredentialsAddress") throw new Error("another kind");
+    expect(credentials.address.signatureExpirationLedger).toBe(stellar.sequence + 60);
+  });
+
+  it("links a contract account, which approves beside the contract that vouches", async () => {
+    const feePayer = Keypair.random();
+    const smart: ContractOwner = {
+      address: "CCCYDQJAD2ASYR5LDYQJWHFNWIIWAMBNXJCMNBUYUJCTKA2Q73D76ZSX",
+      feePayer,
+      signAuthEntry: async (entryXdr) => {
+        const entry = xdr.SorobanAuthorizationEntry.fromXDR(entryXdr, "base64");
+        if (entry.credentials.type !== "sorobanCredentialsAddressV2") throw new Error("no");
+        const { address: who, nonce, signatureExpirationLedger } = entry.credentials.addressV2;
+        return new xdr.SorobanAuthorizationEntry({
+          credentials: xdr.SorobanCredentials.sorobanCredentialsAddressV2(
+            new xdr.SorobanAddressCredentials({
+              address: who,
+              nonce,
+              signatureExpirationLedger,
+              signature: map({ signed_by: xdr.ScVal.scvSymbol("passkey") }),
+            }),
+          ),
+          rootInvocation: entry.rootInvocation,
+        }).toXdr("base64");
+      },
+    };
+    const { result } = await link({ owner: smart });
+    expect(result).toMatchObject({ ok: true, record: { owner: smart.address } });
+    expect(bytesToHex(makeProof.mock.lastCall![0].tie)).toBe(
+      TIES.CCCYDQJAD2ASYR5LDYQJWHFNWIIWAMBNXJCMNBUYUJCTKA2Q73D76ZSX,
+    );
+    // It needs no line for dollars, so this is the directory's own `register`.
+    const { called, name, auth } = sentLink();
+    expect([called, name]).toEqual([DIRECTORY, "register"]);
+    expect(auth.map((entry) => inspectAuthEntry(entry).address)).toEqual([smart.address, TELEGRAM]);
+  });
+});
+
+describe("linking the number of one's own again", () => {
+  it("takes the new record, and not the old one of a reader that is behind", async () => {
+    stellar.record = { owner: wallet.publicKey(), expiresAt: NOW + 2 * DAY };
+    network.mockClear();
+    makeProof.mockImplementation(async () => {
+      stellar.behind = 2; // the first two readings after the link
+      return PROOF;
+    });
+    const { result } = await link();
+    expect(result).toMatchObject({ ok: true });
+    const end = result.ok ? Date.parse(result.record.expiresAt) / 1000 : 0;
+    expect(end).toBe(NOW - 20 + 30 * DAY);
+    expect(story.filter((what) => what === "resolve")).toHaveLength(4);
+  });
+});
+
+describe("a link that cannot be", () => {
+  it("ends before anybody is asked when the answer is not for this", async () => {
+    const claims = (over: object) =>
+      pretendToken(
+        JSON.stringify({
+          ...(JSON.parse(pretendClaims({ number: NUMBER, nonce })) as object),
+          ...over,
+        }),
+      );
+    const { nonce, salt } = startNumberProof({ ...places, owner: wallet.publicKey() })!;
+    const others = startNumberProof({ ...places, owner: Keypair.random().publicKey() })!;
+    for (const [why, idToken] of [
+      ["another wallet's answer", await pretendLogin({ number: NUMBER, nonce: others.nonce })],
+      ["another app's answer", await pretendLogin({ number: NUMBER, nonce, app: "9999999999" })],
+      ["a made-up demo number", await pretendLogin({ number: "+447700900214", nonce })],
+      ["no number", await claims({ phone_number: undefined })],
+      ["a number that is not checked", await claims({ phone_number_verified: false })],
+      ["no time", await claims({ iat: undefined })],
+      ["half a second", await claims({ iat: NOW + 0.5 })],
+      ["not an answer", "x.y.z"],
+      ["nothing", ""],
     ] as const) {
-      expect((await claim(status, body)).result).toEqual({ ok: false, error });
+      const { result } = await link({ salt, idToken });
+      expect(result, why).toEqual({ ok: false, error: "not_proven" });
+    }
+    // The right answer with the secret of another login.
+    expect((await link({ salt: others.salt })).result).toMatchObject({ error: "not_proven" });
+    expect(network).not.toHaveBeenCalled();
+    expect(story).toEqual([]);
+  });
+
+  it("ends before a proof is made when Telegram did not sign it, or too long ago", async () => {
+    const begun = startNumberProof({ ...places, owner: wallet.publicKey() })!;
+    const real = await pretendLogin({ number: NUMBER, nonce: begun.nonce, madeAt: NOW });
+    const [header, payload, signature] = real.split(".");
+    const forged = `${header}.${payload}.${signature!.slice(0, -8)}AAAAAAAA`;
+    expect((await link({ salt: begun.salt, idToken: forged })).result).toMatchObject({
+      error: "not_proven",
+    });
+    for (const [madeAt, fine] of [
+      [NOW - 15 * 60, true],
+      [NOW - 15 * 60 - 1, false],
+      [NOW + 60, true],
+      [NOW + 61, false],
+    ] as const) {
+      stellar.record = null;
+      makeProof.mockClear();
+      const { result } = await link({ login: { madeAt } });
+      expect(result).toMatchObject(fine ? { ok: true } : { ok: false, error: "not_proven" });
+      expect(makeProof).toHaveBeenCalledTimes(fine ? 1 : 0);
     }
   });
 
-  it("reads the number out of a token, with or without a plus, and nothing else", () => {
-    expect(numberInToken(tokenFor("12025550123"))).toBe(NUMBER);
-    expect(numberInToken(tokenFor("+12025550123"))).toBe(NUMBER);
-    for (const bad of [tokenFor("abc"), tokenFor(5), "x.y.z", "", tokenFor("0202")]) {
+  it("leaves the signature to the contract on a page that cannot check one", async () => {
+    const subtle = vi.spyOn(crypto, "subtle", "get");
+    makeProof.mockImplementation(async () => {
+      subtle.mockRestore();
+      return PROOF;
+    });
+    const begun = startNumberProof({ ...places, owner: wallet.publicKey() })!;
+    const idToken = await pretendLogin({ number: NUMBER, nonce: begun.nonce, madeAt: NOW });
+    subtle.mockReturnValue(undefined as unknown as SubtleCrypto);
+    expect((await link({ salt: begun.salt, idToken })).result).toMatchObject({ ok: true });
+  });
+
+  it("is taken when the number leads to another wallet, before the person waits for a proof", async () => {
+    stellar.record = { owner: Keypair.random().publicKey(), expiresAt: NOW + DAY };
+    expect((await link()).result).toEqual({ ok: false, error: "taken" });
+    expect(story).not.toContain(NUMBER);
+    expect(makeProof).not.toHaveBeenCalled();
+  });
+
+  it("says that this device could not make the proof, and sends nothing", async () => {
+    for (const fails of [
+      () => Promise.reject(new Error("out of memory")),
+      async () => new Uint8Array(100),
+      async () => undefined as unknown as Uint8Array,
+    ]) {
+      makeProof.mockImplementation(fails);
+      expect((await link()).result).toEqual({ ok: false, error: "no_proof" });
+    }
+    expect(story).not.toContain("link");
+  });
+
+  it("is unavailable without the contract, the lookup service or the time", async () => {
+    const without = { ...directory, telegram: null };
+    const own = { ...directory, attester: Keypair.random().publicKey() };
+    for (const place of [without, own]) {
+      expect((await link({ directory: place })).result).toEqual({
+        ok: false,
+        error: "unavailable",
+      });
+    }
+    expect(network).not.toHaveBeenCalled();
+
+    // A contract for another bot, or for another directory, is not the one that was named.
+    stellar.config = { app: "9999999999", directory: DIRECTORY };
+    expect((await link()).result).toEqual({ ok: false, error: "unavailable" });
+    stellar.config = { app: PRETEND_APP, directory: contract(8) };
+    expect((await link()).result).toEqual({ ok: false, error: "unavailable" });
+    stellar.config = { app: PRETEND_APP, directory: DIRECTORY };
+
+    const failing = (part: string): typeof fetch => {
+      return async (input, init) =>
+        `${String(input)} ${String(init?.body)}`.includes(part)
+          ? Response.json({ error: "down" }, { status: 503 })
+          : network(input, init);
+    };
+    for (const part of [PEPPER_URL, "getLatestLedger", "simulateTransaction"]) {
+      expect((await link({ fetch: failing(part) })).result).toMatchObject({ error: "unavailable" });
+    }
+    expect(makeProof).not.toHaveBeenCalled();
+    const busy: typeof fetch = async (input, init) =>
+      String(input).startsWith(PEPPER_URL)
+        ? Response.json({ retryAfter: 9 }, { status: 429 })
+        : network(input, init);
+    expect((await link({ fetch: busy })).result).toEqual({
+      ok: false,
+      error: "rate_limited",
+      retryAfter: 9,
+    });
+  });
+
+  it("is declined when the wallet does not sign", async () => {
+    const signTransaction = () => Promise.reject(new Error("the person said no"));
+    const owner = { address: wallet.publicKey(), signTransaction };
+    expect((await link({ owner })).result).toEqual({ ok: false, error: "declined" });
+  });
+});
+
+/**
+ * What the test network answered on 2026-12-23 when the sandbox's contract refused a proof: the
+ * event in which the network names the contract and its error number, 6 (BadProof).
+ */
+const REFUSED_BY_TELEGRAM =
+  "AAAAAAAAAAAAAAABonyKmRWtsbZWkMFniTd+D0kJdnZEaD+1qoFGKYARrBgAAAACAAAAAAAAAAIAAAAPAAAABWVycm9yAAAA" +
+  "AAAAAgAAAAkAAAAGAAAAEAAAAAEAAAADAAAADgAAAChmYWlsZWQgYWNjb3VudCBhdXRoZW50aWNhdGlvbiB3aXRoIGVycm9y" +
+  "AAAAEgAAAAEdm2LSwIoVKiMSwYI1y+dYhzMe3hWaT1qLVu1flREyYQAAAAIAAAAAAAAABg==";
+
+describe("a proof that the contract does not accept", () => {
+  it("is not proven, and is not tried again", async () => {
+    stellar.refusal = {
+      error: "HostError: Error(Auth, InvalidAction)",
+      events: [REFUSED_BY_TELEGRAM],
+    };
+    expect((await link()).result).toEqual({ ok: false, error: "not_proven" });
+    expect(story.filter((what) => what === "link")).toHaveLength(1);
+    expect(story).not.toContain("sendTransaction");
+  });
+});
+
+describe("the number in an answer", () => {
+  it("is read with or without a plus, and nothing else is", async () => {
+    const told = (digits: unknown) => pretendToken(JSON.stringify({ phone_number: digits }));
+    expect(numberInToken(await told(DIGITS))).toBe(NUMBER);
+    expect(numberInToken(await told(NUMBER))).toBe(NUMBER);
+    for (const bad of ["abc", 5, "0212", "", null]) {
+      expect(numberInToken(await told(bad))).toBeNull();
+    }
+    for (const bad of ["x.y.z", "", "a.b", `${await told(DIGITS)}.more`]) {
       expect(numberInToken(bad)).toBeNull();
     }
   });

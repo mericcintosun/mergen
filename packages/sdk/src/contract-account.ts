@@ -34,9 +34,8 @@ export async function readContractBalances(
   opts: NetworkTarget & {
     account: string;
     assets: readonly Pick<PayAsset, "code" | "contractId">[];
-    /** An address to ask as. Any account does. */
-    attester: string;
-    fetch?: typeof fetch;
+    /** @deprecated Not needed any more, and not looked at. A read asks as nobody. */
+    attester?: string;
   },
 ): Promise<Record<string, string>> {
   const { account, assets } = opts;

@@ -60,12 +60,12 @@ export async function resolvePhone(
   }
   return path === "blind"
     ? resolveBlind(e164, places, opts.fetch)
-    : resolveServer(e164, places.attesterUrl, opts.fetch);
+    : resolveServer(e164, places, opts.fetch);
 }
 
 async function resolveServer(
   e164: string,
-  attesterUrl: string,
+  { attesterUrl, directory }: SettledPlaces,
   fetchImpl?: typeof fetch,
 ): Promise<ResolveResult> {
   const res = await requestJson(getFetch(fetchImpl), joinUrl(attesterUrl, "/v1/lookup"), {
@@ -73,7 +73,12 @@ async function resolveServer(
     body: { number: e164 },
   });
   if (res?.status === 400) return { status: "invalid", path: "server" };
-  return toResult(res, "server", e164, null);
+  const answer = toResult(res, "server", e164, null);
+  if (answer.status !== "found" || !directory) return answer;
+  // Whose word counts is for this app to say, never for the service that was asked: the pay
+  // contract goes by it when it checks the service's answer.
+  const { attester } = vouchingFor(e164, directory);
+  return { ...answer, record: { ...answer.record, attester } };
 }
 
 async function resolveBlind(

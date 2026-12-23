@@ -176,7 +176,7 @@ export async function revokeNumber(
       identifier,
       owner: addressOf(opts.owner),
     });
-    const { hash } = await sendAs(directory, opts.owner, revoke);
+    const { hash } = await sendAs({ ...directory, fetch: opts.fetch }, opts.owner, revoke);
     return { ok: true, revokedAt: new Date().toISOString(), hash };
   } catch (err) {
     const { reason, hash } = asMergenError(err);
