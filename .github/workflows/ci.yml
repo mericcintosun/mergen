@@ -29,12 +29,14 @@ jobs:
       - run: pnpm exec prettier --check .
       - run: pnpm lint
       - run: pnpm typecheck
+      # The 16.8 MB of points that a proof is made with, from Aztec's server. It tries four times,
+      # and a test that fetches them itself has no time for that.
+      - run: pnpm --filter @mergenpay/telegram-proof build
       # Unit tests only: nothing here calls Stellar. The end-to-end trail runs on testnet
       # and is started by hand (see README, "Verify it", under "More checks").
       - run: pnpm test
       # Compiles the circuit again. A contract on Stellar has its key built in, so a circuit that
-      # gives another key is one that no contract knows. The 16 MB of points that this needs are
-      # there already: the tests have fetched them from Aztec (packages/telegram-proof).
+      # gives another key is one that no contract knows.
       - run: pnpm circuit:check
       - run: pnpm build
       # The one file the hosted deployment runs the three services from.
