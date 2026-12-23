@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { telegramProof } from "@mergenpay/telegram-proof/vite";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type ProxyOptions } from "vite";
@@ -59,7 +60,9 @@ export default defineConfig(({ mode }) => {
   const siteUrl = resolveSiteUrl(loadEnv(mode, import.meta.dirname, "VITE_").VITE_SITE_URL);
 
   return {
-    plugins: [react(), tailwindcss(), seoPages(siteUrl), completeBuild()],
+    // `telegramProof` makes the large files that a device needs to check Telegram's answer,
+    // before anything looks for them.
+    plugins: [react(), tailwindcss(), telegramProof(), seoPages(siteUrl), completeBuild()],
     // The app reads the same address the build used, whether or not the variable was set.
     define: { "import.meta.env.VITE_SITE_URL": JSON.stringify(siteUrl) },
     // e2e/ holds the Playwright trail; it runs with `pnpm --filter @mergenpay/web e2e`.
