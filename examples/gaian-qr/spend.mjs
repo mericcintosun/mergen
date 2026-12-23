@@ -11,7 +11,7 @@
 // and check of the payment on Stellar. Simulated by Gaian's sandbox: the reais that the owner
 // of the QR code gets, and the KYC, which takes made-up details. The payment to Gaian is an
 // ordinary Stellar payment to Gaian's address, without Mergen's pay contract.
-// Step 3 has not run against Gaian's sandbox yet, only against a stand-in (README.md).
+// It has run, from start to end: README.md links both payments.
 //
 // Exit codes: 0 done, 1 failed, 2 not set up (no .env: see README.md).
 

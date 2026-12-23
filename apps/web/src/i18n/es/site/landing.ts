@@ -173,8 +173,9 @@ export const partners: Landing["partners"] = {
   lead: "Dos ejemplos para quienes crean apps, cada uno con el servicio de otra empresa.",
   gaian: {
     title: "Paga con el código QR de una tienda",
-    body: "Con lo que cobras podrías pagar con QR en una tienda de Brasil. Gaian confirma quién eres y paga a la tienda en moneda local.",
-    status: "El pago en la tienda aún no se ha probado. Tampoco está en la app.",
+    body: "Con lo que cobras puedes pagar con QR en una tienda de Brasil. Gaian confirma quién eres y paga a la tienda en moneda local.",
+    status:
+      "Ya funciona en el entorno de pruebas de Gaian. El dinero y la tienda no son reales. Aún no está en la app.",
   },
   fystack: {
     title: "Paga a tu equipo desde la billetera de la empresa",

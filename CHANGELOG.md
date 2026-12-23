@@ -2,6 +2,12 @@
 
 Every change that a user or a developer can notice, newest first. Dates are in UTC. The commits behind each entry are in the git history.
 
+## Since v0.2.3
+
+### 2026-12-23
+
+- **[gaian-qr](examples/gaian-qr) has run in Gaian's sandbox,** from start to end. Ten test dollars came to a made-up number, and the wallet behind it paid a PIX code with 4.79 of them: [the payment on Stellar](https://stellar.expert/explorer/testnet/tx/77cab984363b3534a7506dc375cd5e9b5053af15b2c125b3cdbb8c010585e7f5). Gaian found it there and completed the order. The landing page, the README and the guide say so. The shop's money is simulated.
+
 ## v0.2.3
 
 The rest of the fix for payments that follow each other closely, and two examples with other companies.
@@ -17,7 +23,7 @@ The rest of the fix for payments that follow each other closely, and two example
 
 ### 2026-12-22, night
 
-- **Two examples with other companies,** for the test network, and a section on the landing page that shows them. In [fystack-payout](examples/fystack-payout), a business pays a list of phone numbers from a custody wallet at Fystack. Its payments can wait for somebody's approval, so the program reads each number again while it waits, and running it again never pays twice. In [gaian-qr](examples/gaian-qr), money that came to a phone number pays a shop's QR code in Brazil through Gaian. The program reads the transaction that Gaian asks for before it signs it. That half has not run against Gaian's sandbox yet, and the example, the guide and the site say so.
+- **Two examples with other companies,** for the test network, and a section on the landing page that shows them. In [fystack-payout](examples/fystack-payout), a business pays a list of phone numbers from a custody wallet at Fystack. Its payments can wait for somebody's approval, so the program reads each number again while it waits, and running it again never pays twice. In [gaian-qr](examples/gaian-qr), money that came to a phone number pays a shop's QR code in Brazil through Gaian. The program reads the transaction that Gaian asks for before it signs it. That half had not run against Gaian's sandbox when this version came out.
 - **The second of two payments in a row** goes through even when the server that simulates it has not seen the first one. Before, an assistant's second payment could fail in its ledger, and the fee was gone. And a wallet that had just got its dollars could hear that the recipient cannot receive them. The SDK now remembers the newest ledger with a transaction of its own, and simulates again while a server is behind it. It waits up to one ledger's time for that.
 - **"Nothing was sent" is said only when nothing was sent.** After a payment that failed in its ledger, the command line tool and the MCP server say "Not paid": the network fee is gone. And when one of the two wallets cannot hold the asset, they no longer blame the recipient's.
 - `npx @mergenpay/mcp stop` also takes away a budget that was made with `--from`: the person's own wallet signs that, as it did for the setup.

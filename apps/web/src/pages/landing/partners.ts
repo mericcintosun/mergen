@@ -26,7 +26,11 @@ export interface Partner {
 const EXAMPLES = "https://github.com/mericcintosun/mergen/tree/main/examples";
 
 export const PARTNERS: readonly Partner[] = [
-  { id: "gaian", example: `${EXAMPLES}/gaian-qr`, tx: null },
+  {
+    id: "gaian",
+    example: `${EXAMPLES}/gaian-qr`,
+    tx: "77cab984363b3534a7506dc375cd5e9b5053af15b2c125b3cdbb8c010585e7f5",
+  },
   {
     id: "fystack",
     example: `${EXAMPLES}/fystack-payout`,

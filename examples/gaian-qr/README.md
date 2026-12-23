@@ -2,7 +2,7 @@
 
 Somebody pays your phone number in dollars, and you spend them at a shop's payment QR code in Brazil. The first half is Mergen. The second is [Gaian](https://developer.gaian.network), a service that pays local QR codes, such as PIX in Brazil and VietQR in Vietnam, with dollars on Stellar: the shop gets its own money.
 
-**The second half has not run against Gaian's sandbox yet.** It was tried with a stand-in that answers as Gaian's docs say, and with a real payment on Stellar's test network.
+**It has run, from start to end.** On 23 December 2026 ten test dollars came to a made-up number ([the payment](https://stellar.expert/explorer/testnet/tx/51836404a6c1f1fe712b4e0d52d4db0ebf922a0683bd144a5f033b02f2dfac45)), and the wallet behind it paid a PIX code of 25 reais with 4.79 of them ([the payment](https://stellar.expert/explorer/testnet/tx/77cab984363b3534a7506dc375cd5e9b5053af15b2c125b3cdbb8c010585e7f5)). Gaian found that one on Stellar and completed the order.
 
 Everything runs on Stellar's **test network**, with test money and a made-up number, against Gaian's **sandbox**. You need a sandbox key of Gaian's ([how to get one](https://developer.gaian.network/self-serve/api-keys)).
 
@@ -27,8 +27,6 @@ From a checkout of this repository: `node examples/gaian-qr/setup.mjs` once, the
 Every step prints one line, with a link to each of the two payments on stellar.expert.
 
 ## What is real, and what is simulated
-
-Once it runs against Gaian's sandbox:
 
 | Part                                                             | Status                                                                                                                         |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |

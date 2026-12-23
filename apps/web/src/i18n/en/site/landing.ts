@@ -188,8 +188,9 @@ export const partners = {
   lead: "Two examples for people who build apps, each using another company’s service.",
   gaian: {
     title: "Spend it at a shop’s QR code",
-    body: "Money that comes to your number could pay a shop’s QR code in Brazil. Gaian checks who you are and pays the shop in local money.",
-    status: "The payment at the shop has not been tried yet. Not in the app yet.",
+    body: "Money that comes to your number can pay a shop’s QR code in Brazil. Gaian checks who you are and pays the shop in local money.",
+    status:
+      "Works today in Gaian’s test setup. The money and the shop are not real. Not in the app yet.",
   },
   fystack: {
     title: "Pay a team from a company wallet",

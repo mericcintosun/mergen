@@ -435,7 +435,7 @@ A withdrawal can wait hours for somebody's approval, and a number can change han
 
 ## Spend it at a local QR code, with Gaian
 
-Dollars that came by phone number can pay a shop. [Gaian](https://developer.gaian.network) takes dollars on Stellar and pays a local payment QR code, such as PIX in Brazil or VietQR in Vietnam, in the shop's own money. [examples/gaian-qr](../examples/gaian-qr) has both halves for the test network: a payment to a made-up number, and then a PIX code paid with that money in Gaian's sandbox. It needs a sandbox key of Gaian's in `.env`. **The second half has not run against Gaian's sandbox yet**, only against a stand-in made from Gaian's docs.
+Dollars that came by phone number can pay a shop. [Gaian](https://developer.gaian.network) takes dollars on Stellar and pays a local payment QR code, such as PIX in Brazil or VietQR in Vietnam, in the shop's own money. [examples/gaian-qr](../examples/gaian-qr) has both halves for the test network: a payment to a made-up number, and then a PIX code paid with that money in Gaian's sandbox. It needs a sandbox key of Gaian's in `.env`. It ran from start to end on 23 December 2026: [the payment to Gaian](https://stellar.expert/explorer/testnet/tx/77cab984363b3534a7506dc375cd5e9b5053af15b2c125b3cdbb8c010585e7f5).
 
 Gaian's order comes with an unsigned Stellar transaction, and the paid wallet's key signs it. So the example reads it first:
 
@@ -453,7 +453,7 @@ const checked = checkDeposit(order.encodedTransaction, {
 
 It signs only exactly one payment of Circle's test dollar, of the order's amount, from that wallet to Gaian's deposit address, with the order's memo, that cannot land after the order expires and has no other condition. The last part matters for every transaction that somebody else builds and your key signs: with a minimum sequence number in it, one small payment can use up all the numbers that the account has left, and the account never sends anything again.
 
-Once it runs against Gaian's sandbox:
+What is real in it, and what is not:
 
 - **Real:** the payment to Gaian's deposit address on the test network, and Gaian's sandbox order and its check of that payment on Stellar.
 - **Simulated by the sandbox:** the payout to the owner of the QR code, and the KYC, which takes made-up details.

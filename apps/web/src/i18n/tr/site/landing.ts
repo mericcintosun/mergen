@@ -173,8 +173,9 @@ export const partners: Landing["partners"] = {
   lead: "Uygulama geliştirenler için iki örnek. Her biri başka bir şirketin hizmetini kullanıyor.",
   gaian: {
     title: "Dükkânda QR kodla öde",
-    body: "İleride, numarana gelen parayla Brezilya’daki bir dükkânda QR kodla ödeme yapabilirsin. Gaian kimliğini doğrular ve dükkâna yerel parayla öder.",
-    status: "Dükkândaki ödeme henüz denenmedi. Uygulamada da yok.",
+    body: "Numarana gelen parayla Brezilya’daki bir dükkânda QR kodla ödeme yapabilirsin. Gaian kimliğini doğrular ve dükkâna yerel parayla öder.",
+    status:
+      "Şimdilik yalnızca Gaian’ın test ortamında çalışıyor. Para da dükkân da gerçek değil. Uygulamada henüz yok.",
   },
   fystack: {
     title: "Şirket cüzdanından ekibine para gönder",
