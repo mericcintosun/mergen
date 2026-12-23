@@ -103,7 +103,7 @@ Anybody can vouch for any number in the directory, and whoever holds our key cou
 
 So where there is such a contract, nobody gets our own word for a real number here, neither by the number nor by its identifier. That includes the real numbers that this service vouched for until 23 December 2026: their owners have to link them again.
 
-The contract's word is worth as much as Telegram's, because it is Telegram that says who has which number. In the sandbox it is worth nothing. The Telegram there is a pretend one whose secret key is published, so anybody can link any number.
+The contract's word rests on Telegram's, because it is Telegram that says who has which number. It also rests on proofs that are [not safe enough yet](../../SECURITY.md#known-and-not-solved-yet) for anything of value. In the sandbox it is worth nothing. The Telegram there is a pretend one whose secret key is published, so anybody can link any number.
 
 ## Live rates
 
