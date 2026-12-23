@@ -15,10 +15,12 @@ import {
 import type { ProofRequest } from "@mergenpay/sdk";
 import { PROOF_BYTES } from "./circuit.ts";
 
-/** The longest answer that fits into the circuit: header, dot and payload, as they are signed. */
-const TEXT = 768;
-/** The longest payload that fits: 186 groups of four letters. */
-const PAYLOAD = 744;
+/**
+ * The longest answer that fits into the circuit: header, dot and payload, as they are signed.
+ * It is `TEXT` in the circuit, which says why it is this much. The payload has no limit of its
+ * own: the circuit reads as many letters behind the dot as the whole text can have.
+ */
+const TEXT = 1792;
 
 /** Named as in the circuit. The first five are public. A large number is "0x…" or digits. */
 export type CircuitInputs = {
@@ -60,7 +62,7 @@ export async function proofInputs(request: ProofRequest): Promise<CircuitInputs>
   if (!header || !payload || more.length > 0) {
     throw new Error("Not what Telegram signed: that is two parts with a dot between them.");
   }
-  if (signed.length > TEXT || payload.length > PAYLOAD) {
+  if (signed.length > TEXT) {
     throw new Error(`Telegram's answer is too long: ${signed.length} letters, and ${TEXT} fit.`);
   }
 

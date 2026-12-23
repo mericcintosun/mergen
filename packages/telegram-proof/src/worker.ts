@@ -20,7 +20,11 @@ import type { Answered, Asked } from "./messages.ts";
 
 declare const self: DedicatedWorkerGlobalScope;
 
+/** circuit/telegram-number.json: its bytecode is packed, and both are written in base64. */
+type Circuit = CompiledCircuit & { key: string };
+
 const bytesOf = async (response: Response) => new Uint8Array(await response.arrayBuffer());
+const bytesIn = (base64: string) => Uint8Array.from(atob(base64), (l) => l.charCodeAt(0));
 
 /** Unpacks what is packed. Some servers have done it already when a file ends in ".gz". */
 function unpack(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
@@ -46,11 +50,12 @@ async function getReady() {
     get(solverUrl).then((module_or_path) => initSolver({ module_or_path })),
     get(readerUrl).then((module_or_path) => initReader({ module_or_path })),
   ]);
-  const circuit = JSON.parse(new TextDecoder().decode(circuitText)) as CompiledCircuit;
-  const bytecode = Uint8Array.from(atob(circuit.bytecode), (letter) => letter.charCodeAt(0));
+  // The circuit comes with its key, so that the prover does not work it out for every proof.
+  const circuit = JSON.parse(new TextDecoder().decode(circuitText)) as Circuit;
   return {
     noir: new Noir(circuit),
-    bytecode: await unpack(bytecode),
+    bytecode: await unpack(bytesIn(circuit.bytecode)),
+    key: bytesIn(circuit.key),
     prover: await startBarretenberg(barretenberg, { g1, g2 }),
   };
 }
@@ -67,7 +72,8 @@ self.onmessage = async ({ data: inputs }: MessageEvent<Asked>) => {
   if (!tools) return; // it has been said
   try {
     const { witness } = await tools.noir.execute(inputs);
-    say({ output: tools.prover.prove(tools.bytecode, await unpack(Uint8Array.from(witness))) });
+    const solved = await unpack(Uint8Array.from(witness));
+    say({ output: tools.prover.prove(tools.bytecode, solved, tools.key) });
   } catch (error) {
     sayError(error);
   }

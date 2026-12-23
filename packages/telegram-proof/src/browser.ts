@@ -1,6 +1,6 @@
 /**
  * Makes the proof on the person's own device, in a browser. It takes 5 to 15 seconds, one
- * thread and about 375 MB of memory, in a worker beside the page (worker.ts).
+ * thread and about 310 MB of memory, in a worker beside the page (worker.ts).
  *
  * The site needs the Vite plugin in `./vite`, which makes the large files.
  */
@@ -13,7 +13,7 @@ const MOST_MS = 3 * 60_000;
 
 export type Prover = {
   /**
-   * Begins to fetch what the prover needs, about 13 MB. Call it when somebody is likely to
+   * Begins to fetch what the prover needs, about 23 MB. Call it when somebody is likely to
    * need a proof soon. It never throws: `prove` tells what is wrong, and tries again.
    */
   prepare(): void;

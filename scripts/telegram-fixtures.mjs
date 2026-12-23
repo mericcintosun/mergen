@@ -4,8 +4,9 @@
 //
 //   node scripts/telegram-fixtures.mjs
 //     Somebody with a made-up number logs in at the pretend Telegram, and again 25 days later.
-//     Writes src/fixtures/{link,renewal}.bin: the SHA-256 of what Telegram signed (32 bytes),
-//     its signature (256) and the proof (16,224). And telegram-key.bin, its public key.
+//     Writes src/fixtures/{link,renewal}.bin, 9,824 bytes each: the SHA-256 of what Telegram
+//     signed (bytes 0 to 31), its signature (32 to 287) and the proof as the contract takes it
+//     (288 to 9,823). And telegram-key.bin, its public key (256 bytes).
 //
 //   node scripts/telegram-fixtures.mjs wycheproof <rsa_signature_2048_sha256_test.json>
 //     The RSA cases of Project Wycheproof in a small form. Where to get the file, and what is
@@ -13,7 +14,8 @@
 //
 // Run the first one again when the circuit changes, or one of the values below. They stand in
 // contracts/telegram-attester/src/test/world.rs as well, and the tests fail when the two differ.
-// There is chance in every proof, so each run writes other bytes.
+// There is chance in every proof, so each run writes other bytes. The proofs are for the key in
+// contracts/telegram-attester/circuit/vk.bin, which `pnpm circuit:build` writes.
 
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
