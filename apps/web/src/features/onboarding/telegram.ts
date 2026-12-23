@@ -13,11 +13,16 @@
  * proof of it, and only that proof is sent, to Stellar (state/effects/number.ts).
  *
  * In the sandbox the window is a pretend Telegram on this site, which speaks the same protocol.
+ *
+ * There are two ways to that window. The app opens it itself, with `window.open` (askTelegram).
+ * Where that gives nothing, the person opens it, with a link (telegramLink and hearTelegram).
  */
 import { telegramLogin } from "@/lib/deployment";
 
 /** The page that BotFather knows as an allowed address, whatever tab of the app is open. */
 const RETURN_PATH = "/app";
+/** The name of Telegram's window. A second press, and the link, use the same one again. */
+const WINDOW_NAME = "mergen_telegram";
 const WINDOW = { width: 550, height: 650 };
 const LOOK_EVERY_MS = 250;
 
@@ -26,7 +31,7 @@ export type TelegramAnswer =
   | {
       ok: false;
       reason:
-        /** The browser did not open a window. Ask the person to allow it, then try again. */
+        /** The browser opened no window for this page. The person can open it: telegramLink. */
         | "blocked"
         /** This page is open inside Telegram, which has no second window. Use a browser. */
         | "inside_telegram"
@@ -34,6 +39,10 @@ export type TelegramAnswer =
         | "closed"
         | "refused";
     };
+
+/** What somebody decided in Telegram's window: their answer, or a no. */
+export type TelegramReply =
+  Extract<TelegramAnswer, { ok: true }> | { ok: false; reason: "refused" };
 
 export interface TelegramQuestion {
   /** The bot that people log in to. */
@@ -44,6 +53,13 @@ export interface TelegramQuestion {
    */
   nonce: string;
   language: string;
+}
+
+/** What a link to Telegram's window is made of. */
+export interface TelegramLink {
+  href: string;
+  target: string;
+  rel: string;
 }
 
 /**
@@ -61,7 +77,7 @@ export async function askTelegram(
   const address = addressFor(question, login);
   const popup = window.open(
     address.href,
-    "mergen_telegram",
+    WINDOW_NAME,
     `width=${WINDOW.width},height=${WINDOW.height},left=${left},top=${top}`,
   );
   if (!popup) return { ok: false, reason: "blocked" };
@@ -98,13 +114,8 @@ function answerOf(popup: Window, telegram: string): Promise<TelegramAnswer> {
     const listen = (event: MessageEvent<unknown>) => {
       // Any page can send a message. Only this window, showing Telegram, is listened to.
       if (event.origin !== telegram || event.source !== popup) return;
-      const data = read(event.data);
-      if (data?.event !== "auth_result") return;
-      finish(
-        typeof data.result === "string" && data.result
-          ? { ok: true, idToken: data.result }
-          : { ok: false, reason: "refused" },
-      );
+      const reply = replyIn(event.data);
+      if (reply) finish(reply);
     };
     window.addEventListener("message", listen);
 
@@ -117,6 +128,59 @@ function answerOf(popup: Window, telegram: string): Promise<TelegramAnswer> {
       seenClosed = true;
     }, LOOK_EVERY_MS);
   });
+}
+
+/**
+ * The same window as a link, for when `askTelegram` says "blocked". A page blocker can put its
+ * own `window.open` in the place of the browser's, and then no setting of the browser brings a
+ * window back. A link that the person presses is followed by the browser itself, without
+ * `window.open`.
+ *
+ * `rel="opener"` lets the page behind the link hand its answer to this one, as the window does.
+ */
+export function telegramLink(
+  question: TelegramQuestion,
+  login: string = telegramLogin,
+): TelegramLink {
+  return { href: addressFor(question, login).href, target: WINDOW_NAME, rel: "opener" };
+}
+
+/**
+ * Listens for what the page behind that link says, until the function that comes back is
+ * called. Every reply is passed on: after a no, the person can press the link once more.
+ *
+ * The browser opened that page, and tells this one nothing about its window. So there is no
+ * window to compare a message with, as `askTelegram` does: only the origin it comes from counts.
+ * The answer is still bound to one wallet. Telegram signs the nonce with the number, and the
+ * proof holds only for the nonce of this wallet (TelegramQuestion).
+ */
+export function hearTelegram(
+  onReply: (reply: TelegramReply) => void,
+  login: string = telegramLogin,
+): () => void {
+  const telegram = new URL(login, window.location.origin).origin;
+  const listen = (event: MessageEvent<unknown>) => {
+    const { source } = event;
+    // In the sandbox Telegram is a page of this site, so this page has the right origin as well.
+    // It is never the one that was asked.
+    if (event.origin !== telegram || source === window) return;
+    const reply = replyIn(event.data);
+    if (!reply) return;
+    // Telegram's page closes itself. One that has not is closed here, as `askTelegram` does.
+    if (source && "close" in source) source.close();
+    onReply(reply);
+  };
+  window.addEventListener("message", listen);
+  return () => window.removeEventListener("message", listen);
+}
+
+/** What a message of Telegram's says, or null when it is about something else. */
+function replyIn(data: unknown): TelegramReply | null {
+  const said = read(data);
+  if (said?.event !== "auth_result") return null;
+  return typeof said.result === "string" && said.result
+    ? { ok: true, idToken: said.result }
+    : { ok: false, reason: "refused" };
 }
 
 /** The message as an object. Telegram sends JSON text. */

@@ -194,6 +194,43 @@ test.describe("a number of one's own", () => {
     await expect(page.getByText(CONFIRMED)).toHaveCount(0);
   });
 
+  test("is linked through a link where the browser opens no window for the page", async ({
+    page,
+    baseURL,
+  }) => {
+    const number = await freeNumber(baseURL!);
+    // What a page blocker does to a site: its own function stands where the browser's was. It
+    // opens nothing and gives nothing, whatever the browser's own settings say.
+    await page.addInitScript(() => {
+      window.open = () => null;
+    });
+    await withFingerprint(page);
+    await chooseOwn(page);
+    await askTelegram(page).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      /^Your browser did not open Telegram’s window\./,
+    );
+    // The link stands where the button was, and whoever uses a keyboard is on it.
+    const link = page.getByRole("link", { name: "Open Telegram in a new tab" });
+    await expect(link).toBeFocused();
+    await expect(askTelegram(page)).toHaveCount(0);
+    await checkScreen(page, "Telegram behind a link");
+
+    // The browser follows the link by itself, and the page behind it answers this one. A no
+    // comes back the same way, and the link is there for another try.
+    const follow = async () => (await Promise.all([page.waitForEvent("popup"), link.click()]))[0];
+    await (await follow()).getByRole("button", { name: "Do not share" }).click();
+    await expect(page.getByRole("alert")).toHaveText(/^Telegram did not share your number\./);
+    await checkScreen(page, "Telegram said no behind a link");
+
+    await share(await follow(), number);
+    await expect(page.getByText("Your device is checking Telegram’s answer…")).toBeVisible();
+    expect(await numberOn(page, OWN)).toBe(number);
+    await expect(page.locator("main").getByText(CONFIRMED)).toBeVisible();
+    await keyboardOff(page);
+    await expectOff(page);
+  });
+
   test("is not linked by a device that cannot finish the check, which says what helps", async ({
     page,
     context,

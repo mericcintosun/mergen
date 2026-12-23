@@ -4,6 +4,11 @@
  *
  * With config.pepperUrl set the SDK takes the blind path, so only a blinded point leaves the
  * tab. With it empty, the server path sends the number in a POST body.
+ *
+ * A real number is not looked up without the blind lookup service. Where a contract vouches for
+ * real numbers (config.directory.telegram, as in both deployments), the SDK sends such a number
+ * nowhere on the server path, and the look-up comes back as "unavailable". There a service
+ * would say which record is the number's, and this device could not check its answer.
  */
 import type { ResolveResult } from "@mergenpay/sdk";
 import type { LookupResult, Tray } from "../machine";

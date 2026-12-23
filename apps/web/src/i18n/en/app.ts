@@ -105,8 +105,16 @@ export const en = {
     before: "I made a wallet here before",
     note: "Free, with test money.",
     telegram: "Continue with Telegram",
+    /** In place of the button, once the browser has opened no window for it. */
+    telegramLink: "Open Telegram in a new tab",
     telegramErrors: {
-      blocked: "Your browser did not open the window. Allow it for this page, then try again.",
+      blocked: "Your browser did not open Telegram’s window. Open it in a new tab instead.",
+      /**
+       * Back from that tab, and nothing has come. Here the advice to allow windows still helps:
+       * what stopped the window may stop the answer too.
+       */
+      no_answer:
+        "Telegram has not answered yet. Say yes there, or open it again. If nothing comes back, allow windows for this page and start over.",
       inside_telegram: "Open this page in a browser outside Telegram, then try again.",
       refused: "Telegram did not share your number. You can try again.",
     },

@@ -97,8 +97,11 @@ export const app: AppWords = {
     before: "Daha önce burada cüzdan oluşturdum",
     note: "Ücretsiz, test parasıyla.",
     telegram: "Telegram ile devam et",
+    telegramLink: "Telegram’ı yeni sekmede aç",
     telegramErrors: {
-      blocked: "Tarayıcın pencereyi açmadı. Bu sayfa için izin ver, sonra tekrar dene.",
+      blocked: "Tarayıcın Telegram penceresini açmadı. Onu yeni bir sekmede aç.",
+      no_answer:
+        "Telegram henüz yanıt vermedi. Orada onayla ya da yeniden aç. Yine bir şey gelmezse bu sayfa için pencerelere izin ver ve baştan başla.",
       inside_telegram: "Bu sayfayı Telegram dışında bir tarayıcıda aç, sonra tekrar dene.",
       refused: "Telegram numaranı paylaşmadı. Tekrar deneyebilirsin.",
     },

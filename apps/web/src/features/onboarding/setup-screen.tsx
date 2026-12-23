@@ -5,8 +5,9 @@
  * Where the browser cannot keep a wallet, the same press makes a test wallet instead, and the
  * first step says so before anything happens.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ArrowUpRight } from "lucide-react";
 import { m } from "motion/react";
 import { passkeySupport } from "@mergenpay/passkey/support";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ import { clockText, useNow } from "../shared/clock";
 import { primaryClass, quietClass } from "../shared/parts";
 import { OwnWalletTray } from "../wallets/own-wallet-tray";
 import { useUnlockMethod } from "../wallets/use-names";
-import { askTelegram } from "./telegram";
+import { askTelegram, hearTelegram, telegramLink } from "./telegram";
 import { SetupPicture } from "./setup-picture";
 import { SetupSteps } from "./setup-steps";
 
@@ -159,21 +160,60 @@ function Working() {
   return <div aria-hidden className="h-12" />;
 }
 
-/** The one thing a person does to use their own number: say yes in Telegram. */
+/**
+ * The one thing a person does to use their own number: say yes in Telegram.
+ *
+ * The app opens Telegram's window. Some browsers open none for this page, whatever their own
+ * settings say: a page blocker can stand in the way. Then the button becomes a link, which the
+ * browser follows by itself, and the page listens for the answer of whatever window that opens.
+ */
 function AskTelegram(question: { clientId: string; nonce: string }) {
   const { t } = useTranslation();
   const { actions } = useMergen();
   const language = useLanguage();
-  const [problem, setProblem] = useState<"blocked" | "inside_telegram" | "refused" | null>(null);
+  const [problem, setProblem] = useState<
+    "blocked" | "no_answer" | "inside_telegram" | "refused" | null
+  >(null);
+  /** No window opened for the app. From then on the person opens it, with the link. */
+  const [byLink, setByLink] = useState(false);
+  const link = useRef<HTMLAnchorElement>(null);
+  /** From a press on the link until Telegram's page has said something. */
+  const away = useRef(false);
 
   const ask = async () => {
     setProblem(null);
     // The window has to open inside the press itself, or the browser blocks it.
     const answer = await askTelegram({ ...question, language });
     if (answer.ok) return actions.answerProof(answer.idToken);
+    if (answer.reason === "blocked") setByLink(true);
     // Somebody who closed the window knows that they did.
     if (answer.reason !== "closed") setProblem(answer.reason);
   };
+
+  useEffect(() => {
+    if (!byLink) return;
+    // The button that was pressed is gone. Somebody with a keyboard goes on from the link.
+    link.current?.focus();
+    const stop = hearTelegram((reply) => {
+      away.current = false;
+      if (reply.ok) actions.answerProof(reply.idToken);
+      else setProblem("refused");
+    });
+    // A page behind a link cannot be watched, so nobody knows when it was closed. What can be
+    // known: the person is looking at this page again, and nothing has come.
+    const back = () => {
+      if (!away.current || document.visibilityState !== "visible") return;
+      away.current = false;
+      setProblem("no_answer");
+    };
+    window.addEventListener("focus", back);
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      stop();
+      window.removeEventListener("focus", back);
+      document.removeEventListener("visibilitychange", back);
+    };
+  }, [byLink, actions]);
 
   return (
     <div className="flex flex-col gap-1">
@@ -182,9 +222,24 @@ function AskTelegram(question: { clientId: string; nonce: string }) {
           {t(`setup.telegramErrors.${problem}`)}
         </p>
       )}
-      <Button className={primaryClass} onClick={() => void ask()}>
-        {t("setup.telegram")}
-      </Button>
+      {byLink ? (
+        <Button asChild className={primaryClass}>
+          <a
+            ref={link}
+            {...telegramLink({ ...question, language })}
+            onClick={() => {
+              away.current = true;
+            }}
+          >
+            {t("setup.telegramLink")}
+            <ArrowUpRight aria-hidden />
+          </a>
+        </Button>
+      ) : (
+        <Button className={primaryClass} onClick={() => void ask()}>
+          {t("setup.telegram")}
+        </Button>
+      )}
       <Button variant="ghost" className={quietClass} onClick={() => actions.answerProof(null)}>
         {t("setup.madeUp")}
       </Button>

@@ -1,12 +1,14 @@
 import type { StandingOrder } from "@mergenpay/sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Sdk } from "../effects";
+import type { State } from "../machine";
 import {
   DAY,
   NOW,
   OPTION,
   OWN,
   PASSKEY,
+  REAL,
   TELEGRAM,
   TEST,
   addressOf,
@@ -42,15 +44,34 @@ const createOrder: Sdk["createOrder"] = async ({ from, signer }) => {
   return { id: "7", hash: hashOf("7") };
 };
 
+/** Whom the payment went to: a number, and whose word the record that was found names. */
+interface Paid {
+  /** OWN, which is made up, or REAL, which stands for a person's own. */
+  number?: string;
+  attester?: string;
+}
+
+/** Pay with `number` typed in, and a look-up that found a stranger's wallet behind it. */
+function found(state: State, { number = OWN, attester }: Paid): State {
+  const result = foundInfo({ owner: addressOf("stranger"), attester }, number);
+  if (number === OWN) return lookedUp(state, result);
+  const entered = run(
+    state,
+    { type: "TAB_CHANGED", tab: "pay" },
+    { type: "ENTRY_PASTED", country: "US", national: number.slice(2) },
+  );
+  return run(entered, { type: "LOOKUP_RESULT", seq: entered.pay.seq, result, at: NOW });
+}
+
 /** The app on the receipt of a payment of 5 dollars, made from `wallet`. */
 function paid(
   wallet: Wallet = PASSKEY,
   world: World = {},
   currency: Currency = "USDC",
-  attester?: string,
+  to: Paid = {},
 ) {
   const state = run(
-    lookedUp(linkedState(wallet), foundInfo({ owner: addressOf("stranger"), attester })),
+    found(linkedState(wallet), to),
     { type: "RATES_READ", rates: { at: iso(NOW), dollarsPer: { XLM: 0.1 } } },
     { type: "AMOUNT_CHANGED", amount: 5 },
     { type: "CURRENCY_CHOSEN", currency },
@@ -73,6 +94,7 @@ describe("making a payment repeat", () => {
     await repeat();
     expect(app.sdk.createOrder).toHaveBeenCalledExactlyOnceWith({
       ...target,
+      attester: config.directory.attester,
       from: PASSKEY.address,
       signer: expect.any(Function),
       identifier: IDENTIFIER,
@@ -103,11 +125,33 @@ describe("making a payment repeat", () => {
   });
 
   it("names whose word the number goes by, when it is somebody's own", async () => {
-    const { app, repeat } = paid(PASSKEY, {}, "USDC", TELEGRAM);
+    const { app, repeat } = paid(PASSKEY, {}, "USDC", { number: REAL, attester: TELEGRAM });
     await repeat();
     expect(app.sdk.createOrder).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ identifier: IDENTIFIER, attester: TELEGRAM }),
     );
+    expect(app.state().orders).toMatchObject([{ id: "7", number: REAL }]);
+  });
+
+  it("works out from the number whose word counts, whatever the record says", async () => {
+    // As for a single payment (pay.test.ts): a server could answer with an attester of its own.
+    // Every payment of the order would then be held against that one, for months.
+    const ours = config.directory.attester;
+    const cases: Array<[number: string, said: string | undefined, named: string]> = [
+      [OWN, undefined, ours],
+      [OWN, "G-SOMEBODY-ELSE", ours],
+      [OWN, TELEGRAM, ours],
+      [REAL, undefined, TELEGRAM],
+      [REAL, "G-SOMEBODY-ELSE", TELEGRAM],
+      [REAL, ours, TELEGRAM],
+    ];
+    for (const [number, attester, named] of cases) {
+      const { app, repeat } = paid(PASSKEY, {}, "USDC", { number, attester });
+      await repeat();
+      expect(app.sdk.createOrder, `${number} ${attester}`).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ identifier: IDENTIFIER, attester: named }),
+      );
+    }
   });
 
   it("ends before the contract would refuse it: the last payment is inside 160 days", async () => {

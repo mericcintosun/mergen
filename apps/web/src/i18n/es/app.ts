@@ -97,8 +97,11 @@ export const app: AppWords = {
     before: "Ya creé una billetera aquí",
     note: "Gratis, con dinero de prueba.",
     telegram: "Continuar con Telegram",
+    telegramLink: "Abrir Telegram en otra pestaña",
     telegramErrors: {
-      blocked: "Tu navegador no abrió la ventana. Permítela en esta página e intenta de nuevo.",
+      blocked: "Tu navegador no abrió la ventana de Telegram. Ábrela en otra pestaña.",
+      no_answer:
+        "Telegram todavía no responde. Di que sí allí, o ábrelo otra vez. Si no llega nada, permite las ventanas en esta página y empieza de nuevo.",
       inside_telegram: "Abre esta página en un navegador fuera de Telegram e intenta de nuevo.",
       refused: "Telegram no compartió tu número. Puedes intentar de nuevo.",
     },
