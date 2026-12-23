@@ -14,10 +14,10 @@ import { CircleAlert, TriangleAlert } from "lucide-react";
 import { LinkArc, Pictures, Spinner, type LinkArcState } from "@/components/brand";
 import { enter, exit } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { familiarity, type Lookup, type RecordInfo } from "@/state/machine";
+import { confirmedByTelegram, familiarity, type Lookup, type RecordInfo } from "@/state/machine";
 import { checkEntry, countryInSentence, type CountryCode } from "@/state/phone";
 import { useMergen } from "@/state/store";
-import { EmptySlot, PhoneDot } from "@/features/shared/parts";
+import { Confirmed, EmptySlot, PhoneDot } from "@/features/shared/parts";
 import { clockText, useNow } from "@/features/shared/clock";
 
 /**
@@ -53,6 +53,7 @@ function FoundRow({ record }: { record: RecordInfo }) {
         <span className="mt-0.5 block text-[13px] leading-[18px] text-pretty text-muted-foreground">
           {t("pictures.theirsHint")}
         </span>
+        {confirmedByTelegram(state, record) && <Confirmed className="mt-1" />}
       </p>
       <Pictures mark={record.mark} />
     </div>

@@ -64,7 +64,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => Response.json({ telegram: true })),
+    vi.fn(async () => Response.json({})),
   );
 });
 afterEach(async () => {
@@ -165,13 +165,17 @@ describe("the balance of a wallet that gets another number", () => {
 });
 
 describe("what the whole app needs", () => {
-  it("reads the rates now and every five minutes, and what is switched on once", async () => {
+  it("reads the rates now and every five minutes, and asks our services nothing else", async () => {
     await open();
     expect(sdk.fetchRates).toHaveBeenCalledTimes(1);
-    expect(now.state.ownNumbers).toBe(true);
     await pass(5 * 60_000);
     expect(sdk.fetchRates).toHaveBeenCalledTimes(2);
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("knows from its settings whether people can use a number of their own", async () => {
+    await open();
+    expect(now.state.telegram).toBe("C-TELEGRAM");
   });
 
   it("reads the payments that repeat each minute while the wallet made here is open", async () => {

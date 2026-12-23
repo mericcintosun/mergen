@@ -67,7 +67,8 @@ export function numberStep(state: State, event: Event): State {
       return { ...state, mine: { kind: "start" } };
     case "SETUP_STAGE":
       if (mine.kind !== "setup" || mine.error || mine.stage === event.stage) return state;
-      return { ...state, mine: { ...mine, stage: event.stage } };
+      // Telegram has been asked only while the app waits for its answer.
+      return { ...state, mine: { ...mine, stage: event.stage, proof: null } };
     case "SETUP_WALLET": {
       const { wallet } = event;
       const wallets =
@@ -77,14 +78,20 @@ export function numberStep(state: State, event: Event): State {
       const next = { ...state, wallets };
       return mine.kind === "setup" ? { ...next, mine: { ...mine, wallet } } : next;
     }
-    case "SETUP_NUMBER":
+    case "SETUP_NUMBER": {
       if (mine.kind !== "setup") return state;
-      return { ...state, mine: { ...mine, number: event.number, proof: null, stage: "linking" } };
+      // The person's own number is known before the proof about it is made.
+      const stage = mine.stage === "proof" ? "proof" : "linking";
+      return { ...state, mine: { ...mine, number: event.number, proof: null, stage } };
+    }
     case "PROOF_ASKED": {
       if (mine.kind !== "setup") return state;
       const { clientId, nonce } = event;
       return { ...state, mine: { ...mine, stage: "number", proof: { clientId, nonce } } };
     }
+    case "MADE_UP_CHOSEN":
+      if (mine.kind !== "setup") return state;
+      return { ...state, mine: { ...mine, source: "demo", proof: null } };
     case "SETUP_DONE": {
       if (mine.kind !== "setup" && mine.kind !== "locked" && mine.kind !== "recall") return state;
       const { number, source, record: info, wallet } = event;

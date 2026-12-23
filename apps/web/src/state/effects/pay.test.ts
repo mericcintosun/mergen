@@ -452,8 +452,9 @@ describe("one press, one payment", () => {
   it("sends nothing that was not confirmed", async () => {
     const state = run(lookedUp(linkedState()), { type: "REVIEW", now: NOW });
     const app = setup({ state });
+    const before = app.state();
     await app.effects.send();
     expect(app.sdk.prepareCheckedPayment).not.toHaveBeenCalled();
-    expect(app.state()).toBe(state);
+    expect(app.state()).toBe(before);
   });
 });

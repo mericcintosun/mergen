@@ -14,8 +14,6 @@ export function worldStep(state: State, event: Event): State {
       return state.tab === event.tab || isSending(state) ? state : { ...state, tab: event.tab };
     case "BALANCE_READ":
       return { ...state, balance: event.balance };
-    case "OPTIONS_READ":
-      return { ...state, ownNumbers: event.ownNumbers };
     case "WATCHER_STATUS":
       if (state.incoming.watcher === event.status) return state;
       return { ...state, incoming: { ...state.incoming, watcher: event.status } };

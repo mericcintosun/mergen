@@ -6,12 +6,15 @@ import {
   NOW,
   OWN,
   PASSKEY,
+  REAL,
+  TELEGRAM,
   addressOf,
   config,
   deferred,
   found,
   iso,
   linkedTo,
+  ownPlace,
   run,
   setup,
   start,
@@ -24,7 +27,7 @@ beforeEach(clearGuestKeys);
 const IDENTIFIER = "e".repeat(64);
 const friend = { mark: 3, owner: addressOf("stranger") };
 const note = (over: Partial<Note> = {}): Note => ({
-  number: { e164: FRIEND, identifier: IDENTIFIER, source: "telegram" },
+  number: { e164: FRIEND, identifier: IDENTIFIER, source: "demo" },
   people: { [IDENTIFIER]: friend },
   ...over,
 });
@@ -59,7 +62,7 @@ describe("opening the wallet that was made here", () => {
       kind: "linked",
       claim: {
         number: FRIEND,
-        source: "telegram",
+        source: "demo",
         wallet: PASSKEY,
         record: { mark: 9, owner: PASSKEY.address, identifier: IDENTIFIER },
       },
@@ -70,6 +73,41 @@ describe("opening the wallet that was made here", () => {
     expect(app.sdk.claimDemoNumber).not.toHaveBeenCalled();
     expect(app.sdk.prepareTestDollars).not.toHaveBeenCalled();
     expect(app.sdk.resolvePhone).not.toHaveBeenCalled();
+  });
+
+  it("reads a number of the person's own by the word that counts for it today", async () => {
+    const number = { e164: REAL, identifier: IDENTIFIER, source: "telegram" } as const;
+    const theirs = comeBack(
+      {
+        sdk: {
+          readDirectory: async () => ({ ...linkedTo(PASSKEY.address), attester: TELEGRAM }),
+        },
+      },
+      note({ number }),
+    );
+    await theirs.open();
+    expect(theirs.app.sdk.readDirectory).toHaveBeenCalledExactlyOnceWith(IDENTIFIER, ownPlace());
+    expect(theirs.app.state().mine).toMatchObject({
+      kind: "linked",
+      claim: { number: REAL, source: "telegram", record: { attester: TELEGRAM } },
+    });
+  });
+
+  it("shows the wallet without a number that only we have vouched for", async () => {
+    // From the time before Telegram's signature was checked on Stellar: the record is still
+    // there under our own word, and nobody is paid by it any more.
+    const { app, open } = comeBack(
+      {
+        sdk: {
+          readDirectory: async (_identifier, { attester }) =>
+            attester === config.directory.attester ? linkedTo(PASSKEY.address) : { status: "none" },
+        },
+      },
+      note({ number: { e164: REAL, identifier: IDENTIFIER, source: "telegram" } }),
+    );
+    await open();
+    expect(app.state().mine).toEqual({ kind: "start" });
+    expect(isThere(app.state())).toBe(true);
   });
 
   it("remembers who was paid before", async () => {

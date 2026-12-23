@@ -33,12 +33,18 @@ export function createLookupEffects({ dispatch, config, sdk, now }: Shared) {
   /**
    * Looks the number up once more after Stellar refused a payment. The person may have had the
    * confirm step open for minutes, and the owner may have unlinked the number, or moved it to
-   * another wallet, in the meantime. True when it still leads to the wallet they confirmed;
-   * otherwise the tray says what changed, and nothing is sent.
+   * another wallet, in the meantime. True when it still leads to the wallet they confirmed, by
+   * the same word; otherwise the tray says what changed, and nothing is sent.
    */
   async function stillTheRecipient(tray: Extract<Tray, { kind: "sending" }>): Promise<boolean> {
-    const result = await resolve(tray.recipient.e164);
-    if (result.status === "found" && result.destination === tray.recipient.destination) return true;
+    const { e164, destination, record } = tray.recipient;
+    const result = await resolve(e164);
+    if (
+      result.status === "found" &&
+      result.destination === destination &&
+      result.record.attester === record.attester
+    )
+      return true;
     dispatch({ type: "RECIPIENT_LOST", result: toLookupResult(result), at: now() });
     return false;
   }
@@ -65,6 +71,7 @@ function toLookupResult(r: ResolveResult): LookupResult {
         e164: r.e164,
         record: {
           identifier: r.record.identifier,
+          attester: r.record.attester,
           owner: r.record.owner,
           source: r.record.source,
           claimedAt: r.record.claimedAt,

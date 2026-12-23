@@ -25,6 +25,7 @@ export {
   afterFailure,
   balanceInDollars,
   canReview,
+  confirmedByTelegram,
   guideNext,
   incomingTotals,
   setupSteps,

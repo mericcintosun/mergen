@@ -3,7 +3,7 @@
  */
 import type { ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUpRight, Phone } from "lucide-react";
+import { ArrowUpRight, CircleCheck, Phone } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /** The clay end of the "number to wallet" arc: clay always means a phone number. */
@@ -30,6 +30,26 @@ export function EmptySlot({ ref }: { ref?: Ref<HTMLSpanElement> }) {
       aria-hidden
       className="relative size-9 shrink-0 rounded-full border-[1.5px] border-dashed border-input/70"
     />
+  );
+}
+
+/**
+ * The quiet line of a person's own number: whose word it is that the number is theirs. Shown
+ * only when `confirmedByTelegram` says so. A made-up number has nobody's word, and no line.
+ */
+export function Confirmed({ className }: { className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <span
+      data-slot="confirmed"
+      className={cn(
+        "flex items-start gap-1.5 text-[13px] leading-[18px] text-muted-foreground",
+        className,
+      )}
+    >
+      <CircleCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+      <span className="min-w-0 text-pretty">{t("number.confirmed")}</span>
+    </span>
   );
 }
 

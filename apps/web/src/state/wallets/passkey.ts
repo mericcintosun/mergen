@@ -27,6 +27,8 @@ import type { PasskeyFailure, WalletRefusal } from "../machine";
 
 /** Enough for the steps that follow: money, a number, the link and some test dollars. */
 const SESSION_MS = 90_000;
+/** What the next approval needs of that: a wallet that is about to close counts as closed. */
+const NEEDS_MS = 15_000;
 const { rpcUrl } = config.directory;
 
 /**
@@ -48,6 +50,8 @@ const load = () => import("@mergenpay/passkey");
 const loadSmart = () => import("@mergenpay/passkey/smart");
 
 let wallet: PasskeyWallet | SmartWallet | null = null;
+/** When the ordinary kind closes again. */
+let openUntil = 0;
 /**
  * A passkey that was made and has no wallet yet: the next try goes on with it and makes no
  * second one. `signs` is true once it is known to give no secret. `restored` marks one that this
@@ -134,6 +138,14 @@ export interface PasskeyKit {
     entry: xdr.SorobanAuthorizationEntry,
     validUntilLedger: number,
   ): Promise<xdr.SorobanAuthorizationEntry>;
+  /** Whether the browser asks for the passkey at the next approval. */
+  asks(): boolean;
+  /**
+   * Opens the wallet again for the steps that follow, right after a press. Null once it is
+   * open, or why not. A smart wallet has nothing to open: it asks when there is something to
+   * approve, and can do so now.
+   */
+  unlock(): Promise<PasskeyFailure | null>;
 }
 
 function opened(): PasskeyWallet | SmartWallet {
@@ -222,6 +234,7 @@ export const passkeyKit: PasskeyKit = {
   async make(create) {
     try {
       wallet = (await makeOrdinary()) ?? (await makeSmart(create));
+      openUntil = Date.now() + SESSION_MS;
       keep(null);
       // It has no number yet, and the next visit should know that rather than ask for one.
       await remember({ number: null, people: {} });
@@ -236,6 +249,7 @@ export const passkeyKit: PasskeyKit = {
   open: ({ pick = false } = {}) =>
     attempt(async () => {
       wallet = await openSaved(pick ? null : readSaved());
+      openUntil = Date.now() + SESSION_MS;
       // Its wallet is there after all: an earlier try made it and never heard so.
       if (unfinishedNow()?.passkey.credentialId === wallet.credentialId) keep(null);
       const note = await noteOf(wallet);
@@ -257,4 +271,16 @@ export const passkeyKit: PasskeyKit = {
   },
 
   signAuthEntry: (entry, validUntilLedger) => opened().signAuthEntry(entry, { validUntilLedger }),
+
+  asks: () => wallet !== null && (isSmart(wallet) || Date.now() > openUntil - NEEDS_MS),
+
+  async unlock() {
+    const result = await attempt(async () => {
+      const open = opened();
+      if (isSmart(open)) return;
+      await open.session(SESSION_MS);
+      openUntil = Date.now() + SESSION_MS;
+    });
+    return result.ok ? null : result.reason;
+  },
 };

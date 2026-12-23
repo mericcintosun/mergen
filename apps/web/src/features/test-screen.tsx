@@ -10,7 +10,15 @@ import i18n from "@/i18n";
 import { createEffects } from "@/state/effects";
 import type { State } from "@/state/machine";
 import { MergenProvider, useMergen } from "@/state/store";
-import { config, fakePasskeys, fakeSdk, fakeWallets, keys, type World } from "@/state/test-kit";
+import {
+  config,
+  fakePasskeys,
+  fakeProver,
+  fakeSdk,
+  fakeWallets,
+  keys,
+  type World,
+} from "@/state/test-kit";
 import { clearGuestKeys, setGuestKeys } from "@/state/wallets/key-vault";
 
 type Values = Record<string, unknown>;
@@ -57,6 +65,7 @@ export async function show(screen: ReactNode, world: World = {}) {
   const sdk = fakeSdk(world.sdk);
   const passkeys = fakePasskeys(world.passkeys);
   const kit = fakeWallets(world.wallets);
+  const prover = fakeProver(world.prover);
   let state!: State;
   function Watch() {
     state = useMergen().state;
@@ -72,6 +81,7 @@ export async function show(screen: ReactNode, world: World = {}) {
         sdk={sdk}
         passkeys={passkeys}
         wallets={async () => kit}
+        prover={async () => prover}
         makeEffects={createEffects}
       >
         {screen}
@@ -90,6 +100,7 @@ export async function show(screen: ReactNode, world: World = {}) {
     sdk,
     passkeys,
     kit,
+    prover,
     all,
     find,
     /** Presses it, and waits for what follows. */

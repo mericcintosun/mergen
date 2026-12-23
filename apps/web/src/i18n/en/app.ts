@@ -65,6 +65,7 @@ export const en = {
   setup: {
     title: "Get paid by phone number",
     lead: "Three steps. You only do the first one.",
+    leadOwn: "Three steps. The second is with Telegram.",
     steps: {
       wallet: {
         title: "Make your wallet",
@@ -78,10 +79,12 @@ export const en = {
       },
       number: {
         title: "Get a number",
+        titleOwn: "Use your own number",
         idle: "A made-up phone number for this demo.",
-        idleOwn: "Your own phone number.",
+        idleOwn: "Telegram confirms that it is yours.",
         finding: "Finding a free number…",
-        prove: "Telegram confirms that the number is yours.",
+        prove: "Telegram confirms that it is yours. We do not get your number.",
+        checking: "Your device is checking Telegram’s answer…",
         done: "Ready.",
       },
       link: {
@@ -106,6 +109,13 @@ export const en = {
       refused: "Telegram did not share your number. You can try again.",
     },
     madeUp: "Use a made-up number instead",
+    /** While the device works. The time that has gone by stands beside it. */
+    checking: {
+      body: "This takes about 10 seconds. On an older phone it can take a minute.",
+      keep: "Your number stays with you. Keep this page open.",
+      elapsed: "Time so far",
+    },
+    confirm: "Link with {{method}}",
     stop: "Cancel",
     retry: "Try again",
     back: "Back",
@@ -121,11 +131,13 @@ export const en = {
       rate_limited: "Too many tries from here. Wait {{remaining}}.",
       taken: "This number already leads to another wallet. Turn it off there first.",
       not_proven: "Telegram did not confirm the number. Nothing was linked.",
+      no_proof:
+        "This device could not finish the check. Nothing was linked. Try again, or use another device or browser.",
       bad_signature: "Something went wrong. Nothing was linked.",
       unavailable: "Mergen did not answer. Nothing was linked.",
       unconfirmed: "The connection dropped. We could not check if it worked.",
       low_funds: "Your wallet does not have enough test money. Nothing was linked.",
-      stopped: "You stopped before your wallet answered. Nothing was linked.",
+      stopped: "You stopped. Nothing was linked.",
       cancelled: "You said no in your wallet. Nothing was linked.",
       no_answer: "Your wallet did not answer. Open it, then try again. Nothing was linked.",
       wrong_network:
@@ -156,7 +168,7 @@ export const en = {
 
   recall: {
     title: "Which number is yours?",
-    body: "Your wallet is open. Type your number once, and we check that it leads here.",
+    body: "Your wallet is open. Type your number once, to see that it leads here.",
     label: "Your phone number",
     action: "Continue",
     checking: "Checking…",
@@ -193,6 +205,9 @@ export const en = {
       hours: "Ends in {{hours}} hours",
       soon: "Ends in less than an hour",
     },
+    /** Under a person's own number: one line about whose word it is, and one about the end. */
+    confirmed: "Telegram has confirmed this number.",
+    renew: "{{ends}}. After that, log in with Telegram again.",
     share: "Share",
     shareText:
       "You can pay me by phone number: {{number}}. From any Stellar wallet, send to {{address}}",

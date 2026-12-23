@@ -226,15 +226,14 @@ describe("the guide", () => {
 });
 
 describe("what is read from the network", () => {
-  it("is kept as it is: the balance, the rates and whether a real number can be used", () => {
+  it("is kept as it is: the balance and the rates", () => {
     const rates = { at: iso(NOW), dollarsPer: { XLM: 0.1, TRY: 0.02 } };
     const state = run(
       createInitialState(),
       { type: "BALANCE_READ", balance: { USDC: 20, XLM: 100 } },
       { type: "RATES_READ", rates },
-      { type: "OPTIONS_READ", ownNumbers: true },
     );
-    expect(state).toMatchObject({ balance: { USDC: 20, XLM: 100 }, rates, ownNumbers: true });
+    expect(state).toMatchObject({ balance: { USDC: 20, XLM: 100 }, rates });
     expect(run(state, { type: "BALANCE_READ", balance: null }).balance).toBeNull();
   });
 });

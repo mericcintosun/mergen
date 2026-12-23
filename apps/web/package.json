@@ -25,6 +25,7 @@
     "@mergenpay/core": "workspace:*",
     "@mergenpay/passkey": "workspace:*",
     "@mergenpay/sdk": "workspace:*",
+    "@mergenpay/telegram-proof": "workspace:*",
     "@number-flow/react": "^0.6.2",
     "@stellar/stellar-sdk": "^17.5.0",
     "class-variance-authority": "^0.7.1",

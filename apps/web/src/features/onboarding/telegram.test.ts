@@ -3,12 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { askTelegram } from "./telegram";
 
 const TELEGRAM = "https://oauth.telegram.org";
-const question = { clientId: "42", nonce: "nonce-1" };
+const question = { clientId: "42", nonce: "nonce-1", language: "tr" };
 
-/** The window that the browser would open. It shows nothing and remembers where it was sent. */
+/** The window that the browser would open. It shows nothing. */
 const fakeWindow = () => ({
   closed: false,
-  location: { href: "" },
   focus: vi.fn(),
   close: vi.fn(function (this: { closed: boolean }) {
     this.closed = true;
@@ -26,7 +25,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const ask = (begin = async () => question) => askTelegram({ begin, language: "tr" });
+const ask = () => askTelegram(question);
 /** A message that arrives at this page, from anybody. */
 function message(data: unknown, from: { origin?: string; source?: unknown } = {}): void {
   const { origin = TELEGRAM, source = popup } = from;
@@ -37,13 +36,11 @@ function message(data: unknown, from: { origin?: string; source?: unknown } = {}
 const yes = { event: "auth_result", result: "id-token" };
 
 describe("asking Telegram for the person's own number", () => {
-  it("opens a window inside the press, and sends it to Telegram with our question", async () => {
+  it("opens Telegram's page inside the press, with our question", async () => {
     const answer = ask();
     // A browser blocks a window that is opened later than the press itself.
     expect(window.open).toHaveBeenCalledTimes(1);
-    expect(popup.location.href).toBe("");
-    await vi.advanceTimersByTimeAsync(0);
-    const address = new URL(popup.location.href);
+    const address = new URL(String(vi.mocked(window.open).mock.calls[0]![0]));
     expect(address.origin).toBe(TELEGRAM);
     expect(Object.fromEntries(address.searchParams)).toEqual({
       response_type: "post_message",
@@ -54,7 +51,7 @@ describe("asking Telegram for the person's own number", () => {
       lang: "tr",
     });
     message(yes);
-    expect(await answer).toEqual({ ok: true, idToken: "id-token", nonce: "nonce-1" });
+    expect(await answer).toEqual({ ok: true, idToken: "id-token" });
     expect(popup.close).toHaveBeenCalledTimes(1);
   });
 
@@ -104,13 +101,5 @@ describe("asking Telegram for the person's own number", () => {
     expect(window.open).not.toHaveBeenCalled();
     Reflect.deleteProperty(window, "TelegramWebviewProxy");
     vi.unstubAllGlobals();
-  });
-
-  it("closes the empty window when our own service does not answer", async () => {
-    expect(await ask(() => Promise.reject(new Error("offline")))).toEqual({
-      ok: false,
-      reason: "unavailable",
-    });
-    expect(popup.close).toHaveBeenCalledTimes(1);
   });
 });

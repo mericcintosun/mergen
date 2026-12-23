@@ -17,6 +17,8 @@ export function SetupPicture({ mine }: { mine: Mine }) {
   const setup = mine.kind === "setup" ? mine : null;
   const steps = setupSteps(mine);
   const wallet = steps.wallet === "done" ? setup?.wallet : null;
+  // The person's own number is known a good while before its step is done.
+  const number = setup?.number ?? null;
 
   return (
     <div
@@ -28,13 +30,13 @@ export function SetupPicture({ mine }: { mine: Mine }) {
           site. The corner is cut out and not painted, so it is the page itself. */}
       <span aria-hidden className="setup-ink absolute inset-0 -z-10 rounded-[28px]" />
       <NumberCard
-        e164={setup?.number ?? null}
-        state={steps.number === "active" ? "dealing" : setup?.number ? "owned" : "placeholder"}
+        e164={number}
+        state={number ? "owned" : steps.number === "active" ? "dealing" : "placeholder"}
         layoutId="number-card"
         className="w-full"
       >
         <div className="relative flex items-center justify-between gap-4 pt-5">
-          <PhoneDot muted={!setup?.number} />
+          <PhoneDot muted={!number} />
           <AnimatePresence mode="popLayout" initial={false}>
             {wallet ? (
               <m.span

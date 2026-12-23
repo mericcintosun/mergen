@@ -30,7 +30,7 @@ export function WhichNumber() {
   /** The text that was checked. What came of it is shown until something else is typed. */
   const [checked, setChecked] = useState<string | null>(null);
   // Where people can use a number of their own, the field starts empty and the browser fills it.
-  const typed = edited ?? (state.ownNumbers ? "" : BEGINNING);
+  const typed = edited ?? (state.telegram ? "" : BEGINNING);
   const { mine } = state;
   if (mine.kind !== "recall") return null;
   const { checking } = mine;

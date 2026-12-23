@@ -14,8 +14,10 @@ import {
   type DirectoryRead,
   type DirectoryRecord,
   type Owner,
+  type ProofRequest,
   type ResolveResult,
 } from "@mergenpay/sdk";
+import type { Prover } from "@mergenpay/telegram-proof/browser";
 import {
   Account,
   Address,
@@ -50,6 +52,11 @@ import type { Wallet, WalletKind, WalletKit, WalletOption } from "./wallets/type
 /** Numbers from the range that the UK keeps for films and books. */
 export const OWN = "+447700900214";
 export const FRIEND = "+447700900777";
+/**
+ * One that stands for a person's own. It is kept for films and books as well (+1 212 555 01xx),
+ * and it is none of the numbers that this demo gives away.
+ */
+export const REAL = "+12125550123";
 /** The last digits of OWN, as they are typed after the country. */
 export const OWN_TYPED = "7700900214";
 
@@ -106,6 +113,11 @@ export function recordView(over: Partial<RecordInfo> = {}): RecordView {
     identifierMode: "bls-test-key",
   };
 }
+
+/** Whose word counts for a person's own number. */
+export const TELEGRAM = "C-TELEGRAM";
+/** Where a record of one is read. */
+export const ownPlace = (): Config["directory"] => ({ ...config.directory, attester: TELEGRAM });
 
 /** What the directory on Stellar answers when a number leads to `owner`. */
 export function linkedTo(owner: string, over: Partial<DirectoryRecord> = {}): DirectoryRead {
@@ -210,7 +222,12 @@ export const config: Config = {
   friendbotUrl: "https://friendbot.example",
   explorerUrl: "https://explorer.example/testnet",
   lookupKey: TEST_LOOKUP_KEY,
-  directory: { rpcUrl: "https://rpc.example", contractId: "C-DIRECTORY", attester: "G-ATTESTER" },
+  directory: {
+    rpcUrl: "https://rpc.example",
+    contractId: "C-DIRECTORY",
+    attester: "G-ATTESTER",
+    telegram: { contractId: "C-TELEGRAM", app: "42", insteadOf: "G-ATTESTER" },
+  },
   pay: {
     payContractId: "C-PAY",
     assets: [
@@ -299,6 +316,28 @@ async function linkTo(
   return { ok: true, number, record, hash: hashOf(hash) };
 }
 
+const SALT = new Uint8Array(16).fill(7);
+/** What the SDK has a proof made of. The words in it stand for the real ones. */
+export const PROOF_REQUEST: ProofRequest = {
+  signed: "header.payload",
+  pepper: new Uint8Array(32).fill(1),
+  keyVersion: 0,
+  tie: new Uint8Array(32).fill(2),
+  salt: SALT,
+};
+
+/** Links the number in Telegram's answer the way the SDK does: with a proof, before the link. */
+const linkProven: Sdk["claimProvenNumber"] = async (asked) => {
+  asked.onNumber?.(REAL);
+  try {
+    await asked.makeProof(PROOF_REQUEST);
+  } catch {
+    return { ok: false, error: "no_proof" };
+  }
+  const linked = await linkTo(REAL, "2", { owner: asked.owner });
+  return linked.ok ? { ...linked, record: { ...linked.record, attester: TELEGRAM } } : linked;
+};
+
 /** The SDK, as it answers when everything works. Only its two pure functions are the real ones. */
 export function fakeSdk(over: Partial<Sdk> = {}): Sdk {
   return {
@@ -311,7 +350,7 @@ export function fakeSdk(over: Partial<Sdk> = {}): Sdk {
     askToRunOrder: vi.fn(async () => true),
     checkPayerFunds: vi.fn(async () => "ok" as const),
     claimDemoNumber: vi.fn((asked) => linkTo(OWN, "1", asked)),
-    claimProvenNumber: vi.fn((asked) => linkTo(FRIEND, "2", asked)),
+    claimProvenNumber: vi.fn(linkProven),
     createGuestKeys: vi.fn(async ({ onStep }) => {
       onStep?.("keys");
       onStep?.("funding");
@@ -347,11 +386,7 @@ export function fakeSdk(over: Partial<Sdk> = {}): Sdk {
     ),
     sendAs: vi.fn(async () => ({ hash: hashOf("9") })),
     sendToContract: vi.fn(async () => ({ hash: hashOf("9") })),
-    startNumberProof: vi.fn(async () => ({
-      clientId: "42",
-      nonce: "nonce-1",
-      expiresAt: iso(NOW + 600_000),
-    })),
+    startNumberProof: vi.fn(() => ({ clientId: "42", nonce: "nonce-1", salt: SALT })),
     stopOrder: vi.fn(async () => ({ hash: hashOf("8") })),
     submitPayment: vi.fn(async () => ({ hash: hashOf("5"), ledger: 1 })),
     submitSigned: vi.fn(async () => ({ hash: hashOf("6") })),
@@ -375,6 +410,18 @@ export function fakePasskeys(over: Partial<PasskeyKit> = {}): PasskeyKit {
       return null;
     }),
     signAuthEntry: vi.fn(async (entry) => entry),
+    asks: vi.fn(() => false),
+    unlock: vi.fn(async () => null),
+    ...spied(over),
+  };
+}
+
+/** A device that can make the proof. What it gives back stands for one. */
+export function fakeProver(over: Partial<Prover> = {}): Prover {
+  return {
+    prepare: vi.fn(),
+    prove: vi.fn(async () => new Uint8Array(4)),
+    close: vi.fn(),
     ...spied(over),
   };
 }
@@ -401,6 +448,7 @@ export interface World {
   state?: State;
   sdk?: Partial<Sdk>;
   passkeys?: Partial<PasskeyKit>;
+  prover?: Partial<Prover>;
   wallets?: Partial<WalletKit>;
   fetch?: typeof fetch;
   config?: Partial<Config>;
@@ -409,12 +457,15 @@ export interface World {
 
 /** The app without its screens: a store and the effects, with fakes all around them. */
 export function setup(world: World = {}) {
-  const store = createMergenStore(world.state);
+  const store = createMergenStore({ ...(world.state ?? createInitialState()), telegram: TELEGRAM });
   const sdk = fakeSdk(world.sdk);
   const passkeys = fakePasskeys(world.passkeys);
   const kit = fakeWallets(world.wallets);
   /** Counts how often the code that talks to wallets would have been downloaded. */
   const loadWallets = vi.fn(async () => kit);
+  const prover = fakeProver(world.prover);
+  /** The same for what makes the proof. */
+  const loadProver = vi.fn(async () => prover);
   const request = vi.fn(world.fetch ?? (async () => new Response("{}", { status: 404 })));
   const { dispatch, getState } = store;
   const effects = createEffects({
@@ -426,8 +477,21 @@ export function setup(world: World = {}) {
     now: world.now ?? (() => NOW),
     wallets: loadWallets,
     passkeys,
+    prover: loadProver,
   });
-  return { store, dispatch, state: getState, effects, sdk, passkeys, kit, loadWallets, request };
+  return {
+    store,
+    dispatch,
+    state: getState,
+    effects,
+    sdk,
+    passkeys,
+    kit,
+    loadWallets,
+    prover,
+    loadProver,
+    request,
+  };
 }
 
 export type App = ReturnType<typeof setup>;

@@ -2,13 +2,15 @@
  * Async flows behind the reducer. Each one calls @mergenpay/sdk and reports every real result as
  * an event; nothing is simulated or padded. The flows live in ./effects, one file for each:
  * guest (the test wallets), wallets (the person's own), smart (the kind of wallet that only
- * approves), holder, number, lookup, pay, orders, incoming and world (rates and options).
+ * approves), holder, number, lookup, pay, orders, incoming and world (the rates).
  *
  * Rules kept in every one of them:
  * - Secret keys come from and go to state/wallets only. Only public keys are dispatched into
  *   state. Nothing is logged: no console calls at all.
- * - The phone number is sent only where the running code says so: the lookup (blind path: only
- *   a blinded point; server path: the number in a POST body) and the checks after an unlink.
+ * - A person's own phone number is sent to nobody: it is in what Telegram signed, and that stays
+ *   on this device. Looking a number up sends a blinded point (blind path). Only where the
+ *   blind service is switched off (server path), and in the checks after a made-up number was
+ *   turned off, does a number go out, in a POST body.
  * - The code that talks to wallets is downloaded when the person needs it, not before.
  */
 import { createShared, type EffectContext } from "./effects/context";

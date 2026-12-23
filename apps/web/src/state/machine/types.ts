@@ -19,6 +19,11 @@ export type LookupPath = "blind" | "server";
 /** The fields of a number's record that the app reads (a subset of RecordView in @mergenpay/core). */
 export interface RecordInfo {
   identifier: string;
+  /**
+   * Who vouched for the number: our number service, or for a real one the contract that checks
+   * what Telegram has signed. Everything that is done with the record later has to name it.
+   */
+  attester?: string;
   /** The wallet the number leads to. */
   owner: string;
   source: string;
@@ -75,9 +80,18 @@ export type RecallFailure =
 
 /**
  * Where setting up is. The screen shows three steps: the wallet ("wallet", "money"), the
- * number ("number") and the link ("approve", "linking").
+ * number ("number", "proof") and the link ("confirm", "approve", "linking").
  */
-export type SetupStage = "wallet" | "money" | "number" | "approve" | "linking";
+export type SetupStage =
+  | "wallet"
+  | "money"
+  | "number"
+  /** Telegram has answered. This device checks the answer and makes the proof of it. */
+  | "proof"
+  /** All is ready, and the wallet can be asked only right after a press. */
+  | "confirm"
+  | "approve"
+  | "linking";
 
 /** What Telegram needs to know to say that a number is the person's. */
 export interface ProofRequest {
@@ -92,6 +106,8 @@ export type SetupFailure =
   | "bad_signature"
   | "taken"
   | "not_proven"
+  /** This device could not make the proof. No service of ours can make it instead. */
+  | "no_proof"
   | "unavailable"
   /** The connection dropped after the link was sent: it may have worked. A retry checks first. */
   | "unconfirmed"
@@ -428,8 +444,11 @@ export interface State {
   wallets: Wallets;
   balance: Balance | null;
   rates: Rates | null;
-  /** Whether a person can prove a number of their own here. */
-  ownNumbers: boolean;
+  /**
+   * The contract that vouches for people's own numbers here. Null where there is none: then
+   * only made-up numbers can be had. It is a setting, and nothing changes it.
+   */
+  telegram: string | null;
   people: Readonly<Record<string, Known>>;
   orders: readonly StandingOrder[];
   guide: Guide;

@@ -103,6 +103,8 @@ type Report =
   | { type: "SETUP_WALLET"; wallet: Wallet }
   | { type: "SETUP_NUMBER"; number: string }
   | { type: "PROOF_ASKED"; clientId: string; nonce: string }
+  /** Asked for their own number, the person took a made-up one instead. */
+  | { type: "MADE_UP_CHOSEN" }
   /** What an earlier visit remembered about the numbers this wallet has paid. */
   | { type: "PEOPLE_READ"; people: Readonly<Record<string, Known>> }
   /** restored: the link was there already and has just been read back. */
@@ -146,7 +148,6 @@ type Report =
   | { type: "WALLET_ASK_FAILED"; wallet: WalletOption; reason: WalletFailure }
   | { type: "BALANCE_READ"; balance: Balance | null }
   | { type: "RATES_READ"; rates: Rates }
-  | { type: "OPTIONS_READ"; ownNumbers: boolean }
   | { type: "ORDERS_READ"; orders: StandingOrder[] }
   | { type: "ORDER_MADE"; order: StandingOrder }
   | { type: "ORDER_FAILED" }

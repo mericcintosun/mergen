@@ -1,0 +1,336 @@
+import type { DirectoryRead } from "@mergenpay/sdk";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  OWN,
+  PASSKEY,
+  PROOF_REQUEST,
+  REAL,
+  SMART,
+  TELEGRAM,
+  config,
+  deferred,
+  linkedTo,
+  mineOf,
+  ownPlace,
+  setup,
+  setupAt,
+  start,
+  watch,
+  type App,
+  type World,
+} from "../test-kit";
+import { clearGuestKeys } from "../wallets/key-vault";
+
+beforeEach(clearGuestKeys);
+
+/** The person has chosen their own number, and the app waits for what Telegram says. */
+async function asking(world: World = {}) {
+  const app = setup(world);
+  const stages = watch(app.store, setupAt);
+  const done = start(app, "passkey", "telegram");
+  await vi.waitFor(() => expect(mineOf(app.state(), "setup").proof).not.toBeNull());
+  return { app, stages, done };
+}
+
+/** The same, after Telegram has answered. */
+async function answered(world: World = {}) {
+  const { app, stages, done } = await asking(world);
+  app.effects.answerProof("token");
+  return { app, stages, done };
+}
+
+const tryAgain = async (app: App) => {
+  app.dispatch({ type: "SETUP_RETRY" });
+  const done = app.effects.setUp();
+  await vi.waitFor(() => expect(mineOf(app.state(), "setup").proof).not.toBeNull());
+  app.effects.answerProof("another token");
+  await done;
+};
+
+describe("a phone number of the person's own", () => {
+  it("is linked once Telegram has said that it is theirs", async () => {
+    const { app, stages, done } = await asking();
+    expect(app.sdk.startNumberProof).toHaveBeenCalledWith(
+      expect.objectContaining({ directory: config.directory, owner: PASSKEY.address }),
+    );
+    expect(app.state().mine).toMatchObject({ proof: { clientId: "42", nonce: "nonce-1" } });
+
+    app.effects.answerProof("token");
+    await done;
+    expect(app.sdk.claimProvenNumber).toHaveBeenCalledWith(
+      expect.objectContaining({
+        salt: PROOF_REQUEST.salt,
+        idToken: "token",
+        makeProof: expect.any(Function),
+        directory: config.directory,
+      }),
+    );
+    expect(app.sdk.claimDemoNumber).not.toHaveBeenCalled();
+    expect(app.state().mine).toMatchObject({
+      kind: "linked",
+      claim: { number: REAL, source: "telegram", record: { attester: TELEGRAM } },
+    });
+    expect(stages).toEqual([
+      "wallet",
+      "money",
+      "number",
+      "proof",
+      "linking",
+      "approve",
+      "linking",
+      "linked",
+    ]);
+  });
+
+  it("asks nobody whether that is possible here, and sends the number to nobody", async () => {
+    const { app, done } = await answered();
+    await done;
+    expect(app.request).not.toHaveBeenCalled();
+  });
+
+  it("is on the screen while this device makes the proof", async () => {
+    const proof = deferred<Uint8Array>();
+    const { app, done } = await answered({ prover: { prove: () => proof.promise } });
+    await vi.waitFor(() => expect(app.prover.prove).toHaveBeenCalledWith(PROOF_REQUEST));
+    expect(app.state().mine).toMatchObject({ stage: "proof", number: REAL, proof: null });
+    proof.resolve(new Uint8Array(4));
+    await done;
+    expect(app.state().mine.kind).toBe("linked");
+  });
+
+  it("keeps what could give the number away out of the state", async () => {
+    const { app, stages, done } = await asking();
+    const seen = watch(app.store, (state) => JSON.stringify(state));
+    app.effects.answerProof("the-token");
+    await done;
+    expect(stages).toContain("linked");
+    for (const state of [...seen, JSON.stringify(app.state())]) {
+      expect(state).not.toContain("the-token");
+      expect(state).not.toContain("salt");
+    }
+  });
+
+  it("says when Telegram's answer was not good enough", async () => {
+    const { app, done } = await answered({
+      sdk: { claimProvenNumber: async () => ({ ok: false, error: "not_proven" }) },
+    });
+    await done;
+    expect(setupAt(app.state())).toBe("not_proven");
+  });
+
+  it("gives way to a made-up one when the person says so, and stays with it", async () => {
+    const { app, done } = await asking({
+      sdk: { claimDemoNumber: async () => ({ ok: false, error: "unavailable" }) },
+    });
+    app.effects.answerProof(null);
+    await done;
+    expect(app.sdk.claimProvenNumber).not.toHaveBeenCalled();
+    expect(app.prover.prove).not.toHaveBeenCalled();
+    expect(setupAt(app.state())).toBe("unavailable");
+
+    // They have said what they want. Trying again does not ask for Telegram once more.
+    vi.mocked(app.sdk.claimDemoNumber).mockImplementation(setup().sdk.claimDemoNumber);
+    app.dispatch({ type: "SETUP_RETRY" });
+    await app.effects.setUp();
+    expect(app.state().mine).toMatchObject({ claim: { number: OWN, source: "demo" } });
+  });
+
+  it("is not swapped for a made-up one behind the person's back", async () => {
+    const app = setup({ sdk: { startNumberProof: () => null } });
+    await start(app, "passkey", "telegram");
+    expect(app.sdk.claimDemoNumber).not.toHaveBeenCalled();
+    expect(setupAt(app.state())).toBe("unavailable");
+  });
+
+  it("drops an answer when nothing was asked", () => {
+    const app = setup();
+    expect(() => app.effects.answerProof("token")).not.toThrow();
+    expect(app.state().mine).toEqual({ kind: "start" });
+  });
+});
+
+describe("what makes the proof", () => {
+  it("is fetched as soon as the person has chosen their own number, and let go at the end", async () => {
+    const { app, done } = await asking();
+    // It is large, and has to be there when they come back from Telegram.
+    expect(app.loadProver).toHaveBeenCalledTimes(1);
+    expect(app.prover.prepare).toHaveBeenCalledTimes(1);
+    expect(app.prover.close).not.toHaveBeenCalled();
+    app.effects.answerProof("token");
+    await done;
+    await vi.waitFor(() => expect(app.prover.close).toHaveBeenCalled());
+  });
+
+  it("is not fetched for a made-up number", async () => {
+    const app = setup();
+    await start(app, "passkey", "demo");
+    expect(app.loadProver).not.toHaveBeenCalled();
+  });
+
+  it("is let go at once when the person takes a made-up number", async () => {
+    const claim = deferred<never>();
+    const { app } = await asking({ sdk: { claimDemoNumber: () => claim.promise } });
+    app.effects.answerProof(null);
+    await vi.waitFor(() => expect(app.prover.close).toHaveBeenCalled());
+  });
+
+  it("says when this device cannot do it, and starts with Telegram again", async () => {
+    const { app, done } = await answered();
+    vi.mocked(app.prover.prove).mockRejectedValueOnce(new Error("too little memory"));
+    await done;
+    // The number that was not linked is not shown either.
+    expect(app.state().mine).toMatchObject({ error: { reason: "no_proof" }, number: null });
+    expect(app.sdk.claimDemoNumber).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(app.prover.close).toHaveBeenCalled());
+
+    await tryAgain(app);
+    expect(app.sdk.startNumberProof).toHaveBeenCalledTimes(2);
+    expect(app.state().mine).toMatchObject({ kind: "linked", claim: { number: REAL } });
+  });
+
+  it("is the same to the person when its code did not arrive", async () => {
+    const app = setup();
+    app.loadProver.mockRejectedValueOnce(new Error("offline"));
+    const done = start(app, "passkey", "telegram");
+    await vi.waitFor(() => expect(mineOf(app.state(), "setup").proof).not.toBeNull());
+    app.effects.answerProof("token");
+    await done;
+    expect(setupAt(app.state())).toBe("no_proof");
+  });
+
+  it("can be stopped, and what it gives afterwards links nothing", async () => {
+    const proof = deferred<Uint8Array>();
+    const { app, done } = await answered({ prover: { prove: () => proof.promise } });
+    await vi.waitFor(() => expect(app.prover.prove).toHaveBeenCalled());
+    app.effects.stopChange();
+    expect(setupAt(app.state())).toBe("stopped");
+    await vi.waitFor(() => expect(app.prover.close).toHaveBeenCalled());
+
+    const left = app.state();
+    proof.resolve(new Uint8Array(4));
+    await done;
+    expect(app.state()).toBe(left);
+    expect(app.passkeys.sign).not.toHaveBeenCalled();
+  });
+});
+
+describe("a wallet that has closed again in the meantime", () => {
+  it("waits for a press, because a browser may ask for the passkey only then", async () => {
+    const { app, stages, done } = await answered({ passkeys: { asks: () => true } });
+    await vi.waitFor(() => expect(setupAt(app.state())).toBe("confirm"));
+    expect(app.passkeys.unlock).not.toHaveBeenCalled();
+    expect(app.passkeys.sign).not.toHaveBeenCalled();
+    expect(await app.effects.confirmLink()).toBe(true);
+    await done;
+    expect(app.state().mine).toMatchObject({ kind: "linked", claim: { number: REAL } });
+    expect(stages).toContain("confirm");
+  });
+
+  it("can be asked again when the person closed the prompt: the proof is still good", async () => {
+    const { app, done } = await answered({ passkeys: { asks: () => true } });
+    await vi.waitFor(() => expect(setupAt(app.state())).toBe("confirm"));
+    vi.mocked(app.passkeys.unlock).mockResolvedValueOnce("cancelled");
+    expect(await app.effects.confirmLink()).toBe(false);
+    expect(setupAt(app.state())).toBe("confirm");
+    expect(await app.effects.confirmLink()).toBe(true);
+    await done;
+    expect(app.state().mine.kind).toBe("linked");
+    expect(app.prover.prove).toHaveBeenCalledTimes(1);
+  });
+
+  it("can be left there", async () => {
+    const { app, done } = await answered({ passkeys: { asks: () => true } });
+    await vi.waitFor(() => expect(setupAt(app.state())).toBe("confirm"));
+    app.effects.stopChange();
+    await done;
+    expect(setupAt(app.state())).toBe("stopped");
+    expect(app.passkeys.sign).not.toHaveBeenCalled();
+    // A press that comes too late does nothing.
+    expect(await app.effects.confirmLink()).toBe(true);
+    expect(app.passkeys.unlock).not.toHaveBeenCalled();
+  });
+
+  it("is what a smart wallet always is", async () => {
+    const { app, stages, done } = await answered({
+      passkeys: { make: async () => ({ ok: true, value: SMART }), asks: () => true },
+    });
+    await vi.waitFor(() => expect(setupAt(app.state())).toBe("confirm"));
+    await app.effects.confirmLink();
+    await done;
+    expect(app.state().mine).toMatchObject({ kind: "linked", claim: { wallet: SMART } });
+    expect(stages.slice(-4)).toEqual(["linking", "approve", "linking", "linked"]);
+  });
+
+  it("is not asked for when somebody else's app or our test wallet approves", async () => {
+    const app = setup({ passkeys: { asks: () => true } });
+    const done = start(app, "test", "telegram");
+    await vi.waitFor(() => expect(mineOf(app.state(), "setup").proof).not.toBeNull());
+    app.effects.answerProof("token");
+    await done;
+    expect(app.state().mine.kind).toBe("linked");
+  });
+});
+
+describe("whose word counts for it later", () => {
+  /** The app with the person's own number linked to the wallet made here. */
+  async function linked(world: World = {}) {
+    const { app, done } = await answered(world);
+    await done;
+    expect(app.state().mine.kind).toBe("linked");
+    return app;
+  }
+  const lost = { ok: false, error: "timeout", hash: "e".repeat(64) } as const;
+
+  it("is said when the number moves and when it is turned off", async () => {
+    const app = await linked();
+    app.dispatch({ type: "MOVE_REQUESTED", to: null });
+    await app.effects.move("test");
+    expect(app.sdk.moveNumber).toHaveBeenCalledWith(
+      expect.objectContaining({ attester: TELEGRAM }),
+    );
+
+    const other = await linked();
+    other.dispatch({ type: "UNLINK_REQUESTED" });
+    await other.effects.unlink();
+    expect(other.sdk.revokeDemoNumber).toHaveBeenCalledWith(
+      expect.objectContaining({ attester: TELEGRAM }),
+    );
+    expect(other.state().mine.kind).toBe("unlinked");
+  });
+
+  it("is asked when nobody could say how a change ended", async () => {
+    const gone: DirectoryRead = { status: "none" };
+    const app = await linked({
+      sdk: { revokeDemoNumber: async () => lost, readDirectory: async () => gone },
+    });
+    app.dispatch({ type: "UNLINK_REQUESTED" });
+    await app.effects.unlink();
+    expect(app.sdk.readDirectory).toHaveBeenCalledWith("c".repeat(64), ownPlace());
+    expect(app.state().mine.kind).toBe("unlinked");
+
+    const here = linkedTo(PASSKEY.address);
+    const moving = await linked({
+      sdk: { moveNumber: async () => lost, readDirectory: async () => here },
+    });
+    moving.dispatch({ type: "MOVE_REQUESTED", to: null });
+    await moving.effects.move("test");
+    expect(moving.sdk.readDirectory).toHaveBeenCalledWith("c".repeat(64), ownPlace());
+  });
+
+  it("is never our own services', also after the number was turned off", async () => {
+    const app = await linked({
+      sdk: { resolvePhone: async () => ({ status: "none", path: "blind" }) },
+    });
+    app.dispatch({ type: "UNLINK_REQUESTED" });
+    await app.effects.unlink();
+    // One reader, on the way that does not tell anybody the number.
+    expect(mineOf(app.state(), "unlinked").readers).toEqual([
+      { id: "thisApp", status: "not-found" },
+    ]);
+    expect(app.sdk.resolvePhone).toHaveBeenCalledWith(
+      REAL,
+      expect.objectContaining({ pepperUrl: config.pepperUrl, directory: config.directory }),
+    );
+    expect(app.request).not.toHaveBeenCalled();
+  });
+});

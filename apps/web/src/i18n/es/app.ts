@@ -58,6 +58,7 @@ export const app: AppWords = {
   setup: {
     title: "Cobra con tu número de teléfono",
     lead: "Tres pasos. Tú solo haces el primero.",
+    leadOwn: "Tres pasos. El segundo es con Telegram.",
     steps: {
       wallet: {
         title: "Crea tu billetera",
@@ -71,10 +72,12 @@ export const app: AppWords = {
       },
       number: {
         title: "Consigue un número",
+        titleOwn: "Usa tu propio número",
         idle: "Un número de teléfono inventado para esta demo.",
-        idleOwn: "Tu propio número de teléfono.",
+        idleOwn: "Telegram confirma que es tuyo.",
         finding: "Buscando un número libre…",
-        prove: "Telegram confirma que el número es tuyo.",
+        prove: "Telegram confirma que es tuyo. Tu número no nos llega.",
+        checking: "Tu dispositivo comprueba la respuesta de Telegram…",
         done: "Listo.",
       },
       link: {
@@ -99,6 +102,12 @@ export const app: AppWords = {
       refused: "Telegram no compartió tu número. Puedes intentar de nuevo.",
     },
     madeUp: "Usar un número inventado",
+    checking: {
+      body: "Tarda unos 10 segundos. En un teléfono antiguo puede tardar un minuto.",
+      keep: "Tu número se queda contigo. Deja esta página abierta.",
+      elapsed: "Tiempo transcurrido",
+    },
+    confirm: "Vincular con {{method}}",
     stop: "Cancelar",
     retry: "Intentar de nuevo",
     back: "Atrás",
@@ -115,11 +124,13 @@ export const app: AppWords = {
       rate_limited: "Demasiados intentos desde aquí. Espera {{remaining}}.",
       taken: "Este número ya lleva a otra billetera. Desactívalo ahí primero.",
       not_proven: "Telegram no confirmó el número. No se vinculó nada.",
+      no_proof:
+        "Este dispositivo no pudo terminar la comprobación. No se vinculó nada. Intenta de nuevo, o usa otro dispositivo o navegador.",
       bad_signature: "Algo salió mal. No se vinculó nada.",
       unavailable: "Mergen no respondió. No se vinculó nada.",
       unconfirmed: "Se cortó la conexión. No pudimos comprobar si funcionó.",
       low_funds: "Tu billetera no tiene suficiente dinero de prueba. No se vinculó nada.",
-      stopped: "Cancelaste antes de que tu billetera respondiera. No se vinculó nada.",
+      stopped: "Cancelaste. No se vinculó nada.",
       cancelled: "Dijiste que no en tu billetera. No se vinculó nada.",
       no_answer: "Tu billetera no respondió. Ábrela e intenta de nuevo. No se vinculó nada.",
       wrong_network:
@@ -150,7 +161,7 @@ export const app: AppWords = {
 
   recall: {
     title: "¿Cuál es tu número?",
-    body: "Tu billetera está abierta. Escribe tu número una vez y comprobamos que lleve aquí.",
+    body: "Tu billetera está abierta. Escribe tu número una vez para ver si lleva aquí.",
     label: "Tu número de teléfono",
     action: "Continuar",
     checking: "Comprobando…",
@@ -187,6 +198,8 @@ export const app: AppWords = {
       hours: "Termina en {{hours}} horas",
       soon: "Termina en menos de una hora",
     },
+    confirmed: "Telegram confirmó este número.",
+    renew: "{{ends}}. Después, entra otra vez con Telegram.",
     share: "Compartir",
     shareText:
       "Puedes pagarme con mi número de teléfono: {{number}}. Desde cualquier billetera Stellar, envía a {{address}}",
