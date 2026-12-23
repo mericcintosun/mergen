@@ -38,7 +38,7 @@ prover.close(); // gives the memory back, about 310 MB
 ```
 
 - `prepare` never throws. When something went wrong, `prove` tries again, and says it if that does not help.
-- `prove` rejects when this device cannot make the proof: a file did not arrive, there is no WebAssembly, the memory ran out, or it took longer than 3 minutes. The next call starts afresh. `claimProvenNumber` then answers `no_proof`.
+- `prove` rejects when this device cannot make the proof: a file did not arrive, there is no WebAssembly, the memory ran out, nothing of the files arrived for 3 minutes, or the proof itself took longer than 3 minutes. Those 3 minutes begin when the files are there, so a slow connection does not use them up. The next call starts afresh. `claimProvenNumber` then answers `no_proof`.
 - `prove` also rejects, before it fetches or starts anything, when Telegram's answer does not fit into the circuit. That is an answer of more than 1,792 letters, which takes a full name of about 420 letters, or of about 70 that are not ASCII.
 - There is one proof at a time. A second call waits for the first.
 - `close` ends everything. Whoever still waits for a proof gets an error.

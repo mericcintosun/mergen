@@ -8,7 +8,13 @@ import type { MakeProof } from "@mergenpay/sdk";
 import { proofIn, proofInputs, type CircuitInputs } from "./inputs.ts";
 import type { Answered, Asked } from "./messages.ts";
 
-/** By then something is wrong. A proof that somebody waits for ends in one way or another. */
+/**
+ * By then something is wrong. A proof that somebody waits for ends in one way or another.
+ *
+ * The proof itself gets this long, counted from when the worker has its files. Before that,
+ * this is how long nothing may arrive: a slow connection is not a dead one, and to start again
+ * would fetch the unfinished file from its beginning.
+ */
 const MOST_MS = 3 * 60_000;
 
 export type Prover = {
@@ -34,8 +40,12 @@ type Job = {
 
 export function browserProver(): Prover {
   let worker: Worker | null = null;
+  /** Whether that worker has every file, so that the next thing it does is the proof. */
+  let ready = false;
   /** The proof that the worker is making now. */
   let job: Job | null = null;
+  /** Ends the wait for that proof. */
+  let limit: ReturnType<typeof setTimeout> | undefined;
   /** Settles when the proofs that were asked for until now are over. It never rejects. */
   let queue: Promise<unknown> = Promise.resolve();
   let closed = 0;
@@ -44,8 +54,18 @@ export function browserProver(): Prover {
   function drop(reason: string, cause?: unknown): void {
     worker?.terminate();
     worker = null;
+    ready = false;
     job?.reject(new Error(reason, { cause }));
     job = null;
+  }
+
+  /** From now on: for the next piece of a file while they arrive, and then for the proof. */
+  function wait(): void {
+    clearTimeout(limit);
+    limit = setTimeout(() => {
+      if (ready) drop("The proof took longer than 3 minutes.");
+      else drop("Nothing of the prover arrived for 3 minutes.");
+    }, MOST_MS);
   }
 
   function start(): Worker {
@@ -60,7 +80,15 @@ export function browserProver(): Prover {
     started.onmessageerror = () => lost("The prover's answer could not be read.");
     started.onmessage = ({ data }: MessageEvent<Answered>) => {
       if ("error" in data) return lost(`The proof could not be made. ${data.error}`);
-      if (worker !== started || !job) return;
+      if (worker !== started) return;
+      if (!("output" in data)) {
+        // Once it is ready, the time is the proof's own, and nothing makes it longer.
+        if (ready) return;
+        ready = "ready" in data;
+        if (job) wait();
+        return;
+      }
+      if (!job) return;
       const { inputs, resolve } = job;
       try {
         resolve(proofIn(data.output, inputs));
@@ -73,7 +101,7 @@ export function browserProver(): Prover {
   }
 
   async function make(inputs: CircuitInputs): Promise<Uint8Array> {
-    const timer = setTimeout(() => drop("The proof took longer than 3 minutes."), MOST_MS);
+    wait();
     try {
       return await new Promise<Uint8Array>((resolve, reject) => {
         job = { inputs, resolve, reject };
@@ -84,7 +112,7 @@ export function browserProver(): Prover {
         }
       });
     } finally {
-      clearTimeout(timer);
+      clearTimeout(limit);
     }
   }
 

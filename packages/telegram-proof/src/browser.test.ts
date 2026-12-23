@@ -39,6 +39,14 @@ class FakeWorker {
   fail(error: string) {
     this.onmessage!({ data: { error } });
   }
+  /** A piece of a file has arrived. */
+  arriving() {
+    this.onmessage!({ data: { arriving: true } });
+  }
+  /** Every file is there, and the worker can begin. */
+  ready() {
+    this.onmessage!({ data: { ready: true } });
+  }
 }
 
 const requestFor = (answer = answerFor()) => ({ ...answer, signed: signedText(answer) });
@@ -198,15 +206,31 @@ describe("after an error", () => {
   });
 });
 
+const MINUTE = 60_000;
+
 describe("a proof that never ends", () => {
-  it("is given up after three minutes", async () => {
+  it("is given up three minutes after the worker was ready", async () => {
     vi.useFakeTimers();
     const proof = prover.prove(requestFor());
-    const outcome = expect(proof).rejects.toThrow("longer than 3 minutes");
+    const outcome = expect(proof).rejects.toThrow("The proof took longer than 3 minutes.");
     await asked(1); // which lets a little time go by, too
-    await vi.advanceTimersByTimeAsync(3 * 60_000 - 5_000);
+    workers[0]!.ready();
+    await vi.advanceTimersByTimeAsync(3 * MINUTE - 5_000);
     expect(workers[0]!.ended).toBe(false);
     await vi.advanceTimersByTimeAsync(5_000);
+    await outcome;
+    expect(workers[0]!.ended).toBe(true);
+  });
+
+  it("is given up as soon when the worker was ready before", async () => {
+    vi.useFakeTimers();
+    prover.prepare();
+    workers[0]!.ready();
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    const proof = prover.prove(requestFor());
+    const outcome = expect(proof).rejects.toThrow("The proof took longer than 3 minutes.");
+    await asked(1);
+    await vi.advanceTimersByTimeAsync(3 * MINUTE);
     await outcome;
     expect(workers[0]!.ended).toBe(true);
   });
@@ -215,14 +239,73 @@ describe("a proof that never ends", () => {
     vi.useFakeTimers();
     const first = prover.prove(requestFor());
     await asked(1);
-    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
     workers[0]!.finish();
     await first;
     const second = prover.prove(requestFor());
     await asked(2);
-    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
     workers[0]!.finish();
     await expect(second).resolves.toHaveLength(PROOF_BYTES);
+  });
+});
+
+describe("files that arrive slowly", () => {
+  it("do not use up the time of the proof", async () => {
+    vi.useFakeTimers();
+    const proof = prover.prove(requestFor());
+    await asked(1);
+    // Eight minutes of fetching, with a piece every two minutes.
+    for (let pieces = 0; pieces < 4; pieces++) {
+      await vi.advanceTimersByTimeAsync(2 * MINUTE);
+      workers[0]!.arriving();
+    }
+    workers[0]!.ready();
+    // And the proof has its own time after that.
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    expect(workers[0]!.ended).toBe(false);
+    workers[0]!.finish();
+    await expect(proof).resolves.toHaveLength(PROOF_BYTES);
+    expect(workers).toHaveLength(1);
+  });
+
+  it("are given up when nothing has arrived for three minutes", async () => {
+    vi.useFakeTimers();
+    const proof = prover.prove(requestFor());
+    const outcome = expect(proof).rejects.toThrow("Nothing of the prover arrived for 3 minutes.");
+    await asked(1);
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    workers[0]!.arriving();
+    await vi.advanceTimersByTimeAsync(3 * MINUTE - 5_000);
+    expect(workers[0]!.ended).toBe(false);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await outcome;
+    expect(workers[0]!.ended).toBe(true);
+
+    const next = prover.prove(requestFor());
+    await asked(1, 1);
+    workers[1]!.finish();
+    await expect(next).resolves.toHaveLength(PROOF_BYTES);
+  });
+
+  it("cannot make the proof's own time longer once the worker is ready", async () => {
+    vi.useFakeTimers();
+    const proof = prover.prove(requestFor());
+    const outcome = expect(proof).rejects.toThrow("The proof took longer than 3 minutes.");
+    await asked(1);
+    workers[0]!.ready();
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    workers[0]!.arriving();
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    await outcome;
+  });
+
+  it("are not waited for by anybody while nobody wants a proof", async () => {
+    vi.useFakeTimers();
+    prover.prepare();
+    workers[0]!.arriving();
+    await vi.advanceTimersByTimeAsync(10 * MINUTE);
+    expect(workers[0]!.ended).toBe(false);
   });
 });
 
