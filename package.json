@@ -24,6 +24,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "contracts:build": "cd contracts && stellar contract build",
+    "circuit:build": "node packages/telegram-proof/scripts/circuit.mjs",
+    "circuit:check": "node packages/telegram-proof/scripts/circuit.mjs --check",
     "chain:setup": "node scripts/chain-setup.mjs",
     "chain:deploy": "node scripts/chain-deploy.mjs",
     "chain:proof": "node scripts/chain-proof.mjs",
