@@ -36,6 +36,7 @@ export type RecordView = {
    * what Telegram has signed. Missing when the record does not come from Stellar.
    */
   attester?: string;
+  /** The same for every record of this prototype. Whose word it is says `attester`. */
   source: "demo";
   /** ISO time of this claim. */
   claimedAt: string;
