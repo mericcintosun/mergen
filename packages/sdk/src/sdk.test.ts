@@ -261,6 +261,16 @@ describe("claim and revoke", () => {
     expect(Math.abs(sent.ts - Date.now() / 1000)).toBeLessThan(5);
   });
 
+  it("hands on no attester that the stand-in store names", async () => {
+    // That store has no attesters. A name in its answer could be handed on to a real payment.
+    const owner = Keypair.random();
+    const record = recordFor(ID, owner.publicKey());
+    const named = { ...record, attester: Keypair.random().publicKey() };
+    const svc = mockFetch(() => json(201, { number: NUMBER, record: named }));
+    const r = await claimDemoNumber({ attesterUrl: ATTESTER, owner, fetch: svc.fetch });
+    expect(r).toStrictEqual({ ok: true, number: NUMBER, record });
+  });
+
   it("maps claim errors", async () => {
     const owner = Keypair.random();
     const cases: [Response, unknown][] = [

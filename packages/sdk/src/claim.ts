@@ -139,7 +139,11 @@ async function claimInStandIn(
   if ((res.status === 200 || res.status === 201) && isObject(res.body)) {
     const { number, record } = res.body;
     if (typeof number === "string" && isObject(record)) {
-      return { ok: true, number, record: record as RecordView };
+      // This store has no attesters. One that its answer names is not handed on: the caller
+      // could pass it to a function that writes to Stellar.
+      const kept = { ...record };
+      delete kept.attester;
+      return { ok: true, number, record: kept as RecordView };
     }
     return { ok: false, error: "unavailable" };
   }

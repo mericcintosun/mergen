@@ -17,7 +17,7 @@ What you have to change:
 What else is new:
 
 - `vouchingFor(number, deployment)` says whose word counts for a number, and under which of its identifiers it is stored.
-- `resolvePhone` says in `record.attester` who vouches for the record. That is what `vouchingFor` gives for the number, and never what a server answered. `payPhoneNumber` names the same one in the payment.
+- `resolvePhone` says in `record.attester` who vouches for the record. That is what `vouchingFor` gives for the number, and never what a server answered. `payPhoneNumber` names the same one in the payment. A record of a stand-in store, from `claimDemoNumber` with an `attesterUrl` and no `directory`, names none.
 - `readDirectory` answers `unavailable` when Stellar's server names another attester than the one that it was asked for. Before, it handed that one on in `attester`. Anybody can be an attester, so a server could name one of its own.
 - `attester: TESTNET_DEPLOYMENT.telegram.contractId` in a deployment accepts nothing but what Telegram has signed.
 - `MergenError.refusedBy` says whose approval was refused, when Stellar told. Such an error is `declined`, or `no_account` when the account that has to approve does not exist. Before, the number that another contract gave as its reason could be read as one of ours.
