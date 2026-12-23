@@ -107,7 +107,7 @@ export const app: AppWords = {
     },
     madeUp: "Uydurma bir numara kullan",
     checking: {
-      body: "Yeni bir dizüstü bilgisayarda yaklaşık 10 saniye sürer. Telefonda daha uzun sürebilir.",
+      body: "Yeni bir dizüstü bilgisayarda 5 ila 10 saniye sürer. İlk seferde ayrıca yaklaşık 23 MB indirir. Telefonda daha uzun sürer ve tamamlanamayabilir.",
       keep: "Numaran sende kalır. Bu sayfayı açık tut.",
       elapsed: "Geçen süre",
     },

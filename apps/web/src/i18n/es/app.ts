@@ -107,7 +107,7 @@ export const app: AppWords = {
     },
     madeUp: "Usar un número inventado",
     checking: {
-      body: "En una laptop nueva tarda unos 10 segundos. En un teléfono puede tardar más.",
+      body: "En una laptop nueva tarda de 5 a 10 segundos. La primera vez también descarga unos 23 MB. Un teléfono tarda más y puede que no lo logre.",
       keep: "Tu número se queda contigo. Deja esta página abierta.",
       elapsed: "Tiempo transcurrido",
     },
