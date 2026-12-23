@@ -7,6 +7,7 @@ import { defineConfig, loadEnv, type ProxyOptions } from "vite";
 import { configDefaults } from "vitest/config";
 import { resolveSiteUrl } from "./src/lib/seo.ts";
 import { completeBuild } from "./vite.complete.ts";
+import { pretendTelegram } from "./vite.pretend-telegram.ts";
 import { seoPages } from "./vite.seo.ts";
 
 /**
@@ -55,14 +56,24 @@ function hostHeaders(): Record<string, string> {
 }
 
 export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, import.meta.dirname, "VITE_");
   // The one place the site's public address comes from: VITE_SITE_URL, or the default in
   // src/lib/seo.ts. Canonical links, the sitemap and link previews are built from it.
-  const siteUrl = resolveSiteUrl(loadEnv(mode, import.meta.dirname, "VITE_").VITE_SITE_URL);
+  const siteUrl = resolveSiteUrl(env.VITE_SITE_URL);
+  // Which contracts it is built for (src/lib/deployment.ts).
+  const isPublic = env.VITE_MERGEN_DEPLOYMENT === "demo";
 
   return {
-    // `telegramProof` makes the large files that a device needs to check Telegram's answer,
-    // before anything looks for them.
-    plugins: [react(), tailwindcss(), telegramProof(), seoPages(siteUrl), completeBuild()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      // Makes the large files that a device needs to check Telegram's answer, before anything
+      // looks for them.
+      telegramProof(),
+      !isPublic && pretendTelegram(),
+      seoPages(siteUrl),
+      completeBuild({ isPublic }),
+    ],
     // The app reads the same address the build used, whether or not the variable was set.
     define: { "import.meta.env.VITE_SITE_URL": JSON.stringify(siteUrl) },
     // e2e/ holds the Playwright trail; it runs with `pnpm --filter @mergenpay/web e2e`.

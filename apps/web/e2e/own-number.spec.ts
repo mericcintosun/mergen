@@ -2,14 +2,15 @@
  * Somebody links their own phone number, on Stellar's test network. The number is a made-up one
  * from the United States (+1 212 555 01xx), which the app treats like any real number.
  *
- * Telegram is a pretend one: its window opens as always, and this file answers in its place. The
- * contract of the sandbox takes those answers. Everything else is real: the page makes the proof
+ * In the sandbox the window is a pretend Telegram, which is a page of the app itself, and the
+ * sandbox's contract takes what it signs. Everything else is real: the page makes the proof
  * itself, Stellar checks it, and another wallet pays the number afterwards.
  */
 import { lookupPublicKeyFromHex } from "@mergenpay/core";
 import { resolvePhone } from "@mergenpay/sdk";
 import { pretendLogin } from "@mergenpay/telegram-proof/pretend";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import demo from "../../../contracts/deployments/demo.json" with { type: "json" };
 import sandbox from "../../../contracts/deployments/sandbox.json" with { type: "json" };
 import {
   checkScreen,
@@ -19,15 +20,14 @@ import {
   keyboardOff,
   mentions,
   numberOn,
+  picturesOn,
   stored,
   tab,
   withFingerprint,
 } from "./kit";
 
-test.skip(
-  Boolean(process.env.E2E_BASE_URL),
-  "A deployment goes by the real Telegram, and takes no answers from here.",
-);
+/** A deployment is for everybody: it goes by the real Telegram. */
+const isPublic = Boolean(process.env.E2E_BASE_URL);
 
 const OWN = /^\+121255501\d\d$/;
 const CONFIRMED = "Telegram has confirmed this number.";
@@ -50,32 +50,7 @@ async function freeNumber(baseURL: string): Promise<string> {
   throw new Error("No free number was found.");
 }
 
-/**
- * Answers in place of Telegram's window, as Telegram does: the person presses, the window hands
- * its answer to the page that opened it, and closes. Gives back what was handed over.
- */
-async function pretendTelegram(context: BrowserContext, number: string): Promise<string[]> {
-  const answers: string[] = [];
-  await context.route("https://oauth.telegram.org/**", async (route) => {
-    const asked = new URL(route.request().url()).searchParams;
-    const nonce = asked.get("nonce") ?? "";
-    const idToken = await pretendLogin({ number, nonce, app: asked.get("client_id") ?? "" });
-    answers.push(idToken);
-    const message = JSON.stringify(JSON.stringify({ event: "auth_result", result: idToken }));
-    const page = JSON.stringify(new URL(asked.get("redirect_uri") ?? "").origin);
-    await route.fulfill({
-      contentType: "text/html",
-      body: `<!doctype html><title>Pretend Telegram</title><button>Share my number</button>
-        <script>
-          document.querySelector("button").onclick = () => {
-            opener.postMessage(${message}, ${page});
-            close();
-          };
-        </script>`,
-    });
-  });
-  return answers;
-}
+const askTelegram = (page: Page) => page.getByRole("button", { name: "Continue with Telegram" });
 
 /** Chooses "my own number" and waits until Telegram can be asked. */
 async function chooseOwn(page: Page): Promise<void> {
@@ -84,14 +59,17 @@ async function chooseOwn(page: Page): Promise<void> {
   await expect(askTelegram(page)).toBeVisible({ timeout: 60_000 });
 }
 
-const askTelegram = (page: Page) => page.getByRole("button", { name: "Continue with Telegram" });
-
 async function openTelegram(page: Page): Promise<Page> {
   const [popup] = await Promise.all([page.waitForEvent("popup"), askTelegram(page).click()]);
   return popup;
 }
 
-const agree = (telegram: Page) => telegram.getByRole("button", { name: "Share my number" }).click();
+/** Says yes in the window of the pretend Telegram. It hands over its answer and closes. */
+async function share(telegram: Page, number: string): Promise<void> {
+  await expect(telegram.getByRole("heading", { name: "Pretend Telegram" })).toBeVisible();
+  await telegram.getByRole("textbox", { name: "Phone number" }).fill(number);
+  await telegram.getByRole("button", { name: "Share this number" }).click();
+}
 
 /** Everything a request says, also what is packed as base64 inside it, as Stellar's calls are. */
 function saidBy(url: string, body: Buffer | null): string {
@@ -102,123 +80,174 @@ function saidBy(url: string, body: Buffer | null): string {
   );
 }
 
-test("a person links their own number with Telegram, and is paid by it", async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  const number = await freeNumber(baseURL!);
-  const answers = await pretendTelegram(context, number);
-  const sent: string[] = [];
-  context.on("request", (r) => sent.push(saidBy(r.url(), r.postDataBuffer())));
-  const said: string[] = [];
-  page.on("console", (m) => said.push(m.text()));
-  page.on("pageerror", (e) => said.push(e.message));
-  const main = page.locator("main");
-  const dialog = page.getByRole("dialog");
+test.describe("a number of one's own", () => {
+  test.skip(isPublic, "The public site takes no answers of a pretend Telegram.");
 
-  // 1. A wallet, and Telegram's own window, straight from the press.
-  await withFingerprint(page);
-  await chooseOwn(page);
-  await checkScreen(page, "before Telegram");
-  const telegram = await openTelegram(page);
-  const address = new URL(telegram.url());
-  expect(address.origin).toBe("https://oauth.telegram.org");
-  expect(address.searchParams.get("scope")).toBe("openid phone");
-  await agree(telegram);
+  test("is linked with Telegram, is paid, and is there again on the next visit", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const number = await freeNumber(baseURL!);
+    const sent: string[] = [];
+    context.on("request", (r) => sent.push(saidBy(r.url(), r.postDataBuffer())));
+    const said: string[] = [];
+    page.on("console", (m) => said.push(m.text()));
+    page.on("pageerror", (e) => said.push(e.message));
+    const main = page.locator("main");
+    const dialog = page.getByRole("dialog");
 
-  // 2. The device checks the answer, and says so while it does.
-  await expect(page.getByText("Your device is checking Telegram’s answer…")).toBeVisible();
-  await expect(page.getByRole("timer")).toBeVisible();
-  await expectPlainWords(page, "while the device checks");
+    // 1. A wallet, and Telegram's window, straight from the press.
+    await withFingerprint(page);
+    await chooseOwn(page);
+    await checkScreen(page, "before Telegram");
+    const answer = page.evaluate(
+      () =>
+        new Promise<string>((resolve) =>
+          window.addEventListener("message", ({ data }) => resolve(String(data)), { once: true }),
+        ),
+    );
+    await share(await openTelegram(page), number);
 
-  // 3. The number is linked for a month, and the card says whose word that is.
-  expect(await numberOn(page, OWN)).toBe(number);
-  await expect(main.getByText(CONFIRMED)).toBeVisible();
-  await expect(main.getByText(/^Ends in (29|30) days\. After that, log in/)).toBeVisible();
-  await expect(page.getByText("In your wallet")).toBeVisible({ timeout: 30_000 });
-  await checkScreen(page, "the own number at work");
+    // 2. The device checks the answer, and says so while it does.
+    await expect(page.getByText("Your device is checking Telegram’s answer…")).toBeVisible();
+    await expect(page.getByRole("timer")).toBeVisible();
+    await expectPlainWords(page, "while the device checks");
 
-  // 4. Our test wallet pays it, by the number alone.
-  await page.getByRole("button", { name: "Receive $1 from our test wallet" }).click();
-  await expect(main.getByText("Their three pictures")).toBeVisible({ timeout: 30_000 });
-  await expect(main.getByText(CONFIRMED)).toBeVisible();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(dialog.getByText(CONFIRMED)).toBeVisible();
-  await checkScreen(page, "confirm a payment to the own number");
-  await holdToSend(page);
-  await expect(dialog.getByRole("heading", { name: "Sent", exact: true })).toBeVisible({
-    timeout: 90_000,
+    // 3. The number is linked for a month, and the card says whose word that is.
+    expect(await numberOn(page, OWN)).toBe(number);
+    await expect(main.getByText(CONFIRMED)).toBeVisible();
+    await expect(main.getByText(/^Ends in (29|30) days\. After that, log in/)).toBeVisible();
+    await expect(page.getByText("In your wallet")).toBeVisible({ timeout: 30_000 });
+    await checkScreen(page, "the own number at work");
+    const pictures = await picturesOn(main);
+
+    // 4. Our test wallet pays it, by the number alone.
+    await page.getByRole("button", { name: "Receive $1 from our test wallet" }).click();
+    await expect(main.getByText("Their three pictures")).toBeVisible({ timeout: 30_000 });
+    expect(await picturesOn(main)).toBe(pictures);
+    await expect(main.getByText(CONFIRMED)).toBeVisible();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(dialog.getByText(CONFIRMED)).toBeVisible();
+    await checkScreen(page, "confirm a payment to the own number");
+    await holdToSend(page);
+    await expect(dialog.getByRole("heading", { name: "Sent", exact: true })).toBeVisible({
+      timeout: 90_000,
+    });
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await tab(page, "My number").click();
+    await expect(main.getByText(/^\+\$1$/)).toBeVisible({ timeout: 90_000 });
+    // Kept in the browser: a sealed note, and nothing that somebody can read.
+    await expect.poll(async () => (await stored(page)).includes("sealed")).toBe(true);
+    const claims = (JSON.parse(await answer) as { result: string }).result.split(".")[1]!;
+    const kept = await stored(page);
+
+    // 5. The page is closed and opened again: the number is still there.
+    await page.goto("about:blank");
+    await page.goto("/app");
+    await page.getByRole("button", { name: "Open my wallet" }).click();
+    expect(await numberOn(page, OWN)).toBe(number);
+    await expect(main.getByText(CONFIRMED)).toBeVisible();
+    expect(await picturesOn(main)).toBe(pictures);
+
+    // 6. Turned off, it is off for everybody.
+    await keyboardOff(page);
+    await expectOff(page);
+    await expect(page.getByTestId("off-check")).toHaveText("Checked just now", { timeout: 30_000 });
+
+    // 7. Neither the number nor Telegram's answer has gone anywhere, or was kept.
+    expect(claims.length).toBeGreaterThan(100);
+    expect(sent.length).toBeGreaterThan(20);
+    for (const text of [...sent, said.join("\n"), kept, await stored(page), page.url()]) {
+      expect(mentions(text, number), "the number").toBe(false);
+      expect(text.includes(claims), "Telegram's answer").toBe(false);
+    }
   });
-  await dialog.getByRole("button", { name: "Done" }).click();
-  await tab(page, "My number").click();
-  await expect(main.getByText(/^\+\$1$/)).toBeVisible({ timeout: 90_000 });
 
-  // 5. Turned off, it is off for everybody.
-  await keyboardOff(page);
-  await expectOff(page);
-  await expect(page.getByTestId("off-check")).toHaveText("Checked just now", { timeout: 30_000 });
+  test("needs one more press where the wallet asks every time", async ({ page, baseURL }) => {
+    const number = await freeNumber(baseURL!);
+    await withFingerprint(page, { secret: false });
+    await chooseOwn(page);
+    await share(await openTelegram(page), number);
+    const link = page.getByRole("button", { name: /^Link with / });
+    await expect(link).toBeVisible({ timeout: 120_000 });
+    await checkScreen(page, "before the wallet is asked");
+    await link.click();
+    expect(await numberOn(page, OWN)).toBe(number);
+    await keyboardOff(page);
+    await expectOff(page);
+  });
 
-  // 6. Neither the number nor Telegram's answer has gone anywhere, or was kept.
-  expect(answers).toHaveLength(1);
-  const claims = answers[0]!.split(".")[1]!;
-  expect(sent.length).toBeGreaterThan(20);
-  for (const text of [...sent, said.join("\n"), await stored(page), page.url()]) {
-    expect(mentions(text, number), "the number").toBe(false);
-    expect(text.includes(claims), "Telegram's answer").toBe(false);
-  }
+  test("can be left out when Telegram's window was closed, or somebody said no", async ({
+    page,
+  }) => {
+    await withFingerprint(page);
+    await chooseOwn(page);
+    await (await openTelegram(page)).close();
+    // Somebody who closed the window knows that they did. It opens again.
+    await expect(askTelegram(page)).toBeEnabled();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await (await openTelegram(page)).getByRole("button", { name: "Do not share" }).click();
+    await expect(page.getByRole("alert")).toHaveText(/^Telegram did not share your number\./);
+    await page.getByRole("button", { name: "Use a made-up number instead" }).click();
+    await numberOn(page);
+    await expect(page.getByText(CONFIRMED)).toHaveCount(0);
+  });
+
+  test("is not linked by a device that cannot finish the check, which says what helps", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const number = await freeNumber(baseURL!);
+    await context.route(PROVER_FILES, (route) => route.abort());
+    await withFingerprint(page);
+    await chooseOwn(page);
+    await share(await openTelegram(page), number);
+    await expect(page.getByRole("alert")).toHaveText(/^This device could not finish the check\./, {
+      timeout: 60_000,
+    });
+    await checkScreen(page, "the check did not work");
+    // An answer counts for one try: it starts with Telegram again.
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(askTelegram(page)).toBeVisible({ timeout: 60_000 });
+  });
 });
 
-test("a wallet that asks every time asks once more, after the check", async ({
+test("the public site asks Telegram itself, and takes nobody else's word", async ({
   page,
   context,
   baseURL,
 }) => {
-  const number = await freeNumber(baseURL!);
-  await pretendTelegram(context, number);
-  await withFingerprint(page, { secret: false });
-  await chooseOwn(page);
-  await agree(await openTelegram(page));
-  const link = page.getByRole("button", { name: /^Link with / });
-  await expect(link).toBeVisible({ timeout: 120_000 });
-  await checkScreen(page, "before the wallet is asked");
-  await link.click();
-  expect(await numberOn(page, OWN)).toBe(number);
-  await keyboardOff(page);
-  await expectOff(page);
-});
-
-test("whoever closes Telegram's window can open it again, or take a made-up number", async ({
-  page,
-  context,
-}) => {
-  await pretendTelegram(context, "+12125550100");
+  test.skip(!isPublic, "The sandbox has a pretend Telegram of its own.");
+  // A window at Telegram's address, with an answer that Telegram has not signed.
+  await context.route("https://oauth.telegram.org/**", async (route) => {
+    const asked = new URL(route.request().url()).searchParams;
+    expect(Object.fromEntries(asked)).toEqual({
+      response_type: "post_message",
+      client_id: demo.telegram.app,
+      redirect_uri: `${new URL(baseURL!).origin}/app`,
+      scope: "openid phone",
+      nonce: expect.stringMatching(/^[0-9a-f]{64}$/),
+      lang: "en",
+    });
+    const result = await pretendLogin({
+      number: "+12125550100",
+      nonce: asked.get("nonce")!,
+      app: demo.telegram.app,
+    });
+    const message = JSON.stringify(JSON.stringify({ event: "auth_result", result }));
+    await route.fulfill({
+      contentType: "text/html",
+      body: `<!doctype html><script>opener.postMessage(${message}, "*"); close();</script>`,
+    });
+  });
   await withFingerprint(page);
   await chooseOwn(page);
-  await (await openTelegram(page)).close();
-  await expect(askTelegram(page)).toBeEnabled();
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  await (await openTelegram(page)).close();
-  await page.getByRole("button", { name: "Use a made-up number instead" }).click();
-  await numberOn(page);
-  await expect(page.getByText(CONFIRMED)).toHaveCount(0);
-});
-
-test("a device that cannot finish the check says so, and what helps", async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await pretendTelegram(context, await freeNumber(baseURL!));
-  await context.route(PROVER_FILES, (route) => route.abort());
-  await withFingerprint(page);
-  await chooseOwn(page);
-  await agree(await openTelegram(page));
-  await expect(page.getByRole("alert")).toHaveText(/^This device could not finish the check\./, {
+  await openTelegram(page);
+  await expect(page.getByRole("alert")).toHaveText(/^Telegram did not confirm the number\./, {
     timeout: 60_000,
   });
-  await checkScreen(page, "the check did not work");
-  // An answer counts for one try: it starts with Telegram again.
-  await page.getByRole("button", { name: "Try again" }).click();
-  await expect(askTelegram(page)).toBeVisible({ timeout: 60_000 });
+  const pretend = await page.request.get(new URL("/pretend-telegram", baseURL!).href);
+  expect(await pretend.text()).not.toMatch(/pretend[- ]telegram/i);
 });

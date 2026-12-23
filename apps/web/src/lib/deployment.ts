@@ -26,3 +26,12 @@ export interface Deployment {
 
 export const deployment: Deployment =
   import.meta.env.VITE_MERGEN_DEPLOYMENT === "demo" ? demo : sandbox;
+
+/**
+ * Where people log in with Telegram. The sandbox has a pretend one, which is a page of this site
+ * (vite.pretend-telegram.ts) and not part of the public one.
+ */
+export const telegramLogin =
+  import.meta.env.VITE_MERGEN_DEPLOYMENT === "demo"
+    ? "https://oauth.telegram.org/auth"
+    : "/pretend-telegram";

@@ -11,9 +11,11 @@
  *
  * The answer names the person's number, so it goes to nobody: this device checks it and makes a
  * proof of it, and only that proof is sent, to Stellar (state/effects/number.ts).
+ *
+ * In the sandbox the window is a pretend Telegram on this site, which speaks the same protocol.
  */
+import { telegramLogin } from "@/lib/deployment";
 
-const TELEGRAM = "https://oauth.telegram.org";
 /** The page that BotFather knows as an allowed address, whatever tab of the app is open. */
 const RETURN_PATH = "/app";
 const WINDOW = { width: 550, height: 650 };
@@ -48,26 +50,30 @@ export interface TelegramQuestion {
  * Call this directly from a press, with nothing awaited before it: browsers open a window only
  * while they can see the press that asked for it.
  */
-export async function askTelegram(question: TelegramQuestion): Promise<TelegramAnswer> {
+export async function askTelegram(
+  question: TelegramQuestion,
+  login: string = telegramLogin,
+): Promise<TelegramAnswer> {
   if ("TelegramWebviewProxy" in window) return { ok: false, reason: "inside_telegram" };
 
   const left = Math.max(0, window.screenX + (window.outerWidth - WINDOW.width) / 2);
   const top = Math.max(0, window.screenY + (window.outerHeight - WINDOW.height) / 2);
+  const address = addressFor(question, login);
   const popup = window.open(
-    addressFor(question),
+    address.href,
     "mergen_telegram",
     `width=${WINDOW.width},height=${WINDOW.height},left=${left},top=${top}`,
   );
   if (!popup) return { ok: false, reason: "blocked" };
   // Listening starts in the same moment, so no answer can come too early.
-  const answer = answerOf(popup);
+  const answer = answerOf(popup, address.origin);
   // One from an earlier press is used again, and may be behind this page.
   popup.focus();
   return answer;
 }
 
-function addressFor({ clientId, nonce, language }: TelegramQuestion): string {
-  const url = new URL("/auth", TELEGRAM);
+function addressFor({ clientId, nonce, language }: TelegramQuestion, login: string): URL {
+  const url = new URL(login, window.location.origin);
   url.search = new URLSearchParams({
     response_type: "post_message",
     client_id: clientId,
@@ -76,10 +82,11 @@ function addressFor({ clientId, nonce, language }: TelegramQuestion): string {
     nonce,
     lang: language,
   }).toString();
-  return url.href;
+  return url;
 }
 
-function answerOf(popup: Window): Promise<TelegramAnswer> {
+/** `telegram`: the origin that the window's page has while Telegram is in it. */
+function answerOf(popup: Window, telegram: string): Promise<TelegramAnswer> {
   return new Promise((resolve) => {
     const finish = (result: TelegramAnswer) => {
       window.removeEventListener("message", listen);
@@ -90,7 +97,7 @@ function answerOf(popup: Window): Promise<TelegramAnswer> {
 
     const listen = (event: MessageEvent<unknown>) => {
       // Any page can send a message. Only this window, showing Telegram, is listened to.
-      if (event.origin !== TELEGRAM || event.source !== popup) return;
+      if (event.origin !== telegram || event.source !== popup) return;
       const data = read(event.data);
       if (data?.event !== "auth_result") return;
       finish(
