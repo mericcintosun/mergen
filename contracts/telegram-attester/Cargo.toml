@@ -17,3 +17,6 @@ ultrahonk_soroban_verifier = { path = "../vendor/ultrahonk" }
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
 mergen-directory = { workspace = true }
+mergen-testkit = { workspace = true }
+# A second arithmetic to hold src/rsa.rs against. The SDK's test host brings it along anyway.
+num-bigint = { version = "0.4.8", default-features = false }

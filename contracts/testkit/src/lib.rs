@@ -216,6 +216,26 @@ impl Chain {
         }
     }
 
+    /// A contract approves one call with everything under it, once. It has no key: what stands
+    /// in place of a signature is whatever its own `__check_auth` wants to see.
+    pub fn approve(
+        &self,
+        contract: &Address,
+        evidence: impl IntoVal<Env, Val>,
+        call: Invocation,
+    ) -> Signed {
+        let evidence: Val = evidence.into_val(&self.env);
+        SorobanAuthorizationEntry {
+            credentials: SorobanCredentials::Address(SorobanAddressCredentials {
+                address: contract.into(),
+                nonce: self.nonce.replace(self.nonce.get() + 1),
+                signature_expiration_ledger: self.env.ledger().sequence() + 100,
+                signature: ScVal::try_from_val(&self.env, &evidence).unwrap(),
+            }),
+            root_invocation: call,
+        }
+    }
+
     /// `who` opens a line for dollars.
     pub fn open_line(&self, who: &Person) {
         let trust = self.call(&self.dollar, "trust", (who.address.clone(),), std::vec![]);

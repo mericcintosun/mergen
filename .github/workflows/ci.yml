@@ -109,7 +109,8 @@ jobs:
       - name: SHA-256 of the contracts as Linux builds them
         run: |
           cd target/wasm32v1-none/release
-          sha256sum mergen_directory.wasm mergen_pay.wasm mergen_mandate.wasm one_per_number.wasm
+          sha256sum mergen_directory.wasm mergen_pay.wasm mergen_mandate.wasm \
+            mergen_telegram_attester.wasm one_per_number.wasm
 
   on-stellar:
     name: The code on Stellar is this code
@@ -134,3 +135,7 @@ jobs:
       # not a difference, so it gets a second try.
       - name: Build the contracts and compare them with the code on Stellar
         run: pnpm chain:verify || (sleep 60 && pnpm chain:verify)
+      # The contract for real numbers has the key of the circuit built in. So its code can only
+      # be the right one when the circuit in this repository gives that key.
+      - name: Compile the circuit and compare its key with the one in the contract
+        run: pnpm circuit:check

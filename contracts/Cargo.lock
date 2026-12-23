@@ -1211,6 +1211,8 @@ version = "0.1.0"
 dependencies = [
  "mergen-directory",
  "mergen-interface",
+ "mergen-testkit",
+ "num-bigint",
  "soroban-sdk",
  "ultrahonk_soroban_verifier",
 ]

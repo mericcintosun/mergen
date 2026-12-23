@@ -100,7 +100,7 @@ fn product(a: &Number, b: &Number, n: &Number, inverse: u32) -> Number {
 /// 2^4096 mod n, which `verify` needs and which is the same for every signature. None when n
 /// is not a 2048-bit odd number.
 pub fn helper(modulus: &[u8; BYTES]) -> Option<[u8; BYTES]> {
-    if modulus[0] < 0x80 || modulus[BYTES - 1] % 2 == 0 {
+    if modulus[0] < 0x80 || modulus[BYTES - 1].is_multiple_of(2) {
         return None;
     }
     let n = read(modulus);
@@ -158,3 +158,6 @@ pub fn verify(
         && opened[info..BYTES - 32] == DIGEST_INFO
         && opened[BYTES - 32..] == *digest
 }
+
+#[cfg(test)]
+mod test;
