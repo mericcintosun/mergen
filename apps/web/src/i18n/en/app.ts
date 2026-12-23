@@ -147,7 +147,9 @@ export const en = {
         "This number already leads to another wallet. Turn it off there first, or wait until that link ends.",
       not_proven: "Telegram did not confirm the number. Nothing was linked.",
       no_proof:
-        "This device could not finish the check. Nothing was linked. Try again, or use another device or browser.",
+        "This device could not finish the check. Nothing was linked. Try again. A computer may manage where a phone cannot.",
+      name_too_long:
+        "Your name on Telegram is too long for this check. Nothing was linked. Shorten it there, then try again.",
       bad_signature: "Something went wrong. Nothing was linked.",
       unavailable: "Mergen did not answer. Nothing was linked.",
       unconfirmed: "The connection dropped. We could not check if it worked.",

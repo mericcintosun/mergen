@@ -130,7 +130,9 @@ export const app: AppWords = {
         "Bu numara zaten başka bir cüzdana gidiyor. Önce orada kapat ya da o bağlantının bitmesini bekle.",
       not_proven: "Telegram numarayı onaylamadı. Hiçbir şey bağlanmadı.",
       no_proof:
-        "Bu cihaz kontrolü tamamlayamadı. Hiçbir şey bağlanmadı. Tekrar dene ya da başka bir cihaz veya tarayıcı kullan.",
+        "Bu cihaz kontrolü tamamlayamadı. Hiçbir şey bağlanmadı. Tekrar dene. Telefonun yapamadığını bir bilgisayar yapabilir.",
+      name_too_long:
+        "Telegram’daki adın bu kontrol için çok uzun. Hiçbir şey bağlanmadı. Adını orada kısalt, sonra tekrar dene.",
       bad_signature: "Bir şeyler ters gitti. Hiçbir şey bağlanmadı.",
       unavailable: "Mergen yanıt vermedi. Hiçbir şey bağlanmadı.",
       unconfirmed: "İnternet bağlantısı koptu. Olup olmadığını göremedik.",

@@ -1,4 +1,5 @@
-import type { DirectoryRead } from "@mergenpay/sdk";
+import type { DirectoryRead, MakeProof } from "@mergenpay/sdk";
+import { proofInputs } from "@mergenpay/telegram-proof";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   OWN,
@@ -186,6 +187,30 @@ describe("what makes the proof", () => {
     await tryAgain(app);
     expect(app.sdk.startNumberProof).toHaveBeenCalledTimes(2);
     expect(app.state().mine).toMatchObject({ kind: "linked", claim: { number: REAL } });
+  });
+
+  it("says so when Telegram's answer is too long, which no other device gets further with", async () => {
+    // The package's own refusal, so that this breaks when its words change.
+    const signed = `header.${"a".repeat(1786)}`;
+    const prove: MakeProof = async (request) => {
+      await proofInputs({ ...request, signed });
+      return new Uint8Array(4);
+    };
+    const { app, done } = await answered({ prover: { prove } });
+    await done;
+    expect(signed).toHaveLength(1793);
+    expect(app.state().mine).toMatchObject({ error: { reason: "name_too_long" }, number: null });
+    await vi.waitFor(() => expect(app.prover.close).toHaveBeenCalled());
+
+    // One letter fewer fits, and whatever else is wrong with it is this device's trouble.
+    const { app: other, done: over } = await answered({
+      prover: {
+        prove: (request) =>
+          proofInputs({ ...request, signed: signed.slice(1) }).then(() => new Uint8Array(4)),
+      },
+    });
+    await over;
+    expect(setupAt(other.state())).toBe("no_proof");
   });
 
   it("is the same to the person when its code did not arrive", async () => {

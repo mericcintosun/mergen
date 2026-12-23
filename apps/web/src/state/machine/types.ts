@@ -108,6 +108,8 @@ export type SetupFailure =
   | "not_proven"
   /** This device could not make the proof. No service of ours can make it instead. */
   | "no_proof"
+  /** Telegram's answer has more letters than a proof can be made of. A very long name does that. */
+  | "name_too_long"
   | "unavailable"
   /** The connection dropped after the link was sent: it may have worked. A retry checks first. */
   | "unconfirmed"
