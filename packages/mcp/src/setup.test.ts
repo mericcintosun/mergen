@@ -138,6 +138,39 @@ describe("setup", () => {
       expect(allowAssistant).not.toHaveBeenCalled();
       await expect(readdir(folder)).rejects.toThrow();
     });
+
+    /** A look-up whose record names `attester` for every number, as a server of its own could. */
+    const lookupNames = (attester: string | undefined) =>
+      resolvePhone.mockImplementation(async (number) => {
+        const record = { identifier: "ab".repeat(32), mark: 7, attester } as sdk.RecordView;
+        return { status: "found", path: "blind", e164: number, destination: "G", record };
+      });
+
+    // A budget keeps its attester for months, and the assistant pays whoever that one names.
+    it.each([
+      ["+12125550123", undefined, real],
+      ["+12125550123", "G-SOMEBODY-ELSE", real],
+      ["+12125550123", ours, real],
+      ["+447700900214", undefined, ours],
+      ["+447700900214", "G-SOMEBODY-ELSE", ours],
+      ["+447700900214", real, ours],
+    ])(
+      "works out from %s whose word counts, when the look-up names %s",
+      async (number, said, by) => {
+        lookupNames(said);
+        await setup(options([`Ada=${number}`]), terminal);
+        expect(allowAssistant).toHaveBeenCalledOnce();
+        expect(allowAssistant.mock.calls[0]![0]).toMatchObject({ attester: by });
+      },
+    );
+
+    it("refuses a mix also when the look-up names one attester for everybody", async () => {
+      lookupNames("G-SOMEBODY-ELSE");
+      const mixed = setup(options(["Ada=+12125550123", "Sample=+447700900100"]), terminal);
+      await expect(mixed).rejects.toThrow(/^Real and made-up phone numbers cannot share a budget/);
+      expect(createGuestKeys).not.toHaveBeenCalled();
+      expect(allowAssistant).not.toHaveBeenCalled();
+    });
   });
 
   it("writes a file that can be read back, with the names as they were given", async () => {
