@@ -312,11 +312,12 @@ describe("payments that repeat", () => {
     expect(heard()).toBe(words("activity.stopped", { money: "$5" }));
   });
 
-  it("cannot be ended twice at once", async () => {
+  it("cannot be ended twice at once, and the others wait for a moment", async () => {
     const page = await show(<ActivityScreen />, {
-      state: withOrders(order({ stopping: true })),
+      state: withOrders(order({ stopping: true }), order({ id: "8" })),
       sdk,
     });
     expect(page.find("orders.stopping")?.disabled).toBe(true);
+    expect(page.find("orders.stop")?.disabled).toBe(true);
   });
 });

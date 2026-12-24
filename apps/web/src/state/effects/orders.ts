@@ -173,8 +173,8 @@ export function createOrderEffects(shared: Shared, { wallets, holderOf, readBala
   }
 
   /**
-   * Ends one. Nothing more is paid from then on. Somebody can stop two right after each other, so
-   * each one takes its place in the line of what the wallet sends.
+   * Ends one. Nothing more is paid from then on. It takes its place in the line of what the
+   * wallet sends, so that whatever comes right after it waits.
    */
   function stopOrder(id: string, wallet: Wallet): Promise<void> {
     dispatch({ type: "ORDER_STOP_REQUESTED", id });

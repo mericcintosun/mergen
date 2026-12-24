@@ -22,6 +22,8 @@ function Row({ order, now }: { order: StandingOrder; now: number }) {
   const { state, actions } = useMergen();
   const money = formatMoney(order.amount, order.currency);
   const { at, due, left, note } = outlookOf(order, now, payersBalance(state));
+  // One at a time: the wallet asks for the next approval once Stellar has the one before it.
+  const wait = state.orders.some(({ stopping }) => stopping);
   return (
     <m.li
       layout
@@ -50,7 +52,7 @@ function Row({ order, now }: { order: StandingOrder; now: number }) {
       </div>
       <Button
         variant="outline"
-        disabled={order.stopping}
+        disabled={wait}
         onClick={() => actions.stopOrder(order.id)}
         className="h-10 shrink-0 rounded-xl px-4"
       >
