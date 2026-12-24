@@ -25,7 +25,7 @@ import {
   ThemeToggle,
 } from "@/components/brand";
 import { enter } from "@/lib/motion";
-import { isChanging, isOn, isSending, type Tab } from "@/state/machine";
+import { hasTabs, isChanging, isOn, isSending, type Tab } from "@/state/machine";
 import { startingState } from "@/state/start";
 import { MergenProvider, useMergen } from "@/state/store";
 import { AppCommands } from "@/features/shell/app-commands";
@@ -109,9 +109,9 @@ export function AppFrame() {
     (mine.kind !== "start" || state.tab !== "mine" || state.activity.length > 0);
   // A number that is still on is worth a question: it cannot be turned off here afterwards.
   const startOver = () => (isOn(mine, Date.now()) ? setStartOverOpen(true) : actions.startOver());
-  // Until there is a number the first screen is all there is to do: no tabs, and more room.
-  const first = state.tab === "mine" && ["start", "setup", "locked", "recall"].includes(mine.kind);
-  const layout = first ? "first" : state.tab === "mine" ? "wide" : "narrow";
+  // Where the first screen is all there is to do, it has the page to itself.
+  const tabs = hasTabs(state);
+  const layout = !tabs ? "first" : state.tab === "mine" ? "wide" : "narrow";
 
   return (
     <AppShell
@@ -129,7 +129,7 @@ export function AppFrame() {
       }
       layout={layout}
     >
-      {!first && (
+      {tabs && (
         <SegmentedNav
           aria-label={t("shell.tabs.label")}
           layoutId="app-tab"

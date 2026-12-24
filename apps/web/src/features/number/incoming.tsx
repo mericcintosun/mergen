@@ -53,7 +53,8 @@ export function Incoming({ className }: { className?: string }) {
           {watcher === "offline" ? t("number.offline") : t("number.nothingYet")}
         </p>
       ) : (
-        <ul className="flex flex-col border-t border-border" aria-live="polite">
+        // The line under the number says to whoever listens that money arrived.
+        <ul className="flex flex-col border-t border-border">
           <AnimatePresence initial={false}>
             {items.map((item) => (
               <m.li

@@ -1,5 +1,5 @@
 /** Routes, looks and languages. None of these needs test money. */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   appStarted,
   chooseLanguage,
@@ -39,6 +39,36 @@ test("a link straight to Pay opens Pay, and a reload keeps it", async ({ page })
   await page.goto("/app");
   await page.getByRole("button", { name: "I only want to pay someone" }).click();
   await expectPay("from the first screen");
+});
+
+/** How dark the darkest point is that the browser draws there, from 0 to 255. */
+async function darkest(page: Page, place: Locator): Promise<number> {
+  const picture = (await place.screenshot({ animations: "disabled" })).toString("base64");
+  return page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+    canvas.drawImage(image, 0, 0);
+    const { data: points } = canvas.getImageData(0, 0, image.width, image.height);
+    return points.reduce((low, value, i) => (i % 4 === 3 ? low : Math.min(low, value)), 255);
+  }, picture);
+}
+
+test("on a phone with a home bar, nothing is painted over the words under Start", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "phone", "Only a phone has one.");
+  const device = await page.context().newCDPSession(page);
+  const insets = { bottom: 34, bottomMax: 34 };
+  await device.send("Emulation.setSafeAreaInsetsOverride", { insets });
+  await page.goto("/app");
+  await appStarted(page);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  // A strip of paper is behind "Start", so that what scrolls under the button does not show.
+  const next = page.locator(".edge-action + div button").first();
+  await expect(next).toBeInViewport({ ratio: 1 });
+  expect(await darkest(page, next)).toBeLessThan(80);
 });
 
 test("a device in dark mode still gets paper, and the command menu changes the look", async ({

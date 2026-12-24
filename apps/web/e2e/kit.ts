@@ -141,9 +141,12 @@ export async function start(page: Page): Promise<string> {
   return numberOn(page);
 }
 
+/** The line under a number that is linked. For ten minutes it is about the money that arrived. */
+const LINKED = /^(Anyone can now pay this number\.|\$\d+ arrived\. It is in your wallet\.)$/;
+
 /** The number on the card, once it is linked, as +447700900215. */
 export async function numberOn(page: Page, looksLike = MADE_UP): Promise<string> {
-  await expect(page.getByText("Anyone can now pay this number.")).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText(LINKED)).toBeVisible({ timeout: 120_000 });
   const spoken = await page.locator('[data-slot="number-card"] .sr-only').first().textContent();
   const number = `+${(spoken ?? "").replace(/\D/g, "")}`;
   expect(number, "the number on the card").toMatch(looksLike);

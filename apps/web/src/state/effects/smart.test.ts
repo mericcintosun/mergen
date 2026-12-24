@@ -277,6 +277,11 @@ describe("what it holds and receives", () => {
     expect(readContractPayments).toHaveBeenCalledWith(
       expect.objectContaining({ mandateContractId: config.mandateContractId, since }),
     );
+
+    // After "Start over" the list is empty, and the same wallet can be opened again.
+    app.effects.startWatcher(SMART.address);
+    await app.effects.pollOnce(SMART.address, since);
+    expect(readContractPayments.mock.lastCall?.[0].cursor).toBeUndefined();
   });
 });
 

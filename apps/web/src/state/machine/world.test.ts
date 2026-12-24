@@ -3,6 +3,7 @@ import {
   DAY,
   NOW,
   OWN,
+  PASSKEY,
   addressOf,
   hashOf,
   iso,
@@ -13,7 +14,7 @@ import {
   txHref,
   unlinkedState,
 } from "../test-kit";
-import { createInitialState, type Event, type IncomingPaymentEvent } from ".";
+import { createInitialState, type Event, type IncomingPaymentEvent, type State } from ".";
 
 const arrived = (
   over: Partial<IncomingPaymentEvent> = {},
@@ -133,15 +134,26 @@ describe("the Activity list", () => {
       { type: "UNLINK_REQUESTED" },
       { type: "UNLINK_DONE", unlinkedAt: iso(NOW), at: NOW },
     );
-    expect(paid.activity.map((item) => item.kind)).toEqual([
-      "unlinked",
-      "received",
-      "sent",
-      "linked",
-    ]);
+    // They paid their own number from our test wallet, and that is the money that arrived.
+    expect(paid.activity.map((item) => item.kind)).toEqual(["unlinked", "received", "linked"]);
     const next = run(paid, { type: "START_OVER" });
     expect(next.activity).toBe(paid.activity);
     expect(next.nextId).toBe(paid.nextId);
+  });
+
+  it("tells of a payment once, also when the same wallet is opened again", () => {
+    const paid = run(linkedState(PASSKEY), arrived(), { type: "START_OVER" });
+    const { claim } = linkedState(PASSKEY).mine as Extract<State["mine"], { kind: "linked" }>;
+    const back = run(
+      paid,
+      { type: "SETUP_STARTED", how: "passkey" },
+      { type: "SETUP_DONE", ...claim, restored: true, at: NOW },
+      // The number's payments are read from the start.
+      arrived(),
+      arrived({ id: "2" }),
+    );
+    expect(back.incoming.items).toHaveLength(2);
+    expect(back.activity.filter(({ kind }) => kind === "received")).toHaveLength(2);
   });
 });
 
@@ -161,11 +173,65 @@ describe("payments that repeat", () => {
     ]);
   });
 
+  const ended = (id: string): Event => ({
+    type: "ORDER_STOPPED",
+    id,
+    href: txHref(hashOf("c")),
+    at: NOW,
+  });
+
   it("are gone from the list only once Stellar has ended them", () => {
     const stopping = run(made, { type: "ORDER_STOP_REQUESTED", id: "1" });
     expect(stopping.orders).toEqual([{ ...order("1", OWN), stopping: true }]);
-    expect(run(stopping, { type: "ORDER_STOP_FAILED", id: "1" }).orders).toEqual(made.orders);
-    expect(run(stopping, { type: "ORDER_STOPPED", id: "1" }).orders).toEqual([]);
+    expect(run(stopping, ended("1")).orders).toEqual([]);
+  });
+
+  it("say so when they could not be ended, until the next try", () => {
+    const asked: Event = { type: "ORDER_STOP_REQUESTED", id: "1" };
+    const failed = run(made, asked, { type: "ORDER_STOP_FAILED", id: "1" });
+    expect(failed.orders).toEqual([{ ...order("1", OWN), notStopped: true }]);
+    // The list is read again every minute, and the person may look at it only then.
+    const read = run(failed, { type: "ORDERS_READ", orders: [order("1")] });
+    expect(read.orders[0]).toMatchObject({ stopping: false, notStopped: true });
+    expect(run(read, asked).orders[0]).toMatchObject({ stopping: true, notStopped: false });
+  });
+
+  it("stay until the answer is here, also when the list has lost them already", () => {
+    const two = run(made, { type: "ORDERS_READ", orders: [order("1"), order("2")] });
+    const read = run(
+      two,
+      { type: "ORDER_STOP_REQUESTED", id: "1" },
+      { type: "ORDERS_READ", orders: [order("2")] },
+    );
+    expect(read.orders.map(({ id, stopping }) => [id, stopping])).toEqual([
+      ["1", true],
+      ["2", false],
+    ]);
+    const stopped = run(read, ended("1"));
+    expect(stopped.orders.map(({ id }) => id)).toEqual(["2"]);
+    expect(stopped.activity[0]).toMatchObject({ kind: "stopped" });
+    // One that nobody is stopping goes with the list.
+    expect(run(two, { type: "ORDERS_READ", orders: [order("2")] }).orders).toHaveLength(1);
+  });
+
+  it("are listed once when the list was read before the app heard of its own", () => {
+    const early = run(linkedState(), { type: "ORDERS_READ", orders: [order("1"), order("2")] });
+    const both = run(early, { type: "ORDER_MADE", order: order("1", OWN) });
+    expect(both.orders.map(({ id, number }) => [id, number])).toEqual([
+      ["1", OWN],
+      ["2", null],
+    ]);
+  });
+
+  it("leave a line in Activity when they were ended, and one only", () => {
+    const stopped = run(made, ended("1"));
+    expect(stopped.activity[0]).toMatchObject({
+      kind: "stopped",
+      amount: order("1").amount,
+      currency: order("1").currency,
+      href: txHref(hashOf("c")),
+    });
+    expect(run(stopped, ended("1"))).toBe(stopped);
   });
 
   it("stay marked as being stopped while the list is read again", () => {
@@ -178,16 +244,16 @@ describe("payments that repeat", () => {
   });
 
   it("learn how their numbers stand a moment after they were read", () => {
-    const ended = { state: "ended" } as const;
+    const over = { state: "ended" } as const;
     const read: Event = { type: "ORDERS_READ", orders: [order("1"), order("2")] };
-    const known = run(made, read, { type: "ORDER_LINKS_READ", links: { "1": ended } });
-    expect(known.orders.map(({ link }) => link)).toEqual([ended, null]);
+    const known = run(made, read, { type: "ORDER_LINKS_READ", links: { "1": over } });
+    expect(known.orders.map(({ link }) => link)).toEqual([over, null]);
     // The next read of the list knows nothing about that. What was known stays until it has
     // been asked for again, so no sentence comes and goes.
-    expect(run(known, read).orders.map(({ link }) => link)).toEqual([ended, null]);
+    expect(run(known, read).orders.map(({ link }) => link)).toEqual([over, null]);
     // One that was ended meanwhile does not come back with it.
-    const stopped = run(known, { type: "ORDER_STOPPED", id: "1" });
-    const late = run(stopped, { type: "ORDER_LINKS_READ", links: { "1": ended } });
+    const stopped = run(known, ended("1"));
+    const late = run(stopped, { type: "ORDER_LINKS_READ", links: { "1": over } });
     expect(late.orders.map(({ id }) => id)).toEqual(["2"]);
   });
 });
@@ -206,6 +272,14 @@ describe("the guide", () => {
     const paid = run(state, arrived());
     expect(paid.guide.done).toMatchObject({ link: true, receive: true, move: false });
     expect(run(paid, arrived({ id: "2" })).guide).toBe(paid.guide);
+  });
+
+  it("remembers which step was on the screen, until it starts again", () => {
+    expect(linkedState().guide.seen).toBeNull();
+    const seen = run(linkedState(), { type: "GUIDE_SEEN", step: "receive" });
+    expect(seen.guide.seen).toBe("receive");
+    expect(run(seen, arrived()).guide.seen).toBe("receive");
+    expect(run(seen, { type: "GUIDE_RESTARTED" }).guide.seen).toBeNull();
   });
 
   it("can be put away and brought back", () => {

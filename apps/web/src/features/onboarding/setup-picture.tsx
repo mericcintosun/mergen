@@ -25,10 +25,10 @@ export function SetupPicture({ mine, before = null }: { mine: Mine; before?: Wal
     <div
       role="img"
       aria-label={t("setup.picture")}
-      className="dark relative isolate flex h-full items-center px-5 pt-5 pb-8 text-foreground sm:px-8 sm:py-10 lg:min-h-[440px]"
+      className="dark relative isolate flex h-full items-center p-5 text-foreground sm:px-8 sm:py-10 lg:min-h-[440px]"
     >
-      {/* Ink, with the paper of the page coming in under an arc, as on the first page of the
-          site. The corner is cut out and not painted, so it is the page itself. */}
+      {/* Ink. On a large screen the paper of the page comes in under an arc, as on the first page
+          of the site. That corner is cut out and not painted, so it is the page itself. */}
       <span aria-hidden className="setup-ink absolute inset-0 -z-10 rounded-[28px]" />
       <NumberCard
         e164={number}

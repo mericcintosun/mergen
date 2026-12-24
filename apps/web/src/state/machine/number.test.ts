@@ -232,6 +232,20 @@ describe("turning the number off", () => {
     expect(run(unlinking, { ...asked, stage: "money" })).toBe(unlinking);
   });
 
+  it("is worth doing with the next number too, while nobody has tried to pay one that is off", () => {
+    const { claim } = mineOf(linkedState(), "linked");
+    const next = [
+      { type: "SETUP_STARTED", how: "test" },
+      { type: "SETUP_DONE", ...claim, at: NOW },
+    ] as const;
+    const off = unlinkedState();
+    expect(off.guide.done.unlink).toBe(true);
+    expect(run(off, ...next).guide.done.unlink).toBe(false);
+    const { guide } = off;
+    const tried = { ...off, guide: { ...guide, done: { ...guide.done, blocked: true } } };
+    expect(run(tried, ...next).guide.done).toMatchObject({ unlink: true, blocked: true });
+  });
+
   it("drops a check that answers after the next number was started", () => {
     const next = run(unlinkedState(), { type: "SETUP_STARTED", how: "test" });
     expect(run(next, { type: "READER_STARTED", id: "thisApp" })).toBe(next);
@@ -272,6 +286,26 @@ describe("starting over", () => {
     expect(state.orders).toEqual(before.orders);
     expect(state.rates).toEqual(before.rates);
     expect(state.guest).toEqual(before.guest);
+  });
+
+  it("keeps what is known of the money in the wallet made here, and of no other", () => {
+    const balance = { USDC: 20, XLM: 100 };
+    const read = { type: "BALANCE_READ", balance } as const;
+    const open = { type: "SETUP_WALLET", wallet: PASSKEY } as const;
+    const over = { type: "START_OVER" } as const;
+    expect(run(linkedState(PASSKEY), read, over).balance).toEqual(balance);
+    // With no number before it either: nothing would read it again.
+    expect(run(start, open, read, over).balance).toEqual(balance);
+
+    const elsewhere = run(linkedState(TEST), open, read);
+    expect(run(elsewhere, over).balance).toBeNull();
+    const off = run(
+      elsewhere,
+      { type: "UNLINK_REQUESTED" },
+      { type: "UNLINK_DONE", unlinkedAt: iso(NOW), at: NOW },
+    );
+    expect(off.balance).toEqual(balance);
+    expect(run(off, { type: "SETUP_STARTED", how: "test" }).balance).toBeNull();
   });
 
   it("drops a look-up that was still running", () => {

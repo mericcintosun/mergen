@@ -37,7 +37,7 @@ export function clockText(t: TFunction, until: number, now: number): string {
 
 const HOUR_MS = 3_600_000;
 
-/** "Ends in 7 days", "Ends in 5 hours" or "Ends in less than an hour". */
+/** How long the link of a number still lasts: in days, in hours, or less than two hours. */
 export function endsText(t: TFunction, until: string, now: number): string {
   const { totalMs } = remaining(until, now);
   // Rounded to the nearest day, so a link made a minute ago for a week says 7 and not 6 or 8.

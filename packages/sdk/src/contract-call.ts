@@ -22,7 +22,7 @@ import {
   type Refusal,
 } from "./errors";
 import { getFetch, isObject, requestJson } from "./http";
-import { comesNext, freshAccount, freshSimulation, inner, markUsed } from "./sequence";
+import { comesNext, freshAccount, freshSimulation, inner, isThere, markUsed } from "./sequence";
 
 /**
  * Calls to a contract on Stellar, both ways: a simulated read, which needs no key and costs
@@ -199,6 +199,8 @@ function server(rpcUrl: string): rpc.Server {
 const PASSING: ReadonlySet<MergenErrorReason> = new Set(["no_account", "rejected", "unavailable"]);
 const PREPARE_ATTEMPTS = 4;
 const PREPARE_PAUSE_MS = 800;
+/** A ledger takes five to six seconds. After that, a server that was one behind has caught up. */
+const LEDGER_MS = 6_000;
 
 /**
  * Whose approval was not accepted, by the server's log of the call. The error text does not say
@@ -235,8 +237,8 @@ export async function prepare(
   { timeoutSeconds = TX_TIMEOUT_SECONDS, maxFeeXlm = MAX_FEE_XLM }: CallOptions = {},
 ): Promise<Transaction> {
   const rpcServer = server(target.rpcUrl);
+  const networkPassphrase = passphraseOf(target);
   const once = async (): Promise<Transaction> => {
-    const networkPassphrase = passphraseOf(target);
     const account = await freshAccount(
       () => rpcServer.getAccount(source),
       networkPassphrase,
@@ -256,6 +258,7 @@ export async function prepare(
     return rpc.assembleTransaction(tx, simulated).build();
   };
 
+  const began = Date.now();
   for (let attempt = 1; ; attempt++) {
     try {
       const prepared = await once();
@@ -263,7 +266,14 @@ export async function prepare(
       return prepared;
     } catch (err) {
       const error = err instanceof MergenError ? err : errorFromRpc(err);
-      if (attempt === PREPARE_ATTEMPTS || !PASSING.has(error.reason)) throw error;
+      if (!PASSING.has(error.reason)) throw error;
+      // The RPC server says "not found" for an account that was just made, and also when it
+      // cannot look. So an account that is there for sure is asked for until a ledger is over.
+      const isLate =
+        error.reason === "no_account" &&
+        isThere(networkPassphrase, source) &&
+        Date.now() - began < LEDGER_MS;
+      if (attempt >= PREPARE_ATTEMPTS && !isLate) throw error;
       await sleep(PREPARE_PAUSE_MS);
     }
   }

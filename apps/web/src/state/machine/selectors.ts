@@ -6,6 +6,7 @@ import { currenciesNow } from "./pay";
 import { claimOf } from "./shared";
 import {
   GUIDE_STEPS,
+  type ActivityItem,
   type Balance,
   type GuideStep,
   type Login,
@@ -55,9 +56,68 @@ export function walletBefore({ mine, wallets }: State): Wallet | null {
   return mine.kind === "start" && wallets.passkey ? { kind: "passkey", ...wallets.passkey } : null;
 }
 
+/**
+ * Whether there is more to see than the first screen. Without a number and a wallet that is open
+ * there is not. Somebody who came back to their wallet has payments to look at, and perhaps ones
+ * that go out every month, also while it has no number.
+ */
+export function hasTabs({ tab, mine, wallets }: State): boolean {
+  if (tab !== "mine") return true;
+  if (mine.kind === "start") return wallets.passkey !== null;
+  if (mine.kind === "setup") return mine.tabs ?? false;
+  return mine.kind !== "locked" && mine.kind !== "recall";
+}
+
+/** For how long it is news that money arrived. */
+const NEWS_MS = 10 * 60 * 1000;
+
+/**
+ * What the line under the number is about: money that arrived a moment ago, or the change of
+ * wallets. Null when neither is the last thing that happened to the number in this visit.
+ */
+export function newsOf(
+  { mine, activity }: State,
+  now: number,
+): Extract<ActivityItem, { kind: "received" | "moved" }> | null {
+  const number = claimOf(mine)?.number;
+  for (const item of activity) {
+    if (item.kind === "received") return now - item.at < NEWS_MS ? item : null;
+    if (item.kind === "moved") return item.number === number ? item : null;
+    if (item.kind === "linked" || item.kind === "unlinked") return null;
+  }
+  return null;
+}
+
+/**
+ * Whether the number came to its wallet from another one in this visit. The money did not come
+ * along. Linked anew after that, it is with a wallet that the person chose for it.
+ */
+export function hasMoved({ mine, activity }: State): boolean {
+  const number = claimOf(mine)?.number;
+  const last = activity.find(
+    (item) => (item.kind === "moved" || item.kind === "linked") && item.number === number,
+  );
+  return last?.kind === "moved";
+}
+
 /** The next thing in the guide worth trying, or null when all of it was. */
 export function guideNext(state: State): GuideStep | null {
   return GUIDE_STEPS.find((step) => !state.guide.done[step]) ?? null;
+}
+
+/**
+ * Whether the change that is under way is the one that the guide's button starts. How it goes is
+ * then said in the place of that button, where the person looks, and not a second time under the
+ * number.
+ */
+export function guideChanges(state: State): boolean {
+  const { mine, guide } = state;
+  const next = guideNext(state);
+  return (
+    !guide.hidden &&
+    ((mine.kind === "moving" && next === "move") ||
+      (mine.kind === "unlinking" && next === "unlink"))
+  );
 }
 
 /**

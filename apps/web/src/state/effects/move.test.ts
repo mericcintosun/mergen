@@ -162,6 +162,22 @@ describe("moving a number", () => {
     await vi.waitFor(() => expect(app.state().balance).toEqual({ USDC: 20, XLM: 100 }));
   });
 
+  it("shows no late answer about the wallet that the number has left", async () => {
+    const late = deferred<{ XLM: string; USDC: string }>();
+    const { app, move } = linked(TEST, {
+      sdk: {
+        readBalances: ({ account }) =>
+          account === addressOf("owner") ? late.promise : Promise.resolve({ XLM: "1", USDC: "2" }),
+      },
+    });
+    const asked = app.effects.readBalance();
+    await move("passkey", PASSKEY);
+    await app.effects.readBalance();
+    late.resolve({ XLM: "100", USDC: "20" });
+    await asked;
+    expect(app.state().balance).toEqual({ USDC: 2, XLM: 1 });
+  });
+
   it("to the wallet that is open already, without making another", async () => {
     const { app, move } = linked(PASSKEY);
     await move("test");
@@ -390,6 +406,20 @@ describe("a move that does not happen", () => {
     const thrown = linked(TEST, { sdk: { moveNumber: () => Promise.reject(new Error("x")) } });
     await thrown.move("passkey");
     expect(problemOf(thrown.app.state())?.reason).toBe("failed");
+  });
+
+  it("shows what is in the wallet that was made for it, once that one is on the screen", async () => {
+    const { app, move } = linked(TEST);
+    vi.mocked(app.sdk.moveNumber).mockResolvedValueOnce({ ok: false, error: "unavailable" });
+    await move("passkey");
+    // The number is still with the test wallet, and so is the figure on the screen.
+    expect(app.sdk.readBalances).not.toHaveBeenCalled();
+    app.dispatch({ type: "START_OVER" });
+    await app.effects.readBalance();
+    expect(app.sdk.readBalances).toHaveBeenCalledWith(
+      expect.objectContaining({ account: PASSKEY.address }),
+    );
+    expect(app.state().balance).toEqual({ USDC: 20, XLM: 100 });
   });
 
   it("drops an approval that comes after the person stopped waiting", async () => {

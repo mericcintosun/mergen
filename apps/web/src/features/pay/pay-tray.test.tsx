@@ -9,6 +9,7 @@ import {
   FRIEND,
   NOW,
   OPTION,
+  OWN,
   OWN_TYPED,
   PASSKEY,
   PRACTICE,
@@ -75,7 +76,8 @@ const fromTheirs = payingFromTheirs(linkedState());
 const title = () => plain(document.querySelector('[role="dialog"] h2')?.textContent);
 /** Holds the button down for as long as it takes. */
 async function hold(page: Awaited<ReturnType<typeof show>>, ms = 1_000) {
-  const button = page.find("tray.confirm.hold")!;
+  // Not by its words: after a press that was too short it says something else for a moment.
+  const button = page.all("[data-holding]")[0]!;
   await act(async () => {
     button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await vi.advanceTimersByTimeAsync(ms);
@@ -142,6 +144,7 @@ describe("the last look before money moves", () => {
     const page = await show(<PayTray />, { state: reviewed() });
     await hold(page, 300);
     expect(page.state().pay.tray.kind).toBe("confirm");
+    expect(page.says("tray.confirm.holding")).toBe(true);
     await hold(page);
     expect(page.state().pay.tray.kind).toBe("receipt");
     expect(page.sdk.submitSigned).toHaveBeenCalledTimes(1);
@@ -232,14 +235,32 @@ describe("after it was sent", () => {
     expect(page.find("tray.receipt.view")?.getAttribute("href")).toBe(txHref(hashOf("a")));
     // Our test wallet is gone with the page, and so would be the way to stop the payments.
     expect(page.find("tray.receipt.repeat")).toBeNull();
-    expect(page.says("tray.receipt.repeatFrom")).toBe(true);
+    expect(page.says("tray.receipt.repeatFrom", { method: "Touch ID" })).toBe(true);
     await page.press("tray.receipt.done");
     // It went to somebody else: the person stays where they pay.
     expect(page.state()).toMatchObject({ tab: "pay", pay: { tray: { kind: "closed" } } });
   });
 
+  it("is news for the owner, when they paid their own number to see it work", async () => {
+    const mine = reviewed(linkedState(), foundInfo(), OWN_TYPED);
+    const page = await show(<PayTray />, { state: sent(mine) });
+    expect(page.says("number.arrived", { money: "$5" })).toBe(true);
+    expect(page.says("tray.receipt.title")).toBe(false);
+    expect(page.says("tray.receipt.own")).toBe(true);
+    expect(page.says("tray.receipt.sent", { money: "$5", number: formatPhone(OWN) })).toBe(false);
+    // Nobody pays themselves every month.
+    expect(page.says("tray.receipt.repeatFrom", { method: "Touch ID" })).toBe(false);
+    const theirs = reviewed(fromPasskey, foundInfo({ owner: PASSKEY.address }), OWN_TYPED);
+    const paid = await show(<PayTray />, { state: sent(theirs) });
+    expect(paid.says("tray.receipt.sent", { money: "$5", number: formatPhone(OWN) })).toBe(true);
+    expect(paid.find("tray.receipt.repeat")).toBeNull();
+  });
+
   it("can repeat it every month, from the wallet that stays", async () => {
+    vi.useFakeTimers({ now: NOW });
     const page = await show(<PayTray />, { state: sent(reviewed(fromPasskey)) });
+    // How often and when is said before the press.
+    expect(page.says("tray.receipt.repeatHint", { times: 5, date: "January 16" })).toBe(true);
     vi.mocked(page.sdk.createOrder).mockRejectedValueOnce(refusal("unavailable"));
     await page.press("tray.receipt.repeat");
     expect(page.says("tray.receipt.repeatFailed")).toBe(true);

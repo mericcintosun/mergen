@@ -13,6 +13,7 @@ import type {
   AfterMove,
   Balance,
   ChangeFailure,
+  GuideStep,
   KeepFailure,
   Known,
   Login,
@@ -95,6 +96,7 @@ type Action =
   | { type: "ORDER_STOP_REQUESTED"; id: string }
   /** "Send both", after a change of wallets. */
   | { type: "AFTER_MOVE_REQUESTED" }
+  | { type: "GUIDE_SEEN"; step: GuideStep }
   | { type: "GUIDE_HIDDEN" }
   | { type: "GUIDE_SHOWN" }
   | { type: "GUIDE_RESTARTED" }
@@ -153,7 +155,7 @@ type Report =
       kept?: boolean;
       at: number;
     }
-  | { type: "AFTER_MOVE_RESULT"; which: keyof AfterMove; trial: Trial }
+  | { type: "AFTER_MOVE_RESULT"; which: keyof AfterMove; trial: Trial; at: number }
   | { type: "UNLINK_DONE"; unlinkedAt: string; href?: string; at: number }
   | { type: "CHANGE_FAILED"; reason: ChangeFailure }
   | { type: "READER_STARTED"; id: ReaderId }
@@ -184,7 +186,7 @@ type Report =
   | { type: "ORDER_LINKS_READ"; links: Readonly<Record<string, OrderLink>> }
   | { type: "ORDER_MADE"; order: StandingOrder }
   | { type: "ORDER_FAILED" }
-  | { type: "ORDER_STOPPED"; id: string }
+  | { type: "ORDER_STOPPED"; id: string; href: string | null; at: number }
   | { type: "ORDER_STOP_FAILED"; id: string }
   | { type: "WATCHER_STATUS"; status: WatcherStatus }
   | {

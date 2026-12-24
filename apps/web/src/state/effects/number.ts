@@ -39,7 +39,7 @@ import {
   type Wallet,
   type WalletKind,
 } from "../wallets/types";
-import type { AfterMoveEffects } from "./after-move";
+import type { AfterMoveEffects, Kept } from "./after-move";
 import { joinUrl, LINK_NEEDS_XLM, type Shared } from "./context";
 import type { Holder, HolderOf } from "./holder";
 import type { SmartEffects } from "./smart";
@@ -143,10 +143,12 @@ export function createNumberEffects(
     holderOf: HolderOf;
     /** Has our test wallet approve a payment for the wallet that the number is about to leave. */
     keepOne: AfterMoveEffects["keepOne"];
+    /** The change has worked, with this payment for the wallet before it. */
+    take: AfterMoveEffects["take"];
   },
 ) {
   const { dispatch, getState, config, sdk, now, horizon, txHref, faucet, passkeys, place } = shared;
-  const { ensureGuestKeys, ensureSecondOwner, wallets, smart, holderOf, keepOne } = deps;
+  const { ensureGuestKeys, ensureSecondOwner, wallets, smart, holderOf, keepOne, take } = deps;
   /** Whose word counts for this number. */
   const attesterOf = (number: string) => vouchingFor(number, config.directory).attester;
   /** Where a number comes from, when only the number is known. */
@@ -397,7 +399,9 @@ export function createNumberEffects(
       const { mine } = getState();
       if (mine.kind !== "setup") return;
       const fail = (reason: SetupFailure, retryAfter: number | null = null) => {
-        if (current()) dispatch({ type: "SETUP_FAILED", reason, retryAfter, at: now() });
+        if (!current()) return;
+        dispatch({ type: "SETUP_FAILED", reason, retryAfter, at: now() });
+        showAsItIs();
       };
       const onStage = (stage: SetupStage) => {
         if (current()) dispatch({ type: "SETUP_STAGE", stage });
@@ -699,7 +703,9 @@ export function createNumberEffects(
       if (mine.kind !== "moving") return;
       const { claim, to } = mine;
       const fail = (reason: ChangeFailure) => {
-        if (current()) dispatch({ type: "CHANGE_FAILED", reason });
+        if (!current()) return;
+        dispatch({ type: "CHANGE_FAILED", reason });
+        showAsItIs();
       };
       /** Both wallets approve a move, so the screen has to say which one is being asked. */
       const stageOf = (asked: Wallet | null) => (stage: SetupStage) => {
@@ -707,7 +713,7 @@ export function createNumberEffects(
       };
       const onStage = stageOf(null);
       // Nothing waits for it here: a wallet can be made only right after the press.
-      const isKept = keepOne(claim);
+      const approved = keepOne(claim);
       try {
         const provided = await provide(how, to, onStage, claim.wallet);
         if (!current()) return;
@@ -727,7 +733,7 @@ export function createNumberEffects(
         const { identifier, attester } = record;
         await shared.turn.wait();
         // Approved before the change is sent, or it does not count.
-        const kept = await isKept();
+        const kept = await approved();
         if (!current()) return;
         const moved = await sdk
           .moveNumber({ ...place, identifier, attester, from: from.owner, to: target.owner })
@@ -750,9 +756,10 @@ export function createNumberEffects(
         fail("failed");
       }
 
-      function done(wallet: Wallet, record: RecordView, kept: boolean, hash?: string): void {
+      function done(wallet: Wallet, record: RecordView, kept: Kept | null, hash?: string): void {
         const href = hash ? txHref(hash) : undefined;
-        dispatch({ type: "MOVE_DONE", wallet, record, href, kept, at: now() });
+        take(kept);
+        dispatch({ type: "MOVE_DONE", wallet, record, href, kept: kept !== null, at: now() });
         remember();
         shared.turn.take(() => addDollars(wallet));
       }
@@ -832,6 +839,7 @@ export function createNumberEffects(
     proving?.close();
     onPress?.();
     dispatch({ type: "CHANGE_STOPPED" });
+    showAsItIs();
   }
 
   /**
@@ -884,24 +892,48 @@ export function createNumberEffects(
 
   /* --------------------------------------------------------------- balance */
 
-  /** Reads what is in the wallet the number leads to, or in the one opened here. */
-  async function readBalance(): Promise<void> {
+  /**
+   * The wallet whose money the screen shows: the one the number leads to, or the one opened here.
+   * While the number is off it is the wallet it led to last: the one that the screen names. Null
+   * for a wallet made here until its test dollars are settled (addDollars).
+   */
+  function shownWallet(): string | null {
     const { mine, wallets: ours } = getState();
-    const claim = mine.kind === "unlinked" ? null : claimOf(mine);
-    const account = claim?.record.owner ?? ours.passkey?.address;
-    // A wallet made here shows its first figure when its test dollars are settled (addDollars).
-    if (!account || account === unsettled) return;
+    const account = claimOf(mine)?.record.owner ?? ours.passkey?.address ?? null;
+    return account === unsettled ? null : account;
+  }
+
+  /** Reads what is in it. */
+  async function readBalance(): Promise<void> {
+    const account = shownWallet();
+    if (!account) return;
+    // The number may have gone to another wallet meanwhile, and that one is read by itself.
+    const isStillShown = () => shownWallet() === account;
     if (isSmartAddress(account)) {
       const balance = await smart.balance(account).catch(() => null);
-      if (balance && account !== unsettled) dispatch({ type: "BALANCE_READ", balance });
+      if (balance && isStillShown()) dispatch({ type: "BALANCE_READ", balance });
       return;
     }
     const read = await sdk
       .readBalances({ horizon: horizon(), account, assets: config.pay.assets })
       .catch(() => undefined);
-    if (read === undefined || account === unsettled) return;
-    const balance = read && { USDC: Number(read.USDC ?? 0), XLM: Number(read.XLM ?? 0) };
+    if (read === undefined || !isStillShown()) return;
+    // Stellar does not know the account. For one that got no test money yet that is no surprise,
+    // and there is nothing in it. For any other a server may be a moment behind.
+    const none = account === unfunded ? { USDC: 0, XLM: 0 } : null;
+    const balance = read ? { USDC: Number(read.USDC ?? 0), XLM: Number(read.XLM ?? 0) } : none;
     dispatch({ type: "BALANCE_READ", balance });
+  }
+
+  /**
+   * A wallet was made and nothing was linked to it, so no test dollars are on their way. What is
+   * in it is shown as it is, until a later try works. It is read after every try: test money may
+   * have come to it since the last one.
+   */
+  function showAsItIs(): void {
+    if (!fresh) return;
+    unsettled = null;
+    if (shownWallet() === fresh) void readBalance();
   }
 
   return {

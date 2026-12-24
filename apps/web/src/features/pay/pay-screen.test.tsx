@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LOOKUP_DEBOUNCE_MS } from "@/state/store";
 import { createInitialState, type LookupResult, type State } from "@/state/machine";
 import {
+  FRIEND,
   NOW,
   OPTION,
   OWN,
@@ -22,8 +23,9 @@ import {
   practising,
   recordInfo,
   run,
+  unlinkedState,
 } from "@/state/test-kit";
-import { leave, show, words } from "../test-screen";
+import { leave, onPhone, show, words } from "../test-screen";
 import PayScreen from "./pay-screen";
 
 afterEach(async () => {
@@ -98,6 +100,23 @@ describe("typing a number", () => {
     expect(document.querySelector('[aria-describedby="pay-number-line"]')).not.toBeNull();
   });
 
+  it("ticks a number that somebody has, and no other", async () => {
+    const ticked = async (state: State) => {
+      const page = await show(<PayScreen />, { state });
+      return page.all('[data-valid="true"]').length === 1;
+    };
+    expect(await ticked(lookedUp(pay))).toBe(true);
+    expect(await ticked(pay)).toBe(false);
+    for (const result of [
+      { status: "none", path: "blind" },
+      { status: "expired", path: "blind", expiredAt: iso(NOW) },
+      { status: "invalid", path: "blind" },
+      { status: "unavailable" },
+    ] satisfies LookupResult[]) {
+      expect(await ticked(lookedUp(pay, result)), result.status).toBe(false);
+    }
+  });
+
   it("says that the number it starts with is only a sample", async () => {
     const page = await show(<PayScreen />, { state: pay });
     expect(page.says("pay.prefilled.sample")).toBe(true);
@@ -141,12 +160,48 @@ describe("the keys", () => {
     expect(shown()).toBe(true);
   });
 
+  it("leave the button at the bottom edge of a phone once they are gone", async () => {
+    onPhone();
+    const atEdge = () => document.querySelector(".edge-action")?.textContent;
+    const page = await show(<PayScreen />, { state: lookedUp(pay) });
+    expect(atEdge()).toBe(words("pay.review"));
+    // Over the keys it would be in the way.
+    await page.press("pay.changeNumber");
+    expect(atEdge()).toBeUndefined();
+    expect(page.find("pay.review")).not.toBeNull();
+  });
+
   it("listen to a real keyboard all the same", async () => {
     const page = await show(<PayScreen />, { state: lookedUp(pay) });
     expect(shown()).toBe(false);
     await erase();
     expect(page.state().pay.national).toBe(OWN_TYPED.slice(0, -1));
     expect(shown()).toBe(true);
+  });
+});
+
+describe("paying one's own number", () => {
+  it("says that the person plays the payer, while our test wallet pays", async () => {
+    const own = run(linkedState(PASSKEY), { type: "PAY_OWN" });
+    expect((await show(<PayScreen />, { state: own })).says("pay.asPayer")).toBe(true);
+    const source = (from: "test" | "passkey"): State => ({
+      ...own,
+      wallets: { ...own.wallets, source: from },
+    });
+    expect((await show(<PayScreen />, { state: source("test") })).says("pay.asPayer")).toBe(true);
+    // With their own wallet they do pay, and for any other number there is nothing to play.
+    expect((await show(<PayScreen />, { state: source("passkey") })).says("pay.asPayer")).toBe(
+      false,
+    );
+    expect((await show(<PayScreen />, { state: pay })).says("pay.asPayer")).toBe(false);
+  });
+
+  it("goes with the press that brings the keys, and not with the first one typed", async () => {
+    const own = run(linkedState(PASSKEY), { type: "PAY_OWN" });
+    const page = await show(<PayScreen />, { state: own });
+    await page.press("pay.changeNumber");
+    expect(page.state().pay.prefill).toBe("own");
+    expect(page.says("pay.asPayer")).toBe(false);
   });
 });
 
@@ -205,6 +260,16 @@ describe("the line under the number", () => {
       expect(document.querySelector('[data-slot="pictures"]')).toBeNull();
     }
   });
+
+  it("does not say that nobody has linked a number that the person has just turned off", async () => {
+    const none = { status: "none", path: "blind" } as const;
+    const off = await shown(lookedUp(unlinkedState(), none));
+    expect(off).toContain(words("tray.outcome.none.afterOff"));
+    expect(off).not.toContain(words("pay.lookup.none"));
+    // Any other number that leads nowhere is not theirs.
+    const other = lookedUp(unlinkedState(), none, FRIEND.slice(3));
+    expect(await shown(other)).toContain(words("pay.lookup.none"));
+  });
 });
 
 describe("how much, in what and from where", () => {
@@ -217,6 +282,59 @@ describe("how much, in what and from where", () => {
     expect(page.says("pay.amount.about", { money: "₺100" })).toBe(true);
     // Without a rate there is nothing to compare with.
     expect((await show(<PayScreen />, { state: pay })).text()).not.toContain("₺");
+  });
+
+  it("can be typed, and what stands in the field is what is reviewed", async () => {
+    const page = await show(<PayScreen />, { state: lookedUp(pay, found({ mark: 12 })) });
+    const { country, national } = page.state().pay;
+    await act(async () => page.all('[role="spinbutton"]')[0]!.click());
+    await page.type("25");
+    // The field still has the focus: on a phone, the press of a button does not take it away.
+    expect(document.activeElement).toBe(page.all("input")[0]);
+    await page.press("pay.review");
+    expect(page.state().pay).toMatchObject({
+      amount: 25,
+      country,
+      national,
+      tray: { kind: "confirm" },
+    });
+  });
+
+  it("says so when more is typed than there can be, and not after that", async () => {
+    const most = { money: "$100" };
+    const page = await show(<PayScreen />, { state: pay });
+    await act(async () => page.all('[role="spinbutton"]')[0]!.click());
+    await page.type("100");
+    expect(page.says("pay.amount.most", most)).toBe(false);
+    await page.type("250");
+    expect(page.state().pay.amount).toBe(100);
+    expect(page.all('[role="status"]').map((place) => place.textContent)).toContain(
+      words("pay.amount.most", most),
+    );
+    await page.type("25");
+    expect(page.says("pay.amount.most", most)).toBe(false);
+
+    await page.type("250");
+    await page.press("pay.amount.dec");
+    expect(page.state().pay.amount).toBe(99);
+    expect(page.says("pay.amount.most", most)).toBe(false);
+  });
+
+  it("goes back to how much that is, in the other money too", async () => {
+    const most = { money: "$100" };
+    const page = await show(<PayScreen />, { state: pay, sdk: { fetchRates: async () => rates } });
+    await act(async () => page.all('[role="spinbutton"]')[0]!.click());
+    await page.type("250");
+    expect(page.says("pay.amount.most", most)).toBe(true);
+    await page.press("pay.currency.change.USDC");
+    expect(page.state().pay).toMatchObject({ amount: 100, currency: "XLM" });
+    expect(page.says("pay.amount.most", most)).toBe(false);
+
+    // Whoever pays in XLM reads both: the most there can be, and how much that is.
+    await act(async () => page.all('[role="spinbutton"]')[0]!.click());
+    await page.type("250");
+    expect(page.says("pay.amount.most", most)).toBe(true);
+    expect(page.says("pay.amount.about", { money: "1,000 XLM" })).toBe(true);
   });
 
   it("can be paid in XLM while there is a rate, and says how much that is", async () => {

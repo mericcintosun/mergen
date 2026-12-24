@@ -1,12 +1,16 @@
-import type { KeyboardEvent, ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Minus, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useFormatLocale } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { AnimatedNumber } from "./animated-number";
 
 export interface AmountStepperProps {
   value: number;
   onChange: (v: number) => void;
+  /** Whether more than `max` was typed just now. The field has `max` then. */
+  onTooMuch?: (tooMuch: boolean) => void;
   min: number;
   max: number;
   step: number;
@@ -33,12 +37,49 @@ function roundTo(v: number, step: number) {
 }
 
 /**
+ * What the field keeps of what was typed or pasted into it: the first whole number, and never
+ * more than the most there can be, so that nobody types an amount that is not the one taken.
+ * A dot or a comma stays and ends the number: "2.5" is 2 that way, and not 25.
+ */
+export function typedAmount(text: string, max: number): string {
+  const [found] = /\d+[.,]?|[.,]/.exec(text) ?? [""];
+  if (found === "") return "";
+  return isTooMuch(text, max) ? String(max) : `${wholeOf(found)}${found.replace(/\d+/, "")}`;
+}
+
+/** The first whole number in what was typed. */
+const wholeOf = (text: string): number => parseInt(/\d+/.exec(text)?.[0] ?? "", 10) || 0;
+
+/** Whether it is more than the most there can be. */
+const isTooMuch = (text: string, max: number): boolean => wholeOf(text) > max;
+
+/** What is written before and after the digits, e.g. "$" before them. */
+function around(locale: string, format: Intl.NumberFormatOptions | undefined, value: number) {
+  const parts = new Intl.NumberFormat(locale, format).formatToParts(value);
+  const at = parts.findIndex((part) => part.type === "integer");
+  const join = (some: typeof parts) => some.map((part) => part.value).join("");
+  return { before: join(parts.slice(0, at)), after: join(parts.slice(at + 1)) };
+}
+
+const numberClass = "font-mono text-[40px] leading-[44px] font-medium tracking-[-0.02em]";
+
+/** The line under the number: dotted while it can be tapped, solid while it is being typed. */
+const lineClass =
+  "relative after:pointer-events-none after:absolute after:inset-x-2 after:bottom-1.5 after:border-b-2";
+
+/**
  * Amount with minus/plus. The value is a spinbutton (arrow keys, Home, End);
  * digits roll with NumberFlow.
+ *
+ * It can also be typed: a tap, Enter or a digit turns it into a field. What is typed counts at
+ * once, not when the field is left: a phone may keep the field focused while another button is
+ * pressed. Enter or leaving the field ends the typing. Escape, or a field left empty, brings
+ * the amount from before back.
  */
 export function AmountStepper({
   value,
   onChange,
+  onTooMuch,
   min,
   max,
   step,
@@ -49,9 +90,54 @@ export function AmountStepper({
   labels,
   className,
 }: AmountStepperProps) {
-  const set = (v: number) => onChange(roundTo(clamp(v, min, max), step));
+  const locale = useFormatLocale();
+  /** What stands in the field, or null while nothing is being typed. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const valueRef = useRef<HTMLDivElement>(null);
+  const fieldRef = useRef<HTMLInputElement>(null);
+  /** The amount from before the typing. */
+  const was = useRef(value);
+
+  const fit = (v: number) => roundTo(clamp(v, min, max), step);
+
+  /** Plus, minus and the keys: from the amount as it stands, also while it is being typed. */
+  function set(v: number) {
+    const next = fit(v);
+    if (typed !== null) setTyped(String(next));
+    onTooMuch?.(false);
+    onChange(next);
+  }
+
+  function type(text: string) {
+    const next = typedAmount(text, max);
+    setTyped(next);
+    onTooMuch?.(isTooMuch(text, max));
+    onChange(next === "" ? was.current : fit(parseInt(next, 10)));
+  }
+
+  /** Turns the number into a field. A digit that was pressed replaces it, else all of it is selected. */
+  function open(digit?: string) {
+    was.current = value;
+    // Drawn at once: a phone shows its keyboard only for a focus that is part of the tap itself.
+    flushSync(() => (digit === undefined ? setTyped(String(value)) : type(digit)));
+    const field = fieldRef.current;
+    field?.focus();
+    field?.setSelectionRange(digit === undefined ? 0 : field.value.length, field.value.length);
+  }
+
+  /** Ends the typing from the keyboard. The focus stays here: the next digit is meant for this too. */
+  function close() {
+    flushSync(() => setTyped(null));
+    valueRef.current?.focus({ preventScroll: true });
+  }
 
   function onKeyDown(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Enter" || /^\d$/.test(e.key)) {
+      e.preventDefault();
+      open(e.key === "Enter" ? undefined : e.key);
+      return;
+    }
     const map: Record<string, number> = {
       ArrowUp: value + step,
       ArrowRight: value + step,
@@ -68,10 +154,38 @@ export function AmountStepper({
     set(next);
   }
 
+  /** In the field, left, right, Home and End move between the digits, as in every field. */
+  function onFieldKeyDown(e: KeyboardEvent) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      close();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      onTooMuch?.(false);
+      onChange(was.current);
+      close();
+    } else if (["ArrowUp", "ArrowDown", "PageUp", "PageDown"].includes(e.key)) {
+      e.preventDefault();
+      const by = e.key.startsWith("Page") ? step * 10 : step;
+      set(value + (e.key.endsWith("Up") ? by : -by));
+    }
+  }
+
+  const spin = {
+    role: "spinbutton",
+    "aria-label": label,
+    "aria-valuenow": value,
+    "aria-valuemin": min,
+    "aria-valuemax": max,
+    "aria-valuetext": valueText,
+  } as const;
+  const sign = around(locale, format, value);
+
   return (
     <div
       data-slot="amount-stepper"
-      className={cn("flex items-center justify-between gap-3", className)}
+      // The buttons stay beside the number when the currency has to go under it.
+      className={cn("flex items-start justify-between gap-3", className)}
     >
       <Button
         type="button"
@@ -80,29 +194,54 @@ export function AmountStepper({
         aria-label={labels.decrease}
         disabled={value <= min}
         onClick={() => set(value - step)}
-        className="size-11 rounded-full bg-card shadow-key"
+        className="mt-2 size-11 rounded-full bg-card shadow-key"
       >
         <Minus className="size-4" />
       </Button>
-      <div className="flex min-w-0 items-center justify-center">
-        <div
-          role="spinbutton"
-          tabIndex={0}
-          aria-label={label}
-          aria-valuenow={value}
-          aria-valuemin={min}
-          aria-valuemax={max}
-          aria-valuetext={valueText}
-          onKeyDown={onKeyDown}
-          className="rounded-xl px-2"
-        >
-          <AnimatedNumber
-            value={value}
-            format={format}
-            className="font-mono text-[40px] leading-[44px] font-medium tracking-[-0.02em]"
-          />
-        </div>
-        {unit}
+      <div className="flex min-w-0 flex-wrap items-center justify-center">
+        {typed === null ? (
+          <div
+            {...spin}
+            ref={valueRef}
+            tabIndex={0}
+            onKeyDown={onKeyDown}
+            onClick={() => open()}
+            className={cn(
+              lineClass,
+              "cursor-text rounded-xl px-2 after:border-dotted after:border-input after:transition-colors hover:after:border-muted-foreground",
+            )}
+          >
+            <AnimatedNumber value={value} format={format} className={numberClass} />
+          </div>
+        ) : (
+          <div
+            className={cn(
+              lineClass,
+              "flex h-15 items-center px-2 whitespace-pre after:border-solid after:border-foreground",
+              numberClass,
+            )}
+          >
+            <span aria-hidden>{sign.before}</span>
+            <input
+              {...spin}
+              ref={fieldRef}
+              type="text"
+              inputMode="numeric"
+              enterKeyHint="done"
+              autoComplete="off"
+              value={typed}
+              onChange={(e) => type(e.target.value)}
+              onKeyDown={onFieldKeyDown}
+              onBlur={() => setTyped(null)}
+              // As wide as what is in it, and a little for the caret.
+              style={{ width: `calc(${Math.max(typed.length, 1)}ch + 2px)` }}
+              className="bg-transparent p-0 nums outline-none"
+            />
+            <span aria-hidden>{sign.after}</span>
+          </div>
+        )}
+        {/* It counts for less than its height, so that under the number it stands close to it. */}
+        <div className="-my-2 flex items-center">{unit}</div>
       </div>
       <Button
         type="button"
@@ -111,7 +250,7 @@ export function AmountStepper({
         aria-label={labels.increase}
         disabled={value >= max}
         onClick={() => set(value + step)}
-        className="size-11 rounded-full bg-card shadow-key"
+        className="mt-2 size-11 rounded-full bg-card shadow-key"
       >
         <Plus className="size-4" />
       </Button>

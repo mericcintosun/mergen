@@ -22,17 +22,17 @@ export const en = {
     },
     about: {
       title: "About this demo",
-      body: "This is a demo on the Stellar test network. The money is test money, not real money. Your link is saved there and ends by itself after {{days}} days.",
+      body: "This is a demo on the test network of Stellar, a public network for sending money. The money here is test money, not real money. Your link is saved there and ends by itself after {{days}} days.",
       /** The same for a practice number, which is linked for a day. */
       bodyDay:
-        "This is a demo on the Stellar test network. The money is test money, not real money. Your link is saved there and ends by itself after 1 day.",
+        "This is a demo on the test network of Stellar, a public network for sending money. The money here is test money, not real money. Your link is saved there and ends by itself after 1 day.",
       /** Where real numbers can be linked. What is known and not solved is in SECURITY.md. */
       real: "Real phone numbers work too, as a trial. How they are checked is new, and no outside expert has looked at it. Use them to try things out, never for real money.",
       close: "Got it",
     },
     stillLinked: {
       title: "Your number is still on",
-      body: "Starting over does not turn it off. It goes on leading to your wallet until it ends.",
+      body: "Starting over does not turn it off. It goes on leading to your wallet until its link ends.",
       unlink: "Turn it off first",
       anyway: "Start over anyway",
     },
@@ -64,16 +64,16 @@ export const en = {
   /** What the person's wallets are called. Their own goes by the name its maker gave it. */
   wallet: {
     passkey: "Your wallet",
-    test: "Test wallet",
+    test: "Your test wallet",
     second: "Second test wallet",
   },
 
   setup: {
     title: "Get paid by phone number",
-    lead: "Three steps, and the first one is yours.",
+    lead: "You do the first step. The other two come right after it.",
     leadOwn: "Three steps. The second is with Telegram.",
     /** Somebody came back to their wallet, and it has no number. */
-    leadBack: "Your wallet is ready. It has no number yet.",
+    leadBack: "Your wallet is ready. The number comes next.",
     leadPractice: "Three steps. The second is a practice login.",
     /** For somebody who comes back, when their number was turned off or went to somebody else. */
     leadLost: "Your earlier number does not lead to this wallet any more. You can get a new one.",
@@ -98,7 +98,8 @@ export const en = {
         idleOwn: "Telegram confirms that it is yours.",
         idlePractice: "A made-up one, from a pretend login.",
         finding: "Finding a free number…",
-        prove: "Press the button below, then say yes in Telegram. We do not get your number.",
+        prove:
+          "Telegram confirms that it is yours, once you say yes there. We do not get your number.",
         provePractice: "Press the button below. It opens a page of ours, not Telegram.",
         checking: "Your device is checking Telegram’s answer…",
         checkingPractice: "Your device is checking the answer…",
@@ -107,7 +108,7 @@ export const en = {
       link: {
         title: "Link the two",
         idle: "Money sent to the number lands in your wallet.",
-        linking: "Saving it on Stellar…",
+        linking: "Saving it on Stellar, the payment network…",
         approve: "Approve it in {{wallet}}…",
         done: "Ready.",
       },
@@ -258,18 +259,32 @@ export const en = {
     title: "My number",
     ready: "Anyone can now pay this number.",
     leadsTo: "This number leads to: {{wallet}}",
-    inWallet: "In your wallet",
+    /** The balance names its wallet: after a change of wallets it is another amount. */
+    inWallet: {
+      passkey: "In your wallet",
+      test: "In your test wallet",
+      second: "In your second test wallet",
+      own: "In {{wallet}}",
+    },
     testMoney: "test money",
+    /** In a wallet that was made here, which starts with some. */
+    freeMoney: "free test money to start with",
+    /** In its place after a change of wallets, into one of the person's own. */
+    stayed: "What you had before is still in your old wallet.",
+    /** And into one that was made here: it began with free test money of its own. */
+    stayedFree: "Free test money to start with. What you had before is still in your old wallet.",
     receivedTitle: "Received",
     nothingYet: "Nothing yet.",
     plus: "+{{money}}",
     arrived: "{{money}} arrived",
+    /** Up at the card, for a while after it did. */
+    arrivedHere: "{{money}} arrived. It is in your wallet.",
     offline: "Cannot check for payments right now.",
     ends: {
-      days: "Ends in {{days}} days",
-      day: "Ends in 1 day",
-      hours: "Ends in {{hours}} hours",
-      soon: "Ends in less than an hour",
+      days: "The link of this number ends in {{days}} days",
+      day: "The link of this number ends in 1 day",
+      hours: "The link of this number ends in {{hours}} hours",
+      soon: "The link of this number ends in less than two hours",
     },
     /** On a person's own number: whose word it is. */
     confirmed: "Telegram has confirmed this number.",
@@ -290,6 +305,8 @@ export const en = {
     action: "Keep it longer",
     /** The same button, once the link has ended. */
     again: "Link it again",
+    /** For a made-up number: what it means that its link ends. */
+    after: "{{ends}}. After that nobody can pay you on it until you link it again.",
     /** For a person's own number: what the button is about to ask of them. */
     renew: "{{ends}}. To keep it longer, say yes in Telegram again.",
     /** For a person's own number that leads to the test wallet. */
@@ -340,7 +357,10 @@ export const en = {
       ownHint: "A Stellar wallet in this browser.",
       test: "A test wallet",
       testHint:
-        "Just to see it work. Before you close this page, move your number back or turn it off.",
+        "Just to see it work. Only this test wallet is gone when you close the page. You can get a new number then.",
+      /** For a person's own number, which they cannot simply get anew. */
+      testHintOwn:
+        "Just to see it work. It is gone when you close this page. Move your number back before that, or it leads to a wallet that nobody can open.",
       second: "A second test wallet",
       first: "The first test wallet",
       alsoTestHint: "Just to see it work. Like this one, it is gone when you close the page.",
@@ -399,38 +419,49 @@ export const en = {
 
   guide: {
     title: "See what it can do",
-    progress: "{{done}} of {{total}}",
+    progress: "{{done}} of {{total}} done",
     steps: {
       link: "Link a number to a wallet",
       receive: "Get paid",
       move: "Change wallet, keep the number",
-      again: "Get paid in the new wallet",
+      again: "A payment to the old wallet is stopped",
       unlink: "Turn the number off",
-      blocked: "Try to pay it after that",
+      blocked: "Try to pay the number that is off",
     },
     actions: {
-      receive: "Receive {{money}} from our test wallet",
+      /** It leads to Pay, where they play the payer. */
+      receive: "Send {{money}} to your number",
       move: "Change wallet",
       again: "Send both payments",
       unlink: "Turn it off",
       blocked: "Try to pay it",
     },
+    /** What turning it off means, before the button for it. */
+    unlinkHint: "Nobody can pay you on it after that.",
     /** Two payments after a change of wallets. The first one was approved before it. */
     afterMove: {
-      lead: "Before the change, our test wallet approved {{money}} for your old wallet. Now it sends that payment, and then a new one.",
+      lead: "Before you changed wallets, our test wallet approved a payment to the old one. It goes out only now. Your number has moved since, so the payment should be stopped. A new payment to your number should arrive.",
+      /** In its place, once the first one has been stopped. */
+      why: "You had moved your number, so the Stellar network stopped the first one. Without Mergen, that money would be in your old wallet now.",
+      old: "{{money}} for your old wallet",
+      fresh: "{{money}} for your number",
+      waiting: { old: "Approved before the change", fresh: "A new payment" },
+      sending: "Sending…",
+      stopped: "Stopped, as it should be. The payer keeps the money.",
+      arrived: "It is in your new wallet.",
+      failed: "That did not work. Try again.",
+      /** When there is no payment from before the change: only a new one, with its own title. */
+      onlyNewTitle: "Get paid in the new wallet",
       onlyNew:
         "Our test wallet pays your number once more. Nobody has to be told about the change.",
       sendNew: "Receive {{money}} in the new wallet",
-      old: "{{money}}, approved before the change",
-      fresh: "{{money}}, approved after it",
-      waiting: { old: "For your old wallet", fresh: "For your number" },
-      sending: "Sending…",
-      stopped: "Stopped by Stellar. No money moved.",
-      arrived: "It is in your new wallet.",
-      failed: "That did not work. Try again.",
     },
-    done: "You have seen all of it.",
-    again: "Start again",
+    /** On a phone the card shows one step at a time. */
+    next: "Next step",
+    /** With the number off, while a step was skipped. */
+    rest: "Get a new number for the rest.",
+    done: "All six steps are done.",
+    again: "Repeat the steps",
     hide: "Hide",
   },
 
@@ -461,6 +492,8 @@ export const en = {
       moved: "The same person, with a new wallet.",
       "someone-else": "This number may belong to someone else now.",
     },
+    /** Over the page, when the person pays their own number to see what a payer sees. */
+    asPayer: "You play the payer here. The money comes from our test wallet.",
     review: "Continue",
     keypad: {
       group: "Number pad",
@@ -480,6 +513,8 @@ export const en = {
       label: "Amount",
       inc: "Add 1",
       dec: "Take away 1",
+      /** After somebody typed more than that. The field then has the most there can be. */
+      most: "At most {{money}} in this demo.",
       about: "about {{money}}",
     },
     currency: {
@@ -555,26 +590,31 @@ export const en = {
     linked: "Linked {{number}}",
     kept: "Linked {{number}} for longer",
     moved: "Moved {{number}} to another wallet",
+    /** The first of the two payments after a change of wallets. */
+    refused: "A payment of {{money}} to your old wallet was stopped",
     unlinked: "Turned off {{number}}",
+    stopped: "Stopped the monthly payment of {{money}}",
     viewLabel: "View on Stellar: {{what}}, {{when}}",
     empty: {
       title: "Nothing here yet.",
       body: "Money you send or receive and numbers you link show up here.",
       /** A wallet of this device that is not open yet: with the button of "Welcome back". */
-      locked: "Open your wallet to see what arrived.",
+      locked: "Open your wallet to go on.",
     },
-    footnote: "This list lives in this page only. It clears when you close the page.",
+    footnote: "This list clears when you close the page. The payments stay on Stellar.",
   },
 
   orders: {
     title: "Every month",
     to: "{{money}} to {{number}}",
-    toSomeone: "{{money}} to a number you paid",
+    toSomeone: "{{money}} to the person with these pictures",
     next: "Next: {{date}}",
     due: "Due since {{date}}",
     left: "{{left}} to go",
     stop: "Stop",
     stopping: "Stopping…",
+    /** The wallet was not opened, or Stellar did not answer. */
+    notStopped: "It may still go on. Try again.",
     note: "Each goes out within a day of its date, if the number is linked. It follows the person to a new wallet.",
     /** What stands in the way of the next one, or will. Said on the receipt and in the list. */
     outlook: {
@@ -600,8 +640,8 @@ export const en = {
     confirm: {
       title: "Send {{money}} to {{number}}",
       first: "First time? Ask them for their three pictures.",
-      isNew: "This number was linked {{ago}}. Compare the pictures with them.",
-      mine: "Your own number. Another payer is asked to compare these with you.",
+      isNew: "This number was linked {{ago}}. Ask them which three pictures they see.",
+      mine: "Whoever pays you with Mergen sees these three, and can ask if they are yours.",
       moved: "They moved their number to a new wallet {{ago}}. Their old wallet approved it.",
       changedTitle: "This number may have a new owner",
       changed:
@@ -629,15 +669,20 @@ export const en = {
     receipt: {
       title: "Sent",
       sent: "{{money}} to {{number}}",
+      /** After a payment to the person's own number. */
+      own: "It was sent to your number and landed in your wallet.",
       view: "View on Stellar",
       done: "Done",
       repeat: "Repeat every month",
+      /** Under that button, before anybody presses it. */
+      repeatHint:
+        "Every 30 days, up to {{times}} more times. The next one is on {{date}}. You can stop it whenever you want.",
       /** For somebody who pays from the test wallet. */
-      repeatFrom: "From the wallet that you make in My number, this can repeat every month.",
+      repeatFrom: "A wallet that opens with {{method}} can repeat a payment every month.",
       repeating: "Setting it up…",
-      repeats: "It repeats every month, {{times}} times. You can stop it in Activity.",
+      repeats: "It repeats every 30 days, up to {{times}} more times. You can stop it in Activity.",
       repeatsNext:
-        "The next one is due on {{date}}. It goes out within a day, if the number is linked then.",
+        "The next one is due on {{date}}. It goes out by the day after, if the number is linked then.",
       repeatFailed: "That did not work. Look in Activity before you try again.",
     },
     failed: {

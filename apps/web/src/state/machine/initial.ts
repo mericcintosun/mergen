@@ -9,6 +9,10 @@ export const DEFAULT_AMOUNT = 1;
 export const MIN_AMOUNT = 1;
 export const MAX_AMOUNT = 100;
 
+/** Once a month, for as long as one permission may last on the network: five payments. */
+export const REPEAT_TIMES = 5;
+export const REPEAT_EVERY_SECONDS = 30 * 86_400;
+
 /** Sets the entry and starts a new lookup when the number is complete. */
 export function withEntry(pay: Pay, country: CountryCode, national: string, prefill: Prefill): Pay {
   const e164 = entryToE164(country, national);
@@ -54,6 +58,7 @@ export function freshGuide(): Guide {
       blocked: false,
     },
     hidden: false,
+    seen: null,
     afterMove: null,
   };
 }

@@ -1,8 +1,8 @@
 /**
  * Activity: the payments that repeat, and what happened in this visit, newest first: money sent
- * and received, and numbers linked, kept for longer, moved and turned off. Every row is one plain
- * sentence, the note when the payment had one, and when it happened. Each also links to its
- * page on a Stellar explorer.
+ * and received, numbers linked, kept for longer, moved and turned off, the payment that Stellar
+ * stopped after a change of wallets, and monthly payments that were stopped. Every row is one plain sentence, the note when the payment had one, and when it
+ * happened. Each also links to its page on a Stellar explorer.
  *
  * Honesty: the list is the reducer's `activity`, built only from real
  * results. It lives in memory like everything else, so the footnote says it
@@ -14,9 +14,11 @@ import { AnimatePresence, m } from "motion/react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Ban,
   CircleDashed,
   ArrowLeftRight,
   CalendarSync,
+  CalendarX2,
   Link2,
   Unlink2,
   type LucideIcon,
@@ -42,7 +44,9 @@ const LOOK: Record<ActivityItem["kind"], { icon: LucideIcon; tone: string }> = {
   linked: { icon: Link2, tone: "text-number-ink" },
   kept: { icon: CalendarSync, tone: "text-number-ink" },
   moved: { icon: ArrowLeftRight, tone: "text-number-ink" },
+  refused: { icon: Ban, tone: "text-foreground" },
   unlinked: { icon: Unlink2, tone: "text-muted-foreground" },
+  stopped: { icon: CalendarX2, tone: "text-muted-foreground" },
 };
 
 /** The row's one sentence, for example "Sent $5 to +44 7700 900 100". */
@@ -66,8 +70,12 @@ function sentence(t: TFunction, item: ActivityItem): string {
       return t("activity.kept", { number: formatPhone(item.number) });
     case "moved":
       return t("activity.moved", { number: formatPhone(item.number) });
+    case "refused":
+      return t("activity.refused", { money: formatMoney(item.dollars, "USDC") });
     case "unlinked":
       return t("activity.unlinked", { number: formatPhone(item.number) });
+    case "stopped":
+      return t("activity.stopped", { money: formatMoney(item.amount, item.currency) });
   }
 }
 
@@ -148,6 +156,12 @@ export default function ActivityScreen() {
     <div className="flex flex-col gap-3">
       <h1 className="sr-only">{t("activity.title")}</h1>
       <Orders />
+      {/* The row of a monthly payment goes with the button that stopped it. What came of the press
+          is a new row further down, so whoever listens is told here. */}
+      <p role="status" className="sr-only">
+        {/* Two of the same amount have the same words: the key makes the second one news. */}
+        {items[0]?.kind === "stopped" && <span key={items[0].id}>{sentence(t, items[0])}</span>}
+      </p>
 
       {items.length === 0 && state.mine.kind === "locked" ? (
         <OpenToSee />

@@ -21,7 +21,7 @@ import {
   freshPay,
   withEntry,
 } from "./initial";
-import { claimOf, isSending, record, setTray, tick } from "./shared";
+import { claimOf, isSending, isTurnedOff, record, setTray, tick } from "./shared";
 import type {
   Familiar,
   LookupResult,
@@ -54,7 +54,7 @@ function outcome(kind: OutcomeKind, e164: string, over: Partial<OutcomeTray> = {
 /** Shows that a number cannot be paid, in the words of what the look-up found. */
 function missed(state: State, e164: string, result: Miss, retryUntil: number | null): State {
   if (result.status === "none" || result.status === "invalid") {
-    const afterUnlink = state.mine.kind === "unlinked" && claimOf(state.mine)?.number === e164;
+    const afterUnlink = isTurnedOff(state, e164);
     const next = setTray(state, outcome("none", e164, { afterUnlink }));
     return afterUnlink ? tick(next, "blocked") : next;
   }
@@ -143,9 +143,13 @@ function step(state: State, event: Event): State {
   switch (event.type) {
     /* ----- whom to pay */
     case "TAB_CHANGED": {
+      if (isSending(state)) return state;
+      // Whoever goes back leaves the payment too. Its tray would stand over the other screen.
+      if (event.tab !== "pay")
+        return tray.kind === "closed" ? state : setTray(state, { kind: "closed" });
       // The answer from an earlier visit to Pay may be out of date: the owner may have unlinked
       // the number since, in this very tab even. "Too many tries" keeps its waiting time.
-      if (event.tab !== "pay" || state.tab === "pay" || isSending(state)) return state;
+      if (state.tab === "pay") return state;
       if (pay.lookup.status !== "done" || pay.lookup.result.status === "rate_limited") return state;
       return { ...state, pay: withEntry(pay, pay.country, pay.national, pay.prefill) };
     }
@@ -311,6 +315,10 @@ function step(state: State, event: Event): State {
       // The receipt keeps the note, and the field is empty for the next payment.
       const receipt: Tray = { kind: "receipt", ...payment, hash, href, repeat: "idle" };
       const next: State = { ...state, people, pay: { ...pay, note: "", tray: receipt } };
+      // The person played the payer for their own wallet. What they have of it is the money that
+      // arrives, and that is one line in Activity and not two.
+      const toSelf = claimOf(state.mine)?.record.owner === info.owner;
+      if (toSelf && payment.from.kind === "test") return next;
       const { money, note } = payment;
       return record(next, event.at, { kind: "sent", money, number: e164, note, href });
     }
@@ -362,7 +370,9 @@ function step(state: State, event: Event): State {
       return setTray(state, { ...tray, repeat: "asking" });
     case "ORDER_MADE": {
       const { order } = event;
-      const next: State = { ...state, orders: [order, ...state.orders] };
+      // The list may have been read since Stellar took it, and then it is there already.
+      const others = state.orders.filter(({ id }) => id !== order.id);
+      const next: State = { ...state, orders: [order, ...others] };
       return tray.kind === "receipt" ? setTray(next, { ...tray, repeat: "done", order }) : next;
     }
     case "ORDER_FAILED":

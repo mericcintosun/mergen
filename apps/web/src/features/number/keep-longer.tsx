@@ -95,7 +95,7 @@ export function KeepLonger({ className }: { className?: string }) {
         <p className="pb-1 text-[13px] leading-[18px] text-pretty text-muted-foreground">
           {ended && t(telegramNext ? "keep.endedOwn" : "keep.ended")}
           {!ended && passing && t("keep.passing", { ends })}
-          {!ended && !passing && (telegramNext ? t("keep.renew", { ends }) : ends)}
+          {!ended && !passing && t(telegramNext ? "keep.renew" : "keep.after", { ends })}
         </p>
       )}
       {wrong && (

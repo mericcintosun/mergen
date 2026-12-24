@@ -115,6 +115,23 @@ describe("coming back", () => {
     expect(page.says("setup.leadLost")).toBe(false);
   });
 
+  it("shows what is in the wallet, but not while another wallet gets the number", async () => {
+    const back = run(
+      createInitialState(),
+      { type: "SETUP_WALLET", wallet: PASSKEY },
+      { type: "BALANCE_READ", balance: { USDC: 20, XLM: 100 } },
+    );
+    const card = (page: Awaited<ReturnType<typeof show>>) => page.all("#balance-title").length;
+    expect(card(await show(<NumberScreen />, { state: back }))).toBe(1);
+    for (const [how, cards] of [
+      ["passkey", 1],
+      ["test", 0],
+    ] as const) {
+      const state = run(back, { type: "SETUP_STARTED", how });
+      expect(card(await show(<NumberScreen />, { state })), how).toBe(cards);
+    }
+  });
+
   it("says why it did not open, and can be tried again", async () => {
     const page = await show(<NumberScreen />, { state: locked });
     vi.mocked(page.passkeys.open).mockResolvedValueOnce({ ok: false, reason: "cancelled" });

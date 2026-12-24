@@ -6,7 +6,7 @@
 
 Mergen joins your phone number to your wallet. Somebody who wants to pay you types your number, and the money arrives in the wallet you use today. There is no long address to copy. When you change wallets, your number stays, and the people who pay you have nothing to do.
 
-You can try all of it at **https://mergen-pi.vercel.app**. It is a demo: the money is test money without any value. You get a made-up number, or you use your own. There is no sign-up.
+You can try all of it at **https://mergen-pi.vercel.app**. It is a demo: the money is test money without any value. You get a made-up number, or you use your own. There is no sign-up. A card in the app takes you through the main parts, in six short steps.
 
 ## Who it helps
 
@@ -35,13 +35,13 @@ Other ways to begin are under the button:
 
 Give somebody your number. **Share** has a text ready that you can send them.
 
-To see it work without anybody's help, press **Receive $1 from our test wallet**. The money shows up under "Received" a few seconds later, with the note that came with it.
+To see it work without anybody's help, press **Send $1 to your number**. There you play the payer: press **Continue** and hold the button. The money shows up under "Received" a few seconds later, with your note if you added one.
 
 ### 3. Pay somebody
 
 1. Open **Pay** and type their number.
 2. Mergen shows who it is, as [three small pictures](#the-three-pictures).
-3. Choose how much. Add a note if you like. Anybody can read a note, so keep private things out.
+3. Choose how much: press plus and minus, or press the amount and type it. Add a note if you like. Anybody can read a note, so keep private things out.
 4. Press **Continue**, look once more, and confirm with your fingerprint, or by holding the button.
 
 **Activity** lists what you sent and received on this visit.
@@ -58,7 +58,7 @@ Telegram confirms that the number is yours, and Stellar checks that by itself. Y
 
 The link lasts 30 days, because numbers change hands. You can [keep your number for longer](#keep-your-number-for-longer).
 
-Two things are good to know. Telegram could find out which wallet is yours, and so could we, by trying every possible number. And our page has to be honest at the moment when you link the number, because it is the one that asks Telegram.
+Two things are good to know. Telegram could find out which wallet is yours. So could we, by trying every possible number, or when another wallet asks us where yours leads. And our page has to be honest at the moment when you link the number, because it is the one that asks Telegram.
 
 ### Just looking?
 
@@ -100,7 +100,7 @@ If the link has ended already, the button says **Link it again**. That works as 
 
 ## The same amount every month
 
-After a payment from the wallet you made here, the receipt has a button: **Repeat every month**. Mergen then sends the same amount five more times, a month apart.
+After a payment from the wallet you made here, the receipt has a button: **Repeat every month**. Mergen then sends the same amount five more times, every 30 days.
 
 - The money stays in your own wallet until each payment. If there is too little on the day, the payment waits until there is enough, for up to a month.
 - Each payment goes out within a day of its date. A job of ours sees to that, for as long as we look after this demo. You do not have to open Mergen for it.
@@ -130,7 +130,7 @@ No. It goes straight from one wallet to the other.
 Mergen never lists numbers, and the public record of Stellar does not show them. When you link your own number, our servers do not get it. Somebody who knows your number can find your wallet, because that is what it is for.
 
 **Do I have to trust Mergen?**
-Not for your own number. Telegram confirms it, and Stellar checks it. Once it is linked, nobody can move it without you. But [our page has to be honest](#your-own-number) when you link it, and the check is new: [nobody from outside has examined it yet](../SECURITY.md#known-and-not-solved-yet). For the made-up numbers of the demo, you take our word.
+Partly. That your own number is yours, Telegram confirms, and Stellar checks it. Once it is linked, nobody can move it without you. But [our page has to be honest](#your-own-number) when you link it, and the check is new: [nobody from outside has examined it yet](../SECURITY.md#known-and-not-solved-yet). For the made-up numbers of the demo, you take our word.
 
 **What can others see?**
 Stellar is public. Anybody can see which wallet paid which, how much, and the note.

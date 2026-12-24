@@ -1,17 +1,19 @@
 /**
- * A still drawing for each of the two examples, made of the product's own parts. Clay is a phone
- * number, pine is a wallet, and a thread leads from one to the next: from the money that came to
- * a number to a shop's QR code, and from a company's wallet to the people on its list.
+ * A still drawing for each of the three examples, made of the product's own parts. Clay is a phone
+ * number and pine is a wallet. One is a page of a small account book: one payment on three days.
+ * In the other two a thread leads from one thing to the next: from the money that came to a number
+ * to a shop's QR code, and from a company's wallet to the people on its list.
  *
- * Drawings, not recordings. Each says "Illustration", and the words beside it say what it shows,
- * so a screen reader skips it.
+ * Drawings, not recordings. The words beside each one say what it shows, so a screen reader skips
+ * it.
  */
 import type { ReactNode } from "react";
+import { Ban, Check } from "lucide-react";
 import { NumberChip } from "@/components/brand";
 import { useSite } from "@/i18n";
 import { DEMO_AMOUNT, DEMO_NUMBER } from "@/lib/demo";
 import { cn } from "@/lib/utils";
-import { panel } from "@/pages/figure-kit";
+import { IndexCard, panel } from "@/pages/figure-kit";
 import { formatMoney } from "@/state/money";
 
 const card = "bg-card shadow-lift";
@@ -126,6 +128,61 @@ function ShopCode({ className }: { className: string }) {
       ))}
     </svg>
   );
+}
+
+/** What the supplier is owed: the amount of the payment behind "View on Stellar". */
+const INVOICE = 40;
+
+/** One payment on three days: two people approve it, and in between the number moves. */
+export function ApprovalsFigure() {
+  const { partners, pictures } = useSite().landing;
+  const copy = partners.approvals.figure;
+  const days = [
+    { day: copy.monday, what: copy.first, mark: <Approved /> },
+    { day: copy.tuesday, what: copy.moved, mark: <NumberDot /> },
+    { day: copy.wednesday, what: copy.second, mark: <Approved /> },
+  ];
+  return (
+    <div aria-hidden className="relative flow-root">
+      <p className="absolute top-0 right-6 flex h-[22px] items-center text-xs leading-4 font-medium text-muted-foreground">
+        {pictures.figure.label}
+      </p>
+      <IndexCard tab={copy.title}>
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-5">
+          <span className="font-mono text-[32px] leading-10 font-medium tracking-[-0.02em] nums">
+            {formatMoney(INVOICE, "XLM")}
+          </span>
+          <NumberChip e164={DEMO_NUMBER} className="max-sm:text-[13px]" />
+        </div>
+        <ul>
+          {days.map(({ day, what, mark }) => (
+            <li
+              key={day}
+              className="flex gap-3 border-t border-border py-3.5 text-[15px] leading-[22px]"
+            >
+              <span className="flex h-[22px] w-4 shrink-0 items-center justify-center">{mark}</span>
+              <span className="min-w-0 sm:flex sm:gap-3">
+                <span className="block shrink-0 text-muted-foreground sm:w-24">{day}</span>
+                <span className="block text-pretty">{what}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="flex gap-3 border-t border-border pt-3.5 text-[15px] leading-[22px] font-medium text-pretty">
+          <Ban className="mt-[3px] size-4 shrink-0" strokeWidth={1.9} />
+          {copy.stopped}
+        </p>
+      </IndexCard>
+    </div>
+  );
+}
+
+function Approved() {
+  return <Check className="size-4 text-wallet" strokeWidth={2.4} />;
+}
+
+function NumberDot() {
+  return <span className="size-2.5 rounded-full bg-number" />;
 }
 
 /** What came to a number goes on to a shop's QR code. */

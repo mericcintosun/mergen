@@ -42,7 +42,11 @@ export function createIncomingEffects(shared: Shared, smart: SmartEffects) {
    * because the stream alone does not always deliver in the browser build.
    */
   function startWatcher(account: string): () => void {
-    if (isSmartAddress(account)) return () => undefined;
+    if (isSmartAddress(account)) {
+      // Whoever starts over and opens the same wallet has an empty list, in the same visit.
+      smart.forget(account);
+      return () => undefined;
+    }
     dispatch({ type: "WATCHER_STATUS", status: "live" });
     let stopped = false;
     const stop = sdk.watchPayments({

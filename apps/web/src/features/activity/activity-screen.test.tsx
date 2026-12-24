@@ -94,6 +94,27 @@ describe("what happened in this visit", () => {
     );
   });
 
+  it("keeps the payment that was stopped after a change of wallets, with its link", async () => {
+    vi.useFakeTimers({ now: NOW });
+    const waiting = { status: "waiting", href: null } as const;
+    const linked = linkedState();
+    const moved = { ...linked.guide, afterMove: { old: waiting, fresh: waiting } };
+    const stopped = { status: "stopped", href: txHref(hashOf("f")) } as const;
+    const state = run(
+      { ...linked, guide: moved },
+      { type: "AFTER_MOVE_RESULT", which: "old", trial: stopped, at: NOW },
+      { type: "UNLINK_REQUESTED" },
+      { type: "UNLINK_DONE", unlinkedAt: iso(NOW), at: NOW },
+    );
+    expect(state.guide.afterMove).toBeNull();
+    const page = await show(<ActivityScreen />, { state });
+    const [, row] = rows();
+    expect(plain(row!.textContent)).toContain(words("activity.refused", { money: "$1" }));
+    expect(page.all("li[data-kind=refused] a").map((link) => link.getAttribute("href"))).toEqual([
+      stopped.href,
+    ]);
+  });
+
   it("says when there is nothing yet, and that the list goes with the page", async () => {
     const page = await show(<ActivityScreen />, { state: createInitialState() });
     expect(page.says("activity.empty.title")).toBe(true);
@@ -275,10 +296,20 @@ describe("payments that repeat", () => {
       sdk,
     });
     vi.mocked(page.sdk.stopOrder).mockRejectedValueOnce(refusal("unavailable"));
+    const heard = () => plain(document.querySelector('[role="status"]')!.textContent);
+    expect(page.says("orders.notStopped")).toBe(false);
     await page.press("orders.stop");
     expect(page.state().orders).toHaveLength(2);
+    expect(page.says("orders.notStopped")).toBe(true);
+    expect(heard()).toBe("");
     await act(async () => page.find("orders.stop")!.click());
     expect(page.state().orders.map(({ id }) => id)).toEqual(["8"]);
+    // Its row is gone, and the list below says what became of it.
+    const [stopped] = rows().filter((row) => row.dataset.kind === "stopped");
+    expect(plain(stopped?.textContent)).toContain(words("activity.stopped", { money: "$5" }));
+    expect(stopped?.querySelector("a")?.getAttribute("href")).toBe(txHref(hashOf("8")));
+    // The button that was pressed went with its row. Whoever listens is told all the same.
+    expect(heard()).toBe(words("activity.stopped", { money: "$5" }));
   });
 
   it("cannot be ended twice at once", async () => {

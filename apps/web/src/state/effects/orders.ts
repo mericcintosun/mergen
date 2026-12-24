@@ -13,7 +13,13 @@
  */
 import { vouchingFor, type Signer, type StandingOrder as ReadOrder } from "@mergenpay/sdk";
 import type { Transaction } from "@stellar/stellar-sdk";
-import type { OrderLink, Payment, StandingOrder } from "../machine";
+import {
+  REPEAT_EVERY_SECONDS,
+  REPEAT_TIMES,
+  type OrderLink,
+  type Payment,
+  type StandingOrder,
+} from "../machine";
 import type { Currency } from "../money";
 import { getPayerKey } from "../wallets/key-vault";
 import { isSmartAddress, type Wallet } from "../wallets/types";
@@ -21,9 +27,6 @@ import type { Shared } from "./context";
 import type { HolderOf } from "./holder";
 import type { WalletEffects } from "./wallets";
 
-/** Once a month, for as long as one permission may last on the network: five payments. */
-const EVERY_SECONDS = 30 * 86_400;
-const TIMES = 5;
 /** Asked for at most this often, so that an order the network refuses is not asked in a loop. */
 const ASK_EVERY_MS = 60_000;
 
@@ -34,7 +37,7 @@ interface OrderDeps {
 }
 
 export function createOrderEffects(shared: Shared, { wallets, holderOf, readBalance }: OrderDeps) {
-  const { dispatch, getState, config, sdk, now, place } = shared;
+  const { dispatch, getState, config, sdk, now, place, txHref } = shared;
   const target = { ...place, mandateContractId: config.mandateContractId };
   const askedAt = new Map<string, number>();
   /** Who has a record of a number, by its identifier, once that was found out. */
@@ -83,6 +86,7 @@ export function createOrderEffects(shared: Shared, { wallets, holderOf, readBala
       nextAt: new Date(order.nextAt * 1000).toISOString(),
       link,
       stopping: false,
+      notStopped: false,
     };
   }
 
@@ -138,14 +142,14 @@ export function createOrderEffects(shared: Shared, { wallets, holderOf, readBala
     const asset = config.pay.assets.find((a) => a.code === money.currency);
     if (!payer || !asset) return dispatch({ type: "ORDER_FAILED" });
     await shared.turn.wait();
-    const firstAt = Math.floor(now() / 1000) + EVERY_SECONDS;
+    const firstAt = Math.floor(now() / 1000) + REPEAT_EVERY_SECONDS;
     const { identifier, mark } = recipient.record;
     const order = {
       identifier,
       mark,
       assetId: asset.contractId,
       amount: money.amount,
-      everySeconds: EVERY_SECONDS,
+      everySeconds: REPEAT_EVERY_SECONDS,
       note: note ?? undefined,
     };
     try {
@@ -157,10 +161,10 @@ export function createOrderEffects(shared: Shared, { wallets, holderOf, readBala
         attester: vouchingFor(recipient.e164, config.directory).attester,
         from: payer.address,
         signer: payer.signer,
-        times: TIMES,
+        times: REPEAT_TIMES,
         firstAt,
       });
-      const made = { id, ...order, note, left: TIMES, nextAt: firstAt };
+      const made = { id, ...order, note, left: REPEAT_TIMES, nextAt: firstAt };
       const link: OrderLink = { state: "linked", until: recipient.record.expiresAt };
       dispatch({ type: "ORDER_MADE", order: shown(made, { number: recipient.e164, link }) });
     } catch {
@@ -168,17 +172,38 @@ export function createOrderEffects(shared: Shared, { wallets, holderOf, readBala
     }
   }
 
-  /** Ends one. Nothing more is paid from then on. */
-  async function stopOrder(id: string, wallet: Wallet): Promise<void> {
+  /**
+   * Ends one. Nothing more is paid from then on. Somebody can stop two right after each other, so
+   * each one takes its place in the line of what the wallet sends.
+   */
+  function stopOrder(id: string, wallet: Wallet): Promise<void> {
     dispatch({ type: "ORDER_STOP_REQUESTED", id });
+    const work = shared.turn.wait().then(() => end(id, wallet));
+    shared.turn.take(() => work);
+    return work;
+  }
+
+  async function end(id: string, wallet: Wallet): Promise<void> {
     const payer = await payerOf(wallet);
     try {
       if (!payer) throw new Error("no wallet");
-      await sdk.stopOrder({ ...target, id, from: payer.address, signer: payer.signer });
-      dispatch({ type: "ORDER_STOPPED", id });
+      const from = { from: payer.address, signer: payer.signer };
+      const { hash } = await sdk.stopOrder({ ...target, id, ...from });
+      dispatch({ type: "ORDER_STOPPED", id, href: txHref(hash), at: now() });
     } catch {
-      dispatch({ type: "ORDER_STOP_FAILED", id });
+      const gone = payer !== null && (await isGone(id, payer.address));
+      dispatch(
+        gone
+          ? { type: "ORDER_STOPPED", id, href: null, at: now() }
+          : { type: "ORDER_STOP_FAILED", id },
+      );
     }
+  }
+
+  /** Whether Stellar has ended it although its answer never came back. */
+  async function isGone(id: string, from: string): Promise<boolean> {
+    const still = await sdk.readOrders({ ...target, from }).catch(() => null);
+    return still !== null && still.every((order) => order.id !== id);
   }
 
   /**

@@ -6,10 +6,10 @@ type Place = "page" | "stuck" | "layer";
 
 /**
  * Where a toast goes on a phone, so that it never covers a button:
- * - page: at the bottom centre, where the page ends. Pay and Activity have nothing stuck to the
- *   bottom edge, and My number has not once its guide is closed. Not at the top: there it hid
- *   the first row of Activity and the top of the number card.
- * - stuck: a button is stuck to the bottom edge (`.setup-action` and `.guide-action` in
+ * - page: at the bottom centre, where the page ends. Activity has nothing stuck to the bottom
+ *   edge, nor has Pay while its keys are out, nor My number once its guide is closed. Not at the
+ *   top: there it hid the first row of Activity and the top of the number card.
+ * - stuck: a button is stuck to the bottom edge (`.edge-action` and `.guide-action` in
  *   index.css). The toast comes from the top, below the header, over the picture.
  * - layer: a tray or a dialog is open. A tray's buttons are at its bottom, and it is at most 80%
  *   of the screen high: the toast comes from the top edge, over the dimmed page.
@@ -30,7 +30,7 @@ function placeOnPhone(): Place {
   ) {
     return "layer";
   }
-  if (document.querySelector(".setup-action, .guide-action")) return "stuck";
+  if (document.querySelector(".edge-action, .guide-action")) return "stuck";
   return "page";
 }
 

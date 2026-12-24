@@ -19,18 +19,30 @@ export function reducer(state: State, event: Event): State {
 }
 
 export type { Event, IncomingPaymentEvent } from "./events";
-export { DEFAULT_AMOUNT, MAX_AMOUNT, MIN_AMOUNT, SAMPLE_E164, createInitialState } from "./initial";
+export {
+  DEFAULT_AMOUNT,
+  MAX_AMOUNT,
+  MIN_AMOUNT,
+  REPEAT_EVERY_SECONDS,
+  REPEAT_TIMES,
+  SAMPLE_E164,
+  createInitialState,
+} from "./initial";
 export { currenciesNow, familiarity, payerOf } from "./pay";
 export {
   afterFailure,
   balanceInDollars,
   canReview,
+  guideChanges,
   guideNext,
+  hasMoved,
+  hasTabs,
   incomingTotals,
   isMine,
   isOn,
   linkedSince,
   loginBehind,
+  newsOf,
   outlookOf,
   payersBalance,
   setupSteps,
@@ -39,5 +51,5 @@ export {
   type SetupStep,
   type StepState,
 } from "./selectors";
-export { claimOf, isChanging, isSending, isTrying } from "./shared";
+export { claimOf, isChanging, isSending, isTrying, isTurnedOff } from "./shared";
 export * from "./types";

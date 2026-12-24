@@ -23,6 +23,7 @@ import {
   linkedTo,
   lookedUp,
   ownPlace,
+  refusal,
   run,
   setup,
   standingOrder,
@@ -39,6 +40,18 @@ beforeEach(() => setGuestKeys(keys));
 
 const MONTH = 30 * 86_400;
 const IDENTIFIER = "c".repeat(64);
+/** One as the SDK reads it from Stellar. */
+const ORDER: StandingOrder = {
+  id: "7",
+  identifier: IDENTIFIER,
+  mark: 40_217,
+  assetId: "C-USDC",
+  amount: "5.0000000",
+  everySeconds: MONTH,
+  left: 4,
+  nextAt: NOW / 1000 + 60,
+  note: "Rent",
+};
 /** The whole address book of the app: the SDK fills in nothing behind its back. */
 const { attesterUrl, pepperUrl, lookupKey, directory, pay, mandateContractId } = config;
 const target = { attesterUrl, pepperUrl, lookupKey, directory, pay, mandateContractId };
@@ -127,6 +140,7 @@ describe("making a payment repeat", () => {
         // From the record that the payment on this receipt went by.
         link: { state: "linked", until: iso(NOW + 30 * DAY) },
         stopping: false,
+        notStopped: false,
       },
     ]);
   });
@@ -220,32 +234,58 @@ describe("ending one", () => {
       signer: expect.any(Function),
     });
     expect(app.state().orders).toEqual([]);
+    expect(app.state().activity[0]).toMatchObject({ kind: "stopped", href: txHref(hashOf("8")) });
   });
 
-  it("keeps it on the list when it did not end", async () => {
+  it("keeps it on the list when it did not end, and says so", async () => {
     const { app, repeat } = paid();
     await repeat();
     vi.mocked(app.sdk.stopOrder).mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(app.sdk.readOrders).mockResolvedValueOnce([ORDER]);
     await app.effects.stopOrder("7", PASSKEY);
-    expect(app.state().orders).toMatchObject([{ id: "7", stopping: false }]);
+    expect(app.state().orders).toMatchObject([{ id: "7", stopping: false, notStopped: true }]);
+    expect(app.state().activity.some(({ kind }) => kind === "stopped")).toBe(false);
+
+    // Nobody can say: it stays as well.
+    vi.mocked(app.sdk.stopOrder).mockRejectedValueOnce(new Error("offline"));
+    vi.mocked(app.sdk.readOrders).mockRejectedValueOnce(new Error("offline"));
+    await app.effects.stopOrder("7", PASSKEY);
+    expect(app.state().orders).toMatchObject([{ id: "7", notStopped: true }]);
+
     await app.effects.stopOrder("7", { ...OPTION, kind: "own", address: addressOf("own") });
     expect(app.state().orders).toEqual([]);
+  });
+
+  it("ends two that are stopped right after each other, one after the other", async () => {
+    const readOrders = async () => [ORDER, { ...ORDER, id: "8" }];
+    const app = setup({ state: linkedState(PASSKEY), sdk: { readOrders } });
+    await app.effects.readOrders();
+    const answer = deferred<Awaited<ReturnType<Sdk["stopOrder"]>>>();
+    vi.mocked(app.sdk.stopOrder).mockReturnValueOnce(answer.promise);
+    const both = ["7", "8"].map((id) => app.effects.stopOrder(id, PASSKEY));
+    // Two of one wallet at the same moment would ask for the same place, and one would fail.
+    await vi.waitFor(() => expect(app.sdk.stopOrder).toHaveBeenCalledTimes(1));
+    expect(app.state().orders).toMatchObject([{ stopping: true }, { stopping: true }]);
+    answer.resolve({ hash: hashOf("8") });
+    await Promise.all(both);
+    expect(vi.mocked(app.sdk.stopOrder).mock.calls.map(([asked]) => asked.id)).toEqual(["7", "8"]);
+    expect(app.state().orders).toEqual([]);
+  });
+
+  it("looks on Stellar when no answer came, and it has ended after all", async () => {
+    const { app, repeat } = paid();
+    await repeat();
+    vi.mocked(app.sdk.stopOrder).mockRejectedValueOnce(refusal("timeout"));
+    vi.mocked(app.sdk.readOrders).mockResolvedValueOnce([{ ...ORDER, id: "8" }]);
+    await app.effects.stopOrder("7", PASSKEY);
+    expect(app.sdk.readOrders).toHaveBeenCalledWith({ ...target, from: PASSKEY.address });
+    expect(app.state().orders).toEqual([]);
+    expect(app.state().activity[0]).toMatchObject({ kind: "stopped", href: null });
   });
 });
 
 describe("the orders on Stellar", () => {
-  const order = (over: Partial<StandingOrder> = {}): StandingOrder => ({
-    id: "7",
-    identifier: IDENTIFIER,
-    mark: 40_217,
-    assetId: "C-USDC",
-    amount: "5.0000000",
-    everySeconds: MONTH,
-    left: 4,
-    nextAt: NOW / 1000 + 60,
-    note: "Rent",
-    ...over,
-  });
+  const order = (over: Partial<StandingOrder> = {}): StandingOrder => ({ ...ORDER, ...over });
   const reading = (orders: StandingOrder[], world: World = {}) =>
     setup({
       state: linkedState(PASSKEY),
@@ -421,7 +461,7 @@ describe("the orders on Stellar", () => {
       });
       const done = app.effects.readOrders();
       await vi.waitFor(() => expect(app.state().orders).toHaveLength(2));
-      app.dispatch({ type: "ORDER_STOPPED", id: "1" });
+      app.dispatch({ type: "ORDER_STOPPED", id: "1", href: txHref(hashOf("8")), at: NOW });
       app.dispatch({ type: "ORDER_MADE", order: standingOrder({ id: "3" }) });
       answer.resolve(theirs());
       await done;

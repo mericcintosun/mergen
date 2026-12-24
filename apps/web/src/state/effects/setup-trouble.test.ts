@@ -147,6 +147,46 @@ describe("what can go wrong", () => {
     expect(app.state().mine.kind).toBe("linked");
   });
 
+  it("shows what is in a wallet that was made, when no number came to it", async () => {
+    const app = setup();
+    vi.mocked(app.sdk.claimDemoNumber).mockResolvedValueOnce({ ok: false, error: "unavailable" });
+    await start(app, "passkey");
+    expect(setupAt(app.state())).toBe("unavailable");
+    // It has no test dollars, and none are on their way. "Back" shows this wallet.
+    await vi.waitFor(() => expect(app.state().balance).toEqual({ USDC: 20, XLM: 100 }));
+    app.dispatch({ type: "SETUP_LEFT" });
+    await app.effects.readBalance();
+    expect(app.sdk.readBalances).toHaveBeenCalledTimes(2);
+
+    // The next try works, and the wallet gets its test dollars as ever.
+    await start(app, "passkey");
+    await vi.waitFor(() => expect(app.sdk.prepareTestDollars).toHaveBeenCalledTimes(1));
+  });
+
+  it("says that there is nothing in it when no test money came, and does not guess", async () => {
+    const readBalances = async () => null;
+    const made = setup({ sdk: { fundAccount: async () => false, readBalances } });
+    await start(made, "passkey");
+    expect(setupAt(made.state())).toBe("no_money");
+    // Stellar does not know a wallet that never got any.
+    await vi.waitFor(() => expect(made.state().balance).toEqual({ USDC: 0, XLM: 0 }));
+    // The next try brings test money, and fails at the link.
+    vi.mocked(made.sdk.fundAccount).mockResolvedValueOnce(true);
+    vi.mocked(made.sdk.readBalances).mockResolvedValue({ XLM: "10000" });
+    vi.mocked(made.sdk.claimDemoNumber).mockResolvedValueOnce({ ok: false, error: "unavailable" });
+    await tryAgain(made);
+    expect(setupAt(made.state())).toBe("unavailable");
+    await vi.waitFor(() => expect(made.state().balance).toEqual({ USDC: 0, XLM: 10_000 }));
+
+    // Of one that did, a server may not have heard yet. An empty place is better than a zero.
+    const claimDemoNumber = async () => ({ ok: false, error: "unavailable" }) as ClaimResult;
+    const paid = setup({ sdk: { claimDemoNumber, readBalances } });
+    await start(paid, "passkey");
+    await vi.waitFor(() => expect(paid.sdk.readBalances).toHaveBeenCalled());
+    await paid.effects.readBalance();
+    expect(paid.state().balance).toBeNull();
+  });
+
   it("does the work once, however often the button is pressed", async () => {
     const app = setup();
     app.dispatch({ type: "SETUP_STARTED", how: "passkey" });

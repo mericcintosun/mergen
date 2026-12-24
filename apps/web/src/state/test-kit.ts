@@ -170,6 +170,7 @@ export function standingOrder(over: Partial<StandingOrder> = {}): StandingOrder 
     nextAt: iso(NOW + 30 * DAY),
     link: null,
     stopping: false,
+    notStopped: false,
     ...over,
   };
 }

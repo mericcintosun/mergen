@@ -40,7 +40,7 @@ it("comes up where no button is, on a phone", async () => {
   await show(<AppToaster />);
   expect(await placeWith("<p>Activity</p>")).toBe("bottom-center");
   // A button that is stuck to the bottom edge: the first steps, and the guide on My number.
-  expect(await placeWith('<div class="setup-action"></div>')).toBe("top-center");
+  expect(await placeWith('<div class="edge-action"></div>')).toBe("top-center");
   expect(await placeWith('<div class="guide-action"></div>')).toBe("top-center");
   // A tray has its buttons at the bottom as well. One that is closing is no longer in the way.
   expect(await placeWith('<div role="dialog" data-state="open"></div>')).toBe("top-center");

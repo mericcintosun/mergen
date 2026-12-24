@@ -1,17 +1,20 @@
 /**
  * The number after it was turned off: what that means, a check that really ran, and the way to
- * see it for oneself by trying to pay it.
+ * see it for oneself by trying to pay it. After that the way on is a new number, or the person's
+ * own. The money is still in the wallet, and stays on the screen.
  */
 import { useTranslation } from "react-i18next";
 import { CircleCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NumberCard, Spinner } from "@/components/brand";
-import type { Reader } from "@/state/machine";
+import { guideNext, type Reader } from "@/state/machine";
 import { useMergen } from "@/state/store";
 import { GuideCard } from "../guide/guide-card";
-import { TwoColumns } from "../shared/columns";
+import { Column, TwoColumns } from "../shared/columns";
 import { primaryClass, quietClass } from "../shared/parts";
 import { useWalletName } from "../wallets/use-names";
+import { usePasskeys } from "../wallets/use-passkeys";
+import { Balance } from "./balance";
 import { LinkRow } from "./link-row";
 
 /** One quiet line from the real look-ups that ran after the number was turned off. */
@@ -26,10 +29,20 @@ export function NumberOff() {
   const { t } = useTranslation();
   const { state, actions } = useMergen();
   const nameOf = useWalletName();
+  const canKeep = usePasskeys();
   const { mine } = state;
   if (mine.kind !== "unlinked") return null;
   const { number, record, wallet } = mine.claim;
   const line = checkLine(mine.readers);
+  const how = wallet.kind === "passkey" ? "passkey" : "test";
+  const pay = { words: t("off.payAgain"), act: actions.payAgain };
+  const again = { words: t("off.again"), act: () => actions.start(how) };
+  // As on the first screen: a number of one's own goes to a wallet that stays, if there can be one.
+  const stays = state.wallets.passkey || canKeep ? "passkey" : "test";
+  const own = { words: t("setup.ownNumber"), act: () => actions.start(stays, "telegram") };
+  const [first, ...others] = state.guide.done.blocked
+    ? [again, ...(state.telegram ? [own] : []), pay]
+    : [pay, again];
   const body = (
     <div className="flex flex-col gap-6">
       <NumberCard e164={number} state="revoked" layoutId="number-card">
@@ -51,24 +64,34 @@ export function NumberOff() {
         </p>
       </div>
       <div className="flex flex-col gap-1">
-        <Button className={primaryClass} onClick={actions.payAgain}>
-          {t("off.payAgain")}
+        <Button className={primaryClass} onClick={first.act}>
+          {first.words}
         </Button>
-        <Button
-          variant="ghost"
-          className={quietClass}
-          onClick={() => actions.start(wallet.kind === "passkey" ? "passkey" : "test")}
-        >
-          {t("off.again")}
-        </Button>
+        {others.map(({ words, act }) => (
+          <Button key={words} variant="ghost" className={quietClass} onClick={act}>
+            {words}
+          </Button>
+        ))}
       </div>
     </div>
   );
-  if (state.guide.hidden) return <div className="mx-auto max-w-[440px]">{body}</div>;
+  if (state.guide.hidden) {
+    return (
+      <div className="mx-auto flex max-w-[440px] flex-col gap-5">
+        {body}
+        <Balance />
+      </div>
+    );
+  }
+  // Whoever has seen all of it reads so first, and not under everything else on a phone.
+  const seenAll = guideNext(state) === null;
   return (
     <TwoColumns>
-      {body}
-      <GuideCard />
+      <div className="order-2 lg:order-none">{body}</div>
+      <Column>
+        <GuideCard className={seenAll ? "order-1" : "order-3"} />
+        <Balance className="order-4" />
+      </Column>
     </TwoColumns>
   );
 }

@@ -2,7 +2,8 @@
  * The three steps of setting up, as a list that ticks itself off. A step is ticked by a real
  * result, and the line under its title always says what is happening or what will.
  */
-import { AnimatePresence, m } from "motion/react";
+import { useEffect, useRef } from "react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
 import { DrawnCheck, Spinner } from "@/components/brand";
@@ -132,6 +133,16 @@ export function SetupSteps({
   const states = setupSteps(mine, before);
   const lines = useLines(mine, how, before);
   const started = mine.kind === "setup";
+  const waits = waitsForPress(mine);
+  const running = STEPS.find((step) => states[step] === "active");
+  const runs = useRef<HTMLLIElement>(null);
+  const reduce = useReducedMotion();
+  // On a small phone the last step is below the edge, and nobody would see that it runs. Where a
+  // step waits for the person, their buttons lie over the bottom edge and must not cover its words.
+  useEffect(() => {
+    if (!started || !running) return;
+    runs.current?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+  }, [started, running, waits, reduce]);
   return (
     <ol className="flex flex-col" aria-live={started ? "polite" : undefined}>
       {STEPS.map((step, i) => {
@@ -140,10 +151,14 @@ export function SetupSteps({
         return (
           <li
             key={step}
+            ref={step === running ? runs : undefined}
             data-step={step}
             data-state={state}
             aria-current={state === "active" ? "step" : undefined}
-            className="relative flex gap-4 pb-6 last:pb-0"
+            className={cn(
+              "relative flex scroll-my-4 gap-4 pb-6 last:pb-0",
+              waits && "scroll-mb-[88px]",
+            )}
           >
             {/* The thread that joins the steps. It fills as they are done. */}
             {!last && (
@@ -156,7 +171,7 @@ export function SetupSteps({
                 />
               </span>
             )}
-            <Marker n={i + 1} state={state} waits={waitsForPress(mine)} />
+            <Marker n={i + 1} state={state} waits={waits} />
             <span className="min-w-0 pt-0.5">
               <span
                 className={cn(

@@ -6,11 +6,15 @@ import { DrawnCheck, Spinner } from "@/components/brand";
 import { config } from "@/lib/config";
 import { formatPhone } from "@/lib/format";
 import {
+  REPEAT_EVERY_SECONDS,
+  REPEAT_TIMES,
   afterFailure,
+  isMine,
   loginBehind,
   outlookOf,
   type OutcomeKind,
   type StandingOrder,
+  type State,
   type Tray,
 } from "@/state/machine";
 import { useMergen } from "@/state/store";
@@ -53,13 +57,17 @@ export function SendingBody({ tray }: { tray: TrayOf<"sending"> }) {
 function RepeatOffer({ tray }: { tray: TrayOf<"receipt"> }) {
   const { t } = useTranslation();
   const { state, actions } = useMergen();
+  const now = useNow();
+  const method = useUnlockMethod();
+  // Nobody pays themselves every month.
+  if (isMine(state, tray.recipient.record)) return null;
   // A practice number is linked for a day only, and the SDK makes no order that goes by one.
   if (loginBehind(state, tray.recipient.record) === "practice") return null;
   // Our test wallet is gone when the page closes, and with it the way to stop the payments.
   if (tray.from.kind === "test") {
     return (
       <p className="text-center text-[14px] leading-5 text-pretty text-muted-foreground">
-        {t("tray.receipt.repeatFrom")}
+        {t("tray.receipt.repeatFrom", { method })}
       </p>
     );
   }
@@ -82,6 +90,13 @@ function RepeatOffer({ tray }: { tray: TrayOf<"receipt"> }) {
         {asking ? <Spinner className="size-4" /> : <Repeat className="size-4" aria-hidden />}
         {t(asking ? "tray.receipt.repeating" : "tray.receipt.repeat")}
       </Button>
+      {/* How often and when stands here before the press, and not only after it. */}
+      <p className="text-center text-[13px] leading-[18px] text-pretty text-muted-foreground">
+        {t("tray.receipt.repeatHint", {
+          times: REPEAT_TIMES,
+          date: dayText(now + REPEAT_EVERY_SECONDS * 1000),
+        })}
+      </p>
     </>
   );
 }
@@ -105,17 +120,25 @@ function Repeats({ order }: { order: StandingOrder }) {
   );
 }
 
+/** They played the payer for their own number, so the payment is news for them as its owner. */
+export const toSelf = (state: State, tray: TrayOf<"receipt">): boolean =>
+  tray.from.kind === "test" && isMine(state, tray.recipient.record);
+
 export function ReceiptBody({ tray }: { tray: TrayOf<"receipt"> }) {
   const { t } = useTranslation();
-  const { actions } = useMergen();
+  const { state, actions } = useMergen();
   const number = formatPhone(tray.recipient.e164);
+  const money = typed(tray.money);
+  const own = toSelf(state, tray);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-wallet-tint text-wallet-ink">
           <DrawnCheck size={20} delay={0.1} />
         </span>
-        <Sentence strong>{t("tray.receipt.sent", { money: typed(tray.money), number })}</Sentence>
+        <Sentence strong>
+          {own ? t("tray.receipt.own") : t("tray.receipt.sent", { money, number })}
+        </Sentence>
       </div>
       {tray.note && <TrayNote note={tray.note} />}
       <Buttons>

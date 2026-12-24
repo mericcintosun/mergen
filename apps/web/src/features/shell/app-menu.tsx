@@ -4,10 +4,21 @@
  *
  * "About this demo" is where the app says, in plain words, that this is a test network with
  * test money, how long a link lasts, and that the check of real numbers is not finished.
+ *
+ * The two pages of the site open in a tab of their own. The list of what happened and a quick
+ * test wallet are in the memory of this page: whoever left it to read something would lose both.
  */
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BookOpen, Ellipsis, Info, ListChecks, RotateCcw, ShieldCheck } from "lucide-react";
+import {
+  ArrowUpRight,
+  BookOpen,
+  Ellipsis,
+  Info,
+  ListChecks,
+  RotateCcw,
+  ShieldCheck,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,7 +36,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { LocalLink } from "@/i18n/local-link";
-import { claimOf, type Mine, type NumberSource } from "@/state/machine";
+import { claimOf, type Mine } from "@/state/machine";
 import { useMergen } from "@/state/store";
 
 export interface AppMenuProps {
@@ -34,20 +45,21 @@ export interface AppMenuProps {
   canStartOver: boolean;
 }
 
-/**
- * How long a link lasts, in days: a made-up number's (DEMO_TTL_HOURS of the number service), one's
- * own, or a practice number's (packages/sdk/src/proof.ts for the last two).
- */
-const LINK_DAYS = { demo: 7, telegram: 30, practice: 1 } as const satisfies Record<
-  NumberSource,
-  number
->;
+/** A made-up number is linked for as many days (DEMO_TTL_HOURS of the number service). */
+const MADE_UP_DAYS = 7;
+const DAY_MS = 86_400_000;
 
-/** In a test wallet a number of one's own has a day too (state/effects/number.ts). */
+/**
+ * How long the link of the person's number lasts, in days. It is read from the link itself: one's
+ * own number is linked for a month or for a day, and a change of wallets leaves the end as it was.
+ */
 function linkDays(mine: Mine): number {
-  const claim = claimOf(mine);
-  if (!claim) return LINK_DAYS.demo;
-  return claim.source === "telegram" && claim.wallet.kind === "test" ? 1 : LINK_DAYS[claim.source];
+  const link = claimOf(mine)?.record;
+  if (!link) return MADE_UP_DAYS;
+  return Math.max(
+    1,
+    Math.round((Date.parse(link.expiresAt) - Date.parse(link.claimedAt)) / DAY_MS),
+  );
 }
 
 const itemClass = "min-h-11 rounded-lg px-2.5 text-[15px]";
@@ -79,13 +91,15 @@ export function AppMenu({ onStartOver, canStartOver }: AppMenuProps) {
           className="w-56 rounded-2xl p-1.5 shadow-lift"
         >
           <DropdownMenuItem asChild className={itemClass}>
-            <LocalLink to="/how-it-works">
+            <LocalLink to="/how-it-works" target="_blank" rel="noopener">
               <BookOpen /> {t("shell.menu.howItWorks")}
+              <ArrowUpRight className="ml-auto size-3.5" />
             </LocalLink>
           </DropdownMenuItem>
           <DropdownMenuItem asChild className={itemClass}>
-            <LocalLink to="/privacy">
+            <LocalLink to="/privacy" target="_blank" rel="noopener">
               <ShieldCheck /> {t("shell.menu.privacy")}
+              <ArrowUpRight className="ml-auto size-3.5" />
             </LocalLink>
           </DropdownMenuItem>
           <DropdownMenuItem className={itemClass} onSelect={() => setAboutOpen(true)}>

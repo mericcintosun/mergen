@@ -169,7 +169,7 @@ await rest(400);
 await pay(2);
 client.mark("repeat");
 await client.tap(tray.getByRole("button", { name: t("tray.receipt.repeat") }));
-await tray.getByText(/^It repeats every month/).waitFor({ timeout: 90_000 });
+await tray.getByText(/^It repeats every 30 days/).waitFor({ timeout: 90_000 });
 client.mark("repeats");
 await rest(2_200);
 await client.tap(tray.getByRole("button", { name: t("tray.receipt.done") }));

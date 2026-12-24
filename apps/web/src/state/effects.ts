@@ -36,7 +36,7 @@ export function createEffects(ctx: EffectContext) {
   const wallets = createWalletEffects(shared);
   const smart = createSmartEffects(shared, ensureGuestKeys);
   const holderOf = createHolders(shared, wallets, ensureGuestKeys);
-  const { keepOne, sendAfterMove } = createAfterMoveEffects(shared, {
+  const { keepOne, take, sendAfterMove } = createAfterMoveEffects(shared, {
     ensureGuestKeys,
     onPaid: () => void number.readBalance(),
   });
@@ -47,6 +47,7 @@ export function createEffects(ctx: EffectContext) {
     smart,
     holderOf,
     keepOne,
+    take,
   });
   const world = createWorldEffects(shared);
   const onPaid = () => {

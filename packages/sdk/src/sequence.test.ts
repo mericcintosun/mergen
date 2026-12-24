@@ -17,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prepareCheckedPayment } from "./checked-payment";
 import { submitSigned, type TransactionGateway } from "./contract-call";
 import { submitPayment } from "./payments";
-import { comesNext, freshAccount, freshSimulation, markUsed } from "./sequence";
+import { comesNext, freshAccount, freshSimulation, markMade, markUsed } from "./sequence";
 
 // One transaction right after another, while Stellar's servers are a ledger apart: the first
 // one is in a ledger, and the next server to answer has not seen it yet.
@@ -97,6 +97,19 @@ describe("the account for the next transaction", () => {
     expect(read).toHaveBeenCalledTimes(3);
   });
 
+  it("is not taken with a number that another transaction uses up during the wait", async () => {
+    const owner = Keypair.random();
+    markUsed(txOf(owner, 6));
+    const read = seenBy(owner, 6, 7);
+    read.mockImplementationOnce(async () => {
+      markUsed(txOf(owner, 7));
+      return new Account(owner.publicKey(), "5");
+    });
+    const account = await through(freshAccount(read, Networks.TESTNET, owner.publicKey()));
+    expect(account.sequenceNumber()).toBe("7");
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
   it("may be ahead of what this program knows: another device sent something", async () => {
     const owner = Keypair.random();
     markUsed(txOf(owner, 6));
@@ -113,6 +126,39 @@ describe("the account for the next transaction", () => {
     const account = await through(freshAccount(read, Networks.TESTNET, owner.publicKey()));
     expect(account.sequenceNumber()).toBe("2");
     expect(read).toHaveBeenCalledTimes(8);
+  });
+
+  /** Horizon's way to say that it knows no such account, and that it cannot answer. */
+  const answered = (status: number) => Object.assign(new Error(), { response: { status } });
+
+  it("is asked for again while a server does not know an account that was just made", async () => {
+    const owner = Keypair.random();
+    markMade(Networks.TESTNET, owner.publicKey());
+    const read = seenBy(owner, 5);
+    read.mockRejectedValueOnce(answered(404)).mockRejectedValueOnce(answered(404));
+    const account = await through(freshAccount(read, Networks.TESTNET, owner.publicKey()));
+    expect(account.sequenceNumber()).toBe("5");
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it("is not waited for when nobody made it, or when the server has another problem", async () => {
+    const owner = Keypair.random();
+    const ask = (status: number) => {
+      const read = seenBy(owner, 5).mockRejectedValue(answered(status));
+      const account = through(freshAccount(read, Networks.TESTNET, owner.publicKey()));
+      return { read, account };
+    };
+    const unknown = ask(404);
+    await expect(unknown.account).rejects.toMatchObject({ response: { status: 404 } });
+    expect(unknown.read).toHaveBeenCalledTimes(1);
+    markMade(Networks.TESTNET, owner.publicKey());
+    const down = ask(503);
+    await expect(down.account).rejects.toMatchObject({ response: { status: 503 } });
+    expect(down.read).toHaveBeenCalledTimes(1);
+    // After all the attempts its answer counts: a test network can start anew.
+    const gone = ask(404);
+    await expect(gone.account).rejects.toMatchObject({ response: { status: 404 } });
+    expect(gone.read).toHaveBeenCalledTimes(8);
   });
 
   it("is another one on another network", async () => {
@@ -167,23 +213,58 @@ function gatewayOf(answers: string[], status = "SUCCESS", ledger?: number) {
   return { send, gateway };
 }
 
-describe("a payment right after another one", () => {
-  const prepareNext = (payer: Keypair, networkPassphrase?: string) =>
-    through(
-      prepareCheckedPayment({
-        rpcUrl: RPC_URL,
-        networkPassphrase,
-        payContractId: CONTRACT,
-        attester: Keypair.random().publicKey(),
-        identifier: "ab".repeat(32),
-        from: payer.publicKey(),
-        to: Keypair.random().publicKey(),
-        assetId: CONTRACT,
-        amount: "1",
-        acceptNewOwner: false,
-      }),
-    );
+/** The next payment of this wallet, built with whatever the servers say. */
+const prepareNext = (payer: Keypair, networkPassphrase?: string) =>
+  through(
+    prepareCheckedPayment({
+      rpcUrl: RPC_URL,
+      networkPassphrase,
+      payContractId: CONTRACT,
+      attester: Keypair.random().publicKey(),
+      identifier: "ab".repeat(32),
+      from: payer.publicKey(),
+      to: Keypair.random().publicKey(),
+      assetId: CONTRACT,
+      amount: "1",
+      acceptNewOwner: false,
+    }),
+  );
 
+describe("a payment from an account that was just made", () => {
+  /** The RPC server says the same when it knows no such account and when it cannot look. */
+  const notFound = new Error("Account not found: G…");
+  beforeEach(() => {
+    vi.spyOn(rpc.Server.prototype, "simulateTransaction").mockImplementation(
+      simulatedBy({ ledger: 1 }),
+    );
+  });
+
+  it("waits for a server that is a ledger behind", async () => {
+    const payer = Keypair.random();
+    markMade(Networks.TESTNET, payer.publicKey());
+    const read = seenBy(payer, 5);
+    for (let i = 0; i < 7; i++) read.mockRejectedValueOnce(notFound);
+    vi.spyOn(rpc.Server.prototype, "getAccount").mockImplementation(read);
+    const next = await prepareNext(payer);
+    expect(next.sequence).toBe("6");
+    expect(read).toHaveBeenCalledTimes(8);
+  });
+
+  it("is given up after a ledger, and sooner when nobody made the account", async () => {
+    const tries = async (payer: Keypair) => {
+      const read = seenBy(payer, 5).mockRejectedValue(notFound);
+      vi.spyOn(rpc.Server.prototype, "getAccount").mockImplementation(read);
+      await expect(prepareNext(payer)).rejects.toMatchObject({ reason: "no_account" });
+      return read.mock.calls.length;
+    };
+    const made = Keypair.random();
+    markMade(Networks.TESTNET, made.publicKey());
+    expect(await tries(made)).toBe(9);
+    expect(await tries(Keypair.random())).toBe(4);
+  });
+});
+
+describe("a payment right after another one", () => {
   it("is built with the number after the last one, whichever server answers", async () => {
     const payer = Keypair.random();
     await through(

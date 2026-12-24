@@ -105,6 +105,10 @@ describe("two payments after a change of wallets", () => {
     });
     expect(app.state().guide.done.again).toBe(true);
     expect(guideNext(app.state())).toBe("receive");
+    // The two are gone with the number's next change, so Activity keeps the one that was stopped.
+    expect(app.state().activity.filter(({ kind }) => kind === "refused")).toMatchObject([
+      { dollars: 1, href: txHref(hashOf("f")) },
+    ]);
   });
 
   it("leaves the places in between to whatever else our test wallet sends", async () => {
@@ -126,6 +130,7 @@ describe("two payments after a change of wallets", () => {
     await sendBoth();
     expect(trials()).toMatchObject({ old: { status: "failed" }, fresh: { status: "waiting" } });
     expect(app.state().guide.done.again).toBe(false);
+    expect(app.state().activity.some(({ kind }) => kind === "refused")).toBe(false);
   });
 
   it("does not count a payment that never reached a ledger as stopped, and can try again", async () => {
@@ -156,6 +161,22 @@ describe("two payments after a change of wallets", () => {
     await sendBoth();
     expect(trials()).toMatchObject({ old: { status: "stopped" }, fresh: { status: "arrived" } });
     expect(world.sent).toHaveLength(2);
+  });
+
+  it("stay as they are when another change does not go through", async () => {
+    const { app, sendBoth, trials } = await moved();
+    const before = trials();
+    vi.mocked(app.sdk.moveNumber).mockResolvedValueOnce({ ok: false, error: "unavailable" });
+    app.dispatch({ type: "MOVE_REQUESTED", to: null });
+    await app.effects.move("test");
+    expect(app.state().mine).toMatchObject({ kind: "linked", problem: { what: "move" } });
+    // A payment for the present wallet was approved meanwhile. It is not the one that is shown.
+    expect(app.sdk.prepareCheckedPayment).toHaveBeenLastCalledWith(
+      expect.objectContaining({ to: PASSKEY.address }),
+    );
+    expect(trials()).toEqual(before);
+    await sendBoth();
+    expect(trials()).toMatchObject({ old: { status: "stopped" }, fresh: { status: "arrived" } });
   });
 
   it("is only the new one when none could be approved in time", async () => {

@@ -6,6 +6,28 @@ Every change that a user or a developer can notice, newest first. Dates are in U
 
 On the site and in this repository. The packages on npm are 0.3.0.
 
+### 2026-12-24: the guided tour
+
+Seven more AI agents used a local copy of the app, like somebody who sees it for the first time. Three went first, on a screen the size of a phone, one in each language. Four used the copy that came out of that: two on a phone, in Turkish and in Spanish, one as a judge and one as somebody who pays many people. All seven got through the six steps, and all seven had to guess on the way. This is what changed after that.
+
+- **The steps of "See what it can do" that needed it say what they mean.** The step with the two payments says in plain words that one was approved before the change of wallets, that it goes out only now, and why it did not arrive. The one after it says that nobody can pay a number that is off. What is going on is said in one place. A new step comes into view by itself, and on a phone the card shows one step at a time.
+- **The stopped payment stays in Activity,** with its link to the public ledger. It was on the card only, and gone with it.
+- **The balance names its wallet.** After a change of wallets it is another amount, and nothing said why. Now it says that what you had before is still in your old wallet, and that a wallet made here starts with free test money. What ends after some days is the link of the number, not the number, and the screen says what that means: nobody can pay you on it until you link it again.
+- **An amount can be typed.** Press it and type, or go on with plus and minus. Whoever types more than the demo sends is told the most there can be.
+- **On a phone, "Continue" stays at the bottom edge of Pay.** The step that is running stays in view while a number is being set up, also over the buttons for Telegram: they lay across the sentence that the number does not come to us.
+- **On a phone with a home bar, the words under "Start" can be read.** At the end of the page the strip of paper behind that button also lay over the first line under it, "Use my own phone number", by the height of the home bar. The button worked and nobody could read it. A browser test now has such a bar.
+- **Somebody without a number has a way on.** An opened wallet keeps its tabs and its balance after the number is turned off. The tour ends with "Get a new number", and with the way to link a number of one's own.
+- **A payment to your own number says what it is.** Its button says "Send $1 to your number". Pay says that you play the payer, with money from our test wallet, and the receipt says that a dollar arrived.
+- **Reading how it works does not cost you your list.** How it works and Privacy open beside the app. They took its place, and whoever came back found an empty Activity, and a quick test wallet gone.
+- **"Repeat every month" says how often and when before you press it:** every 30 days, up to five more times. Stopping it leaves a line in Activity. When nobody can say whether it was stopped, the payment stays in the list and says that it may still go on. One such payment could be in the list twice, and is there once now. Two can be stopped right after each other: the second one could fail while the first was under way.
+- **A change of wallets that did not go through costs nothing.** When a second change of wallets does not go through, the two payments of the first one are still there to be sent. The balance stays on the screen as well.
+- **"Start over" does not leave an empty list.** With a wallet whose passkey gives no secret, "Received" stayed empty when the same wallet was opened again in the same visit. And a wallet that got its test money only at the second try no longer shows $0.00.
+- **"Share" copies the text where a browser cannot open the window for it,** for example inside another app. The press did nothing there. On a laptop, "View on Stellar" is written out, where there was only an arrow.
+- **Whoever uses a screen reader** is told less often about the same money, and hears that a monthly payment was stopped.
+- **In Safari, the switch for the look shows a moon again,** and not a dot.
+- **The site answers what they asked.** How it works says what Stellar is, that there is no way to a bank in this demo, and how to pay many people. The answer to whether you have to trust Mergen begins with "Partly". The comparison has a row for a payment that was approved before a change of wallets, and the [payment with two signatures](examples/two-approvals) has a place on the landing page. The page on privacy says what somebody could do who breaks the mathematics behind the proof.
+- **In the packages, for the version after 0.3.0:** the SDK waits for an account that it has just had made. Several servers stand behind one address of Stellar's test network. One that is a ledger behind says that there is no such account, and the first payment from it failed with that.
+
 ### 2026-12-24
 
 Most of this comes from five trial runs of version 0.3.0 by AI agents that had not seen the project before. They cloned it, used the public site, read the code and scored it.

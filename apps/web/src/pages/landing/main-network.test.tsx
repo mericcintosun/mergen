@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { showLanguage } from "@/i18n";
 import * as en from "@/i18n/en";
 import { phoneForSpeech } from "@/lib/format";
-import { readMainnet, type Mainnet } from "@/lib/mainnet";
+import { mainnet, readMainnet, type Mainnet } from "@/lib/mainnet";
 import { MainNetwork } from "./main-network";
 
 const words = en.site.landing.mainnet;
@@ -96,6 +96,13 @@ describe("the section about the main network", () => {
       expect(link.getAttribute("rel")).toContain("noopener");
       expect(text(link)).toMatch(new RegExp(`^${words.steps.view}: `));
     }
+  });
+
+  it("has the facts for what its first lines say: a paid number, and a refused payment", () => {
+    const kinds = mainnet?.steps.map(({ kind }) => kind);
+    expect(words.lead).toContain("paid it");
+    expect(words.lead).toContain("Stellar refused a payment to the old wallet");
+    expect(kinds).toEqual(expect.arrayContaining(["paid", "moved", "refusedAfterMove"]));
   });
 
   it("shows no wallet, no transaction and no other code", () => {

@@ -5,8 +5,8 @@
  * The story: people change wallets, and others keep paying the old address. A number stays, a
  * payer sees whose it is, and for somebody's own number nobody has to take our word.
  * After what it does and how it differs, the facts from Stellar's main network say that it does
- * it with real money too. Two examples with other companies show where it can go next,
- * on the test network and not in the app yet, and the quiet end of the page follows.
+ * it with real money too. Three examples show where it can go next, two of them with other
+ * companies, on the test network and not in the app yet, and the quiet end of the page follows.
  */
 import { ChangeWallets } from "./change-wallets";
 import { Compare } from "./compare";

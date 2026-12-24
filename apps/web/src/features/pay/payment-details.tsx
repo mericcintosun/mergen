@@ -73,6 +73,10 @@ export function PaymentDetails() {
     el.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
   };
 
+  /** They typed more than the most there can be, and the field took the most. */
+  const [typedMore, setTypedMore] = useState(false);
+  const tooMuch = typedMore && pay.amount === MAX_AMOUNT;
+
   const { currency } = pay;
   const other = currenciesNow(state).find((c) => c !== currency);
   const about = useAbout(pay.amount);
@@ -86,6 +90,7 @@ export function PaymentDetails() {
       <AmountStepper
         value={pay.amount}
         onChange={actions.setAmount}
+        onTooMuch={setTypedMore}
         min={MIN_AMOUNT}
         max={MAX_AMOUNT}
         step={1}
@@ -97,7 +102,11 @@ export function PaymentDetails() {
             <CurrencyToggle
               label={t(`pay.currency.${currency}`)}
               description={t(`pay.currency.change.${currency}`)}
-              onToggle={() => actions.setCurrency(other)}
+              onToggle={() => {
+                // How much that is in the other money is what they want to know now.
+                setTypedMore(false);
+                actions.setCurrency(other);
+              }}
               disabled={trayOpen}
             />
           ) : (
@@ -110,11 +119,16 @@ export function PaymentDetails() {
       />
       {/* Always there, so nothing moves when the rates arrive. In Plex Mono, like every amount:
           the text font draws the sign of the Turkish lira as that of the old one. */}
-      <p className="min-h-5 text-center font-mono text-[12.5px] leading-5 text-muted-foreground">
-        {about}
-      </p>
+      <div className="min-h-5 text-center text-[12.5px] leading-5 text-muted-foreground">
+        <p role="status" className="text-[14px] text-foreground">
+          {tooMuch && t("pay.amount.most", { money: formatMoney(MAX_AMOUNT, "USDC") })}
+        </p>
+        {/* Whoever pays in XLM still wants to know how much that is. */}
+        {(!tooMuch || currency === "XLM") && <p className="font-mono">{about}</p>}
+      </div>
 
-      <div className="flex min-h-11 items-center justify-between gap-2">
+      {/* The name of the wallet is never cut to make room: the other button goes under it. */}
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
         <SourceControl />
         {!noteShown && (
           <Button
@@ -125,7 +139,7 @@ export function PaymentDetails() {
               revealNote.current = true;
               setOpened(true);
             }}
-            className="-mr-2 h-11 gap-1.5 rounded-xl px-3 text-[14px] font-medium text-muted-foreground"
+            className="-mr-2 -ml-3 h-11 gap-1.5 rounded-xl px-3 text-[14px] font-medium text-muted-foreground"
           >
             <Plus className="size-4" aria-hidden />
             {t("note.add")}
@@ -151,8 +165,9 @@ export function PaymentDetails() {
             onAnimationComplete={() => reveal(noteRef.current)}
             ref={noteRef}
             // Clipped while it grows; the padding keeps the focus ring inside the clip.
-            // The scroll margin leaves room for the Review button under the field.
-            className="-mx-1 scroll-mb-24 overflow-hidden"
+            // The scroll margin leaves room for the Review button under the field. A button at the
+            // bottom edge of the window has its room already (index.css).
+            className="-mx-1 scroll-mb-24 overflow-hidden [html:has(.edge-action)_&]:scroll-mb-0"
           >
             <NoteField
               value={pay.note}

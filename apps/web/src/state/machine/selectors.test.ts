@@ -21,12 +21,16 @@ import {
   balanceInDollars,
   claimOf,
   createInitialState,
+  guideChanges,
   guideNext,
+  hasMoved,
+  hasTabs,
   incomingTotals,
   isChanging,
   isOn,
   linkedSince,
   loginBehind,
+  newsOf,
   outlookOf,
   payersBalance,
   setupSteps,
@@ -288,15 +292,111 @@ describe("the login behind a number", () => {
 });
 
 describe("the guide's next step", () => {
+  const after = (...steps: GuideStep[]): State => {
+    const done = { ...start.guide.done };
+    for (const step of steps) done[step] = true;
+    return { ...start, guide: { ...start.guide, done } };
+  };
+
   it("is the first that was not done, and none at the end", () => {
-    const after = (...steps: GuideStep[]): State => {
-      const done = { ...start.guide.done };
-      for (const step of steps) done[step] = true;
-      return { ...start, guide: { ...start.guide, done } };
-    };
     expect(guideNext(start)).toBe("link");
     expect(guideNext(after("link", "move"))).toBe("receive");
     expect(guideNext(after(...GUIDE_STEPS))).toBeNull();
+  });
+
+  it("knows the change that its own button starts, unless the guide was put away", () => {
+    const at = (...steps: GuideStep[]): State => ({
+      ...linkedState(),
+      guide: after(...steps).guide,
+    });
+    const moving = (state: State) => run(state, { type: "MOVE_REQUESTED", to: null });
+    const ending = (state: State) => run(state, { type: "UNLINK_REQUESTED" });
+    const move = at("link", "receive");
+    const unlink = at("link", "receive", "move", "again");
+
+    expect(guideChanges(moving(move))).toBe(true);
+    expect(guideChanges(ending(unlink))).toBe(true);
+    expect(guideChanges(run(moving(move), { type: "GUIDE_HIDDEN" }))).toBe(false);
+    // Nothing is under way, or something that another button started.
+    for (const state of [move, unlink, moving(unlink), ending(move), moving(at("link"))]) {
+      expect(guideChanges(state)).toBe(false);
+    }
+  });
+});
+
+describe("what the line under the number is about", () => {
+  const arrived = (at: number) =>
+    ({
+      type: "PAYMENT_ARRIVED",
+      payment: {
+        id: String(at),
+        hash: "a",
+        from: "G",
+        amount: "5",
+        currency: "USDC",
+        at: iso(at),
+        memo: null,
+      },
+      via: "poll",
+      href: "",
+      at,
+    }) as const;
+  const move = (state: State) =>
+    run(
+      state,
+      { type: "MOVE_REQUESTED", to: null },
+      { type: "MOVE_DONE", wallet: PASSKEY, record: recordInfo(), at: NOW },
+    );
+
+  it("is money that has just arrived, for ten minutes", () => {
+    const paid = run(linkedState(), arrived(NOW));
+    expect(newsOf(paid, NOW)).toMatchObject({ kind: "received", amount: "5" });
+    expect(newsOf(paid, NOW + 9 * 60_000)).toMatchObject({ kind: "received" });
+    expect(newsOf(paid, NOW + 10 * 60_000)).toBeNull();
+  });
+
+  it("is a change of wallets for as long as nothing else has happened", () => {
+    expect(newsOf(linkedState(), NOW)).toBeNull();
+    const moved = move(linkedState());
+    expect(newsOf(moved, NOW + DAY)).toMatchObject({ kind: "moved", number: OWN });
+    expect(hasMoved(linkedState())).toBe(false);
+    expect(hasMoved(moved)).toBe(true);
+
+    // Money that arrives is the news, and what is in the wallet still came after a change.
+    const paid = run(moved, arrived(NOW));
+    expect(newsOf(paid, NOW)).toMatchObject({ kind: "received" });
+    expect(newsOf(paid, NOW + DAY)).toBeNull();
+    expect(hasMoved(paid)).toBe(true);
+  });
+
+  it("is no change of wallets any more once the number was linked anew", () => {
+    const { claim } = linkedState(PASSKEY).mine as Extract<State["mine"], { kind: "linked" }>;
+    const again = run(
+      move(linkedState()),
+      { type: "UNLINK_REQUESTED" },
+      { type: "UNLINK_DONE", unlinkedAt: iso(NOW), at: NOW },
+      { type: "SETUP_STARTED", how: "passkey" },
+      { type: "SETUP_DONE", ...claim, at: NOW },
+    );
+    expect(again.activity.some(({ kind }) => kind === "moved")).toBe(true);
+    expect(hasMoved(again)).toBe(false);
+  });
+});
+
+describe("the tabs", () => {
+  it("are there once there is a wallet to look into, and on every page but the first", () => {
+    expect(hasTabs(start)).toBe(false);
+    expect(hasTabs(run(start, { type: "TAB_CHANGED", tab: "pay" }))).toBe(true);
+    expect(hasTabs(linkedState())).toBe(true);
+    expect(hasTabs(unlinkedState())).toBe(true);
+
+    const back: State = { ...start, wallets: { ...start.wallets, passkey: PASSKEY } };
+    expect(hasTabs(back)).toBe(true);
+    // Whoever had them when they pressed "Start" keeps them, and nobody else gets them midway.
+    expect(hasTabs(run(back, { type: "SETUP_STARTED", how: "passkey" }))).toBe(true);
+    const first = run(start, { type: "SETUP_STARTED", how: "passkey" });
+    expect(hasTabs(first)).toBe(false);
+    expect(hasTabs({ ...first, wallets: back.wallets })).toBe(false);
   });
 });
 

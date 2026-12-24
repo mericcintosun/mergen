@@ -42,7 +42,7 @@ export const privacy: SiteWords["privacy"] = {
   everyone: {
     title: "Herkes neyi görebilir",
     body: "Stellar’ın test ağı herkese açıktır. Hangi cüzdanın hangisine, ne kadar ve hangi notla gönderdiğini herkes görebilir. Telefon numaraları orada hiç görünmez. Yine de seninkini bilen biri cüzdanını bulabilir.",
-    note: "Bu kayıt, bağlantı bittikten sonra da kalır. Stellar test ağını sıfırlayınca silinir. Kendi numaranı bağlarsan Telegram’ın onayı da orada durur, numaran durmaz. Telegram buna bakıp hangi cüzdanın senin olduğunu bulabilir. Mergen de olası bütün numaraları deneyerek bunu bulabilir.",
+    note: "Bu kayıt, bağlantı bittikten sonra da kalır. Stellar test ağını sıfırlayınca silinir. Kendi numaranı bağlarsan Telegram’ın onayı da orada durur, numaran durmaz. Telegram buna bakıp hangi cüzdanın senin olduğunu bulabilir. Mergen de bulabilir: olası bütün numaraları deneyerek ya da başka bir cüzdan bize numaranın nereye gittiğini sorunca.",
   },
 
   notReal: {
@@ -52,7 +52,7 @@ export const privacy: SiteWords["privacy"] = {
       "Deneme numaraları uydurmadır.",
       "Bağlantı Stellar’ın gerçek ağında değil, test ağında saklanır.",
       "Numaranı gizleme ve senin olduğunu kanıtlama yöntemi yeni. Dışarıdan bir uzman henüz incelemedi. Şimdilik deneme aşamasında, gerçek para için değil.",
-      "Aralık 2026’da uzmanlar, bu kontrolün dayandığı matematiğin artık güvensiz sayılması gerektiği konusunda uyardı. Şimdiye kadar onu kırdığını açıkça gösteren olmadı.",
+      "Aralık 2026’da uzmanlar, bu kontrolün dayandığı matematiğin artık güvensiz sayılması gerektiği konusunda uyardı. Şimdiye kadar onu kırdığını açıkça gösteren olmadı. Onu kıran biri, henüz bağlı olmayan ve kendisine ait olmayan bir numarayı bağlayabilir.",
     ],
   },
 

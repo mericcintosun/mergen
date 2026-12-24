@@ -73,7 +73,12 @@ export function createSmartEffects(
     return arrived;
   }
 
-  return { create, giveMoney, giveDollars, balance, payments };
+  /** The next time, they are read from the beginning again: the list that had them is gone. */
+  function forget(account: string): void {
+    read.delete(account);
+  }
+
+  return { create, giveMoney, giveDollars, balance, payments, forget };
 }
 
 export type SmartEffects = ReturnType<typeof createSmartEffects>;

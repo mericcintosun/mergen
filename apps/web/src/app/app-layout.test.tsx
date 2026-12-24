@@ -8,7 +8,7 @@ import NumberScreen from "@/features/number/number-screen";
 import { askTelegram } from "@/features/onboarding/telegram";
 import PayScreen from "@/features/pay/pay-screen";
 import { leave, show, words } from "@/features/test-screen";
-import type { State } from "@/state/machine";
+import { createInitialState, type State } from "@/state/machine";
 import {
   DAY,
   NOW,
@@ -27,6 +27,8 @@ import {
   type World,
 } from "@/state/test-kit";
 import { AppFrame } from "./app-layout";
+
+const start = createInitialState();
 
 vi.mock("@mergenpay/passkey/support", () => ({
   passkeySupport: async () => "yes",
@@ -65,6 +67,28 @@ async function choose(page: Page, key: string) {
   const item = page.all('[role="menuitem"]').find((line) => line.textContent.includes(words(key)))!;
   await act(async () => item.click());
 }
+
+describe("the tabs", () => {
+  const TABS = ["shell.tabs.mine", "shell.tabs.pay", "shell.tabs.activity"];
+  const tabs = (page: Page) => TABS.filter((tab) => page.find(tab));
+
+  it("are not there on a first visit: there is one thing to do", async () => {
+    expect(tabs(await open(start))).toEqual([]);
+    expect(tabs(await open(linkedState()))).toEqual(TABS);
+  });
+
+  it("are there for somebody who came back to a wallet, also while it has no number", async () => {
+    const back = { ...start, wallets: { ...start.wallets, passkey: PASSKEY } };
+    const page = await open(back);
+    expect(tabs(page)).toEqual(TABS);
+    // What is in it is there as well.
+    expect(page.says("number.inWallet.passkey")).toBe(true);
+    // A new number does not take them away while it is being made.
+    const setting = await open(run(back, { type: "SETUP_STARTED", how: "passkey" }));
+    expect(tabs(setting)).toEqual(TABS);
+    expect(tabs(await open(run(start, { type: "SETUP_STARTED", how: "test" })))).toEqual([]);
+  });
+});
 
 describe("starting over", () => {
   const linked = linkedState(PASSKEY);

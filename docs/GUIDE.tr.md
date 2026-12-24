@@ -6,7 +6,7 @@
 
 Mergen, telefon numaranı cüzdanına bağlar. Sana para göndermek isteyen kişi numaranı yazar, para o gün kullandığın cüzdana gelir. Kopyalanacak uzun bir adres yoktur. Cüzdan değiştirdiğinde numaran aynı kalır, sana para gönderenlerin yapması gereken bir şey olmaz.
 
-Hepsini **https://mergen-pi.vercel.app/tr** adresinde deneyebilirsin. Bu bir deneme: para hiçbir değeri olmayan test parası. Uydurma bir numara alırsın ya da kendininkini kullanırsın. Kayıt olman gerekmiyor.
+Hepsini **https://mergen-pi.vercel.app/tr** adresinde deneyebilirsin. Bu bir deneme: para hiçbir değeri olmayan test parası. Uydurma bir numara alırsın ya da kendininkini kullanırsın. Kayıt olman gerekmiyor. Uygulamadaki bir kart, temel özellikleri altı kısa adımda sana gösterir.
 
 ## Kimin işine yarar
 
@@ -35,13 +35,13 @@ Başlamanın başka yolları da düğmenin altında:
 
 Numaranı birine ver. **Paylaş** düğmesi, ona yollayabileceğin hazır bir metin verir.
 
-Kimseyi beklemeden görmek istersen **Test cüzdanımızdan $1 al** düğmesine bas. Para birkaç saniye sonra "Gelen para" altında, yanında notuyla görünür.
+Kimseyi beklemeden görmek istersen **Numarana $1 gönder** düğmesine bas. Orada sana para gönderen kişinin yerindesin: **Devam et** düğmesine bas ve gönderme düğmesini basılı tut. Para birkaç saniye sonra "Gelen para" altında, eklediysen notuyla görünür.
 
 ### 3. Para gönder
 
 1. **Gönder** sekmesini aç, kişinin numarasını yaz.
 2. Mergen kim olduğunu [üç küçük resimle](#üç-resim) gösterir.
-3. Tutarı seç. İstersen not ekle. Notu herkes okuyabilir, özel bilgi yazma.
+3. Tutarı artı ve eksiyle seç ya da üstüne basıp yaz. İstersen not ekle. Notu herkes okuyabilir, özel bilgi yazma.
 4. **Devam et** düğmesine bas, son bir kez bak, parmak izinle ya da düğmeyi basılı tutarak onayla.
 
 **Hareketler** sekmesi bu ziyarette gönderdiklerini ve aldıklarını gösterir.
@@ -58,7 +58,7 @@ Numaranın senin olduğunu Telegram onaylar, Stellar da bunu kendisi kontrol ede
 
 Bağlantı 30 gün sürer, çünkü numaralar el değiştirir. Dilersen [süresini uzatabilirsin](#numaranın-süresini-uzat).
 
-İki şeyi bilmende fayda var. Telegram hangi cüzdanın senin olduğunu bulabilir. Biz de olası bütün numaraları deneyerek bunu bulabiliriz. Numaranı bağladığın anda da sayfamızın dürüst olması gerekir, çünkü Telegram'a soran odur.
+İki şeyi bilmende fayda var. Telegram hangi cüzdanın senin olduğunu bulabilir. Biz de bulabiliriz: olası bütün numaraları deneyerek ya da başka bir cüzdan bize numaranın nereye gittiğini sorunca. Numaranı bağladığın anda da sayfamızın dürüst olması gerekir, çünkü Telegram'a soran odur.
 
 ### Önce denemek ister misin?
 
@@ -90,7 +90,7 @@ Resimleri kimse seçmez, biz de seçemeyiz. Kurayla belirlenirler ve numara baş
 
 **Cüzdan değiştir** düğmesine bas, yenisini seç. İki cüzdanda da onay verirsin. Numaran ve resimlerin aynı kalır, yeni gelen para yeni cüzdana gider. Eski cüzdandaki para orada durur ve senindir.
 
-**Peki birinin eski cüzdanın için önceden onayladığı bir ödeme varsa?** Mergen ile ödüyorsa o ödeme durdurulur, para onda kalır. Uygulama bunu sana gösterir. Sen cüzdan değiştirmeden önce test cüzdanımız eski cüzdanın için bir dolar onaylar. Değiştirdikten sonra **İki ödemeyi de gönder** düğmesine bas: o bir dolar durdurulur, sonraki ödeme yeni cüzdanına ulaşır.
+**Peki birinin eski cüzdanın için önceden onayladığı bir ödeme varsa?** Mergen ile ödüyorsa o ödeme durdurulur, para onda kalır. Uygulama bunu sana gösterir. Sen cüzdan değiştirmeden önce Mergen'in test cüzdanı, eski cüzdanın için bir dolar onaylar. Değiştirdikten sonra **İki ödemeyi de gönder** düğmesine bas: o bir dolar durdurulur, sonraki ödeme yeni cüzdanına ulaşır.
 
 ## Numaranın süresini uzat
 
@@ -100,7 +100,7 @@ Süre çoktan dolduysa düğmede **Tekrar bağla** yazar. Numarayı bu arada ba�
 
 ## Her ay aynı tutar
 
-Burada oluşturduğun cüzdandan para gönderince makbuzda bir düğme çıkar: **Her ay tekrarla**. Mergen aynı tutarı birer ay arayla beş kez daha gönderir.
+Burada oluşturduğun cüzdandan para gönderince makbuzda bir düğme çıkar: **Her ay tekrarla**. Mergen aynı tutarı 30 günde bir, beş kez daha gönderir.
 
 - Para, her gönderime kadar kendi cüzdanında kalır. O gün yeterli para yoksa gönderim, para gelene kadar en fazla bir ay bekler.
 - Her gönderim, günü gelince en geç bir gün içinde yapılır. Bu denemeyle ilgilendiğimiz sürece bunu bizim bir programımız sağlar. Bunun için Mergen'i açman gerekmez.
@@ -111,7 +111,7 @@ Burada oluşturduğun cüzdandan para gönderince makbuzda bir düğme çıkar: 
 
 ## Numarayı kapat
 
-**Kapat** düğmesine bas ve kaydır. Numaran o andan sonra hiçbir cüzdana gitmez. O sırada birinin ekranında duran Mergen gönderimi de yapılmaz. Sana gelmiş olan para sende kalır.
+**Numarayı kapat** düğmesine bas ve kaydır. Numaran o andan sonra hiçbir cüzdana gitmez. O sırada birinin ekranında duran Mergen gönderimi de yapılmaz. Sana gelmiş olan para sende kalır.
 
 ## Telefonunu kaybedersen
 
@@ -130,7 +130,7 @@ Hayır. Bir cüzdandan ötekine doğrudan gider.
 Mergen numaraları hiçbir yerde listelemez, Stellar'ın herkese açık kaydı da göstermez. Kendi numaranı bağladığında, numaran sunucularımıza gelmez. Numaranı bilen biri cüzdanını bulabilir, çünkü numara bunun için var.
 
 **Mergen'e güvenmem gerekiyor mu?**
-Kendi numaran için hayır. Telegram onaylar, Stellar kontrol eder. Bağlandıktan sonra onu sen olmadan kimse taşıyamaz. Ama bağladığın anda [sayfamızın dürüst olması](#kendi-numaran) gerekir. Kontrolün kendisi de yeni: [onu dışarıdan kimse henüz incelemedi](../SECURITY.md#known-and-not-solved-yet). Denemedeki uydurma numaralarda bizim sözümüze güvenirsin.
+Kısmen. Kendi numaranın senin olduğunu Telegram onaylar, Stellar da kontrol eder. Bağlandıktan sonra onu sen olmadan kimse taşıyamaz. Ama bağladığın anda [sayfamızın dürüst olması](#kendi-numaran) gerekir. Kontrolün kendisi de yeni: [onu dışarıdan kimse henüz incelemedi](../SECURITY.md#known-and-not-solved-yet). Denemedeki uydurma numaralarda bizim sözümüze güvenirsin.
 
 **Başkaları ne görebilir?**
 Stellar herkese açıktır. Hangi cüzdanın hangisine, ne kadar ve hangi notla gönderdiğini herkes görebilir.

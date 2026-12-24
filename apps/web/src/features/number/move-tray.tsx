@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronRight } from "lucide-react";
 import { MorphTray } from "@/components/brand";
 import { Button } from "@/components/ui/button";
-import { claimOf } from "@/state/machine";
+import { claimOf, loginBehind } from "@/state/machine";
 import { useMergen } from "@/state/store";
 import { quietClass } from "../shared/parts";
 import { OwnWalletTray } from "../wallets/own-wallet-tray";
@@ -24,8 +24,12 @@ export function MoveTray({ open, onClose }: { open: boolean; onClose: () => void
   const method = useUnlockMethod();
   const canKeep = usePasskeys();
   const [choosing, setChoosing] = useState(false);
-  const from = claimOf(state.mine)?.wallet;
+  const claim = claimOf(state.mine);
+  const from = claim?.wallet;
   const otherTest = from?.kind !== "test" ? "test" : from.second ? "first" : "second";
+  // The test wallet goes with the page. A made-up number is no loss then, and one's own is.
+  const own = claim !== null && loginBehind(state, claim.record) === "telegram";
+  const testHint = from?.kind === "test" ? "alsoTestHint" : own ? "testHintOwn" : "testHint";
   // The person's wallet agreed and the move has started.
   if (choosing && state.mine.kind === "moving") setChoosing(false);
 
@@ -60,7 +64,7 @@ export function MoveTray({ open, onClose }: { open: boolean; onClose: () => void
             {/* Always there: it is the one wallet that everybody can move a number to. */}
             <WalletRow
               title={t(`move.to.${otherTest}`)}
-              hint={t(from?.kind === "test" ? "move.to.alsoTestHint" : "move.to.testHint")}
+              hint={t(`move.to.${testHint}`)}
               end={next}
               onClick={() => moveTo("test")}
             />

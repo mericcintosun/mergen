@@ -69,7 +69,10 @@ function switchLook(next: Look, apply: (look: Look) => void, from: { x: number; 
 
 const RAYS = [0, 45, 90, 135, 180, 225, 270, 315];
 
-/** A sun that closes into a crescent moon. */
+/**
+ * A sun that closes into a crescent moon. Its circles are moved and scaled: their place and size
+ * as numbers (cx, cy, r) would go into a style, and Safari does not take them from there.
+ */
 function SunMoon({ dark }: { dark: boolean }) {
   const maskId = useId();
   const reduce = useReducedMotion();
@@ -88,22 +91,27 @@ function SunMoon({ dark }: { dark: boolean }) {
       <mask id={maskId}>
         <rect width="24" height="24" fill="white" />
         <m.circle
+          cx="16.5"
+          cy="7.5"
           r="7"
           fill="black"
           initial={false}
-          animate={{ cx: dark ? 16.5 : 27, cy: dark ? 7.5 : -3 }}
+          animate={{ x: dark ? 0 : 10.5, y: dark ? 0 : -10.5 }}
           transition={spring}
         />
       </mask>
-      <m.circle
-        cx="12"
-        cy="12"
-        fill="currentColor"
-        mask={`url(#${maskId})`}
-        initial={false}
-        animate={{ r: dark ? 8 : 4.4 }}
-        transition={spring}
-      />
+      <g mask={`url(#${maskId})`}>
+        <m.circle
+          cx="12"
+          cy="12"
+          r="8"
+          fill="currentColor"
+          initial={false}
+          animate={{ scale: dark ? 1 : 0.55 }}
+          transition={spring}
+          style={{ transformOrigin: "12px 12px", transformBox: "view-box" }}
+        />
+      </g>
       <m.g
         stroke="currentColor"
         strokeWidth="1.8"

@@ -39,6 +39,7 @@ import {
 let root: Root | null = null;
 let now: { state: State; actions: MergenActions };
 let sdk: ReturnType<typeof fakeSdk>;
+let effects: ReturnType<typeof createEffects>;
 
 function Screen() {
   now = useMergen();
@@ -58,7 +59,7 @@ async function open(initialState?: State, over: Partial<Config> = {}) {
         initialState={initialState}
         passkeys={fakePasskeys()}
         wallets={async () => fakeWallets()}
-        makeEffects={createEffects}
+        makeEffects={(ctx) => (effects = createEffects(ctx))}
       >
         <Screen />
       </MergenProvider>,
@@ -169,6 +170,23 @@ describe("watching the wallet behind the number", () => {
     await pass(POLL_INTERVAL_MS);
     expect(now.state.incoming.items).toHaveLength(1);
     expect(sdk.readBalances).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the balance once the number is off", () => {
+  it("is still that of the wallet it led to, which the screen names", async () => {
+    await open(linkedState(PASSKEY));
+    await act(async () => now.actions.moveTo("test"));
+    await pass(0);
+    await act(async () => now.actions.unlink());
+    await pass(0);
+    expect(now.state.mine).toMatchObject({ kind: "unlinked", claim: { wallet: TEST } });
+    vi.mocked(sdk.readBalances).mockClear();
+    // The person pays from their own wallet, and what is left is read again.
+    await act(async () => effects.readBalance());
+    expect(sdk.readBalances).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ account: addressOf("owner") }),
+    );
   });
 });
 

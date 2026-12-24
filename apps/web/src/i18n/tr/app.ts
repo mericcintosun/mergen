@@ -17,9 +17,9 @@ export const app: AppWords = {
     },
     about: {
       title: "Bu deneme hakkında",
-      body: "Bu, Stellar test ağında çalışan bir deneme. Para gerçek değil, test parası. Bağlantın orada saklanır ve {{days}} gün sonra kendiliğinden biter.",
+      body: "Bu, Stellar test ağında çalışan bir deneme. Stellar, para göndermeye yarayan, herkese açık bir ağ. Buradaki para gerçek değil, test parası. Bağlantın orada saklanır ve {{days}} gün sonra kendiliğinden biter.",
       bodyDay:
-        "Bu, Stellar test ağında çalışan bir deneme. Para gerçek değil, test parası. Bağlantın orada saklanır ve 1 gün sonra kendiliğinden biter.",
+        "Bu, Stellar test ağında çalışan bir deneme. Stellar, para göndermeye yarayan, herkese açık bir ağ. Buradaki para gerçek değil, test parası. Bağlantın orada saklanır ve 1 gün sonra kendiliğinden biter.",
       real: "Gerçek numaralar da çalışır, ama şimdilik deneme aşamasında. Onları kontrol etme yöntemi yeni ve dışarıdan hiçbir uzman incelemedi. Yalnızca denemek için kullan, gerçek para için değil.",
       close: "Anladım",
     },
@@ -55,14 +55,14 @@ export const app: AppWords = {
 
   wallet: {
     passkey: "Cüzdanın",
-    test: "Test cüzdanı",
+    test: "Test cüzdanın",
     second: "İkinci test cüzdanı",
   },
 
   setup: {
     title: "Telefon numaranla para al",
-    lead: "Üç adım, ilki senin.",
-    leadBack: "Cüzdanın hazır. Henüz bir numarası yok.",
+    lead: "İlk adım senin. Diğer ikisi ardından gelir.",
+    leadBack: "Cüzdanın hazır. Sırada numara var.",
     leadOwn: "Üç adım. İkincisi Telegram ile.",
     leadPractice: "Üç adım. İkincisi bir prova girişi.",
     leadLost: "Önceki numaran artık bu cüzdana gitmiyor. Yeni bir numara alabilirsin.",
@@ -86,7 +86,7 @@ export const app: AppWords = {
         idleOwn: "Senin olduğunu Telegram onaylar.",
         idlePractice: "Uydurma bir numara, gerçek olmayan bir girişle.",
         finding: "Boş bir numara aranıyor…",
-        prove: "Aşağıdaki düğmeye bas, sonra Telegram’da onayla. Numaran bize gelmez.",
+        prove: "Telegram’da onay verince, senin olduğunu Telegram doğrular. Numaran bize gelmez.",
         provePractice: "Aşağıdaki düğmeye bas. Telegram değil, bizim bir sayfamız açılır.",
         checking: "Telegram’ın yanıtını cihazın kontrol ediyor…",
         checkingPractice: "Yanıtı cihazın kontrol ediyor…",
@@ -95,7 +95,7 @@ export const app: AppWords = {
       link: {
         title: "İkisini bağla",
         idle: "Numaraya gönderilen para cüzdanına gelir.",
-        linking: "Stellar’a kaydediliyor…",
+        linking: "Ödeme ağı Stellar’a kaydediliyor…",
         approve: "{{wallet}} cüzdanında onayla…",
         done: "Hazır.",
       },
@@ -229,18 +229,32 @@ export const app: AppWords = {
     title: "Numaram",
     ready: "Artık herkes bu numaraya para gönderebilir.",
     leadsTo: "Bu numara şuraya gidiyor: {{wallet}}",
-    inWallet: "Cüzdanında",
+    /** The balance names its wallet: after a change of wallets it is another amount. */
+    inWallet: {
+      passkey: "Cüzdanında",
+      test: "Test cüzdanında",
+      second: "İkinci test cüzdanında",
+      own: "{{wallet}} cüzdanında",
+    },
     testMoney: "test parası",
+    /** In a wallet that was made here, which starts with some. */
+    freeMoney: "denemen için ücretsiz test parası",
+    /** In its place after a change of wallets, into one of the person's own. */
+    stayed: "Daha önceki paran eski cüzdanında duruyor.",
+    /** And into one that was made here: it began with free test money of its own. */
+    stayedFree: "Denemen için ücretsiz test parası. Daha önceki paran eski cüzdanında duruyor.",
     receivedTitle: "Gelen para",
     nothingYet: "Henüz yok.",
     plus: "+{{money}}",
     arrived: "{{money}} geldi",
+    /** Up at the card, for a while after it did. */
+    arrivedHere: "{{money}} geldi. Artık cüzdanında.",
     offline: "Gelen para şu an kontrol edilemiyor.",
     ends: {
-      days: "{{days}} gün sonra biter",
-      day: "1 gün sonra biter",
-      hours: "{{hours}} saat sonra biter",
-      soon: "1 saatten az kaldı",
+      days: "Bu numaranın bağlantısı {{days}} gün sonra biter",
+      day: "Bu numaranın bağlantısı 1 gün sonra biter",
+      hours: "Bu numaranın bağlantısı {{hours}} saat sonra biter",
+      soon: "Bu numaranın bağlantısının bitmesine 2 saatten az kaldı",
     },
     confirmed: "Bu numarayı Telegram onayladı.",
     practice: "Bu bir prova numarası. Girişi gerçek değildi.",
@@ -250,12 +264,14 @@ export const app: AppWords = {
     shareNumber: "Bana telefon numaramla para gönderebilirsin: {{number}}. Şu sayfayı aç: {{page}}",
     shared: "Kopyalandı. Sana para gönderecek kişiye yolla.",
     move: "Cüzdan değiştir",
-    off: "Kapat",
+    off: "Numarayı kapat",
   },
 
   keep: {
     action: "Süresini uzat",
     again: "Tekrar bağla",
+    after:
+      "{{ends}}. Ondan sonra, sen tekrar bağlayana kadar kimse sana bu numarayla para gönderemez.",
     passing:
       "{{ends}}. Bu test cüzdanı, sayfayı kapatınca silinir. Numaranı ondan önce kapat ya da yeniden bağlamak için sürenin bitmesini bekle.",
     renew: "{{ends}}. Süresini uzatmak için Telegram’da tekrar onay ver.",
@@ -303,7 +319,10 @@ export const app: AppWords = {
       ownHint: "Bu tarayıcıdaki bir Stellar cüzdanı.",
       test: "Bir test cüzdanı",
       testHint:
-        "Yalnızca nasıl olduğunu görmek için. Sayfayı kapatmadan önce numaranı geri al ya da kapat.",
+        "Yalnızca nasıl olduğunu görmek için. Sayfayı kapatınca yalnızca bu test cüzdanı silinir. O zaman yeni bir numara alabilirsin.",
+      /** For a person's own number, which they cannot simply get anew. */
+      testHintOwn:
+        "Yalnızca nasıl olduğunu görmek için. Sayfayı kapatınca silinir. Numaranı ondan önce geri al, yoksa kimsenin açamayacağı bir cüzdana gider.",
       second: "İkinci bir test cüzdanı",
       first: "İlk test cüzdanı",
       alsoTestHint: "Yalnızca nasıl olduğunu görmek için. O da bu sayfayı kapatınca silinir.",
@@ -361,37 +380,47 @@ export const app: AppWords = {
 
   guide: {
     title: "Neler yapabildiğini gör",
-    progress: "{{done}} / {{total}}",
+    progress: "{{done}} / {{total}} tamam",
     steps: {
       link: "Bir numarayı cüzdana bağla",
       receive: "Para al",
       move: "Cüzdan değiştir, numara kalsın",
-      again: "Yeni cüzdanına para al",
-      unlink: "Numarayı kapat",
+      again: "Eski cüzdana giden ödeme durdurulur",
+      unlink: "Numaranı istediğin an kapat",
       blocked: "Kapalı numaraya para göndermeyi dene",
     },
     actions: {
-      receive: "Test cüzdanımızdan {{money}} al",
+      receive: "Numarana {{money}} gönder",
       move: "Cüzdan değiştir",
       again: "İki ödemeyi de gönder",
-      unlink: "Kapat",
+      unlink: "Numarayı kapat",
       blocked: "Para göndermeyi dene",
     },
+    /** What turning it off means, before the button for it. */
+    unlinkHint: "Ondan sonra kimse sana bu numarayla para gönderemez.",
     /** Two payments after a change of wallets. The first one was approved before it. */
     afterMove: {
-      lead: "Sen cüzdan değiştirmeden önce test cüzdanımız eski cüzdanın için {{money}} onaylamıştı. Şimdi onu, ardından da yeni bir ödeme gönderecek.",
-      onlyNew:
-        "Test cüzdanımız numarana bir kez daha para gönderir. Değişikliği kimseye haber vermen gerekmez.",
-      sendNew: "Yeni cüzdanına {{money}} al",
-      old: "Önce onaylanan {{money}}",
-      fresh: "Sonra onaylanan {{money}}",
-      waiting: { old: "Eski cüzdanın için", fresh: "Numaran için" },
+      lead: "Sen cüzdan değiştirmeden önce Mergen’in test cüzdanı, eski cüzdanına bir ödeme onayladı. O ödeme şimdi gidecek. Numaran artık taşındı, bu yüzden o ödeme durdurulmalı. Numarana giden yeni ödeme ise ulaşmalı.",
+      /** In its place, once the first one has been stopped. */
+      why: "Numaranı taşımıştın, bu yüzden Stellar ağı ilk ödemeyi durdurdu. Mergen olmasaydı o para şimdi eski cüzdanında olurdu.",
+      old: "Eski cüzdanın için {{money}}",
+      fresh: "Numaran için {{money}}",
+      waiting: { old: "Değişiklikten önce onaylandı", fresh: "Yeni bir ödeme" },
       sending: "Gönderiliyor…",
-      stopped: "Stellar durdurdu. Para gitmedi.",
+      stopped: "Durduruldu, böyle olması gerekiyordu. Para gönderende kaldı.",
       arrived: "Yeni cüzdanına ulaştı.",
       failed: "Olmadı. Tekrar dene.",
+      /** When there is no payment from before the change: only a new one, with its own title. */
+      onlyNewTitle: "Yeni cüzdanına para al",
+      onlyNew:
+        "Mergen’in test cüzdanı numarana bir kez daha para gönderir. Değişikliği kimseye haber vermen gerekmez.",
+      sendNew: "Yeni cüzdanına {{money}} al",
     },
-    done: "Hepsini gördün.",
+    /** On a phone the card shows one step at a time. */
+    next: "Sıradaki adım",
+    /** With the number off, while a step was skipped. */
+    rest: "Kalanlar için yeni bir numara al.",
+    done: "Altı adımı da bitirdin.",
     again: "Rehberi yeniden başlat",
     hide: "Gizle",
   },
@@ -423,6 +452,9 @@ export const app: AppWords = {
       moved: "Aynı kişi, yeni bir cüzdanla.",
       "someone-else": "Bu numara artık başka birinin olabilir.",
     },
+    /** Over the page, when the person pays their own number to see what a payer sees. */
+    asPayer:
+      "Burada, sana para gönderen kişinin yerindesin. Para Mergen’in test cüzdanından çıkar.",
     review: "Devam et",
     keypad: {
       group: "Rakam tuşları",
@@ -442,6 +474,7 @@ export const app: AppWords = {
       label: "Tutar",
       inc: "1 artır",
       dec: "1 azalt",
+      most: "Denemede en fazla {{money}}.",
       about: "yaklaşık {{money}}",
     },
     currency: {
@@ -467,7 +500,7 @@ export const app: AppWords = {
   source: {
     from: "Nereden:",
     title: "Hangi cüzdandan",
-    test: "Test cüzdanımız",
+    test: "Mergen’in test cüzdanı",
     testHint: "Ücretsiz test parası. Kurulum yok.",
     passkeyHint: "Burada oluşturduğun cüzdan.",
     own: "Zaten kullandığım bir cüzdan",
@@ -485,12 +518,12 @@ export const app: AppWords = {
     noneTitle: "Cüzdan bulunamadı",
     none: "Bu tarayıcıda Mergen ile çalışan bir cüzdan bulunamadı.",
     noneNext: {
-      pay: "Bunun yerine test cüzdanımızdan gönderebilirsin.",
+      pay: "Bunun yerine Mergen’in test cüzdanından gönderebilirsin.",
       link: "Bunun yerine burada bir tane oluşturabilirsin.",
       move: "Bunun yerine burada oluşturulan bir cüzdana taşıyabilirsin.",
     },
     searchFailed: "Şu an cüzdanlar aranamadı.",
-    useOurs: { pay: "Test cüzdanımızı kullan", link: "Burada oluştur", move: "Geri" },
+    useOurs: { pay: "Mergen’in cüzdanını kullan", link: "Burada oluştur", move: "Geri" },
     lookAgain: "Tekrar ara",
     back: "Geri",
     asking: {
@@ -517,25 +550,28 @@ export const app: AppWords = {
     linked: "Bağlandı: {{number}}",
     kept: "Bağlantı süresi uzatıldı: {{number}}",
     moved: "Başka bir cüzdana taşındı: {{number}}",
+    refused: "Eski cüzdanına giden ödeme durduruldu: {{money}}",
     unlinked: "Kapatıldı: {{number}}",
+    stopped: "Aylık ödeme durduruldu: {{money}}",
     viewLabel: "Stellar’da gör: {{what}}, {{when}}",
     empty: {
       title: "Henüz bir şey yok.",
       body: "Gönderdiğin ve aldığın para, bağladığın numaralar burada görünür.",
-      locked: "Gelenleri görmek için cüzdanını aç.",
+      locked: "Devam etmek için cüzdanını aç.",
     },
-    footnote: "Bu liste yalnızca bu sayfada durur. Sayfayı kapatınca silinir.",
+    footnote: "Bu liste, sayfayı kapatınca silinir. Ödemeler Stellar’da kalır.",
   },
 
   orders: {
     title: "Her ay",
     to: "{{money}}, {{number}}",
-    toSomeone: "{{money}}, daha önce para gönderdiğin bir numara",
+    toSomeone: "{{money}}, bu üç resmin sahibine",
     next: "Sıradaki: {{date}}",
     due: "Günü geldi: {{date}}",
     left: "{{left}} kez kaldı",
     stop: "Durdur",
     stopping: "Durduruluyor…",
+    notStopped: "Hâlâ sürüyor olabilir. Tekrar dene.",
     note: "Numara o gün bağlıysa her gönderim en geç bir gün içinde yapılır. Kişi cüzdan değiştirirse para onu takip eder.",
     outlook: {
       goes: "Cüzdanında yeterli para varsa en geç bir gün içinde gönderilir.",
@@ -561,8 +597,8 @@ export const app: AppWords = {
     confirm: {
       title: "{{money}} gönder: {{number}}",
       first: "İlk kez mi? Ona üç resmini sor.",
-      isNew: "Bu numara {{ago}} bağlandı. Resimleri onunla karşılaştır.",
-      mine: "Kendi numaran. Başka biri gönderirken ondan bu resimleri seninle karşılaştırması istenir.",
+      isNew: "Bu numara {{ago}} bağlandı. Ona hangi üç resmi gördüğünü sor.",
+      mine: "Sana Mergen’le para gönderen kişi bu üçünü görür ve sana ait olup olmadıklarını sorabilir.",
       moved: "Numarasını {{ago}} yeni bir cüzdana taşıdı. Bunu eski cüzdanı onayladı.",
       changedTitle: "Bu numaranın yeni bir sahibi olabilir",
       changed: "Resimler geçen seferkiler değil. Para göndereceğin kişiye resimlerini sor.",
@@ -574,7 +610,7 @@ export const app: AppWords = {
       holdDescription: "{{money}} göndermek için basılı tut",
       passkey: "{{method}} ile gönder",
       cancel: "Vazgeç",
-      fromTest: "Test cüzdanımızdan.",
+      fromTest: "Mergen’in test cüzdanından.",
       fromPasskey: "Cüzdanından.",
       fromOwn: "Cüzdanından: {{wallet}}.",
     },
@@ -589,14 +625,21 @@ export const app: AppWords = {
     receipt: {
       title: "Gönderildi",
       sent: "{{money}}, {{number}}",
+      /** After a payment to the person's own number. */
+      own: "Numarana gönderildi, cüzdanına geldi.",
       view: "Stellar’da gör",
       done: "Tamam",
       repeat: "Her ay tekrarla",
-      repeatFrom: "Bu ödeme, Numaram sayfasında oluşturduğun cüzdandan her ay tekrarlanabilir.",
+      /** Under that button, before anybody presses it. */
+      repeatHint:
+        "30 günde bir, en çok {{times}} kez daha. Sıradaki: {{date}}. İstediğin zaman durdurabilirsin.",
+      repeatFrom:
+        "{{method}} ile açılan bir cüzdandan gönderdiğin ödemeyi her ay tekrarlatabilirsin.",
       repeating: "Ayarlanıyor…",
-      repeats: "Her ay tekrarlanacak, toplam {{times}} kez. Hareketler’den durdurabilirsin.",
+      repeats:
+        "30 günde bir tekrarlanacak, en çok {{times}} kez daha. Hareketler’den durdurabilirsin.",
       repeatsNext:
-        "Sıradaki gönderimin günü: {{date}}. Numara o sırada bağlıysa en geç bir gün içinde yapılır.",
+        "Sıradaki gönderimin günü: {{date}}. Numara o sırada bağlıysa en geç ertesi gün yapılır.",
       repeatFailed: "Olmadı. Tekrar denemeden önce Hareketler’e bak.",
     },
     failed: {
@@ -615,10 +658,10 @@ export const app: AppWords = {
         changed: "Cüzdanın farklı bir işlem gönderdi. Para gönderilmedi.",
         wallet_failed: "Cüzdanın onaylayamadı. Para gönderilmedi.",
         no_line: "Bu kişi henüz dolar alamıyor. Para gönderilmedi.",
-        no_dollars: "Test cüzdanımızda şu an test doları yok. Para gönderilmedi.",
+        no_dollars: "Mergen’in test cüzdanında şu an test doları yok. Para gönderilmedi.",
         rate_moved: "XLM kuru az önce değişti. Para gönderilmedi.",
       },
-      useTest: "Test cüzdanımızdan gönder",
+      useTest: "Mergen’in cüzdanından gönder",
       useXlm: "Bunun yerine XLM gönder",
       unknownTitle: "Gittiğinden emin değiliz",
       unknown: "Bu gönderimi doğrulayamadık. Tekrar denemeden önce kontrol et.",

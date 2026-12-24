@@ -17,6 +17,7 @@ import {
   TEST,
   THEIRS,
   addressOf,
+  config,
   deferred,
   hashOf,
   iso,
@@ -26,8 +27,10 @@ import {
   practising,
   run,
   txHref,
+  unlinkedState,
+  type World,
 } from "@/state/test-kit";
-import { leave, show, words } from "../test-screen";
+import { leave, plain, show, words } from "../test-screen";
 import NumberScreen from "./number-screen";
 
 const support = vi.hoisted(() => ({ passkeySupport: vi.fn() }));
@@ -42,6 +45,7 @@ beforeEach(() => {
 afterEach(async () => {
   await leave();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 /** The second test wallet, which a number can move to from the first. */
@@ -114,6 +118,33 @@ describe("the number at work", () => {
     );
   });
 
+  it("says for ten minutes that money arrived, and where it is", async () => {
+    vi.useFakeTimers({ now: NOW });
+    const page = await show(<NumberScreen />, { state: paid(linkedState(), "1") });
+    const news = () => page.says("number.arrivedHere", { money: "$5" });
+    expect(news()).toBe(true);
+    await act(async () => vi.advanceTimersByTimeAsync(9 * 60_000));
+    expect(news()).toBe(true);
+    await act(async () => vi.advanceTimersByTimeAsync(2 * 60_000));
+    expect(news()).toBe(false);
+    expect(page.says("number.ready")).toBe(true);
+  });
+
+  it("names the wallet that the money is in", async () => {
+    for (const [wallet, which] of [
+      [PASSKEY, "passkey"],
+      [TEST, "test"],
+      [SECOND, "second"],
+      [THEIRS, "own"],
+    ] as const) {
+      await show(<NumberScreen />, { state: linkedState(wallet) });
+      const title = document.getElementById("balance-title");
+      expect(plain(title?.firstElementChild?.textContent), which).toBe(
+        words(`number.inWallet.${which}`, { wallet: OPTION.name }),
+      );
+    }
+  });
+
   it("adds the wallet up in dollars once the rate is known", async () => {
     const balance = () => document.querySelector('[aria-labelledby="balance-title"]')?.textContent;
     await show(<NumberScreen />, { state: linkedState() });
@@ -176,7 +207,7 @@ describe("sharing it", () => {
 
   it("goes to the apps of a phone, and closing them without sharing is fine", async () => {
     const share = vi.fn(() => Promise.reject(new DOMException("closed", "AbortError")));
-    const writeText = vi.fn();
+    const writeText = vi.fn(async () => undefined);
     const page = await show(<NumberScreen />, { state: linkedState() });
     const matches = (query: string) => query.includes("coarse") || query.includes("min-width");
     vi.stubGlobal("matchMedia", (query: string) => ({
@@ -188,6 +219,11 @@ describe("sharing it", () => {
     await page.press("number.share");
     expect(share).toHaveBeenCalledWith({ text: expect.stringContaining(address) });
     expect(writeText).not.toHaveBeenCalled();
+
+    // A browser inside another app may have the function and refuse it. The press does something.
+    share.mockRejectedValueOnce(new DOMException("not here", "NotAllowedError"));
+    await page.press("number.share");
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(address));
   });
 });
 
@@ -254,24 +290,84 @@ describe("changing the wallet behind it", () => {
 
   it("keeps the number on the screen, and says what stayed", async () => {
     const { page } = await choices(linkedState(TEST));
+    expect(page.says("number.freeMoney")).toBe(true);
     await page.press("move.to.passkey");
     expect(dialog()).toBeNull();
     expect(page.state().mine).toMatchObject({ kind: "linked", claim: { wallet: PASSKEY } });
     expect(page.says("move.done")).toBe(true);
     expect(page.text()).toContain(phoneForSpeech(OWN));
+    // Another wallet has another amount in it. What was in the old one did not come along.
+    expect(page.says("number.inWallet.passkey")).toBe(true);
+    // And what is in the new one did not come from there either.
+    expect(page.says("number.stayedFree")).toBe(true);
+    expect(page.says("number.freeMoney")).toBe(false);
+  });
+
+  it("does not call it free money in a wallet that somebody had already", async () => {
+    const { page } = await choices(linkedState(TEST));
+    await page.press("move.to.own");
+    await act(async () => page.all('[role="dialog"] li button')[0]!.click());
+    expect(page.state().mine).toMatchObject({ kind: "linked", claim: { wallet: THEIRS } });
+    expect(page.says("number.stayed")).toBe(true);
+    expect(page.says("number.stayedFree")).toBe(false);
+  });
+
+  it("says what becomes of the number in a wallet that goes with the page", async () => {
+    const madeUp = await choices(linkedState(PASSKEY));
+    expect(madeUp.page.says("move.to.testHint")).toBe(true);
+    expect(madeUp.page.says("move.to.testHintOwn")).toBe(false);
+    // Nobody can get a new number of their own, so they are told to bring it back in time.
+    const own = await choices(ownLinkedState());
+    expect(own.page.says("move.to.testHintOwn")).toBe(true);
+  });
+
+  /** The number at the step of the guide that is about another wallet. */
+  const atMove = (state: State): State => ({
+    ...state,
+    guide: { ...state.guide, done: { ...state.guide.done, receive: true } },
+  });
+  const line = () => document.querySelector('[role="status"]')!;
+
+  it("says how it goes in the place of the guide's button, and draws it once", async () => {
+    const moving = run(atMove(linkedState()), { type: "MOVE_REQUESTED", to: null });
+    await show(<NumberScreen />, { state: moving });
+    expect(line().textContent).toBe(words("move.money"));
+    expect(line().classList).toContain("opacity-0");
+    expect(document.querySelector(".guide-action")?.textContent).toBe(words("move.money"));
+
+    // Without the guide the line under the number is the only one to say it.
+    await show(<NumberScreen />, { state: run(moving, { type: "GUIDE_HIDDEN" }) });
+    expect(line().textContent).toBe(words("move.money"));
+    expect(line().classList).not.toContain("opacity-0");
+    expect(document.querySelector(".guide-action")).toBeNull();
+  });
+
+  it("says it under the number when another step of the guide is up", async () => {
+    // The guide is at the first payment, and the person used the button under the number.
+    const state = run(linkedState(), { type: "MOVE_REQUESTED", to: null });
+    const page = await show(<NumberScreen />, { state });
+    expect(line().textContent).toBe(words("move.money"));
+    expect(line().classList).not.toContain("opacity-0");
+    // Its own button keeps its place, and waits.
+    const button = document.querySelector<HTMLButtonElement>(".guide-action button");
+    expect(button?.textContent).toBe(words("guide.actions.receive", { money: "$1" }));
+    expect(button?.disabled).toBe(true);
+    expect(page.text().split(words("move.money"))).toHaveLength(2);
   });
 
   it("says which wallet has to approve, with a way out", async () => {
     const answer = deferred<string>();
     const page = await show(<NumberScreen />, {
-      state: linkedState(TEST),
+      state: atMove(linkedState(TEST)),
       wallets: { sign: () => answer.promise },
     });
-    await page.press("number.move");
+    await page.press("guide.actions.move");
     await page.press("move.to.own");
     await act(async () => page.all('[role="dialog"] li button')[0]!.click());
     expect(dialog()).toBeNull();
-    expect(page.says("move.approve", { wallet: OPTION.name })).toBe(true);
+    // The way out stands under these words, so they stay here although the guide started it.
+    expect(line().textContent).toBe(words("move.approve", { wallet: OPTION.name }));
+    expect(line().classList).not.toContain("opacity-0");
     for (const key of ["number.share", "number.move", "number.off"]) {
       expect(page.find(key)?.disabled, key).toBe(true);
     }
@@ -305,10 +401,60 @@ describe("turning it off", () => {
       sdk: { resolvePhone: async () => ({ status: "none", path: "server" }) },
       fetch: async () => new Response("{}", { status: 404 }),
     });
+    const toTop = vi.spyOn(window, "scrollTo").mockReturnValue(undefined);
     await off(page);
     expect(page.says("off.doneTitle")).toBe(true);
     expect(page.says("off.checked")).toBe(true);
     expect(page.text()).toContain(phoneForSpeech(OWN));
+    // The slide was at the end of the screen before, and this one starts at its top.
+    expect(toTop).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: "instant" });
+    // The money is where it was.
+    expect(page.says("number.inWallet.test")).toBe(true);
+  });
+
+  it("goes on with trying to pay it, and after that with a new number", async () => {
+    const primary = () =>
+      [...document.querySelectorAll('[data-slot="button"][data-variant="default"]')].map((button) =>
+        plain(button.textContent),
+      );
+    const off = unlinkedState();
+    await show(<NumberScreen />, { state: off });
+    expect(primary()).toEqual([words("off.payAgain")]);
+    const tried = { ...off.guide, done: { ...off.guide.done, blocked: true } };
+    await show(<NumberScreen />, { state: { ...off, guide: tried } });
+    expect(primary()).toEqual([words("off.again")]);
+  });
+
+  it("ends with the person's own number, where Stellar can check it", async () => {
+    const off = unlinkedState(PASSKEY);
+    const over = { ...off, guide: { ...off.guide, done: { ...off.guide.done, blocked: true } } };
+    const offered = async (state: State, world: World = {}) =>
+      (await show(<NumberScreen />, { state, ...world })).find("setup.ownNumber") !== null;
+    const directory = { ...config.directory, telegram: null };
+    expect(await offered(over, { config: { directory } })).toBe(false);
+    // Before that there is one more thing to see, and it is about this number.
+    expect(await offered(off)).toBe(false);
+
+    const page = await show(<NumberScreen />, { state: over });
+    await page.press("setup.ownNumber");
+    expect(page.state().mine).toMatchObject({
+      kind: "setup",
+      how: "passkey",
+      source: "telegram",
+      wallet: PASSKEY,
+    });
+
+    // The number led to a test wallet last. The person's own goes to the wallet that stays.
+    const moved = unlinkedState(TEST);
+    const later = await show(<NumberScreen />, {
+      state: {
+        ...moved,
+        wallets: { ...moved.wallets, passkey: PASSKEY },
+        guide: { ...moved.guide, done: { ...moved.guide.done, blocked: true } },
+      },
+    });
+    await later.press("setup.ownNumber");
+    expect(later.state().mine).toMatchObject({ kind: "setup", how: "passkey", wallet: PASSKEY });
   });
 
   it("does not say it was checked when that was not possible, or when it still shows", async () => {

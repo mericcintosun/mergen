@@ -14,6 +14,7 @@ import {
   hashOf,
   iso,
   linkedState,
+  mineOf,
   practising,
   recordView,
   run,
@@ -163,14 +164,16 @@ describe("getting ready while the person reads", () => {
 });
 
 describe("what the menu says about this demo", () => {
-  /** A number of this kind, linked to the wallet made here or to a test wallet. */
-  const withA = (source: NumberSource, wallet: Wallet = PASSKEY): State =>
-    run(
+  /** A number of this kind, linked to the wallet made here for so many days. */
+  const withA = (source: NumberSource, days: number, wallet: Wallet = PASSKEY): State => {
+    const link = { claimedAt: iso(NOW), expiresAt: iso(NOW + days * DAY) };
+    return run(
       createInitialState(),
       { type: "SETUP_STARTED", how: wallet.kind, source },
-      { type: "SETUP_DONE", ...claimBy(wallet), source, at: NOW },
+      { type: "SETUP_DONE", ...claimBy(wallet, link), source, at: NOW },
     );
-  const about = async (state?: State) => {
+  };
+  const opened = async (state?: State) => {
     const menu = (
       <MemoryRouter>
         <AppMenu onStartOver={() => undefined} canStartOver />
@@ -181,6 +184,10 @@ describe("what the menu says about this demo", () => {
     await act(async () => {
       trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
+    return page;
+  };
+  const about = async (state?: State) => {
+    const page = await opened(state);
     const item = page
       .all('[role="menuitem"]')
       .find((element) => element.textContent?.trim() === words("shell.menu.about"))!;
@@ -188,20 +195,43 @@ describe("what the menu says about this demo", () => {
     return page;
   };
 
+  it("leaves the app where it is for whoever wants to read more", async () => {
+    // Its list and a quick test wallet are in the memory of this page, and would be gone.
+    const page = await opened(linkedState());
+    const links = page.all('a[role="menuitem"]');
+    expect(links.map((link) => [link.getAttribute("href"), link.getAttribute("target")])).toEqual([
+      ["/how-it-works", "_blank"],
+      ["/privacy", "_blank"],
+    ]);
+  });
+
   it("is how long the link of this kind of number lasts", async () => {
     expect((await about()).says("shell.about.body", { days: 7 })).toBe(true);
-    expect((await about(withA("telegram"))).says("shell.about.body", { days: 30 })).toBe(true);
+    expect((await about(withA("telegram", 30))).says("shell.about.body", { days: 30 })).toBe(true);
     // A practice number is there for everybody who wants to try it, so it is free again soon.
-    const practice = await about(withA("practice"));
+    const practice = await about(withA("practice", 1));
     expect(practice.says("shell.about.bodyDay")).toBe(true);
     expect(practice.says("shell.about.body", { days: 1 })).toBe(false);
   });
 
-  it("is a day for a number of one's own in a test wallet, which is gone with the page", async () => {
-    const own = await about(withA("telegram", TEST));
+  it("is what the link says, also after a change of wallets", async () => {
+    // One's own number has a day in a test wallet, which is gone with the page.
+    const own = await about(withA("telegram", 1, TEST));
     expect(own.says("shell.about.bodyDay")).toBe(true);
     expect(own.says("shell.about.body", { days: 30 })).toBe(false);
-    expect((await about(withA("demo", TEST))).says("shell.about.body", { days: 7 })).toBe(true);
+    // Linked for a month and then moved to a test wallet: the end of the link is the same.
+    const { record } = mineOf(withA("telegram", 30), "linked").claim;
+    const moved = run(
+      withA("telegram", 30),
+      { type: "MOVE_REQUESTED", to: TEST },
+      {
+        type: "MOVE_DONE",
+        wallet: TEST,
+        record: { ...record, ownerSince: iso(NOW + DAY) },
+        at: NOW,
+      },
+    );
+    expect((await about(moved)).says("shell.about.body", { days: 30 })).toBe(true);
   });
 });
 

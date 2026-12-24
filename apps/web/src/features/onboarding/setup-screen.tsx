@@ -21,6 +21,7 @@ import {
 } from "@/state/machine";
 import { useMergen } from "@/state/store";
 import type { WalletKind } from "@/state/wallets/types";
+import { Balance } from "../number/balance";
 import { clockText, useNow } from "../shared/clock";
 import { primaryClass, quietClass } from "../shared/parts";
 import { OwnWalletTray } from "../wallets/own-wallet-tray";
@@ -63,11 +64,11 @@ export function SetupScreen() {
   if (choosing && mine.kind === "setup") setChoosing(false);
 
   return (
-    <div className="grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:items-center lg:gap-16">
+    <div className="grid grid-cols-1 gap-5 sm:gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:items-center lg:gap-16">
       <div className="lg:order-last">
         <SetupPicture mine={mine} before={before} />
       </div>
-      <div className="flex flex-col gap-7 lg:gap-9">
+      <div className="flex flex-col gap-5 sm:gap-7 lg:gap-9">
         <div className="flex flex-col gap-2">
           <h1 className="text-[30px] leading-9 font-semibold tracking-[-0.018em] text-balance lg:text-[44px] lg:leading-[50px]">
             {t("setup.title")}
@@ -76,13 +77,17 @@ export function SetupScreen() {
             {t(leadOf(state))}
           </p>
         </div>
+        {/* What is in the wallet that they came back to. It stays while a number is linked to it. */}
+        {(before || (mine.kind === "setup" && mine.tabs && mine.wallet?.kind === "passkey")) && (
+          <Balance className="-my-1 lg:max-w-[420px]" />
+        )}
         <SetupSteps mine={mine} how={how} before={before} />
         {mine.kind === "setup" ? (
           // Where the next thing is a press, it stays in view on a small window, like "Start".
           <m.div
             key="working"
             {...fade}
-            className={cn("lg:max-w-[420px]", waitsForPress(mine) && "setup-action z-10")}
+            className={cn("lg:max-w-[420px]", waitsForPress(mine) && "edge-action z-10")}
           >
             <Working />
           </m.div>
@@ -109,12 +114,13 @@ function Start({ usual, onOwnWallet }: { usual: WalletKind; onOwnWallet: () => v
   return (
     <>
       {/* In a small window it stays at the bottom edge until its own place comes into view. */}
-      <div className="setup-action z-10 lg:max-w-[420px]">
+      <div className="edge-action z-10 lg:max-w-[420px]">
         <Button className={primaryClass} onClick={() => actions.start(usual)}>
           {t("setup.start")}
         </Button>
       </div>
-      <div className="-mt-4 flex flex-col gap-3 lg:-mt-6 lg:max-w-[420px]">
+      {/* Over the strip behind "Start": it reaches as far down as a phone's home bar is high. */}
+      <div className="relative z-10 -mt-4 flex flex-col gap-3 lg:-mt-6 lg:max-w-[420px]">
         <div className="flex flex-col">
           {state.telegram && (
             <Button

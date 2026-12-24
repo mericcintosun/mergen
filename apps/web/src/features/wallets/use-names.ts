@@ -9,7 +9,7 @@ export function useUnlockMethod(): string {
   return t(`method.${unlockMethod()}`);
 }
 
-/** The name of a wallet: "Your wallet", "Test wallet", or the one its maker gave it. */
+/** The name of a wallet: "Your wallet", "Your test wallet", or the one its maker gave it. */
 export function useWalletName(): (wallet: Wallet) => string {
   const { t } = useTranslation();
   return (wallet) => {

@@ -56,6 +56,10 @@ export function claimOf(mine: Mine): Claim | null {
   }
 }
 
+/** Whether this is the person's own number, which they have turned off. */
+export const isTurnedOff = ({ mine }: State, e164: string): boolean =>
+  mine.kind === "unlinked" && mine.claim.number === e164;
+
 /** Something about the person's number is being written to Stellar right now. */
 export const isChanging = (mine: Mine): boolean =>
   mine.kind === "keeping" ||

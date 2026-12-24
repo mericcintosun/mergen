@@ -64,7 +64,7 @@ test("a number turned off stops a payment confirmed on the other side", async ({
     const number = await start(owner);
     await review(payer, number);
     await expect(
-      payer.getByRole("dialog").getByText(/^This number was linked .*Compare the pictures/),
+      payer.getByRole("dialog").getByText(/^This number was linked .*Ask them which three/),
     ).toBeVisible();
     await keyboardOff(owner);
     await expectOff(owner);
@@ -155,7 +155,7 @@ test("a payment that repeats says beforehand when it will not go out, and why", 
     await tray.getByRole("button", { name: "Repeat every month" }).click();
     const ends =
       /^The link of this number ends on \w+ \d+, before this payment goes out\. They can/;
-    await expect(tray.getByText(/^The next one is due on \w+ \d+\./)).toBeVisible({
+    await expect(tray.getByText(/^The next one is due on \w+ \d+\. It goes out/)).toBeVisible({
       timeout: 60_000,
     });
     await expect(tray.getByText(ends)).toBeVisible();

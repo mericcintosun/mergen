@@ -12,7 +12,8 @@ import { NumberCard, Pictures, Spinner } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { textSwap } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { claimOf, isOn, loginBehind, type Mine } from "@/state/machine";
+import { claimOf, guideChanges, isOn, loginBehind, newsOf, type Mine } from "@/state/machine";
+import { formatMoney } from "@/state/money";
 import { useMergen } from "@/state/store";
 import type { Wallet } from "@/state/wallets/types";
 import { GuideCard } from "../guide/guide-card";
@@ -40,12 +41,15 @@ export function NumberHome() {
   const { mine } = state;
   const claim = claimOf(mine);
   const on = isOn(mine, now);
-  const line = useStatusLine(on);
+  const line = useStatusLine(on, now);
   if (!claim || mine.kind === "unlinked") return null;
 
   const { number, record, wallet } = claim;
   const busy = mine.kind !== "linked";
   const login = loginBehind(state, record);
+  const asked = walletAsked(mine)?.kind === "own";
+  // The way out of a change stands under the words that say what is awaited, so both stay here.
+  const inGuide = on && !asked && guideChanges(state);
 
   return (
     <TwoColumns>
@@ -77,7 +81,11 @@ export function NumberHome() {
             />
           </NumberCard>
 
-          <p className="text-center text-[15px] leading-[22px]" role="status">
+          {/* While the guide has the same words this line keeps its place, and is only heard. */}
+          <p
+            className={cn("text-center text-[15px] leading-[22px]", inGuide && "opacity-0")}
+            role="status"
+          >
             <AnimatePresence mode="popLayout" initial={false}>
               {/* Keyed by its words, and given them here: a line on its way out keeps its own. */}
               <m.span
@@ -92,7 +100,7 @@ export function NumberHome() {
             </AnimatePresence>
           </p>
           {/* Nothing happens until the wallet answers, so the person can still leave. */}
-          {walletAsked(mine)?.kind === "own" && (
+          {asked && (
             <Button
               variant="ghost"
               className={cn(quietClass, "-mt-3 w-auto self-center px-4")}
@@ -133,6 +141,7 @@ export function NumberHome() {
             className="order-2"
             onMove={() => setTray("move")}
             onTurnOff={() => setTray("off")}
+            working={inGuide ? line.words : undefined}
           />
         )}
         <Balance className="order-5" />
@@ -156,12 +165,15 @@ function walletAsked(mine: Mine): Wallet | null {
  * One line on how the number is doing, or what the last change came to. What comes of keeping it
  * longer is said next to that button (keep-longer.tsx).
  */
-function useStatusLine(on: boolean): { words: string; problem: boolean; busy: boolean } {
+function useStatusLine(
+  on: boolean,
+  now: number,
+): { words: string; problem: boolean; busy: boolean } {
   const { t } = useTranslation();
   const { state } = useMergen();
   const nameOf = useWalletName();
   const method = useUnlockMethod();
-  const { mine, guide } = state;
+  const { mine } = state;
   const busy = mine.kind === "moving" || mine.kind === "unlinking";
   const line = (words: string, problem = false) => ({ words, problem, busy });
 
@@ -180,8 +192,12 @@ function useStatusLine(on: boolean): { words: string; problem: boolean; busy: bo
   // Somebody else has the number by now, and people can pay them. That is said at the button.
   if (mine.kind === "linked" && mine.problem?.reason === "taken") return line("");
   if (!on) return line(t("keep.nobody"));
-  // Right after a move the card shows another wallet, and the line says what stayed.
-  return line(t(guide.done.move && !guide.done.unlink ? "move.done" : "number.ready"));
+  // Right after a move the card shows another wallet, and the line says what stayed. Money that
+  // arrives is listed further down, so for a while the line says that as well.
+  const news = newsOf(state, now);
+  if (news?.kind === "received")
+    return line(t("number.arrivedHere", { money: formatMoney(news.amount, news.currency) }));
+  return line(t(news ? "move.done" : "number.ready"));
 }
 
 function ActionButton({

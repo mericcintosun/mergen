@@ -127,6 +127,21 @@ export async function show(screen: ReactNode, world: World = {}) {
   };
 }
 
+/**
+ * A window as narrow as a phone: every question about a larger one is answered with no. The one
+ * in these tests is 1024 px wide. `vi.restoreAllMocks()` puts it back.
+ */
+export const onPhone = () =>
+  vi.spyOn(window, "matchMedia").mockImplementation(
+    (media) =>
+      ({
+        media,
+        matches: false,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }) as unknown as MediaQueryList,
+  );
+
 /** Takes the page away again, and everything that was put in place for it. */
 export async function leave(): Promise<void> {
   const page = root;

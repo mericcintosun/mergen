@@ -53,8 +53,8 @@ export const wallets = {
 export const pictures = {
   title: "Same person, same pictures.",
   lead: "Three small pictures stand for you. Whoever pays you with Mergen sees the same three.",
-  body: "Change wallets, and they stay. If someone else gets the number, the pictures change.",
-  note: "Stellar draws them at random. Nobody picks them, not even us.",
+  body: "Change wallets, and they stay. If someone else gets the number, the pictures change. Mergen can then warn someone who paid you before.",
+  note: "Stellar, the payment network, draws them at random. Nobody picks them, not even us.",
   figure: {
     label: "Illustration",
     /** The choice above the two phones, and its two answers. */
@@ -117,7 +117,7 @@ export const ownNumber = {
 export const monthly = {
   title: "Set it once.",
   lead: "Send the same amount every month, up to five more times. It follows the person to their new wallet.",
-  body: "Each payment goes out by itself, within a day of its date. If the number is not linked then, it waits for up to a month. If they turn the number off, it stops.",
+  body: "We start each payment within a day of its date. If the number is not linked then, it waits for up to a month. If they turn the number off, it stops.",
   note: "The money stays in your wallet until each payment.",
   figure: {
     title: "Every month",
@@ -159,6 +159,14 @@ export const compare = {
       mergen: "It stays the same",
     },
     {
+      id: "approved",
+      question: "A payment approved before the change",
+      address: "Goes to the old wallet",
+      username: "It depends on the app",
+      link: "You open it with the new wallet",
+      mergen: "A Mergen payment is stopped, once you move the number",
+    },
+    {
       id: "off",
       question: "Can you turn it off?",
       address: "No",
@@ -194,7 +202,7 @@ export const mainnet = {
   /** The line under the hero button that leads to this section. */
   heroLink: "Also on Stellar’s main network",
   title: "On Stellar’s main network, with real money.",
-  lead: "There we linked a made-up number and paid it. Everything above is on the test network, with test money.",
+  lead: "There we linked a made-up number and paid it. With a second one, Stellar refused a payment to the old wallet. Everything above is on the test network, with test money.",
   note: "The number belongs to nobody. Anyone can check each step on Stellar.",
   figure: {
     label: "A real link on Stellar’s main network",
@@ -207,23 +215,40 @@ export const mainnet = {
     linked: "The number was linked to a wallet.",
     paid: "An ordinary Stellar wallet paid it.",
     moved: "A second made-up number moved to another wallet.",
-    refusedAfterMove: "A payment set up before the move tried to go through.",
+    refusedAfterMove: "A payment approved before the move tried to go through.",
     turnedOff: "Then that number was turned off.",
-    refusedAfterTurnOff: "A payment set up before that tried to go through.",
+    refusedAfterTurnOff: "A payment approved before that tried to go through.",
     refused: "Stellar refused it. Nothing was sent.",
     view: "View on Stellar",
   },
 } as const;
 
 /**
- * Two examples for people who build apps, each with another company's service on Stellar's test
- * network (src/pages/landing/partners.ts). Neither is in the app, and each part says so. A part
- * says "Works today" only when it has a payment to show. The companies are named in words only:
- * there is no permission to show their logos.
+ * Three examples for people who build apps, on Stellar's test network
+ * (src/pages/landing/partners.ts). The first is ours alone, and the other two use another
+ * company's service. None is in the app, and each part says so. A part says "Works today" only
+ * when it has a payment to show. The companies are named in words only: there is no permission to
+ * show their logos.
  */
 export const partners = {
   title: "Where Mergen can go next.",
-  lead: "Two examples for people who build apps, each using another company’s service.",
+  lead: "Three examples for people who build apps. Two of them use another company’s service.",
+  approvals: {
+    title: "A payment that two people approve",
+    body: "One person approves a payment on Monday, another on Wednesday. On Tuesday the supplier changes wallets and takes the number along. An ordinary payment would go to the old wallet. This one is stopped, and the company keeps its money.",
+    status:
+      "Works today on Stellar’s test network, with test money. The days pass at once in the example. Not in the app yet.",
+    figure: {
+      title: "One payment, three days",
+      monday: "Monday",
+      tuesday: "Tuesday",
+      wednesday: "Wednesday",
+      first: "One person approves it.",
+      moved: "The supplier changes wallets.",
+      second: "A second person approves it.",
+      stopped: "Stopped. The company keeps its money.",
+    },
+  },
   gaian: {
     title: "Spend it at a shop’s QR code",
     body: "Money that comes to your number can pay a shop’s QR code in Brazil. Gaian checks who you are and pays the shop in local money.",
@@ -232,7 +257,7 @@ export const partners = {
   },
   fystack: {
     title: "Pay a team from a company wallet",
-    body: "A business keeps its money with Fystack, where a person approves each payment. Mergen finds the wallet behind each number, and Fystack sends it an ordinary payment.",
+    body: "A business keeps its money with Fystack, where a person approves each payment. Mergen finds the wallet behind each number, and Fystack sends it an ordinary payment. After the approval, nobody looks the number up again.",
     status: "Works today in Fystack’s test setup, with test money. Not in the app yet.",
   },
   example: "See the example",
@@ -242,7 +267,7 @@ export const partners = {
 export const privacy = {
   title: "Private, and yours to turn off.",
   points: [
-    "Stellar’s public record never shows your number.",
+    "Stellar’s public record shows amounts and notes, but never your number.",
     "When you link your own number, Telegram confirms it. Our servers do not get it.",
     "With your wallet, you can turn the link off at any moment.",
   ],

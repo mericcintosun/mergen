@@ -2,8 +2,9 @@
  * My number. One of five screens, by where the person is: setting up, coming back, saying which
  * number is theirs, the number at work, or the number turned off.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import type { Mine } from "@/state/machine";
 import { useMergen } from "@/state/store";
 import { SetupScreen } from "../onboarding/setup-screen";
 import { WelcomeBack } from "../onboarding/welcome-back";
@@ -28,9 +29,30 @@ function Title({ children }: { children: string }) {
   );
 }
 
+/** Which of the five screens it is. Setting up begins and goes on in the same one. */
+function screenOf({ kind }: Mine): string {
+  if (kind === "start") return "setup";
+  return kind === "keeping" || kind === "moving" || kind === "unlinking" ? "linked" : kind;
+}
+
+/**
+ * The next screen starts at its top. The one before it may have been scrolled down to the button
+ * that was pressed, and the number would then come up somewhere above. It happens before the
+ * screen is drawn, and before anything on it asks where the page is (features/guide).
+ */
+function useTopOf(screen: string) {
+  const shown = useRef(screen);
+  useLayoutEffect(() => {
+    if (shown.current === screen) return;
+    shown.current = screen;
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [screen]);
+}
+
 export default function NumberScreen() {
   const { t } = useTranslation();
   const { state } = useMergen();
+  useTopOf(screenOf(state.mine));
   switch (state.mine.kind) {
     case "start":
     case "setup":

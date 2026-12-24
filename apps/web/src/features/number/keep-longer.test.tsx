@@ -81,7 +81,8 @@ describe("a made-up number", () => {
         },
       },
     });
-    expect(page.says("number.ends.days", { days: 2 })).toBe(true);
+    const ends = words("number.ends.days", { days: 2 });
+    expect(page.says("keep.after", { ends })).toBe(true);
     // It is not what this screen is about, so the button is a quiet one.
     expect(page.find("keep.action")?.dataset.variant).toBe("ghost");
 

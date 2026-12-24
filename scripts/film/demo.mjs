@@ -357,7 +357,7 @@ tell("One pays every month.");
 next();
 tell("And one checks real numbers.");
 next();
-tell("Wallets that take standard Stellar addresses can pay a number, too.");
+tell("Wallets that take an address like name*domain can pay a number, too.");
 hear(0.7);
 scenes.stellar = { from: stellar, to: t, heard };
 

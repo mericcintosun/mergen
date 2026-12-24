@@ -22,7 +22,7 @@ export function useIsDesktop(): boolean {
   return useMediaQuery("(min-width: 640px)");
 }
 
-/** The activity panel shows at 1024 px and wider. */
+/** Two columns at 1024 px and wider: `lg:` in the class names. */
 export function useIsWide(): boolean {
   return useMediaQuery("(min-width: 1024px)");
 }

@@ -22,11 +22,15 @@ export interface HoldToConfirmProps {
   className?: string;
 }
 
+/** How long the holding words stay after the button was let go too early. */
+const TOO_EARLY_MS = 1500;
+
 /**
  * The primary button for a deliberate act. Hold the pointer, Space or Enter
  * for durationMs: a pine fill sweeps across (clip-path, not a transform, so
  * it stays as plain progress feedback under reduced motion). Releasing early
- * drains it and nothing happens.
+ * drains it and nothing is done; the holding words stay a moment longer, so
+ * that somebody who only tapped learns what the button wants.
  */
 export function HoldToConfirm({
   label,
@@ -41,16 +45,26 @@ export function HoldToConfirm({
   const progress = useMotionValue(0);
   const clip = useTransform(progress, (v) => `inset(0 ${(1 - v) * 100}% 0 0 round 12px)`);
   const [holding, setHolding] = useState(false);
+  const [tooEarly, setTooEarly] = useState(false);
+  const tooEarlyTimer = useRef<number | undefined>(undefined);
   const anim = useRef<AnimationPlaybackControls | null>(null);
   const confirmed = useRef(false);
   const confirmRef = useRef(onConfirm);
   useEffect(() => {
     confirmRef.current = onConfirm;
   });
-  useEffect(() => () => anim.current?.stop(), []);
+  useEffect(
+    () => () => {
+      anim.current?.stop();
+      window.clearTimeout(tooEarlyTimer.current);
+    },
+    [],
+  );
 
   function start() {
     if (disabled || confirmed.current) return;
+    window.clearTimeout(tooEarlyTimer.current);
+    setTooEarly(false);
     setHolding(true);
     anim.current?.stop();
     const remaining = (1 - progress.get()) * durationMs;
@@ -68,6 +82,11 @@ export function HoldToConfirm({
 
   function release() {
     if (confirmed.current) return;
+    // The focus can also leave a button that nobody was holding.
+    if (holding) {
+      setTooEarly(true);
+      tooEarlyTimer.current = window.setTimeout(() => setTooEarly(false), TOO_EARLY_MS);
+    }
     setHolding(false);
     anim.current?.stop();
     anim.current = animate(progress, 0, snap);
@@ -98,7 +117,7 @@ export function HoldToConfirm({
     start();
   }
 
-  const text = holding && holdingLabel ? holdingLabel : label;
+  const text = (holding || tooEarly) && holdingLabel ? holdingLabel : label;
 
   return (
     <>
@@ -134,6 +153,9 @@ export function HoldToConfirm({
       </button>
       <span id={descId} className="sr-only">
         {description}
+      </span>
+      <span role="status" className="sr-only">
+        {tooEarly ? holdingLabel : ""}
       </span>
     </>
   );

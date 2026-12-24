@@ -101,12 +101,13 @@ test("a person links the wallet they already have, is paid in it and turns it of
   await expect(chip).toHaveText("Rabet");
 
   // Money sent to the number arrives in that wallet. This payment is made in XLM.
-  await page.getByRole("button", { name: "Receive $1 from our test wallet" }).click();
+  await page.getByRole("button", { name: "Send $1 to your number" }).click();
   await expect(page.locator('main [data-slot="pictures"]')).toBeVisible({ timeout: 30_000 });
   await page.getByRole("button", { name: "Change to XLM" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await holdToSend(page);
-  const receipt = page.getByRole("dialog", { name: "Sent", exact: true });
+  // It is their own number, so the receipt says what came in.
+  const receipt = page.getByRole("dialog", { name: "$1 arrived", exact: true });
   await expect(receipt).toBeVisible({ timeout: 120_000 });
   await receipt.getByRole("button", { name: "Done" }).click();
   await page.getByRole("link", { name: "My number" }).click();

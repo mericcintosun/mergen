@@ -11,7 +11,8 @@ import { CountryButton, CountryPicker, Keypad, NumberDisplay } from "@/component
 import { callingCode } from "@/lib/format";
 import { morph } from "@/lib/motion";
 import { useIsDesktop } from "@/lib/use-media-query";
-import { canReview } from "@/state/machine";
+import { cn } from "@/lib/utils";
+import { canReview, payerOf } from "@/state/machine";
 import { countryName } from "@/state/phone";
 import { useMergen } from "@/state/store";
 import { Label, primaryClass } from "@/features/shared/parts";
@@ -70,11 +71,19 @@ export default function PayScreen() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="sr-only">{t("pay.title")}</h1>
+      {/* The guide sends people here to be paid, and they find themselves paying. It goes before
+          the keys come: with the first one typed they would move up under the finger. On the
+          smallest phones the amount needs its room. */}
+      {!keys && pay.prefill === "own" && payerOf(state).kind === "test" && (
+        <p className="px-1 text-[15px] leading-[22px] text-pretty [@media(max-width:360px)_and_(max-height:600px)]:hidden">
+          {t("pay.asPayer")}
+        </p>
+      )}
 
       <section className="flex flex-col gap-3 rounded-[20px] bg-card px-5 pt-4 pb-3 shadow-card">
         <div className="flex items-baseline gap-3">
           <Label>{t("pay.to")}</Label>
-          <span className="min-w-0 flex-1 truncate text-[13px] leading-[18px] text-muted-foreground">
+          <span className="min-w-0 flex-1 text-[13px] leading-[18px] text-pretty text-muted-foreground">
             {pay.prefill && t(`pay.prefilled.${pay.prefill}`)}
           </span>
           {!keys && (
@@ -82,7 +91,7 @@ export default function PayScreen() {
               variant="ghost"
               aria-label={t("pay.changeNumber")}
               onClick={showKeys}
-              className="-my-3 -mr-3 h-11 rounded-xl px-3 text-[14px] leading-5"
+              className="-my-3 -mr-3 -ml-2 h-11 rounded-xl px-3 text-[14px] leading-5"
             >
               {t("pay.change")}
             </Button>
@@ -92,11 +101,9 @@ export default function PayScreen() {
           country={pay.country}
           national={pay.national}
           placeholder={t("pay.placeholder")}
-          // A quiet check once the number is complete (a check of it has started).
-          valid={
-            pay.lookup.status !== "incomplete" &&
-            !(pay.lookup.status === "done" && pay.lookup.result.status === "invalid")
-          }
+          // A quiet check once somebody has the number. For one that nobody can be paid under it
+          // would say the opposite of the line below.
+          valid={pay.lookup.status === "done" && pay.lookup.result.status === "found"}
           onCountryClick={() => undefined}
           countrySlot={
             <CountryPicker
@@ -155,7 +162,8 @@ export default function PayScreen() {
           {review}
         </m.div>
       ) : (
-        review
+        // With nothing left to type it waits at the bottom edge: a small phone ends above it.
+        <div className={cn(!keys && "edge-action z-10")}>{review}</div>
       )}
     </div>
   );

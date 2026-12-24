@@ -7,6 +7,7 @@ import type { Effects } from "./effects";
 import {
   MAX_AMOUNT,
   MIN_AMOUNT,
+  type GuideStep,
   type Login,
   type NumberSource,
   type ProofRequest,
@@ -164,6 +165,8 @@ export function createActions({ dispatch, getState }: MergenStore, effects: Effe
       dispatch({ type: "AFTER_MOVE_REQUESTED" });
       void effects.sendAfterMove();
     },
+    /** This step was on the screen. Only another one comes into view by itself after it. */
+    guideSeen: (step: GuideStep) => dispatch({ type: "GUIDE_SEEN", step }),
     hideGuide: () => dispatch({ type: "GUIDE_HIDDEN" }),
     showGuide: () => dispatch({ type: "GUIDE_SHOWN" }),
     restartGuide: () => dispatch({ type: "GUIDE_RESTARTED" }),

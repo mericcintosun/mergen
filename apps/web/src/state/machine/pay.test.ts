@@ -113,6 +113,9 @@ describe("sending", () => {
   });
 
   it("ends with a receipt, one line in Activity and an empty note", () => {
+    // The number leads to a friend's wallet.
+    const friends = foundInfo({ owner: addressOf("stranger") });
+    const ready = run(lookedUp(linkedState(), friends), RATES);
     const state = run(ready, { type: "NOTE_CHANGED", note: "Lunch" }, REVIEW, CONFIRM, SENT);
     expect(trayOf(state, "receipt")).toMatchObject({
       hash: hashOf("a"),
@@ -131,6 +134,22 @@ describe("sending", () => {
       note: "Lunch",
       href: txHref("a"),
     });
+  });
+
+  it("leaves no line when the person paid their own number to see it: the money that arrives is one", () => {
+    const own = run(sending, SENT);
+    expect(trayOf(own, "receipt").recipient.e164).toBe(OWN);
+    expect(own.activity).toEqual(ready.activity);
+    // From a wallet of their own it is money that left it.
+    const moved = run(lookedUp(linkedState(PASSKEY)), RATES, REVIEW, CONFIRM, SENT);
+    expect(trayOf(moved, "receipt").from).toEqual(PASSKEY);
+    expect(moved.activity[0]).toMatchObject({ kind: "sent", number: OWN });
+  });
+
+  it("goes with its tray when the person goes back, and not while it is on its way", () => {
+    const back = run(confirming, { type: "TAB_CHANGED", tab: "mine" });
+    expect(back).toMatchObject({ tab: "mine", pay: { tray: { kind: "closed" } } });
+    expect(run(sending, { type: "TAB_CHANGED", tab: "mine" })).toBe(sending);
   });
 });
 

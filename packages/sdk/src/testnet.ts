@@ -8,7 +8,7 @@ import {
   type xdr,
 } from "@stellar/stellar-sdk";
 import { INCLUSION_FEE } from "./contract-call";
-import { freshAccount } from "./sequence";
+import { freshAccount, markMade } from "./sequence";
 import { classicAsset, type PayAsset } from "./checked-payment";
 import { getFetch, isObject, joinUrl, requestJson } from "./http";
 import { PaymentError, submitPayment } from "./payments";
@@ -116,9 +116,14 @@ export async function fundAccount(opts: FundingSource & { address: string }): Pr
   // The money can arrive although the answer did not, so the account is asked each time
   // before the next step: a second request for a funded account is refused.
   const arrived = () => accountExists(opts.horizonUrl, address, fetchImpl);
-  if ((await friendbot(opts.friendbotUrl, address, fetchImpl)) || (await arrived())) return true;
-  if (!opts.fundProxyUrl) return false;
-  return (await fundProxy(opts.fundProxyUrl, address, fetchImpl)) || (await arrived());
+  const proxy = opts.fundProxyUrl;
+  const there =
+    (await friendbot(opts.friendbotUrl, address, fetchImpl)) ||
+    (await arrived()) ||
+    (proxy !== undefined && ((await fundProxy(proxy, address, fetchImpl)) || (await arrived())));
+  // The next server to answer may be a ledger behind, and say that there is no such account.
+  if (there) markMade(Networks.TESTNET, address);
+  return there;
 }
 
 /** How much test XLM is changed into test dollars for the payer. */
@@ -198,7 +203,9 @@ export async function createGuestKeys(
     for (const operation of operations) builder.addOperation(operation);
     const tx = builder.setTimeout(180).build();
     tx.sign(payer);
-    return (await submitPayment(horizon, tx)).hash;
+    const { hash } = await submitPayment(horizon, tx);
+    markMade(networkPassphrase, owner.publicKey());
+    return hash;
   };
 
   const { dollars } = opts;

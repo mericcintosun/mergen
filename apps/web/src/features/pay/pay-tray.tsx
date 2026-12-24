@@ -16,7 +16,14 @@ import type { Tray } from "@/state/machine";
 import { useMergen } from "@/state/store";
 import { ConfirmBody } from "./tray/confirm";
 import { typed, useFromLine } from "./tray/parts";
-import { FailedBody, OutcomeBody, ReceiptBody, SendingBody, useOutcomeTitle } from "./tray/results";
+import {
+  FailedBody,
+  OutcomeBody,
+  ReceiptBody,
+  SendingBody,
+  toSelf,
+  useOutcomeTitle,
+} from "./tray/results";
 import { TRAY_LAYOUT_ID } from "./pay-screen";
 
 type OpenTray = Exclude<Tray, { kind: "closed" }>;
@@ -107,7 +114,10 @@ export function PayTray() {
       }
       case "receipt":
         return {
-          title: t("tray.receipt.title"),
+          // To the person's own number it is money that arrived, and not money sent.
+          title: toSelf(state, shown)
+            ? t("number.arrived", { money: typed(shown.money) })
+            : t("tray.receipt.title"),
           description: fromLine(shown),
           body: <ReceiptBody tray={shown} />,
         };

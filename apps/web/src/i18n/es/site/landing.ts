@@ -51,8 +51,8 @@ export const wallets: Landing["wallets"] = {
 export const pictures: Landing["pictures"] = {
   title: "Misma persona, mismas imágenes.",
   lead: "Tres imágenes pequeñas te representan. Quien te paga con Mergen ve las mismas tres.",
-  body: "Si cambias de billetera, se quedan. Si otra persona recibe el número, cambian.",
-  note: "Stellar las saca al azar. Nadie las elige, ni siquiera nosotros.",
+  body: "Si cambias de billetera, se quedan. Si otra persona recibe el número, cambian. Mergen puede avisar entonces a quien ya te pagó.",
+  note: "Stellar, la red de pagos, las saca al azar. Nadie las elige, ni siquiera nosotros.",
   figure: {
     label: "Ilustración",
     question: "¿Quién tiene el número?",
@@ -109,7 +109,7 @@ export const ownNumber: Landing["ownNumber"] = {
 export const monthly: Landing["monthly"] = {
   title: "Prográmalo una vez.",
   lead: "Envía el mismo monto cada mes, hasta cinco veces más. El pago sigue a la persona a su billetera nueva.",
-  body: "Cada pago sale solo, a más tardar un día después de su fecha. Si el número no está vinculado entonces, espera hasta un mes. Si la persona lo desactiva, se detiene.",
+  body: "Iniciamos cada pago a más tardar un día después de su fecha. Si el número no está vinculado entonces, espera hasta un mes. Si la persona lo desactiva, se detiene.",
   note: "El dinero se queda en tu billetera hasta cada pago.",
   figure: {
     title: "Cada mes",
@@ -151,6 +151,14 @@ export const compare: Landing["compare"] = {
       mergen: "Sigue igual",
     },
     {
+      id: "approved",
+      question: "Un pago aprobado antes del cambio",
+      address: "Va a la billetera anterior",
+      username: "Depende de la app",
+      link: "Lo abres con la billetera nueva",
+      mergen: "Un pago con Mergen se detiene, si ya moviste el número",
+    },
+    {
       id: "off",
       question: "¿Puedes desactivarlo?",
       address: "No",
@@ -180,7 +188,7 @@ export const compare: Landing["compare"] = {
 export const mainnet: Landing["mainnet"] = {
   heroLink: "También en la red principal de Stellar",
   title: "En la red principal de Stellar, con dinero real.",
-  lead: "Allí vinculamos un número inventado y le pagamos. Todo lo de arriba está en la red de prueba, con dinero de prueba.",
+  lead: "Allí vinculamos un número inventado y le pagamos. Con otro, Stellar rechazó un pago a la billetera anterior. Todo lo de arriba está en la red de prueba, con dinero de prueba.",
   note: "El número no es de nadie. Cualquiera puede revisar cada paso en Stellar.",
   figure: {
     label: "Un vínculo real en la red principal de Stellar",
@@ -193,9 +201,9 @@ export const mainnet: Landing["mainnet"] = {
     linked: "El número se vinculó a una billetera.",
     paid: "Una billetera Stellar común le pagó.",
     moved: "Un segundo número inventado pasó a otra billetera.",
-    refusedAfterMove: "Un pago preparado antes del cambio intentó pasar.",
+    refusedAfterMove: "Un pago aprobado antes del cambio intentó pasar.",
     turnedOff: "Luego ese número se desactivó.",
-    refusedAfterTurnOff: "Un pago preparado antes de eso intentó pasar.",
+    refusedAfterTurnOff: "Un pago aprobado antes de eso intentó pasar.",
     refused: "Stellar lo rechazó. No se envió nada.",
     view: "Ver en Stellar",
   },
@@ -203,7 +211,23 @@ export const mainnet: Landing["mainnet"] = {
 
 export const partners: Landing["partners"] = {
   title: "Adónde puede llegar Mergen.",
-  lead: "Dos ejemplos para quienes crean apps, cada uno con el servicio de otra empresa.",
+  lead: "Tres ejemplos para quienes crean apps. Dos de ellos usan el servicio de otra empresa.",
+  approvals: {
+    title: "Un pago que aprueban dos personas",
+    body: "Una persona aprueba un pago el lunes, y otra, el miércoles. El martes el proveedor cambia de billetera y se lleva su número. Un pago común iría a la billetera anterior. Este se detiene, y la empresa conserva su dinero.",
+    status:
+      "Ya funciona en la red de prueba de Stellar, con dinero de prueba. En el ejemplo, los días pasan de una vez. Aún no está en la app.",
+    figure: {
+      title: "Un pago, tres días",
+      monday: "Lunes",
+      tuesday: "Martes",
+      wednesday: "Miércoles",
+      first: "Una persona lo aprueba.",
+      moved: "El proveedor cambia de billetera.",
+      second: "Una segunda persona lo aprueba.",
+      stopped: "Se detiene. La empresa conserva su dinero.",
+    },
+  },
   gaian: {
     title: "Paga con el código QR de una tienda",
     body: "Con lo que cobras puedes pagar con QR en una tienda de Brasil. Gaian confirma quién eres y paga a la tienda en moneda local.",
@@ -212,7 +236,7 @@ export const partners: Landing["partners"] = {
   },
   fystack: {
     title: "Paga a tu equipo desde la billetera de la empresa",
-    body: "Una empresa guarda su dinero en Fystack, donde una persona aprueba cada pago. Mergen encuentra la billetera de cada número y Fystack le envía un pago común.",
+    body: "Una empresa guarda su dinero en Fystack, donde una persona aprueba cada pago. Mergen encuentra la billetera de cada número y Fystack le envía un pago común. Después de la aprobación, nadie vuelve a consultar el número.",
     status:
       "Ya funciona en el entorno de pruebas de Fystack, con dinero de prueba. Aún no está en la app.",
   },
@@ -223,7 +247,7 @@ export const partners: Landing["partners"] = {
 export const privacy: Landing["privacy"] = {
   title: "Privado, y lo desactivas cuando quieras.",
   points: [
-    "El historial público de Stellar nunca muestra tu número.",
+    "El historial público de Stellar muestra montos y notas, pero nunca tu número.",
     "Cuando vinculas tu propio número, lo confirma Telegram. Nuestros servidores no lo reciben.",
     "Con tu billetera puedes desactivar el vínculo en cualquier momento.",
   ],

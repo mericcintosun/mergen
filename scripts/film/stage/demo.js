@@ -214,7 +214,7 @@ function buildProof(root) {
   const threads = [thread(root), thread(root)];
   const rows = el(
     `<div class="rows" style="left:124px;top:784px;width:1680px">
-      <div><b>The number</b> goes neither to that contract nor to us.</div>
+      <div><b>Linking</b> sends the number neither to that contract nor to us.</div>
       <div><b>What is left to trust:</b> Telegram, and our page while you link. Nobody outside has audited it yet.</div>
     </div>`,
     root,
@@ -255,7 +255,7 @@ function buildStellar(root) {
   const rows = el(
     `<div class="rows" style="left:124px;top:784px;width:1680px">
       <div><b>Passkeys</b> make a wallet that opens with a fingerprint and comes back on the next visit.</div>
-      <div><b>Wallets that take standard Stellar addresses</b> can pay a number as they are:
+      <div><b>Wallets that take an address like this</b> can pay a number as they are:
         <span class="mono" style="font-size:26px;color:#8a3a1c">+447700900100*mergen-pi.vercel.app</span></div>
     </div>`,
     root,

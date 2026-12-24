@@ -3,7 +3,7 @@ import type { SiteWords } from "../../words";
 
 export const howItWorks: SiteWords["howItWorks"] = {
   title: "Mergen nasıl çalışır",
-  lead: "Telefon numaran, para almanın bir yoluna dönüşür. Dört adım, uzun adresler yok.",
+  lead: "Telefon numaran, para almanın bir yoluna dönüşür. Mergen, herkese açık bir ödeme ağı olan Stellar’da çalışır. Dört adım, uzun adresler yok.",
 
   steps: [
     {
@@ -21,7 +21,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     {
       id: "paid",
       title: "Para al",
-      body: "İnsanlar numaraya gönderir, çoğu zaten kullandığı cüzdandan. Para senin cüzdanına gelir.",
+      body: "İnsanlar numaraya gönderir. Birçoğu bunu zaten kullandığı cüzdandan yapabilir. Para senin cüzdanına gelir.",
     },
     {
       id: "change",
@@ -42,7 +42,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     justNow: "az önce",
     choose: "Ne yapmak istersin?",
     change: "Cüzdan değiştir",
-    off: "Kapat",
+    off: "Numarayı kapat",
     moved: "Numara aynı, cüzdan yeni.",
     unlinked: "Kapatıldı. Bu numara artık hiçbir cüzdana gitmiyor.",
   },
@@ -59,12 +59,20 @@ export const howItWorks: SiteWords["howItWorks"] = {
       a: "Bu tarayıcıda Varial, Rabet, Hana ya da OneKey varsa hayır, onu bağlayabilirsin. Yoksa burada parmak izin ya da yüzünle bir cüzdan oluştur.",
     },
     {
+      q: "Parayı bankama aktarabilir miyim?",
+      a: "Bu denemede hayır. Para test parası, bankaya aktarmanın da bir yolu yok. Sana gönderilen para Mergen’de değil, kendi cüzdanında durur.",
+    },
+    {
       q: "Üç resim ne işe yarıyor?",
       a: "Bir numaranın arkasındaki kişiyi temsil ederler. Sen de sana Mergen’le para gönderen kişi de aynı üçünü görürsünüz. Cüzdan değiştirince aynı kalırlar. Numara başkasına geçince değişirler.",
     },
     {
       q: "Bunun para bağlantısından ya da kullanıcı adından farkı ne?",
-      a: "Bağlantı tek bir gönderim taşır, cüzdanı olmayan birine bile. Kullanıcı adı tek bir uygulamanın içinde çalışır. Numara ise insanların zaten kullandığı birçok cüzdandan çalışır. Sen cüzdan değiştirince de aynı kalır.",
+      a: "Bağlantı tek bir gönderim taşır, cüzdanı olmayan birine bile. Kullanıcı adı tek bir uygulamanın içinde çalışır. Numara ise insanların zaten kullandığı birçok cüzdandan çalışır. Sen cüzdan değiştirince de aynı kalır. dani.xlm gibi bir ad da yeni cüzdana yönlendirilebilir. Ama daha önce onaylanan bir gönderim yine eskisine gider.",
+    },
+    {
+      q: "Çok kişiye ödeme yapıyorum. Kullanabilir miyim?",
+      a: "Uygulama her seferinde tek bir kişiye gönderir. Liste için geliştiricilere bir örnek var, test parasıyla çalışır. Listeyi okur ve her numaraya para gönderir. Bir numara son gönderimden beri başkasına geçmişse ona göndermez.",
     },
     {
       q: "Telefonumu kaybedersem ya da cüzdanı silersem ne olur?",
@@ -76,15 +84,15 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "Mergen’e güvenmem gerekiyor mu?",
-      a: "Kendi numaran için hayır. Senin olduğunu Telegram onaylar. Bunu Stellar’daki bir program kontrol eder ve biz onun kararını değiştiremeyiz. Bağlandıktan sonra onu sen olmadan kimse taşıyamaz. Ama numaranı bizim sayfamızda bağlarsın ve o sayfanın dürüst olması gerekir. Bu kontrol yeni ve dışarıdan hiçbir uzman incelemedi. Aralık 2026’da uzmanlar, bu kontrolün dayandığı matematiğin artık güvensiz sayılması gerektiği konusunda uyardı. Bu yüzden şimdilik deneme aşamasında, gerçek para için değil. Uydurma numaralarda bizim sözümüze güvenirsin.",
+      a: "Kısmen. Kendi numaranın senin olduğunu Telegram onaylar. Bunu Stellar’daki bir program kontrol eder ve biz onun kararını değiştiremeyiz. Bağlandıktan sonra onu sen olmadan kimse taşıyamaz. Ama numaranı bizim sayfamızda bağlarsın ve o sayfanın dürüst olması gerekir. Bu kontrol yeni ve dışarıdan hiçbir uzman incelemedi. Aralık 2026’da uzmanlar, bu kontrolün dayandığı matematiğin artık güvensiz sayılması gerektiği konusunda uyardı. Bu yüzden şimdilik deneme aşamasında, gerçek para için değil. Uydurma numaralarda bizim sözümüze güvenirsin.",
     },
     {
       q: "Kendi numaramı bağlarken cihazımdan ne çıkar?",
-      a: "Telegram, Mergen kullandığını öğrenir. Numaran onda zaten var. Numaran bizim sunucularımıza gelmez. Stellar’da cüzdanını, Telegram’ın onayını ve numaranın karıştırılmış hâlini herkes görebilir. Telegram bunlara bakıp hangi cüzdanın senin olduğunu bulabilir. Mergen de olası bütün numaraları deneyerek bunu bulabilir.",
+      a: "Telegram, Mergen kullandığını öğrenir. Numaran onda zaten var. Numaran bizim sunucularımıza gelmez. Stellar’da cüzdanını, Telegram’ın onayını ve numaranın karıştırılmış hâlini herkes görebilir. Telegram bunlara bakıp hangi cüzdanın senin olduğunu bulabilir. Mergen de bulabilir: olası bütün numaraları deneyerek ya da başka bir cüzdan bize numaranın nereye gittiğini sorunca.",
     },
     {
       q: "Numaramı başkası alabilir mi?",
-      a: "Cüzdanına bağlı olduğu sürece hayır. Bağlantı bittikten sonra numara başkasına geçebilir. O zaman resimler değişir, gönderen bunu görebilir. Sana her ay gelen para da durur.",
+      a: "Cüzdanına bağlı olduğu sürece hayır. Bağlantı bittikten sonra numara başkasına geçebilir. O zaman resimler değişir, gönderen bunu görebilir ve sana her ay gelen para durur.",
     },
     {
       q: "Numaramı kim görebilir?",

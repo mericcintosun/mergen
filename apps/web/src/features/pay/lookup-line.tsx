@@ -15,7 +15,14 @@ import { Button } from "@/components/ui/button";
 import { LinkArc, Pictures, Spinner, type LinkArcState } from "@/components/brand";
 import { enter, exit } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { familiarity, isMine, loginBehind, type Lookup, type RecordInfo } from "@/state/machine";
+import {
+  familiarity,
+  isMine,
+  isTurnedOff,
+  loginBehind,
+  type Lookup,
+  type RecordInfo,
+} from "@/state/machine";
 import { checkEntry, countryInSentence, type CountryCode } from "@/state/phone";
 import { useMergen } from "@/state/store";
 import { EmptySlot, LoginLine, PhoneDot } from "@/features/shared/parts";
@@ -65,6 +72,10 @@ function FoundRow({ record }: { record: RecordInfo }) {
   );
 }
 
+/**
+ * Nothing is linked: a thread sets out from the phone, finds no end and is gone. It rises over
+ * the words, and passes behind them where they need two lines, so that it never strikes them out.
+ */
 function MissingRow({ text }: { text: string }) {
   const phoneRef = useRef<HTMLSpanElement>(null);
   const slotRef = useRef<HTMLSpanElement>(null);
@@ -75,11 +86,13 @@ function MissingRow({ text }: { text: string }) {
         fromRef={phoneRef}
         toRef={slotRef}
         state={arc}
-        lift={24}
+        lift={64}
         onDone={() => setArc("idle")}
       />
       <PhoneDot ref={phoneRef} />
-      <p className="min-w-0 flex-1 text-[14px] leading-5 text-pretty text-foreground">{text}</p>
+      <p className="relative min-w-0 flex-1 bg-card text-[14px] leading-5 text-pretty text-foreground">
+        {text}
+      </p>
       <EmptySlot ref={slotRef} />
     </div>
   );
@@ -126,7 +139,7 @@ export function LookupLine({
   national: string;
 }) {
   const { t } = useTranslation();
-  const { actions } = useMergen();
+  const { state, actions } = useMergen();
   const now = useNow(1000);
   const entry = useMemo(() => checkEntry(country, national).status, [country, national]);
 
@@ -168,7 +181,14 @@ export function LookupLine({
         body = <FoundRow record={r.record} />;
         break;
       case "none":
-        body = <MissingRow text={t("pay.lookup.none")} />;
+        // Their own number, which they have just turned off, was linked by somebody: by them.
+        body = (
+          <MissingRow
+            text={t(
+              isTurnedOff(state, lookup.e164) ? "tray.outcome.none.afterOff" : "pay.lookup.none",
+            )}
+          />
+        );
         break;
       case "expired":
         body = <MissingRow text={t("pay.lookup.expired")} />;

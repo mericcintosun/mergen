@@ -44,7 +44,7 @@ export function SegmentedNav({
           }}
           className={({ isActive }) =>
             cn(
-              "relative grid h-11 place-items-center rounded-full px-4 text-[15px] font-medium transition-colors duration-200 select-none",
+              "relative grid h-11 place-items-center rounded-full px-1 text-[15px] font-medium transition-colors duration-200 select-none",
               isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
               disabled && "pointer-events-none",
             )

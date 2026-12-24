@@ -47,6 +47,7 @@ describe("setting a number up", () => {
       stage: "wallet",
       number: null,
       proof: null,
+      tabs: false,
       error: null,
     });
 

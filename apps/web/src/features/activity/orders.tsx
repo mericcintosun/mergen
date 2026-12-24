@@ -42,6 +42,11 @@ function Row({ order, now }: { order: StandingOrder; now: number }) {
           </p>
         )}
         {note && <p className="text-[13px] leading-[18px] text-pretty">{outlookText(t, note)}</p>}
+        {order.notStopped && (
+          <p role="alert" className="text-[13px] leading-[18px] text-pretty text-destructive">
+            {t("orders.notStopped")}
+          </p>
+        )}
       </div>
       <Button
         variant="outline"

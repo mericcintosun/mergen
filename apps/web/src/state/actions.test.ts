@@ -210,9 +210,9 @@ describe("the whole thing, once", () => {
     expect(app.sdk.submitSigned).toHaveBeenCalledTimes(3);
     expect(app.state().activity.map((item) => item.kind)).toEqual([
       "unlinked",
+      "refused",
       "moved",
       "received",
-      "sent",
       "linked",
     ]);
   });

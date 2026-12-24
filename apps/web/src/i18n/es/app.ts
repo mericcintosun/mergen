@@ -17,17 +17,17 @@ export const app: AppWords = {
     },
     about: {
       title: "Sobre esta demo",
-      body: "Esta es una demo en la red de prueba de Stellar. El dinero es de prueba, no es dinero real. Tu vínculo se guarda ahí y termina por sí solo después de {{days}} días.",
+      body: "Esta es una demo en la red de prueba de Stellar, una red pública para enviar dinero. Aquí el dinero es de prueba, no es dinero real. Tu vínculo se guarda ahí y termina por sí solo después de {{days}} días.",
       bodyDay:
-        "Esta es una demo en la red de prueba de Stellar. El dinero es de prueba, no es dinero real. Tu vínculo se guarda ahí y termina por sí solo después de 1 día.",
+        "Esta es una demo en la red de prueba de Stellar, una red pública para enviar dinero. Aquí el dinero es de prueba, no es dinero real. Tu vínculo se guarda ahí y termina por sí solo después de 1 día.",
       real: "Los números de teléfono reales también funcionan, como ensayo. La forma de comprobarlos es nueva y ningún experto externo la ha revisado. Úsalos solo para probar, nunca con dinero real.",
       close: "Entendido",
     },
     stillLinked: {
       title: "Tu número sigue activo",
-      body: "Empezar de nuevo no lo desactiva. Sigue llevando a tu billetera hasta que termine.",
+      body: "Empezar de cero no lo desactiva. Sigue llevando a tu billetera hasta que termine el vínculo.",
       unlink: "Desactivarlo primero",
-      anyway: "Empezar de nuevo de todos modos",
+      anyway: "Empezar de cero de todos modos",
     },
     tabs: {
       label: "Mergen",
@@ -41,7 +41,7 @@ export const app: AppWords = {
       privacy: "Privacidad",
       about: "Sobre esta demo",
       guide: "Mostrar la guía",
-      startOver: "Empezar de nuevo",
+      startOver: "Empezar de cero",
     },
   },
 
@@ -55,14 +55,14 @@ export const app: AppWords = {
 
   wallet: {
     passkey: "Tu billetera",
-    test: "Billetera de prueba",
+    test: "Tu billetera de prueba",
     second: "Segunda billetera",
   },
 
   setup: {
     title: "Cobra con tu número de teléfono",
-    lead: "Tres pasos, y el primero es tuyo.",
-    leadBack: "Tu billetera está lista. Todavía no tiene un número.",
+    lead: "Tú haces el primer paso. Los otros dos vienen enseguida.",
+    leadBack: "Tu billetera está lista. Ahora viene el número.",
     leadOwn: "Tres pasos. El segundo es con Telegram.",
     leadPractice: "Tres pasos. El segundo es un acceso de práctica.",
     leadLost: "Tu número anterior ya no lleva a esta billetera. Puedes conseguir uno nuevo.",
@@ -86,7 +86,7 @@ export const app: AppWords = {
         idleOwn: "Telegram confirma que es tuyo.",
         idlePractice: "Uno inventado, con un acceso simulado.",
         finding: "Buscando un número libre…",
-        prove: "Presiona el botón de abajo y acepta en Telegram. Tu número no nos llega.",
+        prove: "Telegram confirma que es tuyo cuando aceptas ahí. Tu número no nos llega.",
         provePractice: "Presiona el botón de abajo. Se abre una página nuestra, no Telegram.",
         checking: "Tu dispositivo comprueba la respuesta de Telegram…",
         checkingPractice: "Tu dispositivo comprueba la respuesta…",
@@ -95,7 +95,7 @@ export const app: AppWords = {
       link: {
         title: "Vincula los dos",
         idle: "El dinero enviado al número llega a tu billetera.",
-        linking: "Guardándolo en Stellar…",
+        linking: "Guardándolo en Stellar, la red de pagos…",
         approve: "Apruébalo en {{wallet}}…",
         done: "Listo.",
       },
@@ -190,7 +190,7 @@ export const app: AppWords = {
     pick: "Tu dispositivo muestra las billeteras que creaste aquí. Elige la tuya.",
     action: "Abrir mi billetera",
     opening: "Abriendo…",
-    without: "Empezar de nuevo sin ella",
+    without: "Empezar de cero sin ella",
     withoutHint: "Una billetera nueva ocupará su lugar en este dispositivo.",
     errors: {
       cancelled: "No se confirmó. Intenta de nuevo.",
@@ -229,18 +229,33 @@ export const app: AppWords = {
     title: "Mi número",
     ready: "Ya cualquiera puede pagarle a este número.",
     leadsTo: "Este número lleva a: {{wallet}}",
-    inWallet: "En tu billetera",
+    /** The balance names its wallet: after a change of wallets it is another amount. */
+    inWallet: {
+      passkey: "En tu billetera",
+      test: "En tu billetera de prueba",
+      second: "En tu segunda billetera",
+      own: "En {{wallet}}",
+    },
     testMoney: "dinero de prueba",
+    /** In a wallet that was made here, which starts with some. */
+    freeMoney: "dinero de prueba gratis para empezar",
+    /** In its place after a change of wallets, into one of the person's own. */
+    stayed: "Lo que tenías antes sigue en tu billetera anterior.",
+    /** And into one that was made here: it began with free test money of its own. */
+    stayedFree:
+      "Dinero de prueba gratis para empezar. Lo que tenías antes sigue en tu billetera anterior.",
     receivedTitle: "Recibido",
     nothingYet: "Nada todavía.",
     plus: "+{{money}}",
     arrived: "Llegó un pago de {{money}}",
+    /** Up at the card, for a while after it did. */
+    arrivedHere: "Recibiste {{money}} en tu billetera.",
     offline: "No podemos revisar los pagos ahora.",
     ends: {
-      days: "Termina en {{days}} días",
-      day: "Termina en 1 día",
-      hours: "Termina en {{hours}} horas",
-      soon: "Termina en menos de una hora",
+      days: "El vínculo de este número termina en {{days}} días",
+      day: "El vínculo de este número termina en 1 día",
+      hours: "El vínculo de este número termina en {{hours}} horas",
+      soon: "El vínculo de este número termina en menos de dos horas",
     },
     confirmed: "Telegram confirmó este número.",
     practice: "Este es un número de práctica. El acceso fue simulado.",
@@ -256,6 +271,7 @@ export const app: AppWords = {
   keep: {
     action: "Conservarlo más tiempo",
     again: "Vincularlo de nuevo",
+    after: "{{ends}}. Después nadie puede pagarte a este número hasta que lo vincules de nuevo.",
     passing:
       "{{ends}}. Esta billetera de prueba desaparece al cerrar la página. Desactiva tu número antes, o espera a que termine y vincúlalo de nuevo.",
     renew: "{{ends}}. Para conservarlo más tiempo, di que sí otra vez en Telegram.",
@@ -305,7 +321,10 @@ export const app: AppWords = {
       ownHint: "Una billetera Stellar en este navegador.",
       test: "Una billetera de prueba",
       testHint:
-        "Solo para verlo funcionar. Antes de cerrar esta página, recupera tu número o desactívalo.",
+        "Solo para verlo funcionar. Al cerrar la página desaparece solo esta billetera de prueba. Entonces puedes conseguir un número nuevo.",
+      /** For a person's own number, which they cannot simply get anew. */
+      testHintOwn:
+        "Solo para verlo funcionar. Desaparece al cerrar esta página. Recupera tu número antes, o llevará a una billetera que nadie puede abrir.",
       second: "Una segunda billetera de prueba",
       first: "La primera billetera de prueba",
       alsoTestHint: "Solo para verlo funcionar. Como esta, desaparece al cerrar la página.",
@@ -366,38 +385,48 @@ export const app: AppWords = {
 
   guide: {
     title: "Mira lo que puede hacer",
-    progress: "{{done}} de {{total}}",
+    progress: "{{done}} de {{total}} listos",
     steps: {
       link: "Vincula un número a una billetera",
       receive: "Recibe un pago",
       move: "Cambia de billetera y conserva el número",
-      again: "Recibe un pago en la billetera nueva",
-      unlink: "Desactiva el número",
-      blocked: "Después, intenta pagarle",
+      again: "Un pago a la billetera anterior se detiene",
+      unlink: "Desactiva el número cuando quieras",
+      blocked: "Intenta pagarle al número desactivado",
     },
     actions: {
-      receive: "Recibe {{money}} de nuestra billetera",
+      receive: "Envía {{money}} a tu número",
       move: "Cambia de billetera",
       again: "Enviar los dos pagos",
-      unlink: "Desactívalo",
+      unlink: "Desactivar el número",
       blocked: "Intenta pagarle",
     },
+    /** What turning it off means, before the button for it. */
+    unlinkHint: "Después de eso, nadie puede pagarte a este número.",
     /** Two payments after a change of wallets. The first one was approved before it. */
     afterMove: {
-      lead: "Antes del cambio, nuestra billetera de prueba aprobó {{money}} para tu billetera anterior. Ahora envía ese pago y después uno nuevo.",
+      lead: "Antes del cambio, nuestra billetera de prueba aprobó un pago para tu billetera anterior. Ese pago sale ahora. Tu número ya se movió, así que ese pago debería detenerse. Un pago nuevo a tu número debería llegar.",
+      /** In its place, once the first one has been stopped. */
+      why: "Ya habías movido tu número, así que la red Stellar detuvo el primer pago. Sin Mergen, ese dinero estaría ahora en tu billetera anterior.",
+      old: "{{money}} para tu billetera anterior",
+      fresh: "{{money}} para tu número",
+      waiting: { old: "Aprobado antes del cambio", fresh: "Un pago nuevo" },
+      sending: "Enviando…",
+      stopped: "Detenido, como debía ser. El dinero se queda con quien paga.",
+      arrived: "Ya está en tu billetera nueva.",
+      failed: "No funcionó. Intenta de nuevo.",
+      /** When there is no payment from before the change: only a new one, with its own title. */
+      onlyNewTitle: "Recibe un pago en la billetera nueva",
       onlyNew:
         "Nuestra billetera de prueba paga otra vez a tu número. No hace falta avisarle a nadie del cambio.",
       sendNew: "Recibe {{money}} en la billetera nueva",
-      old: "{{money}}, aprobado antes del cambio",
-      fresh: "{{money}}, aprobado después",
-      waiting: { old: "Para tu billetera anterior", fresh: "Para tu número" },
-      sending: "Enviando…",
-      stopped: "Stellar lo detuvo. No se movió dinero.",
-      arrived: "Ya está en tu billetera nueva.",
-      failed: "No funcionó. Intenta de nuevo.",
     },
-    done: "Ya lo viste todo.",
-    again: "Empezar otra vez",
+    /** On a phone the card shows one step at a time. */
+    next: "Siguiente paso",
+    /** With the number off, while a step was skipped. */
+    rest: "Consigue un número nuevo para el resto.",
+    done: "Completaste los seis pasos.",
+    again: "Repetir los pasos",
     hide: "Ocultar",
   },
 
@@ -428,6 +457,8 @@ export const app: AppWords = {
       moved: "La misma persona, con una billetera nueva.",
       "someone-else": "Este número puede ser ahora de otra persona.",
     },
+    /** Over the page, when the person pays their own number to see what a payer sees. */
+    asPayer: "Aquí haces de quien te paga. El dinero sale de nuestra billetera de prueba.",
     review: "Continuar",
     keypad: {
       group: "Teclado numérico",
@@ -447,6 +478,7 @@ export const app: AppWords = {
       label: "Monto",
       inc: "Sumar 1",
       dec: "Restar 1",
+      most: "En esta demo, como máximo {{money}}.",
       about: "aprox. {{money}}",
     },
     currency: {
@@ -472,7 +504,7 @@ export const app: AppWords = {
   source: {
     from: "Desde:",
     title: "Pagar desde",
-    test: "Billetera de prueba",
+    test: "Nuestra billetera de prueba",
     testHint: "Dinero de prueba gratis. Nada que configurar.",
     passkeyHint: "La billetera que creaste aquí.",
     own: "Una billetera que ya tengo",
@@ -522,25 +554,28 @@ export const app: AppWords = {
     linked: "Vinculaste {{number}}",
     kept: "Vinculaste {{number}} por más tiempo",
     moved: "Moviste {{number}} a otra billetera",
+    refused: "Se detuvo un pago de {{money}} a tu billetera anterior",
     unlinked: "Desactivaste {{number}}",
+    stopped: "Detuviste el pago mensual de {{money}}",
     viewLabel: "Ver en Stellar: {{what}}, {{when}}",
     empty: {
       title: "Aún no hay nada aquí.",
       body: "Aquí aparecen el dinero que envías o recibes y los números que vinculas.",
-      locked: "Abre tu billetera para ver lo que llegó.",
+      locked: "Abre tu billetera para seguir.",
     },
-    footnote: "Esta lista vive solo en esta página. Se borra al cerrarla.",
+    footnote: "Esta lista se borra al cerrar la página. Los pagos quedan en Stellar.",
   },
 
   orders: {
     title: "Cada mes",
     to: "{{money}} a {{number}}",
-    toSomeone: "{{money}} a un número al que pagaste",
+    toSomeone: "{{money}} a la persona de estas imágenes",
     next: "Próximo: {{date}}",
     due: "Pendiente desde el {{date}}",
     left: "{{left}} más",
     stop: "Detener",
     stopping: "Deteniendo…",
+    notStopped: "Puede que siga activo. Intenta de nuevo.",
     note: "Cada pago sale a más tardar un día después de su fecha, si el número está vinculado. Sigue a la persona a su billetera nueva.",
     outlook: {
       goes: "Sale en un día como máximo, si tu billetera tiene suficiente dinero.",
@@ -565,8 +600,8 @@ export const app: AppWords = {
     confirm: {
       title: "Enviar {{money}} a {{number}}",
       first: "¿Primera vez? Pídele sus tres imágenes.",
-      isNew: "Este número se vinculó {{ago}}. Compara las imágenes con esa persona.",
-      mine: "Tu propio número. A otra persona se le pide compararlas contigo.",
+      isNew: "Este número se vinculó {{ago}}. Pregúntale a esa persona qué tres imágenes ve.",
+      mine: "Quien te paga con Mergen ve estas tres, y puede preguntarte si son las tuyas.",
       moved: "Movió su número a una billetera nueva {{ago}}. Su billetera anterior lo aprobó.",
       changedTitle: "Este número puede tener otro dueño",
       changed: "Las imágenes no son las de la última vez. Pídele las suyas a quien quieres pagar.",
@@ -593,14 +628,19 @@ export const app: AppWords = {
     receipt: {
       title: "Enviado",
       sent: "{{money}} a {{number}}",
+      /** After a payment to the person's own number. */
+      own: "Se envió a tu número y llegó a tu billetera.",
       view: "Ver en Stellar",
       done: "Listo",
       repeat: "Repetir cada mes",
-      repeatFrom: "Desde la billetera que creas en Mi número, este pago se puede repetir cada mes.",
+      /** Under that button, before anybody presses it. */
+      repeatHint:
+        "Cada 30 días, hasta {{times}} veces más. El próximo pago es el {{date}}. Puedes detenerlo cuando quieras.",
+      repeatFrom: "Una billetera que se abre con {{method}} puede repetir un pago cada mes.",
       repeating: "Programándolo…",
-      repeats: "Se repite cada mes, {{times}} veces. Puedes detenerlo en Actividad.",
+      repeats: "Se repite cada 30 días, hasta {{times}} veces más. Puedes detenerlo en Actividad.",
       repeatsNext:
-        "El próximo pago toca el {{date}}. Sale en un día como máximo, si para entonces el número está vinculado.",
+        "El próximo pago toca el {{date}}. Sale a más tardar un día después, si para entonces el número está vinculado.",
       repeatFailed: "No funcionó. Mira en Actividad antes de intentarlo de nuevo.",
     },
     failed: {
@@ -679,7 +719,7 @@ export const app: AppWords = {
       paySample: "Pagar al número de ejemplo",
       payMine: "Pagar a mi número",
       guide: "Mostrar la guía",
-      startOver: "Empezar de nuevo",
+      startOver: "Empezar de cero",
       activity: "Ver mi actividad",
       howItWorks: "Cómo funciona",
       privacy: "Privacidad",

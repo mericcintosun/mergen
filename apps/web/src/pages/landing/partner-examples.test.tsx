@@ -28,16 +28,17 @@ const linksSaying = (page: HTMLElement, start: string) =>
 
 afterEach(() => showLanguage("en"));
 
-describe("the section about the two examples with other companies", () => {
-  it("names both parts and their companies in words, with no picture of a logo", () => {
+describe("the section about the three examples", () => {
+  it("names the parts and the companies in words, with no picture of a logo", () => {
     const page = draw(withTx({}));
     expect(page.querySelector("section#examples h2")?.textContent).toBe(words.title);
     expect([...page.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
+      words.approvals.title,
       words.gaian.title,
       words.fystack.title,
     ]);
     const shown = page.textContent ?? "";
-    for (const said of [words.gaian.body, words.gaian.status, words.fystack.status]) {
+    for (const said of [words.approvals.body, words.gaian.body, words.gaian.status]) {
       expect(shown).toContain(said);
     }
     expect(shown).toContain("Gaian");
@@ -48,10 +49,12 @@ describe("the section about the two examples with other companies", () => {
   it("links each part to its example on GitHub, in a new tab", () => {
     const examples = linksSaying(draw(), words.example);
     expect(examples.map((a) => a.getAttribute("href"))).toEqual([
+      "https://github.com/mericcintosun/mergen/tree/main/examples/two-approvals",
       "https://github.com/mericcintosun/mergen/tree/main/examples/gaian-qr",
       "https://github.com/mericcintosun/mergen/tree/main/examples/fystack-payout",
     ]);
     expect(examples.map(text)).toEqual([
+      `${words.example}: ${words.approvals.title}`,
       `${words.example}: ${words.gaian.title}`,
       `${words.example}: ${words.fystack.title}`,
     ]);
@@ -63,7 +66,7 @@ describe("the section about the two examples with other companies", () => {
 
   it("shows no 'View on Stellar' while no payment is filled in", () => {
     const page = draw(withTx({}));
-    expect(page.querySelectorAll("a")).toHaveLength(2);
+    expect(page.querySelectorAll("a")).toHaveLength(3);
     expect(page.textContent).not.toContain(words.view);
   });
 
@@ -76,12 +79,12 @@ describe("the section about the two examples with other companies", () => {
     expect(text(view[0]!)).toBe(`${words.view}: ${words.fystack.title}`);
     expect(view[0]!.getAttribute("target")).toBe("_blank");
     expect(view[0]!.getAttribute("rel")).toContain("noopener");
-    expect(page.querySelectorAll("a")).toHaveLength(3);
+    expect(page.querySelectorAll("a")).toHaveLength(4);
     expect(page.textContent).not.toMatch(/[0-9a-f]{16,}/i);
   });
 
   it("keeps each payment to fill in as nothing or as 64 hex characters", () => {
-    expect(PARTNERS.map((partner) => partner.id)).toEqual(["gaian", "fystack"]);
+    expect(PARTNERS.map((partner) => partner.id)).toEqual(["approvals", "gaian", "fystack"]);
     for (const { tx } of PARTNERS) expect(tx === null || /^[0-9a-f]{64}$/.test(tx)).toBe(true);
   });
 
@@ -99,7 +102,7 @@ describe("the section about the two examples with other companies", () => {
     await showLanguage("tr");
     const page = draw(withTx({ gaian: HASH }));
     expect(page.querySelector("h2")?.textContent).toBe("Mergen’le daha neler yapılabilir?");
-    expect(linksSaying(page, "Örneği incele")).toHaveLength(2);
+    expect(linksSaying(page, "Örneği incele")).toHaveLength(3);
     expect(linksSaying(page, "Stellar’da gör")).toHaveLength(1);
     await showLanguage("es");
     expect(draw().querySelector("h2")?.textContent).toBe("Adónde puede llegar Mergen.");

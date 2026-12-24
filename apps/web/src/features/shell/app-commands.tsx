@@ -4,7 +4,6 @@
  * do not animate.
  */
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
 import { useTheme } from "next-themes";
 import { CommandMenu } from "@/components/brand";
 import { useLanguage } from "@/i18n";
@@ -25,7 +24,6 @@ type Item = { id: string; label: string; onSelect: () => void };
 
 export function AppCommands({ open, onOpenChange, onStartOver, canStartOver }: AppCommandsProps) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const language = useLanguage();
   const { setTheme } = useTheme();
   const { state, actions } = useMergen();
@@ -72,17 +70,12 @@ export function AppCommands({ open, onOpenChange, onStartOver, canStartOver }: A
     });
   }
 
+  // In a tab of their own, as in the menu: what is on this page is in its memory only.
+  const read = (path: string) => () =>
+    void window.open(localPath(path, language), "_blank", "noopener");
   const help: Item[] = [
-    {
-      id: "how",
-      label: t("command.actions.howItWorks"),
-      onSelect: () => navigate(localPath("/how-it-works", language)),
-    },
-    {
-      id: "privacy",
-      label: t("command.actions.privacy"),
-      onSelect: () => navigate(localPath("/privacy", language)),
-    },
+    { id: "how", label: t("command.actions.howItWorks"), onSelect: read("/how-it-works") },
+    { id: "privacy", label: t("command.actions.privacy"), onSelect: read("/privacy") },
   ];
 
   const appearance: Item[] = [

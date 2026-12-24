@@ -28,6 +28,12 @@ const ANSWER_MS = 45_000;
  */
 const PLACES_BEHIND = 1_000n;
 
+/** A payment that was approved for the wallet that the number is about to leave. */
+export interface Kept {
+  tx: Transaction;
+  to: string;
+}
+
 /** The same payment with a place further back, which it can take from now on at any time. */
 function furtherBack(tx: Transaction): Transaction {
   const envelope = tx.toEnvelope();
@@ -62,9 +68,10 @@ export function createAfterMoveEffects(
     onPaid: () => void;
   },
 ) {
-  const { dispatch, getState, config, sdk, txHref } = shared;
+  const { dispatch, getState, config, sdk, now, txHref } = shared;
   const { rpcUrl } = config.directory;
-  let kept: { tx: Transaction; to: string } | null = null;
+  /** The one of the last change that worked. */
+  let kept: Kept | null = null;
 
   /** A payment of one dollar to the number, for the wallet `to`. */
   function prepare(
@@ -99,26 +106,32 @@ export function createAfterMoveEffects(
     return (await deps.ensureGuestKeys()) ? getPayerKey() : null;
   }
 
-  async function approveForOld(claim: Claim): Promise<boolean> {
+  async function approveForOld(claim: Claim): Promise<Kept | null> {
     const key = await payer();
-    if (!key) return false;
+    if (!key) return null;
     const to = claim.record.owner;
     const tx = await prepare(claim, key.publicKey(), to, KEPT_SECONDS);
-    kept = { tx: await sdk.keySigner(key)(furtherBack(tx)), to };
-    return true;
+    return { tx: await sdk.keySigner(key)(furtherBack(tx)), to };
   }
 
   /**
-   * Begins with the payment for the wallet that the number leads to now. The change calls what
-   * comes back before it is sent: true when the payment was approved by then. A change never
+   * Begins with the payment for the wallet that the number leads to now. The change asks for it
+   * before it is sent: the payment, or null when it was not approved by then. A change never
    * fails because of this.
    */
-  function keepOne(claim: Claim): () => Promise<boolean> {
-    kept = null;
+  function keepOne(claim: Claim): () => Promise<Kept | null> {
     const { hidden, done } = getState().guide;
-    if (hidden || done.again) return () => Promise.resolve(false);
-    const ready = approveForOld(claim).catch(() => false);
-    return () => within(READY_MS, ready, false);
+    if (hidden || done.again) return () => Promise.resolve(null);
+    const ready = approveForOld(claim).catch(() => null);
+    return () => within(READY_MS, ready, null);
+  }
+
+  /**
+   * The change has worked, so this payment is the one for the old wallet. Before that the one of
+   * an earlier change stays: the person may still want to see what becomes of it.
+   */
+  function take(one: Kept | null): void {
+    kept = one;
   }
 
   const trialOf = (status: Trial["status"], hash: string | null = null): Trial => ({
@@ -171,10 +184,10 @@ export function createAfterMoveEffects(
       which: keyof AfterMove,
       make: (claim: Claim, key: Keypair) => Promise<Trial>,
     ): Promise<boolean> => {
-      dispatch({ type: "AFTER_MOVE_RESULT", which, trial: trialOf("sending") });
+      dispatch({ type: "AFTER_MOVE_RESULT", which, trial: trialOf("sending"), at: now() });
       const key = await payer();
       const trial = key ? await make(claim, key).catch(() => trialOf("failed")) : trialOf("failed");
-      dispatch({ type: "AFTER_MOVE_RESULT", which, trial });
+      dispatch({ type: "AFTER_MOVE_RESULT", which, trial, at: now() });
       return trial.status !== "failed";
     };
     const both = async () => {
@@ -189,7 +202,7 @@ export function createAfterMoveEffects(
     await work;
   }
 
-  return { keepOne, sendAfterMove };
+  return { keepOne, take, sendAfterMove };
 }
 
 export type AfterMoveEffects = ReturnType<typeof createAfterMoveEffects>;

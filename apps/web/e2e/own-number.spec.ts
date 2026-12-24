@@ -136,15 +136,17 @@ test.describe("a number of one's own", () => {
     expect(await numberOn(page, OWN)).toBe(number);
     await expect(main.getByText(CONFIRMED)).toBeVisible();
     const ends = main.getByText(
-      /^Ends in (29|30) days\. To keep it longer, say yes in Telegram again\.$/,
+      /^The link of this number ends in (29|30) days\. To keep it longer, say yes in Telegram again\.$/,
     );
     await expect(ends).toBeVisible();
-    await expect(page.getByText("In your wallet")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("In your wallet", { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
     await checkScreen(page, "the own number at work");
     const pictures = await picturesOn(main);
 
     // 4. Our test wallet pays it, by the number alone.
-    await page.getByRole("button", { name: "Receive $1 from our test wallet" }).click();
+    await page.getByRole("button", { name: "Send $1 to your number" }).click();
     await expect(main.getByText("Whoever pays you sees the same three here.")).toBeVisible({
       timeout: 30_000,
     });
@@ -154,7 +156,7 @@ test.describe("a number of one's own", () => {
     await expect(dialog.getByText(CONFIRMED)).toBeVisible();
     await checkScreen(page, "confirm a payment to the own number");
     await holdToSend(page);
-    await expect(dialog.getByRole("heading", { name: "Sent", exact: true })).toBeVisible({
+    await expect(dialog.getByRole("heading", { name: "$1 arrived", exact: true })).toBeVisible({
       timeout: 90_000,
     });
     await dialog.getByRole("button", { name: "Done" }).click();
@@ -210,14 +212,16 @@ test.describe("a number of one's own", () => {
     }
   });
 
-  test("keeps the next press in view on a small window, and says to press it", async ({ page }) => {
+  test("keeps the next press in view on a small window, and says what it is for", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 600 });
     await withFingerprint(page);
     await chooseOwn(page);
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(askTelegram(page)).toBeInViewport({ ratio: 1 });
     await expect(
-      page.getByText(/^Press the button below, then say yes in Telegram\./),
+      page.getByText(/^Telegram confirms that it is yours, once you say yes there\./),
     ).toBeVisible();
   });
 
@@ -384,13 +388,17 @@ test.describe("the practice login of the public site", () => {
     expect(await numberOn(page, OWN)).toBe(number);
     await expect(main.getByText(PRACTISED)).toBeVisible();
     await expect(page.getByText(CONFIRMED)).toHaveCount(0);
-    await expect(main.getByText(/^Ends in (1 day|2\d hours)$/)).toBeVisible();
-    await expect(page.getByText("In your wallet")).toBeVisible({ timeout: 30_000 });
+    await expect(
+      main.getByText(/^The link of this number ends in (1 day|2\d hours)$/),
+    ).toBeVisible();
+    await expect(page.getByText("In your wallet", { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
     await checkScreen(page, "a practice number at work");
     const pictures = await picturesOn(main);
 
     // 3. Whoever pays it is told the same, before and while they decide.
-    await page.getByRole("button", { name: "Receive $1 from our test wallet" }).click();
+    await page.getByRole("button", { name: "Send $1 to your number" }).click();
     await expect(main.getByText("Your three pictures")).toBeVisible({ timeout: 30_000 });
     expect(await picturesOn(main)).toBe(pictures);
     await expect(main.getByText(PRACTISED)).toBeVisible();
@@ -399,7 +407,7 @@ test.describe("the practice login of the public site", () => {
     await expect(page.getByText(CONFIRMED)).toHaveCount(0);
     await checkScreen(page, "confirm a payment to a practice number");
     await holdToSend(page);
-    await expect(dialog.getByRole("heading", { name: "Sent", exact: true })).toBeVisible({
+    await expect(dialog.getByRole("heading", { name: "$1 arrived", exact: true })).toBeVisible({
       timeout: 90_000,
     });
     await dialog.getByRole("button", { name: "Done" }).click();

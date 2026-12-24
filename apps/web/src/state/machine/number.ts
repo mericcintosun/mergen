@@ -8,7 +8,8 @@
 import type { Wallet, WalletKind } from "../wallets/types";
 import type { Event } from "./events";
 import { SAMPLE_E164, freshGuide, freshPay, nothingReceived } from "./initial";
-import { NOT_SENT, isChanging, isSending, record, tick } from "./shared";
+import { hasTabs } from "./selectors";
+import { NOT_SENT, claimOf, isChanging, isSending, record, tick } from "./shared";
 import type { AfterMove, ChangeFailure, Claim, Mine, NumberSource, State } from "./types";
 
 type Setup = Extract<Mine, { kind: "setup" }>;
@@ -42,9 +43,19 @@ function startSetup(
     stage: wallet ? "number" : "wallet",
     number: null,
     proof: null,
+    tabs: hasTabs({ ...state, tab: "mine" }),
     error: null,
   };
-  return { ...state, tab: "mine", guest, mine };
+  return { ...state, tab: "mine", guest, mine, balance: balanceWithout(state) };
+}
+
+/**
+ * What the screen can say about the money when no number leads anywhere: it is about the wallet
+ * made here then. What was read of another one, behind the number before, is nobody's any more.
+ */
+function balanceWithout(state: State): State["balance"] {
+  const behind = claimOf(state.mine)?.record.owner;
+  return !behind || behind === state.wallets.passkey?.address ? state.balance : null;
 }
 
 function linked(state: State, claim: Claim): State {
@@ -278,7 +289,7 @@ export function numberStep(state: State, event: Event): State {
         },
         guide: freshGuide(),
         incoming: nothingReceived(),
-        balance: null,
+        balance: balanceWithout(state),
       };
     }
     default:
@@ -288,11 +299,16 @@ export function numberStep(state: State, event: Event): State {
 
 /**
  * The two payments after a change of wallets belong to the number that was moved. With another
- * number, somebody who has not seen them yet needs a change of wallets first.
+ * number, somebody who has not seen them yet needs a change of wallets first. In the same way the
+ * last step needs a number that is off.
  */
 function forAnotherNumber(state: State): State {
   const { guide } = state;
-  const done = { ...guide.done, move: guide.done.move && guide.done.again };
+  const done = {
+    ...guide.done,
+    move: guide.done.move && guide.done.again,
+    unlink: guide.done.unlink && guide.done.blocked,
+  };
   return { ...state, guide: { ...guide, done, afterMove: null } };
 }
 

@@ -6,7 +6,7 @@
 
 Mergen une tu número de teléfono con tu billetera. Quien quiera pagarte escribe tu número. El dinero llega a la billetera que usas hoy. No hay una dirección larga que copiar. Cuando cambias de billetera, tu número se queda. Quienes te pagan no tienen que hacer nada.
 
-Puedes probarlo todo en **https://mergen-pi.vercel.app/es**. Es una demo: el dinero es dinero de prueba sin ningún valor. Recibes un número inventado o usas el tuyo. No tienes que registrarte.
+Puedes probarlo todo en **https://mergen-pi.vercel.app/es**. Es una demo: el dinero es dinero de prueba sin ningún valor. Recibes un número inventado o usas el tuyo. No tienes que registrarte. Una tarjeta en la app te guía por lo principal, en seis pasos cortos.
 
 ## A quién le sirve
 
@@ -35,13 +35,13 @@ Debajo del botón hay otras formas de empezar:
 
 Dale tu número a alguien. **Compartir** tiene un texto listo para que se lo envíes.
 
-Para verlo funcionar sin ayuda de nadie, presiona **Recibe US$ 1 de nuestra billetera**. El dinero aparece en "Recibido" unos segundos después, con la nota que traía.
+Para verlo funcionar sin ayuda de nadie, presiona **Envía US$ 1 a tu número**. Ahí haces de quien te paga: presiona **Continuar** y mantén presionado el botón. El dinero aparece en "Recibido" unos segundos después, con tu nota si agregaste una.
 
 ### 3. Págale a alguien
 
 1. Abre **Pagar** y escribe su número.
 2. Mergen te muestra quién es, con [tres imágenes pequeñas](#las-tres-imágenes).
-3. Elige cuánto. Agrega una nota si quieres. Cualquiera puede leer una nota, así que no pongas nada privado.
+3. Elige cuánto: con más y menos, o presiona el monto y escríbelo. Agrega una nota si quieres. Cualquiera puede leer una nota, así que no pongas nada privado.
 4. Presiona **Continuar**, revisa una vez más y confirma con tu huella, o manteniendo presionado el botón.
 
 **Actividad** muestra lo que enviaste y recibiste en esta visita.
@@ -58,7 +58,7 @@ Telegram confirma que el número es tuyo, y Stellar lo comprueba por su cuenta. 
 
 El vínculo dura 30 días, porque los números cambian de dueño. Puedes [conservar tu número más tiempo](#conserva-tu-número-más-tiempo).
 
-Conviene saber dos cosas. Telegram podría descubrir cuál es tu billetera, y nosotros también, probando todos los números posibles. Y nuestra página tiene que ser honesta en el momento en que vinculas el número, porque es ella la que le pregunta a Telegram.
+Conviene saber dos cosas. Telegram podría descubrir cuál es tu billetera. Nosotros también, probando todos los números posibles, o cuando otra billetera nos pregunta adónde lleva el tuyo. Y nuestra página tiene que ser honesta en el momento en que vinculas el número, porque es ella la que le pregunta a Telegram.
 
 ### ¿Solo estás mirando?
 
@@ -100,7 +100,7 @@ Si el vínculo ya terminó, el botón dice **Vincularlo de nuevo**. Funciona mie
 
 ## El mismo monto cada mes
 
-Cuando pagas desde la billetera que creaste aquí, el recibo tiene un botón: **Repetir cada mes**. Mergen envía entonces el mismo monto cinco veces más, una vez al mes.
+Cuando pagas desde la billetera que creaste aquí, el recibo tiene un botón: **Repetir cada mes**. Mergen envía entonces el mismo monto cinco veces más, cada 30 días.
 
 - El dinero se queda en tu propia billetera hasta cada pago. Si ese día no alcanza, el pago espera hasta un mes a que haya suficiente.
 - Cada pago sale a más tardar un día después de su fecha. De eso se encarga un programa nuestro, mientras cuidemos esta demo. No tienes que abrir Mergen para eso.
@@ -130,7 +130,7 @@ No. Va directo de una billetera a la otra.
 Mergen no publica números en ninguna parte, y el historial público de Stellar no los muestra. Cuando vinculas tu propio número, nuestros servidores no lo reciben. Quien sabe tu número puede encontrar tu billetera: para eso sirve.
 
 **¿Tengo que confiar en Mergen?**
-Para tu propio número, no. Telegram lo confirma, y Stellar lo comprueba. Una vez vinculado, nadie puede moverlo sin ti. Pero [nuestra página tiene que ser honesta](#tu-propio-número) cuando lo vinculas, y la comprobación es nueva: [nadie de afuera la ha revisado todavía](../SECURITY.md#known-and-not-solved-yet). Con los números inventados de la demo confías en nuestra palabra.
+En parte. Que tu propio número es tuyo lo confirma Telegram, y Stellar lo comprueba. Una vez vinculado, nadie puede moverlo sin ti. Pero [nuestra página tiene que ser honesta](#tu-propio-número) cuando lo vinculas, y la comprobación es nueva: [nadie de afuera la ha revisado todavía](../SECURITY.md#known-and-not-solved-yet). Con los números inventados de la demo confías en nuestra palabra.
 
 **¿Qué pueden ver los demás?**
 Stellar es público. Cualquiera puede ver qué billetera le pagó a cuál, cuánto y con qué nota.

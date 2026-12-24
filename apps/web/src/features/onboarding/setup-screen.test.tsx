@@ -520,8 +520,22 @@ describe("when it does not work", () => {
     expect(page.find("setup.start")).not.toBeNull();
   });
 
+  it("brings a step into view when it starts, and again when it waits for the person", async () => {
+    const shown = vi.spyOn(Element.prototype, "scrollIntoView").mockReturnValue(undefined);
+    const page = await show(<SetupScreen />);
+    const steps = () =>
+      shown.mock.contexts.map((step) => (step as Element).getAttribute("data-step"));
+    await page.press("setup.ownNumber");
+    expect(page.find("setup.telegram")).not.toBeNull();
+    // The buttons for the login lie over the bottom edge: the step has to be clear of them.
+    expect(steps().slice(-2)).toEqual(["number", "number"]);
+    const step = document.querySelector('li[data-step="number"]')!;
+    expect(step.classList).toContain("scroll-mb-[88px]");
+    shown.mockRestore();
+  });
+
   it("keeps what to press in view while it waits for it", async () => {
-    const stays = () => document.querySelector(".setup-action")?.textContent ?? "";
+    const stays = () => document.querySelector(".edge-action")?.textContent ?? "";
     await show(<SetupScreen />, { state: failed("taken", true) });
     expect(stays()).toContain(words("setup.errors.taken"));
     expect(stays()).toContain(words("setup.retry"));

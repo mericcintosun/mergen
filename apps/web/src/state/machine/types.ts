@@ -211,6 +211,8 @@ export type Mine =
       proof: ProofRequest | null;
       /** Since when this device has been checking Telegram's answer. */
       checkingSince?: number;
+      /** The tabs were there when it began, and stay (hasTabs in ./selectors.ts). */
+      tabs?: boolean;
       error: SetupError | null;
     }
   /**
@@ -454,10 +456,20 @@ export interface Incoming {
 
 /**
  * One thing that happened in this visit, as the Activity tab lists it. Only a real
- * result makes an item. A payment that was refused leaves none, because nothing was sent.
+ * result makes an item. A payment of the person's own that was refused leaves none, because
+ * nothing was sent. The one that Stellar stopped after a change of wallets does: it is in the
+ * public record, and here is where to find it again.
  */
 export type ActivityItem = { id: number; at: number } & (
-  | { kind: "received"; amount: string; currency: Currency; note: string | null; href: string }
+  | {
+      kind: "received";
+      /** Of the payment itself, which can be read again after somebody has started over. */
+      payment: string;
+      amount: string;
+      currency: Currency;
+      note: string | null;
+      href: string;
+    }
   | { kind: "sent"; money: Money; number: string; note: string | null; href: string }
   /** Submitted, but the answer never came back: it may or may not have gone through. */
   | { kind: "unconfirmed"; money: Money; number: string; note: string | null; href: string | null }
@@ -465,7 +477,11 @@ export type ActivityItem = { id: number; at: number } & (
   /** Linked once more to the same wallet, so that the link lasts longer. */
   | { kind: "kept"; number: string; href: string | null }
   | { kind: "moved"; number: string; href: string | null }
+  /** Approved for the old wallet before the number moved, and stopped after it. */
+  | { kind: "refused"; dollars: number; href: string | null }
   | { kind: "unlinked"; number: string; href: string | null }
+  /** A payment that repeated, and does not any more. */
+  | { kind: "stopped"; amount: string; currency: Currency; href: string | null }
 );
 
 export type NewActivity = ActivityItem extends infer Item
@@ -504,6 +520,8 @@ export interface StandingOrder {
   /** Null while nobody could tell. */
   link: OrderLink | null;
   stopping: boolean;
+  /** The last try to stop it did not work, so it goes on. */
+  notStopped: boolean;
 }
 
 /* ------------------------------------------------------------ the guide */
@@ -534,6 +552,8 @@ export interface AfterMove {
 export interface Guide {
   done: Readonly<Record<GuideStep, boolean>>;
   hidden: boolean;
+  /** The step that the person's own screen has shown, so that it comes into view by itself once. */
+  seen: GuideStep | null;
   /** From a change of wallets on. Null before it, and once it was seen and the number moved again. */
   afterMove: AfterMove | null;
 }

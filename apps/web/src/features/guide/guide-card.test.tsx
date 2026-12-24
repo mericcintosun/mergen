@@ -5,6 +5,7 @@ import {
   DEFAULT_AMOUNT,
   GUIDE_STEPS,
   createInitialState,
+  type ActivityItem,
   type AfterMove,
   type GuideStep,
   type State,
@@ -13,6 +14,7 @@ import {
 import { formatMoney } from "@/state/money";
 import { useMergen } from "@/state/store";
 import {
+  NOW,
   hashOf,
   linkedState,
   refusal,
@@ -22,7 +24,7 @@ import {
   type World,
 } from "@/state/test-kit";
 import type { Sdk } from "@/state/effects";
-import { leave, show } from "../test-screen";
+import { leave, onPhone, plain, show, words } from "../test-screen";
 import { GuideCard } from "./guide-card";
 
 afterEach(async () => {
@@ -108,6 +110,23 @@ describe("the guide", () => {
       expect(page.says("guide.afterMove.sending")).toBe(true);
     });
 
+    it("is about the new one alone after the one for the old wallet was stopped", async () => {
+      const page = await show(<GuideCard />, {
+        state: moved({ old: trial("stopped"), fresh: trial("failed") }),
+      });
+      expect(page.find("guide.afterMove.sendNew", money)?.disabled).toBe(false);
+      expect(page.find("guide.actions.again")).toBeNull();
+      expect(page.says("guide.afterMove.why")).toBe(true);
+      expect(page.says("guide.afterMove.lead", money)).toBe(false);
+      // Why it was stopped stands there from then on. The button does not change its words while
+      // the new one is on its way.
+      const onItsWay = await show(<GuideCard />, {
+        state: moved({ old: trial("stopped"), fresh: trial("sending") }),
+      });
+      expect(onItsWay.says("guide.afterMove.why")).toBe(true);
+      expect(onItsWay.find("guide.actions.again")?.disabled).toBe(true);
+    });
+
     it("keeps what came of them in view, with a way to look, until the person goes on", async () => {
       const ends = {
         old: trial("stopped", "https://stellar.test/old"),
@@ -118,9 +137,76 @@ describe("the guide", () => {
       });
       expect(page.says("guide.afterMove.stopped")).toBe(true);
       expect(page.says("guide.afterMove.arrived")).toBe(true);
-      const links = page.all("[data-payment] a").map((link) => link.getAttribute("href"));
-      expect(new Set(links)).toEqual(new Set([ends.old.href, ends.fresh.href]));
+      const links = page.all("[data-payment] a");
+      expect(new Set(links.map((link) => link.getAttribute("href")))).toEqual(
+        new Set([ends.old.href, ends.fresh.href]),
+      );
+      // Its name says which payment. What stands there on a large screen are the same first words.
+      for (const link of links) {
+        expect(plain(link.textContent)).toBe(words("tray.receipt.view"));
+        expect(link.getAttribute("aria-label")).toMatch(words("tray.receipt.view"));
+      }
       expect(offered(page)).toEqual(["guide.actions.unlink"]);
+    });
+
+    describe("on a phone, which has room for one step", () => {
+      const both = {
+        old: trial("stopped", "https://stellar.test/old"),
+        fresh: trial("arrived", "https://stellar.test/new"),
+      };
+      /** What the card says there, without its button. */
+      const says = (page: Awaited<ReturnType<typeof show>>) =>
+        plain(
+          page
+            .all("section p, section div")
+            .filter((part) => part.classList.contains("lg:hidden"))
+            .map((part) => part.textContent)
+            .join(" "),
+        );
+
+      it("leaves what came of the two payments until the person goes on", async () => {
+        onPhone();
+        const shown = vi.spyOn(Element.prototype, "scrollIntoView").mockReturnValue(undefined);
+        const onTurnOff = vi.fn();
+        const page = await show(<GuideCard onTurnOff={onTurnOff} />, {
+          state: moved(both, "again"),
+        });
+        expect(says(page)).toContain(words("guide.steps.again"));
+        expect(says(page)).toContain(words("guide.afterMove.why"));
+        expect(says(page)).not.toContain(words("guide.steps.unlink"));
+        expect(offered(page)).toEqual([]);
+        expect(shown).not.toHaveBeenCalled();
+
+        await page.press("guide.next");
+        expect(says(page)).toContain(words("guide.steps.unlink"));
+        expect(says(page)).toContain(words("guide.unlinkHint"));
+        expect(says(page)).not.toContain(words("guide.afterMove.why"));
+        expect(offered(page)).toEqual(["guide.actions.unlink"]);
+        expect(page.find("guide.next")).toBeNull();
+        expect(shown).toHaveBeenCalledTimes(1);
+        await page.press("guide.actions.unlink");
+        expect(onTurnOff).toHaveBeenCalledTimes(1);
+      });
+
+      it("comes back to the next step once the person has seen it", async () => {
+        onPhone();
+        const state = moved(both, "again");
+        const page = await show(<GuideCard onTurnOff={() => undefined} />, {
+          state: { ...state, guide: { ...state.guide, seen: "unlink" } },
+        });
+        expect(says(page)).toContain(words("guide.steps.unlink"));
+        expect(says(page)).not.toContain(words("guide.afterMove.why"));
+        expect(offered(page)).toEqual(["guide.actions.unlink"]);
+      });
+
+      it("has the step itself for a heading, and says when that was all", async () => {
+        onPhone();
+        const page = await show(<GuideCard />, { state: after(linkedState(), "receive") });
+        const count = (done: number) => words("guide.progress", { done, total });
+        expect(says(page)).toBe(`${words("guide.steps.move")} ${count(2)}`);
+        const over = await show(<GuideCard />, { state: after(linkedState(), ...GUIDE_STEPS) });
+        expect(says(over)).toBe(`${words("guide.done")} ${count(total)}`);
+      });
     });
 
     describe("on a small screen, where the card is under the number", () => {
@@ -209,9 +295,10 @@ describe("the guide", () => {
         }
       });
 
-      it("stays where it is when no wallet has changed", async () => {
-        // Whoever comes back to the screen, with the two payments not sent yet.
-        const back = await watched(moved(both));
+      it("stays where it is for whoever has seen the step", async () => {
+        // They come back to the screen, with the two payments not sent yet.
+        const seen = moved(both);
+        const back = await watched({ ...seen, guide: { ...seen.guide, seen: "again" } });
         await back.after(5_000);
         expect(back.times()).toBe(0);
 
@@ -222,11 +309,42 @@ describe("the guide", () => {
         expect(back.page.sdk.claimDemoNumber).toHaveBeenCalledTimes(1);
         expect(back.times()).toBe(0);
 
+        // For any other step nothing moves while all of the card is on the screen, as here.
         for (const state of [linkedState(), beforeMove()]) {
           const { after: later, times } = await watched(state);
           await later(5_000);
           expect(times()).toBe(0);
         }
+      });
+
+      it("comes into view once for a step whose end is below the edge", async () => {
+        // The button is on the screen: it waits at the edge, over the words that say what it does.
+        vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+          this: Element,
+        ) {
+          const isCard = this.getAttribute("aria-labelledby") === "guide-title";
+          const height = isCard ? 160 : 48;
+          return new DOMRect(0, window.innerHeight + (isCard ? 40 : 0) - height, 300, height);
+        });
+        const { page, after, times } = await watched(beforeMove());
+        await after(500);
+        expect(times()).toBe(0);
+        await after(2_000);
+        expect(times()).toBe(1);
+        expect(page.state().guide.seen).toBe("move");
+        await after(60_000);
+        expect(times()).toBe(1);
+
+        // Pay and back: the same step again is not news.
+        const back = await watched(page.state());
+        await back.after(5_000);
+        expect(back.times()).toBe(1);
+
+        // Somebody who has moved the page meanwhile is looking at something.
+        const away = await watched(beforeMove());
+        vi.stubGlobal("scrollY", 300);
+        await away.after(5_000);
+        expect(away.times()).toBe(1);
       });
     });
 
@@ -236,9 +354,33 @@ describe("the guide", () => {
       });
       expect(new Set(rows(page))).toEqual(new Set(["fresh waiting"]));
       expect(page.says("guide.afterMove.onlyNew", money)).toBe(true);
+      // Two payments would be one too many, in the heading as well.
+      expect(page.says("guide.afterMove.onlyNewTitle")).toBe(true);
+      expect(page.says("guide.steps.again")).toBe(false);
       expect(page.find("guide.afterMove.sendNew", money)).toBeTruthy();
       expect(offered(page)).toEqual([]);
     });
+  });
+
+  it("calls no payment stopped, after the number was turned off, when none was", async () => {
+    const steps = ["receive", "move", "again"] as const;
+    const none = await show(<GuideCard />, { state: after(unlinkedState(), ...steps) });
+    expect(none.says("guide.afterMove.onlyNewTitle")).toBe(true);
+    expect(none.says("guide.steps.again")).toBe(false);
+
+    const off = after(unlinkedState(), ...steps);
+    const refused: ActivityItem = {
+      kind: "refused",
+      id: 99,
+      at: NOW,
+      dollars: DEFAULT_AMOUNT,
+      href: null,
+    };
+    const one = await show(<GuideCard />, {
+      state: { ...off, activity: [refused, ...off.activity] },
+    });
+    expect(one.says("guide.steps.again")).toBe(true);
+    expect(one.says("guide.afterMove.onlyNewTitle")).toBe(false);
   });
 
   it("marks the step it is on, and counts the ones that were done", async () => {
@@ -269,6 +411,7 @@ describe("the guide", () => {
     const paid = await show(<GuideCard />, { state: after(unlinkedState(), "receive", "blocked") });
     expect(paid.all('li[aria-current="step"]')).toEqual([]);
     expect(paid.says("guide.done")).toBe(false);
+    expect(paid.says("guide.rest")).toBe(true);
 
     // A new number brings the skipped step back.
     const again = run(after(unlinkedState(), "receive", "blocked"), {
@@ -292,6 +435,13 @@ describe("the guide", () => {
     const state = run(after(linkedState(), "receive"), { type: "MOVE_REQUESTED", to: null });
     const page = await show(<GuideCard onMove={() => undefined} />, { state });
     expect(page.find("guide.actions.move")?.disabled ?? true).toBe(true);
+  });
+
+  it("says in the place of its button how that goes", async () => {
+    const state = run(after(linkedState(), "receive"), { type: "MOVE_REQUESTED", to: null });
+    const page = await show(<GuideCard onMove={() => undefined} working="On its way" />, { state });
+    expect(page.all(".guide-action").map((place) => place.textContent)).toEqual(["On its way"]);
+    expect(page.find("guide.actions.move")).toBeNull();
   });
 
   it("can be hidden, and done once more at the end", async () => {

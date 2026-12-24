@@ -38,11 +38,11 @@ async function comeBack(page: Page): Promise<void> {
 /** Our test wallet pays this person's number, and the money arrives. */
 async function bePaid(page: Page): Promise<void> {
   const dialog = page.getByRole("dialog");
-  await page.getByRole("button", { name: "Receive $1 from our test wallet" }).click();
+  await page.getByRole("button", { name: "Send $1 to your number" }).click();
   await expect(page.getByText("Whoever pays you sees the same three here.")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await holdToSend(page);
-  await expect(dialog.getByRole("heading", { name: "Sent", exact: true })).toBeVisible({
+  await expect(dialog.getByRole("heading", { name: "$1 arrived", exact: true })).toBeVisible({
     timeout: 90_000,
   });
   await dialog.getByRole("button", { name: "Done" }).click();
@@ -92,16 +92,22 @@ for (const { device, secret } of [
 
       // The same payment every month, and the way to stop it.
       await dialog.getByRole("button", { name: "Repeat every month" }).click();
-      await expect(dialog.getByText(/^It repeats every month, 5 times\./)).toBeVisible({
-        timeout: 60_000,
-      });
-      await expect(dialog.getByText(/^The next one is due on \w+ \d+\./)).toBeVisible();
+      await expect(dialog.getByText(/^It repeats every 30 days, up to 5 more times\./)).toBeVisible(
+        {
+          timeout: 60_000,
+        },
+      );
+      await expect(dialog.getByText(/^The next one is due on \w+ \d+\. It goes out/)).toBeVisible();
       await dialog.getByRole("button", { name: "Done" }).click();
       await tab(page, "Activity").click();
       const orders = page.getByRole("region", { name: "Every month" });
       await expect(orders.getByText(/5 to go/)).toBeVisible();
       await orders.getByRole("button", { name: "Stop" }).click();
       await expect(orders).toHaveCount(0, { timeout: 60_000 });
+      // The sentence is in the list, and a second time for whoever uses a screen reader.
+      const list = page.getByRole("list", { name: "Activity" });
+      await expect(list.getByText(/^Stopped the monthly payment of [\d.]+\sXLM$/)).toBeVisible();
+      await expect(list.getByText(/^Sent \$\d+ to \+44\s7700\s900\s100$/)).toBeVisible();
 
       // The link lasts longer in a wallet that was opened again, and it is the same person. The
       // journey does this with the other kind of wallet. Each time counts as a made-up number,
@@ -176,7 +182,7 @@ test("a browser without passkeys gets test wallets, and shows the same with them
   await expect(page.getByText(/^A quick test wallet\. It is gone when you close/)).toBeVisible();
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await numberOn(page);
-  await expect(page.locator(WALLET)).toHaveText("Test wallet");
+  await expect(page.locator(WALLET)).toHaveText("Your test wallet");
   await bePaid(page);
 
   // Nothing is offered that cannot work here, and there is still a wallet to change to.
@@ -190,7 +196,7 @@ test("a browser without passkeys gets test wallets, and shows the same with them
 
   await page.getByRole("button", { name: "Send both payments" }).click();
   const payment = (which: string) => page.locator(`[data-payment="${which}"]:visible`);
-  await expect(payment("old")).toContainText("Stopped by Stellar.", { timeout: 60_000 });
+  await expect(payment("old")).toContainText("Stopped, as it should be.", { timeout: 60_000 });
   await expect(payment("old")).toBeInViewport({ ratio: 1 });
   await expect(payment("fresh")).toContainText("It is in your new wallet.", { timeout: 60_000 });
 

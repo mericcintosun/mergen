@@ -195,6 +195,8 @@
 
   --grain-opacity: 0.03;
   --grain-blend: multiply;
+  /* The paper as it looks with the grain on it, for a strip of paper that lies over the grain. */
+  --paper: color-mix(in srgb, var(--background), black 1.45%);
   --rule-opacity: 0.04;
 
   /* The logo tile is drawn in the opposite palette of the page. */
@@ -262,6 +264,7 @@
 
   --grain-opacity: 0.02;
   --grain-blend: screen;
+  --paper: color-mix(in srgb, var(--background), white 1.05%);
   --rule-opacity: 0.05;
 
   --logo-tile: #ece9e3;
@@ -607,12 +610,12 @@ html:not(.dark):has(.landing-hero) [data-slot="header-bar"]:not([data-condensed]
   }
 
   /*
-   * The first button in a small window: at the bottom edge, with the paper fading in behind it. The
-   * paper is flat and the page has grain, so it fades out below as well. That part is past
-   * the strip under the button: at the bottom edge it is off the screen, and nothing shows
-   * through there.
+   * The one button of a screen in a small window, for setting up and for paying: at the bottom
+   * edge, with the paper fading in behind it. That strip has the tone of the page and no grain, so
+   * it fades out below as well. That part is past the strip under the button: at the bottom edge it
+   * is off the screen, and nothing shows through there.
    */
-  .setup-action {
+  .edge-action {
     --fade-out: 0.5rem;
     position: sticky;
     bottom: max(1rem, env(safe-area-inset-bottom));
@@ -624,20 +627,27 @@ html:not(.dark):has(.landing-hero) [data-slot="header-bar"]:not([data-condensed]
       background: linear-gradient(
         to top,
         transparent,
-        var(--background) var(--fade-out),
-        var(--background) calc(100% - 1.65rem),
+        var(--paper) var(--fade-out),
+        var(--paper) calc(100% - 1.65rem),
         transparent
       );
       pointer-events: none;
     }
   }
+  /* What the browser scrolls into view by itself stops above it, as it does below the header. */
+  html:has(.edge-action) {
+    scroll-padding-bottom: 6rem;
+  }
   /* A large window shows all of it, unless it is a low one. */
-  @media (min-width: 1024px) and (min-height: 620px) {
-    .setup-action {
+  @media (min-width: 1024px) and (min-height: 760px) {
+    .edge-action {
       position: static;
       &::before {
         display: none;
       }
+    }
+    html:has(.edge-action) {
+      scroll-padding-bottom: 0;
     }
   }
 
@@ -692,14 +702,10 @@ html:not(.dark):has(.landing-hero) [data-slot="header-bar"]:not([data-condensed]
     }
   }
 
+  /* On a phone the card covers most of the panel, and what would be left of the arc looks like a
+     torn corner. */
   .setup-ink {
-    --arc: 200px;
     background: #121314;
-    mask-image: radial-gradient(
-      circle at 0 calc(100% + 110px),
-      transparent calc(var(--arc) - 0.5px),
-      black calc(var(--arc) + 0.5px)
-    );
   }
   .dark .dark .setup-ink {
     background: #1c1d1f;

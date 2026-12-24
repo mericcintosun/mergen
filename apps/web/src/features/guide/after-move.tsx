@@ -1,7 +1,10 @@
 /**
  * The two payments after a change of wallets, and what came of them (state/effects/after-move.ts).
- * They stand under each other from the start, so that the difference is what the eye catches:
- * the one for the old wallet is stopped, the one for the number arrives.
+ * They stand under each other from the start, each by whom it is for, so that the difference is
+ * what the eye catches: the one for the old wallet is stopped, the one for the number arrives.
+ *
+ * Before they go out the words over them say what should happen. A payment that is stopped looks
+ * like one that went wrong to somebody who has not been told. Once it has been stopped they say why.
  */
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, m } from "motion/react";
@@ -19,10 +22,18 @@ export function AfterMovePayments({ className }: { className?: string }) {
   const { afterMove } = state.guide;
   if (!afterMove) return null;
   const { old, fresh } = afterMove;
+  const stopped = old?.status === "stopped";
+  const words = !old ? "onlyNew" : stopped ? "why" : "lead";
   return (
     <div className={cn("flex flex-col gap-2.5", className)}>
-      <p className="text-[13px] leading-[18px] text-pretty text-muted-foreground">
-        {t(old ? "guide.afterMove.lead" : "guide.afterMove.onlyNew", { money: theAmount() })}
+      <p
+        aria-live="polite"
+        className={cn(
+          "text-[14px] leading-5 text-pretty text-muted-foreground",
+          stopped && "text-foreground",
+        )}
+      >
+        {t(`guide.afterMove.${words}`, { money: theAmount() })}
       </p>
       <ul className="overflow-hidden rounded-[14px] border border-border" aria-live="polite">
         {old && <Row which="old" trial={old} />}
@@ -44,10 +55,10 @@ function Row({ which, trial: { status, href } }: { which: keyof AfterMove; trial
     <li
       data-payment={which}
       data-status={status}
-      className="flex items-center gap-3 border-b border-border px-3.5 py-2.5 last:border-b-0"
+      className="flex items-center gap-3 border-b border-border px-3.5 py-2.5 last:border-b-0 lg:flex-wrap lg:gap-y-1"
     >
       <Mark status={status} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 lg:basis-[calc(100%-2.5rem)] lg:grow-0">
         <p className="text-[14px] leading-5 font-medium text-pretty">
           {t(`guide.afterMove.${which}`, { money: theAmount() })}
         </p>
@@ -71,9 +82,12 @@ function Row({ which, trial: { status, href } }: { which: keyof AfterMove; trial
           target="_blank"
           rel="noreferrer noopener"
           aria-label={`${t("tray.receipt.view")}: ${t(`guide.afterMove.${which}`, { money: theAmount() })}`}
-          className="-mr-1.5 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          // The margin is for the keyboard: the guide's button lies over the bottom edge. A large
+          // screen has room for the words, on a line of their own.
+          className="-mr-1.5 grid size-11 shrink-0 scroll-mb-24 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:mr-0 lg:ml-10 lg:flex lg:h-auto lg:w-auto lg:items-center lg:gap-1 lg:rounded-sm lg:text-[13px] lg:leading-[18px] lg:font-medium lg:underline-offset-4 lg:hover:bg-transparent lg:hover:underline"
         >
-          <ArrowUpRight className="size-4" aria-hidden />
+          <span className="hidden lg:inline">{t("tray.receipt.view")}</span>
+          <ArrowUpRight className="size-4 lg:size-3.5" aria-hidden />
         </a>
       )}
     </li>
