@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_AMOUNT,
@@ -10,11 +11,25 @@ import {
   type Trial,
 } from "@/state/machine";
 import { formatMoney } from "@/state/money";
-import { linkedState, run, unlinkedState } from "@/state/test-kit";
+import { useMergen } from "@/state/store";
+import {
+  hashOf,
+  linkedState,
+  refusal,
+  run,
+  transactionOf,
+  unlinkedState,
+  type World,
+} from "@/state/test-kit";
+import type { Sdk } from "@/state/effects";
 import { leave, show } from "../test-screen";
 import { GuideCard } from "./guide-card";
 
-afterEach(leave);
+afterEach(async () => {
+  await leave();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 const after = (from: State, ...steps: GuideStep[]): State => {
   const done = { ...from.guide.done };
@@ -106,6 +121,113 @@ describe("the guide", () => {
       const links = page.all("[data-payment] a").map((link) => link.getAttribute("href"));
       expect(new Set(links)).toEqual(new Set([ends.old.href, ends.fresh.href]));
       expect(offered(page)).toEqual(["guide.actions.unlink"]);
+    });
+
+    describe("on a small screen, where the card is under the number", () => {
+      const both = { old: trial("waiting"), fresh: trial("waiting") };
+      /** The card, with the change of wallets and "Keep it longer" behind its buttons. */
+      function Card() {
+        const { actions } = useMergen();
+        return (
+          <>
+            <GuideCard onMove={() => actions.moveTo("test")} />
+            <button data-keep onClick={() => actions.keepNumber()} />
+          </>
+        );
+      }
+      /** The page, and how often it was moved to the card. */
+      const watched = async (state: State, world: World = {}) => {
+        vi.useFakeTimers();
+        // As Chrome does it. Its answer once took the whole page down.
+        const shown = vi
+          .spyOn(Element.prototype, "scrollIntoView")
+          .mockImplementation(() => Promise.resolve() as unknown as void);
+        const page = await show(<Card />, { ...world, state });
+        const after = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+        return { page, after, times: () => shown.mock.calls.length };
+      };
+      const beforeMove = () => after(linkedState(), "receive");
+      /** Stellar after the change: what was approved for the old wallet is refused. */
+      const network = (): Partial<Sdk> => {
+        let old: string | null = null;
+        return {
+          prepareCheckedPayment: async ({ from, to }) => {
+            if (to === old) throw refusal("recipient_changed");
+            old ??= to;
+            return transactionOf(from);
+          },
+          submitSigned: vi
+            .fn(async () => ({ hash: hashOf("a") }))
+            .mockRejectedValueOnce(refusal("failed", hashOf("f"))),
+        };
+      };
+
+      it("shows both once the number has shown its new wallet, before anything is sent", async () => {
+        const { page, after, times } = await watched(beforeMove());
+        await page.press("guide.actions.move");
+        await after(500);
+        expect(page.state().guide.afterMove?.fresh.status).toBe("waiting");
+        expect(times()).toBe(0);
+        await after(2_000);
+        expect(times()).toBe(1);
+        // Once: the person can look at the rest of the page after that.
+        await after(60_000);
+        expect(times()).toBe(1);
+      });
+
+      it("leaves the page to somebody who is looking around", async () => {
+        const { page, after, times } = await watched(beforeMove(), { sdk: network() });
+        await page.press("guide.actions.move");
+        vi.stubGlobal("scrollY", 300);
+        await after(5_000);
+        expect(times()).toBe(0);
+
+        // Their press is about the two payments, so now they come into view. The answers of
+        // Stellar, one after the other, do not move the page again.
+        await page.press("guide.actions.again");
+        expect(times()).toBe(1);
+        await after(60_000);
+        expect(page.state().guide.afterMove).toMatchObject({
+          old: { status: "stopped" },
+          fresh: { status: "arrived" },
+        });
+        expect(times()).toBe(1);
+      });
+
+      it("comes back to them with the next press only, when one could not be sent", async () => {
+        const submitSigned = () => Promise.reject(new Error("no connection"));
+        const sdk = { ...network(), submitSigned };
+        const { page, after, times } = await watched(beforeMove(), { sdk });
+        await page.press("guide.actions.move");
+        vi.stubGlobal("scrollY", 300);
+        await after(5_000);
+        for (const press of [1, 2]) {
+          await page.press("guide.actions.again");
+          await after(60_000);
+          expect(page.state().guide.afterMove?.old?.status).toBe("failed");
+          expect(times()).toBe(press);
+        }
+      });
+
+      it("stays where it is when no wallet has changed", async () => {
+        // Whoever comes back to the screen, with the two payments not sent yet.
+        const back = await watched(moved(both));
+        await back.after(5_000);
+        expect(back.times()).toBe(0);
+
+        // Keeping the number for longer: the answer stands further down.
+        await act(async () => back.page.all("[data-keep]")[0]!.click());
+        await back.after(5_000);
+        expect(back.page.state().mine).toMatchObject({ kind: "linked", problem: null });
+        expect(back.page.sdk.claimDemoNumber).toHaveBeenCalledTimes(1);
+        expect(back.times()).toBe(0);
+
+        for (const state of [linkedState(), beforeMove()]) {
+          const { after: later, times } = await watched(state);
+          await later(5_000);
+          expect(times()).toBe(0);
+        }
+      });
     });
 
     it("is about the new payment alone when none was approved before", async () => {

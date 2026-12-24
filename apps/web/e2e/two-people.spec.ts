@@ -97,7 +97,7 @@ test("a number moved to a new wallet stops it too, and is still the same person"
     await payer.getByRole("button", { name: "Continue" }).click();
     await expect(tray.getByText("The same person as last time.")).toBeVisible();
     await owner.getByRole("button", { name: "Change wallet" }).first().click();
-    await owner.getByRole("button", { name: /A second test wallet/ }).click();
+    await owner.getByRole("button", { name: /A test wallet/ }).click();
     await expect(owner.getByText("Moved. Same number, new wallet.")).toBeVisible({
       timeout: 90_000,
     });

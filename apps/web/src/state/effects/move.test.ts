@@ -26,10 +26,13 @@ import {
   watch,
   type World,
 } from "../test-kit";
-import { clearGuestKeys, setGuestKeys } from "../wallets/key-vault";
+import { clearGuestKeys, getSecondOwnerKey, setGuestKeys } from "../wallets/key-vault";
 import type { Wallet, WalletKind } from "../wallets/types";
 
-beforeEach(() => setGuestKeys(keys));
+beforeEach(() => {
+  clearGuestKeys();
+  setGuestKeys(keys);
+});
 
 const IDENTIFIER = "c".repeat(64);
 const addressIn = (owner: Owner) => (owner instanceof Keypair ? owner.publicKey() : owner.address);
@@ -87,6 +90,8 @@ function linked(from: Wallet, world: World = {}) {
   return { app, move };
 }
 
+/** The wallet for somebody who moves their number from one test wallet to another. */
+const SECOND = { kind: "test", second: true } as const;
 const problemOf = (state: State) => mineOf(state, "linked").problem;
 const stagesOf = (app: ReturnType<typeof setup>) =>
   watch(app.store, ({ mine }) => ("stage" in mine ? mine.stage : mine.kind));
@@ -206,6 +211,54 @@ describe("moving a number", () => {
     expect(app.state().mine).toMatchObject({ claim: { wallet: TEST } });
   });
 
+  it("from one test wallet to another, for a browser without passkeys, and back", async () => {
+    const { app, move } = linked(TEST);
+    const stages = stagesOf(app);
+    await move("test");
+    // Nobody is asked to approve: this page has the keys of both.
+    expect(stages).toEqual(["wallet", "linking", "linked"]);
+    const second = getSecondOwnerKey()!;
+    expect(app.sdk.fundAccount).toHaveBeenCalledTimes(1);
+    expect(app.sdk.fundAccount).toHaveBeenCalledWith(
+      expect.objectContaining({ address: second.publicKey() }),
+    );
+    const [there] = vi.mocked(app.sdk.moveNumber).mock.calls[0]!;
+    expect(there.from).toBe(keys.owner);
+    expect(there.to).toBe(second);
+    expect(app.state().mine).toMatchObject({
+      kind: "linked",
+      claim: { wallet: SECOND, record: { owner: second.publicKey(), mark: 40_217 } },
+      problem: null,
+    });
+    expect(app.state().guide.done.move).toBe(true);
+
+    await move("test");
+    const [back] = vi.mocked(app.sdk.moveNumber).mock.calls[1]!;
+    expect(back.from).toBe(second);
+    expect(back.to).toBe(keys.owner);
+    expect(app.state().mine).toMatchObject({
+      claim: { wallet: TEST, record: { owner: addressOf("owner") } },
+    });
+    // The secret of neither is in the state.
+    for (const key of [second, keys.owner])
+      expect(JSON.stringify(app.state())).not.toContain(key.secret());
+
+    // The faucet fills up a wallet that has spent a little, and the app would show that as money
+    // for the number. The second one has its money already, so it is not asked again.
+    await move("test");
+    expect(app.state().mine).toMatchObject({ claim: { wallet: SECOND } });
+    expect(app.sdk.fundAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it("is turned off by the second test wallet when that one has it", async () => {
+    const { app, move } = linked(TEST);
+    await move("test");
+    app.dispatch({ type: "UNLINK_REQUESTED" });
+    await app.effects.unlink();
+    expect(vi.mocked(app.sdk.revokeDemoNumber).mock.calls[0]![0].owner).toBe(getSecondOwnerKey());
+    expect(app.state().mine).toMatchObject({ kind: "unlinked", claim: { wallet: SECOND } });
+  });
+
   it("tells the passkey wallet what it has now", async () => {
     const { app, move } = linked(TEST);
     await move("passkey");
@@ -304,6 +357,21 @@ describe("a move that does not happen", () => {
     const { app, move } = linked(PASSKEY, { sdk: { createGuestKeys } });
     await move("test");
     expect(problemOf(app.state())?.reason).toBe("no_money");
+  });
+
+  it("goes on with the same second test wallet after its money did not come", async () => {
+    const { app, move } = linked(TEST, { sdk: { checkPayerFunds: async () => "no_account" } });
+    vi.mocked(app.sdk.fundAccount).mockResolvedValueOnce(false);
+    await move("test");
+    expect(problemOf(app.state())).toEqual({ what: "move", reason: "no_money" });
+    expect(app.sdk.moveNumber).not.toHaveBeenCalled();
+    expect(app.state().mine).toMatchObject({ claim: { wallet: TEST } });
+
+    // Still nothing in it, so the faucet is asked again.
+    await move("test");
+    const [first, again] = vi.mocked(app.sdk.fundAccount).mock.calls.map(([asked]) => asked);
+    expect(again!.address).toBe(first!.address);
+    expect(app.state().mine).toMatchObject({ claim: { wallet: SECOND } });
   });
 
   it("keeps apart what the person can do something about", async () => {

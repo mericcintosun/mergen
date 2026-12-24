@@ -3,17 +3,58 @@
  * The next one carries the one primary button of the screen. A phone shows only that one, under
  * a bar with six parts; a large screen has room for the list. It can be hidden for good.
  */
+import { useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { m } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { X } from "lucide-react";
 import { DrawnCheck } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { enter } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { GUIDE_STEPS, guideNext, isChanging, isTrying, type GuideStep } from "@/state/machine";
+import {
+  GUIDE_STEPS,
+  claimOf,
+  guideNext,
+  isChanging,
+  isTrying,
+  type GuideStep,
+} from "@/state/machine";
 import { useMergen } from "@/state/store";
 import { primaryClass } from "../shared/parts";
 import { AfterMovePayments, theAmount } from "./after-move";
+
+/** How long the number shows its new wallet before the page goes on to the two payments. */
+const SEE_MOVED_MS = 1_600;
+
+/**
+ * Brings the card into view for the two payments after a change of wallets. On a phone the card
+ * is under the number, and the payments are at the end of it: whoever pressed the button at the
+ * bottom edge would not see that Stellar stops one of them. Where all of it is in view already
+ * nothing moves.
+ *
+ * It happens by itself once, when the wallet has just changed on this screen. Whoever comes back
+ * to the screen later, or keeps the number for longer, is looking for something else.
+ */
+function useInView(owner: string | undefined, toSend: boolean) {
+  const card = useRef<HTMLElement>(null);
+  const reduce = useReducedMotion();
+  const show = useCallback(() => {
+    card.current?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+  }, [reduce]);
+  const known = useRef(owner);
+  useEffect(() => {
+    if (known.current === owner) return;
+    known.current = owner;
+    if (!toSend) return;
+    const from = window.scrollY;
+    const id = window.setTimeout(() => {
+      // Somebody who has moved the page meanwhile is looking at something.
+      if (window.scrollY === from) show();
+    }, SEE_MOVED_MS);
+    return () => window.clearTimeout(id);
+  }, [owner, toSend, show]);
+  return { card, show };
+}
 
 export interface GuideCardProps {
   onMove?: () => void;
@@ -25,18 +66,30 @@ export function GuideCard({ onMove, onTurnOff, className }: GuideCardProps) {
   const { t } = useTranslation();
   const { state, actions } = useMergen();
   const { guide, mine } = state;
-  if (guide.hidden) return null;
 
   // A number that is off can only be paid. A step that was skipped stays open, and is not the
   // one to do now: it waits for the next number.
   const left = guideNext(state);
   const off = mine.kind === "unlinked" && left !== null;
   const next = off ? (guide.done.blocked ? null : "blocked") : left;
+  // What came of the two payments stays on the card until the person goes on.
+  const showsPayments = mine.kind === "linked" && (next === "again" || next === "unlink");
+  const trying = isTrying(state);
+  const toSend = showsPayments && next === "again" && guide.afterMove !== null;
+  const { card, show } = useInView(claimOf(mine)?.record.owner, toSend);
+  if (guide.hidden) return null;
+
+  const sendBoth = () => {
+    actions.sendAfterMove();
+    // The person asked for them, so they come into view wherever the page is, and only now: what
+    // Stellar answers must not pull back somebody who scrolls on.
+    show();
+  };
   const done = GUIDE_STEPS.filter((step) => guide.done[step]).length;
   const doIt: Partial<Record<GuideStep, (() => void) | undefined>> = {
     receive: mine.kind === "linked" ? actions.payOwnNumber : undefined,
     move: mine.kind === "linked" ? onMove : undefined,
-    again: mine.kind === "linked" ? actions.sendAfterMove : undefined,
+    again: mine.kind === "linked" ? sendBoth : undefined,
     unlink: mine.kind === "linked" ? onTurnOff : undefined,
     // "Your number is off" has this button itself.
     blocked: undefined,
@@ -44,15 +97,14 @@ export function GuideCard({ onMove, onTurnOff, className }: GuideCardProps) {
   const act = next ? doIt[next] : undefined;
   // The first button names an amount: the one Pay starts with, written as on every other screen.
   const money = theAmount();
-  // What came of the two payments stays on the card until the person goes on.
-  const showsPayments = mine.kind === "linked" && (next === "again" || next === "unlink");
 
   return (
     <m.section
+      ref={card}
       layout="position"
       transition={enter}
       aria-labelledby="guide-title"
-      className={cn("rounded-[20px] bg-card shadow-card", className)}
+      className={cn("scroll-mb-5 rounded-[20px] bg-card shadow-card", className)}
     >
       <div className="flex items-center gap-3 pt-3 pr-2 pl-5">
         <h2 id="guide-title" className="flex-1 text-[15px] leading-5 font-semibold">
@@ -138,11 +190,7 @@ export function GuideCard({ onMove, onTurnOff, className }: GuideCardProps) {
         next &&
         next !== "link" && (
           <div className="guide-action px-4 pb-4">
-            <Button
-              className={primaryClass}
-              disabled={isChanging(mine) || isTrying(state)}
-              onClick={act}
-            >
+            <Button className={primaryClass} disabled={isChanging(mine) || trying} onClick={act}>
               {next === "again" && !guide.afterMove?.old
                 ? t("guide.afterMove.sendNew", { money })
                 : t(`guide.actions.${next}`, { money })}

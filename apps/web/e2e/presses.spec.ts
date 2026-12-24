@@ -94,7 +94,7 @@ test("a second press on the look switch counts, however soon it comes", async ({
 test("two quick taps on a touch screen both count", async ({ browser }, testInfo) => {
   const context = await browser.newContext({
     baseURL: testInfo.project.use.baseURL,
-    viewport: { width: 390, height: 844 },
+    viewport: { width: 390, height: 664 },
     hasTouch: true,
     isMobile: true,
   });

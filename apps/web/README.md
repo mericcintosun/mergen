@@ -42,7 +42,7 @@ A screen reads `state` and calls `actions`, both from `useMergen()`. It never ca
 | `actions.ts`   | Everything a screen can ask for. An action puts an event into the state and, where something has to happen outside, starts the effect that does it                                                                                                                                    |
 | `machine/`     | **Decides.** A pure reducer in four parts: `number` (set up, open, keep, move, turn off), `pay`, `wallets` and `world` (money that arrives, orders, the guide). Start reading at `types.ts`. It never waits, never fetches and never fakes progress                                   |
 | `effects/`     | **Do.** One file for each flow: `number`, `pay`, `lookup`, `orders`, `incoming`, `wallets`, `guest` (the test wallets), `smart` (what only a smart wallet needs), `world` (the rates). Each reports what really happened as an event                                                  |
-| `wallets/`     | **Hold keys.** `passkey.ts` is the wallet made here, an account or a [smart wallet](../../docs/ARCHITECTURE.md#a-wallet-for-passkeys-that-give-no-secret), `kit.ts` talks to the wallets in this browser, `key-vault.ts` keeps the two test wallets. Only addresses leave this folder |
+| `wallets/`     | **Hold keys.** `passkey.ts` is the wallet made here, an account or a [smart wallet](../../docs/ARCHITECTURE.md#a-wallet-for-passkeys-that-give-no-secret), `kit.ts` talks to the wallets in this browser, `key-vault.ts` keeps all the test wallets. Only addresses leave this folder |
 | `device.ts`    | The one thing that outlives the tab: the passkey's name and a sealed note                                                                                                                                                                                                             |
 | `store.tsx`    | Joins the parts, and runs what goes on by itself: looking up what is typed, watching for money, reading rates and orders                                                                                                                                                              |
 
@@ -93,7 +93,7 @@ The dev server passes `/svc/attester`, `/svc/pepper` and `/svc/wallets` on to th
 
 ### The tests in a browser
 
-`pnpm e2e` needs Chromium once: `pnpm exec playwright install chromium`. It starts the root `pnpm dev` itself when nothing is running. Every test runs three times: `desktop`, `phone` (390 by 844) and `reduced-motion`. They use throwaway wallets and test money.
+`pnpm e2e` needs Chromium once: `pnpm exec playwright install chromium`. It starts the root `pnpm dev` itself when nothing is running. Every test runs three times: `desktop`, `phone` (390 by 664, the room that Safari leaves a page on an iPhone) and `reduced-motion`. They use throwaway wallets and test money.
 
 | File                                           | What it walks through                                                                                                                                                                                                                                      |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

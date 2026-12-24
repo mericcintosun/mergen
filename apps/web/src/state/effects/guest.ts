@@ -1,10 +1,18 @@
 /**
  * The test wallets: two keys made in this tab and funded with free test money. One pays, one
  * can hold a number. They are made once per tab and live in key-vault.ts only; what goes into
- * state is their public side.
+ * state is their public side. A third one is made for somebody who moves their number from one
+ * test wallet to another.
  */
-import { guestPublicKeys, hasGuestKeys, setGuestKeys } from "../wallets/key-vault";
-import type { Shared } from "./context";
+import { Keypair } from "@stellar/stellar-sdk";
+import {
+  getSecondOwnerKey,
+  guestPublicKeys,
+  hasGuestKeys,
+  setGuestKeys,
+  setSecondOwnerKey,
+} from "../wallets/key-vault";
+import { LINK_NEEDS_XLM, type Shared } from "./context";
 
 /*
  * Once per tab: the keys and the request that makes them are module-level, like the vault,
@@ -13,7 +21,9 @@ import type { Shared } from "./context";
 let inflight: Promise<boolean> | null = null;
 let dollars = false;
 
-export function createGuestEffects({ dispatch, getState, config, sdk, now, faucet }: Shared) {
+export function createGuestEffects(shared: Shared) {
+  const { dispatch, getState, config, sdk, now, horizon, faucet } = shared;
+
   function ready(): void {
     const keys = guestPublicKeys();
     if (keys) dispatch({ type: "GUEST_READY", ...keys, dollars });
@@ -50,5 +60,27 @@ export function createGuestEffects({ dispatch, getState, config, sdk, now, fauce
     return (inflight ??= make());
   }
 
-  return { ensureGuestKeys };
+  /**
+   * The second one that can hold a number, with free test money. Its key is kept before the
+   * money is there: an answer can get lost, and the next try has to go on with the same wallet.
+   */
+  async function ensureSecondOwner(): Promise<boolean> {
+    const kept = getSecondOwnerKey();
+    const key = kept ?? Keypair.random();
+    const account = key.publicKey();
+    if (kept) {
+      // The faucet fills up a wallet that has spent a little, and that looks like a payment to
+      // the number. So it is asked only when there is no money.
+      const funds = await sdk.checkPayerFunds({
+        horizon: horizon(),
+        account,
+        amount: LINK_NEEDS_XLM,
+      });
+      if (funds === "ok") return true;
+    }
+    setSecondOwnerKey(key);
+    return sdk.fundAccount({ ...faucet, address: account });
+  }
+
+  return { ensureGuestKeys, ensureSecondOwner };
 }

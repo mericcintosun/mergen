@@ -1,5 +1,6 @@
 /**
- * Memory-only holder for the two guest Keypairs (owner and payer).
+ * Memory-only holder for the guest Keypairs: an owner and a payer, and a second owner once
+ * somebody moves their number from the first one.
  *
  * The secret keys live in this module's closure for the life of the tab. They
  * are never put in React state, never logged, never serialised and never
@@ -9,6 +10,7 @@
 import type { Keypair } from "@stellar/stellar-sdk";
 
 let owner: Keypair | null = null;
+let secondOwner: Keypair | null = null;
 let payer: Keypair | null = null;
 
 export function setGuestKeys(keys: { owner: Keypair; payer: Keypair }): void {
@@ -18,6 +20,14 @@ export function setGuestKeys(keys: { owner: Keypair; payer: Keypair }): void {
 
 export function getOwnerKey(): Keypair | null {
   return owner;
+}
+
+export function setSecondOwnerKey(key: Keypair): void {
+  secondOwner = key;
+}
+
+export function getSecondOwnerKey(): Keypair | null {
+  return secondOwner;
 }
 
 export function getPayerKey(): Keypair | null {
@@ -36,5 +46,6 @@ export function guestPublicKeys(): { owner: string; payer: string } | null {
 
 export function clearGuestKeys(): void {
   owner = null;
+  secondOwner = null;
   payer = null;
 }

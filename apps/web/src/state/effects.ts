@@ -31,7 +31,7 @@ export { APPROVE_TIMEOUT_MS, CONNECT_TIMEOUT_MS } from "./effects/wallets";
 
 export function createEffects(ctx: EffectContext) {
   const shared = createShared(ctx);
-  const { ensureGuestKeys } = createGuestEffects(shared);
+  const { ensureGuestKeys, ensureSecondOwner } = createGuestEffects(shared);
   const lookup = createLookupEffects(shared);
   const wallets = createWalletEffects(shared);
   const smart = createSmartEffects(shared, ensureGuestKeys);
@@ -42,6 +42,7 @@ export function createEffects(ctx: EffectContext) {
   });
   const number = createNumberEffects(shared, {
     ensureGuestKeys,
+    ensureSecondOwner,
     wallets,
     smart,
     holderOf,

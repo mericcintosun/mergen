@@ -82,6 +82,9 @@ export const defaultSdk = {
 
 export type Sdk = typeof defaultSdk;
 
+/** What linking needs from the owner's own money, in XLM: the fee and a little held back. */
+export const LINK_NEEDS_XLM = "1";
+
 export interface EffectContext {
   dispatch: (event: Event) => void;
   getState: () => State;

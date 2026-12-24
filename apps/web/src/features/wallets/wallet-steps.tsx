@@ -54,7 +54,9 @@ export function WalletRow({
     >
       <WalletDot />
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-[15px] leading-[22px] font-medium">{title}</span>
+        <span className="text-[15px] leading-[22px] font-medium text-pretty wrap-anywhere">
+          {title}
+        </span>
         {hint && (
           <span className="text-[13px] leading-[18px] font-normal text-pretty text-muted-foreground">
             {hint}

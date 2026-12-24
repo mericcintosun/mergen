@@ -5,7 +5,8 @@
  * - "passkey": made here, and opened with the person's fingerprint, face or device code. It
  *   is still there after the page is closed (see ./passkey.ts).
  * - "own": a Stellar wallet the person already has in this browser (see ./kit.ts).
- * - "test": made in this tab with free test money, and gone with it (see ./key-vault.ts).
+ * - "test": made in this tab with free test money, and gone with it (see ./key-vault.ts). There
+ *   is a `second` one: where a browser has no passkeys, a number has nowhere else to move to.
  *
  * Privacy: an address is used to build transactions. It is never shown.
  */
@@ -22,7 +23,9 @@ export interface ConnectedWallet extends WalletOption {
 }
 
 export type Wallet =
-  { kind: "test" } | { kind: "passkey"; address: string } | ({ kind: "own" } & ConnectedWallet);
+  | { kind: "test"; second?: true }
+  | { kind: "passkey"; address: string }
+  | ({ kind: "own" } & ConnectedWallet);
 
 export type WalletKind = Wallet["kind"];
 

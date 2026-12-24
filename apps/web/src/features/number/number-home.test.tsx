@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { picturesInWords } from "@mergenpay/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { config as siteConfig } from "@/lib/config";
 import { formatPhone, phoneForSpeech } from "@/lib/format";
 import type { State } from "@/state/machine";
@@ -27,14 +27,25 @@ import {
   run,
   txHref,
 } from "@/state/test-kit";
-import { leave, show } from "../test-screen";
+import { leave, show, words } from "../test-screen";
 import NumberScreen from "./number-screen";
 
+const support = vi.hoisted(() => ({ passkeySupport: vi.fn() }));
+vi.mock("@mergenpay/passkey/support", async (original) => ({
+  ...(await original<typeof import("@mergenpay/passkey/support")>()),
+  ...support,
+}));
+
+beforeEach(() => {
+  support.passkeySupport.mockResolvedValue("yes");
+});
 afterEach(async () => {
   await leave();
   vi.useRealTimers();
 });
 
+/** The second test wallet, which a number can move to from the first. */
+const SECOND = { kind: "test", second: true } as const;
 const dialog = () => document.querySelector('[role="dialog"]');
 const paid = (state: State, id: string, over: Partial<{ amount: string; memo: string }> = {}) =>
   run(state, {
@@ -188,27 +199,57 @@ describe("changing the wallet behind it", () => {
     return {
       page,
       passkey: has("move.to.passkey") || has("move.to.passkeyBack"),
-      test: has("move.to.test"),
+      // Of the two test wallets, the one that the number is not in.
+      test: (["test", "second", "first"] as const).filter((name) => has(`move.to.${name}`)),
       own: has("move.to.own"),
     };
   };
+  const chip = (page: Awaited<ReturnType<typeof show>>) =>
+    page.all('[data-slot="wallet-chip"]').map((wallet) => wallet.textContent);
 
   it("offers every wallet but the one it is in, and nothing that cannot work", async () => {
     expect(await choices(linkedState(TEST))).toMatchObject({
       passkey: true,
-      test: false,
+      test: ["second"],
+      own: true,
+    });
+    expect(await choices(linkedState(SECOND))).toMatchObject({
+      passkey: true,
+      test: ["first"],
       own: true,
     });
     expect(await choices(linkedState(PASSKEY))).toMatchObject({
       passkey: false,
-      test: true,
+      test: ["test"],
       own: true,
     });
     expect(await choices(linkedState(THEIRS))).toMatchObject({
       passkey: true,
-      test: true,
+      test: ["test"],
       own: false,
     });
+  });
+
+  it("offers no passkey where the browser has none, and still a wallet to move to", async () => {
+    support.passkeySupport.mockResolvedValue("no");
+    const { page, ...offered } = await choices(linkedState(TEST));
+    expect(offered).toMatchObject({ passkey: false, test: ["second"], own: true });
+    expect(page.says("move.to.alsoTestHint")).toBe(true);
+
+    await page.press("move.to.second");
+    expect(page.state().mine).toMatchObject({ kind: "linked", claim: { wallet: SECOND } });
+    expect(page.says("move.done")).toBe(true);
+    // The wallet on the card is another one, and its name says so.
+    expect(chip(page)).toEqual([words("wallet.second")]);
+    expect(page.text()).toContain(phoneForSpeech(OWN));
+
+    // One that was made here before is there, whatever the browser says of itself.
+    const before = linkedState(THEIRS);
+    const { passkey } = await choices({
+      ...before,
+      wallets: { ...before.wallets, passkey: { address: PASSKEY.address } },
+    });
+    expect(passkey).toBe(true);
   });
 
   it("keeps the number on the screen, and says what stayed", async () => {

@@ -53,3 +53,36 @@ for (const { path, title, shows } of PAGES) {
     expect(crashes, "errors thrown while the page opened").toEqual([]);
   });
 }
+
+// The narrowest phones are 320 pixels wide. A page that is wider than its screen slides sideways
+// under the thumb, and what stands at its right edge is cut off.
+for (const [locale, site] of [
+  ["en-US", ""],
+  ["tr-TR", "/tr"],
+  ["es-MX", "/es"],
+] as const) {
+  test.describe(`on the narrowest phone, ${locale}`, () => {
+    test.use({ locale, viewport: { width: 320, height: 568 } });
+
+    test("no page is wider than the screen", async ({ page }) => {
+      const pages = [
+        site || "/",
+        `${site}/how-it-works`,
+        `${site}/privacy`,
+        "/app",
+        "/app/pay",
+        "/app/activity",
+        "/no-such-page",
+      ];
+      for (const path of pages) {
+        await page.goto(path);
+        await expect(page.locator("#root:not([data-still]) > *").first()).toBeAttached();
+        const over = () => {
+          const { scrollWidth, clientWidth } = document.documentElement;
+          return scrollWidth - clientWidth;
+        };
+        expect(await page.evaluate(over), `${path} is this much too wide`).toBe(0);
+      }
+    });
+  });
+}

@@ -50,7 +50,7 @@ export function WalletChip({
       ref={ref}
       data-slot="wallet-chip"
       className={cn(
-        "relative inline-flex h-9 items-center gap-2 rounded-full pr-3.5 pl-1.5 text-[14px] leading-5 font-medium whitespace-nowrap transition-colors duration-300",
+        "relative inline-flex h-9 min-w-0 items-center gap-2 rounded-full pr-3.5 pl-1.5 text-[14px] leading-5 font-medium transition-colors duration-300",
         muted ? "bg-muted text-muted-foreground" : "bg-wallet-tint text-wallet-ink",
         className,
       )}
@@ -58,14 +58,15 @@ export function WalletChip({
       <span
         aria-hidden
         className={cn(
-          "grid size-6 place-items-center rounded-full transition-colors duration-300",
+          "grid size-6 shrink-0 place-items-center rounded-full transition-colors duration-300",
           muted ? "bg-background/70" : "bg-card/80",
         )}
       >
         <Wallet className="size-3.5" strokeWidth={2} />
       </span>
-      {label}
-      {showCheck && <DrawnCheck size={14} className="-mr-0.5" />}
+      {/* A long name is cut short before it leaves the card. */}
+      <span className="truncate">{label}</span>
+      {showCheck && <DrawnCheck size={14} className="-mr-0.5 shrink-0" />}
     </span>
   );
 }

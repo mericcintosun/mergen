@@ -241,7 +241,8 @@ export function ChangeFigure() {
             <NumberCard e164={DEMO_NUMBER} state={act === "off" ? "revoked" : "owned"} />
             <CardDot anchor={number} off={act === "off"} />
           </div>
-          <div className="relative mt-12 flex items-center justify-between gap-3">
+          {/* On the narrowest phones the second one goes under the first. */}
+          <div className="relative mt-12 flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
             <WalletPill
               ref={first}
               label={copy.firstWallet}
@@ -252,7 +253,7 @@ export function ChangeFigure() {
               ref={next}
               label={copy.newWallet}
               state={act === "change" ? "linked" : nextArc === "idle" ? "empty" : "off"}
-              className="max-sm:h-9 max-sm:text-[13px]"
+              className="ml-auto max-sm:h-9 max-sm:text-[13px]"
             />
           </div>
         </div>

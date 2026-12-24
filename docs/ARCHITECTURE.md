@@ -756,7 +756,7 @@ flowchart LR
 | --------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------ |
 | `passkey` | Made here, opens with the person's passkey                                                                | Worked out again each time, or in the passkey for a smart wallet | Still there              |
 | `own`     | A Stellar wallet the person already has in this browser: Varial (formerly Freighter), Rabet, Hana, OneKey | In that wallet                                                   | Still there              |
-| `test`    | Two accounts with free test money, made as soon as the app is open. One pays, one can hold a number       | In memory                                                        | Gone                     |
+| `test`    | Accounts with free test money. One pays, one can hold a number, and one more is made for it to move to    | In memory                                                        | Gone                     |
 
 ### The life of a number in the app
 

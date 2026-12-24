@@ -6,7 +6,7 @@
 import { xdr, type Transaction } from "@stellar/stellar-sdk";
 import type { AuthEntrySigner, Owner } from "@mergenpay/sdk";
 import type { WalletRefusal } from "../machine";
-import { getOwnerKey, getPayerKey } from "../wallets/key-vault";
+import { getOwnerKey, getPayerKey, getSecondOwnerKey } from "../wallets/key-vault";
 import { isSmartAddress, type ApprovingWallet, type Wallet } from "../wallets/types";
 import type { Shared } from "./context";
 import type { WalletEffects } from "./wallets";
@@ -73,7 +73,7 @@ export function createHolders(
    */
   return async function holderOf(wallet: Wallet, options: HolderOptions): Promise<Holder | null> {
     if (wallet.kind === "test") {
-      const key = getOwnerKey();
+      const key = wallet.second ? getSecondOwnerKey() : getOwnerKey();
       return key && { address: key.publicKey(), owner: key, refusal: () => null };
     }
     if (isSmartAddress(wallet.address) && !(await ensureGuestKeys())) return null;

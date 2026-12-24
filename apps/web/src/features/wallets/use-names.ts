@@ -12,5 +12,8 @@ export function useUnlockMethod(): string {
 /** The name of a wallet: "Your wallet", "Test wallet", or the one its maker gave it. */
 export function useWalletName(): (wallet: Wallet) => string {
   const { t } = useTranslation();
-  return (wallet) => (wallet.kind === "own" ? wallet.name : t(`wallet.${wallet.kind}`));
+  return (wallet) => {
+    if (wallet.kind === "own") return wallet.name;
+    return t(wallet.kind === "test" && wallet.second ? "wallet.second" : `wallet.${wallet.kind}`);
+  };
 }

@@ -58,8 +58,9 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } },
     },
     {
+      // The room that Safari leaves a page on an iPhone, not the whole screen of one.
       name: "phone",
-      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
+      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 664 } },
     },
     {
       name: "reduced-motion",

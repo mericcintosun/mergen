@@ -5,10 +5,9 @@
  * Where the browser cannot keep a wallet, the same press makes a test wallet instead, and the
  * first step says so before anything happens.
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { m } from "motion/react";
-import { passkeySupport } from "@mergenpay/passkey/support";
 import { Button } from "@/components/ui/button";
 import { enter } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -25,6 +24,7 @@ import type { WalletKind } from "@/state/wallets/types";
 import { clockText, useNow } from "../shared/clock";
 import { primaryClass, quietClass } from "../shared/parts";
 import { OwnWalletTray } from "../wallets/own-wallet-tray";
+import { usePasskeys } from "../wallets/use-passkeys";
 import { AskLogin, useLogin } from "./ask-login";
 import { Checking, Confirm } from "./checking";
 import { SetupPicture } from "./setup-picture";
@@ -34,21 +34,6 @@ const fade = {
   initial: { opacity: 0, y: 6 },
   animate: { opacity: 1, y: 0, transition: enter },
 };
-
-/** The kind of wallet "Start" makes: one that stays, unless this browser cannot keep it. */
-function useUsualWallet(): WalletKind {
-  const [kind, setKind] = useState<WalletKind>("passkey");
-  useEffect(() => {
-    let left = false;
-    void passkeySupport({ orSmart: true }).then((support) => {
-      if (!left && support === "no") setKind("test");
-    });
-    return () => {
-      left = true;
-    };
-  }, []);
-  return kind;
-}
 
 /** What is left to do for each kind of number. */
 const LEAD = {
@@ -68,7 +53,8 @@ function leadOf(state: State) {
 export function SetupScreen() {
   const { t } = useTranslation();
   const { state, actions } = useMergen();
-  const usual = useUsualWallet();
+  // The kind of wallet "Start" makes: one that stays, unless this browser cannot keep it.
+  const usual: WalletKind = usePasskeys() ? "passkey" : "test";
   const [choosing, setChoosing] = useState(false);
   const { mine } = state;
   const before = walletBefore(state);
@@ -77,7 +63,7 @@ export function SetupScreen() {
   if (choosing && mine.kind === "setup") setChoosing(false);
 
   return (
-    <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:items-center lg:gap-16">
+    <div className="grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:items-center lg:gap-16">
       <div className="lg:order-last">
         <SetupPicture mine={mine} before={before} />
       </div>

@@ -65,6 +65,7 @@ export const en = {
   wallet: {
     passkey: "Your wallet",
     test: "Test wallet",
+    second: "Second test wallet",
   },
 
   setup: {
@@ -337,9 +338,12 @@ export const en = {
       passkeyHint: "Opens with {{method}}.",
       own: "A wallet I already have",
       ownHint: "A Stellar wallet in this browser.",
-      test: "A second test wallet",
+      test: "A test wallet",
       testHint:
         "Just to see it work. Before you close this page, move your number back or turn it off.",
+      second: "A second test wallet",
+      first: "The first test wallet",
+      alsoTestHint: "Just to see it work. Like this one, it is gone when you close the page.",
     },
     moving: "Moving your number…",
     approve: "Approve it in {{wallet}}…",

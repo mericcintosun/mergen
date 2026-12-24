@@ -120,7 +120,7 @@ test("a number from the first press to the last, with nothing leaking", async ({
   await button("Change wallet").first().click();
   await expect(dialog.getByRole("heading", { name: /keep your number/ })).toBeVisible();
   await expectPlainWords(page, "change wallet");
-  await dialog.getByRole("button", { name: /A second test wallet/ }).click();
+  await dialog.getByRole("button", { name: /A test wallet/ }).click();
   await expect(page.locator('[data-slot="wallet-chip"]')).toHaveText("Test wallet", {
     timeout: 90_000,
   });
@@ -139,6 +139,8 @@ test("a number from the first press to the last, with nothing leaking", async ({
   });
   await expect(ended("fresh")).toContainText("It is in your new wallet.", { timeout: 60_000 });
   for (const which of ["old", "fresh"]) {
+    // On a phone too, where the card starts below the number: nobody has to look for it.
+    await expect(ended(which)).toBeInViewport({ ratio: 1 });
     const link = await ended(which).getByRole("link").getAttribute("href");
     expect(link).toMatch(EXPLORER_TX);
     testInfo.annotations.push({ type: `testnet tx (${which})`, description: link! });

@@ -56,6 +56,7 @@ export const app: AppWords = {
   wallet: {
     passkey: "Cüzdanın",
     test: "Test cüzdanı",
+    second: "İkinci test cüzdanı",
   },
 
   setup: {
@@ -300,9 +301,12 @@ export const app: AppWords = {
       passkeyHint: "{{method}} ile açılır.",
       own: "Zaten kullandığım bir cüzdan",
       ownHint: "Bu tarayıcıdaki bir Stellar cüzdanı.",
-      test: "İkinci bir test cüzdanı",
+      test: "Bir test cüzdanı",
       testHint:
         "Yalnızca nasıl olduğunu görmek için. Sayfayı kapatmadan önce numaranı geri al ya da kapat.",
+      second: "İkinci bir test cüzdanı",
+      first: "İlk test cüzdanı",
+      alsoTestHint: "Yalnızca nasıl olduğunu görmek için. O da bu sayfayı kapatınca silinir.",
     },
     moving: "Numaran taşınıyor…",
     approve: "{{wallet}} cüzdanında onayla…",

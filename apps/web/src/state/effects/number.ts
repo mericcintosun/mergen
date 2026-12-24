@@ -40,7 +40,7 @@ import {
   type WalletKind,
 } from "../wallets/types";
 import type { AfterMoveEffects } from "./after-move";
-import { joinUrl, type Shared } from "./context";
+import { joinUrl, LINK_NEEDS_XLM, type Shared } from "./context";
 import type { Holder, HolderOf } from "./holder";
 import type { SmartEffects } from "./smart";
 import type { WalletEffects } from "./wallets";
@@ -48,8 +48,6 @@ import type { WalletEffects } from "./wallets";
 const READER_TIMEOUT_MS = 8_000;
 /** How long the first figure of a new wallet waits for its test dollars. */
 export const SETTLE_TIMEOUT_MS = 30_000;
-/** What linking needs from the owner's own money, in XLM: the fee and a little held back. */
-const LINK_NEEDS_XLM = "1";
 
 /**
  * A link that was sent and never confirmed, kept in memory only. It may have worked, so the
@@ -139,6 +137,7 @@ export function createNumberEffects(
   shared: Shared,
   deps: {
     ensureGuestKeys: () => Promise<boolean>;
+    ensureSecondOwner: () => Promise<boolean>;
     wallets: WalletEffects;
     smart: SmartEffects;
     holderOf: HolderOf;
@@ -147,7 +146,7 @@ export function createNumberEffects(
   },
 ) {
   const { dispatch, getState, config, sdk, now, horizon, txHref, faucet, passkeys, place } = shared;
-  const { ensureGuestKeys, wallets, smart, holderOf, keepOne } = deps;
+  const { ensureGuestKeys, ensureSecondOwner, wallets, smart, holderOf, keepOne } = deps;
   /** Whose word counts for this number. */
   const attesterOf = (number: string) => vouchingFor(number, config.directory).attester;
   /** Where a number comes from, when only the number is known. */
@@ -191,15 +190,22 @@ export function createNumberEffects(
 
   /* ---------------------------------------------------------------- wallets */
 
-  /** Makes sure there is a wallet of this kind. Null, with the reason, when there is not. */
+  /**
+   * Makes sure there is a wallet of this kind, and not the one that the number is `leaving`. The
+   * reason when there is none.
+   */
   async function provide(
     how: WalletKind,
     given: Wallet | null,
     onStage: (stage: SetupStage) => void,
+    leaving?: Wallet,
   ): Promise<{ wallet: Wallet } | { reason: SetupFailure }> {
     if (given) return { wallet: given };
     if (how === "test") {
-      return (await ensureGuestKeys()) ? { wallet: { kind: "test" } } : { reason: "no_money" };
+      const second = leaving?.kind === "test" && !leaving.second;
+      const wallet: Wallet = second ? { kind: "test", second } : { kind: "test" };
+      const ready = await (second ? ensureSecondOwner() : ensureGuestKeys());
+      return ready ? { wallet } : { reason: "no_money" };
     }
     if (how === "own") return { reason: "no_answer" };
     const known = getState().wallets.passkey;
@@ -703,7 +709,7 @@ export function createNumberEffects(
       // Nothing waits for it here: a wallet can be made only right after the press.
       const isKept = keepOne(claim);
       try {
-        const provided = await provide(how, to, onStage);
+        const provided = await provide(how, to, onStage, claim.wallet);
         if (!current()) return;
         if ("reason" in provided) return fail(changeReason(provided.reason));
         const { wallet } = provided;

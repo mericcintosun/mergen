@@ -13,6 +13,7 @@ import { useMergen } from "@/state/store";
 import { quietClass } from "../shared/parts";
 import { OwnWalletTray } from "../wallets/own-wallet-tray";
 import { useUnlockMethod } from "../wallets/use-names";
+import { usePasskeys } from "../wallets/use-passkeys";
 import { Plain, WalletRow } from "../wallets/wallet-steps";
 
 const next = <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />;
@@ -21,8 +22,10 @@ export function MoveTray({ open, onClose }: { open: boolean; onClose: () => void
   const { t } = useTranslation();
   const { state, actions } = useMergen();
   const method = useUnlockMethod();
+  const canKeep = usePasskeys();
   const [choosing, setChoosing] = useState(false);
-  const from = claimOf(state.mine)?.wallet.kind;
+  const from = claimOf(state.mine)?.wallet;
+  const otherTest = from?.kind !== "test" ? "test" : from.second ? "first" : "second";
   // The person's wallet agreed and the move has started.
   if (choosing && state.mine.kind === "moving") setChoosing(false);
 
@@ -45,7 +48,8 @@ export function MoveTray({ open, onClose }: { open: boolean; onClose: () => void
         <div className="flex flex-col gap-4">
           <Plain>{t("move.lead")}</Plain>
           <div className="flex flex-col gap-2">
-            {from !== "passkey" && (
+            {/* One that was made here before is offered, whatever the browser says of itself. */}
+            {from?.kind !== "passkey" && (canKeep || state.wallets.passkey) && (
               <WalletRow
                 title={t(state.wallets.passkey ? "move.to.passkeyBack" : "move.to.passkey")}
                 hint={t("move.to.passkeyHint", { method })}
@@ -53,17 +57,16 @@ export function MoveTray({ open, onClose }: { open: boolean; onClose: () => void
                 onClick={() => moveTo("passkey")}
               />
             )}
-            {from !== "test" && (
-              <WalletRow
-                title={t("move.to.test")}
-                hint={t("move.to.testHint")}
-                end={next}
-                onClick={() => moveTo("test")}
-              />
-            )}
+            {/* Always there: it is the one wallet that everybody can move a number to. */}
+            <WalletRow
+              title={t(`move.to.${otherTest}`)}
+              hint={t(from?.kind === "test" ? "move.to.alsoTestHint" : "move.to.testHint")}
+              end={next}
+              onClick={() => moveTo("test")}
+            />
             {/* One side of a move has to be a wallet that this page can ask for more than a
                 payment, so not from one of the person's own wallets to another. */}
-            {from !== "own" && (
+            {from?.kind !== "own" && (
               <WalletRow
                 title={t("move.to.own")}
                 hint={t("move.to.ownHint")}

@@ -56,6 +56,7 @@ export const app: AppWords = {
   wallet: {
     passkey: "Tu billetera",
     test: "Billetera de prueba",
+    second: "Segunda billetera",
   },
 
   setup: {
@@ -302,9 +303,12 @@ export const app: AppWords = {
       passkeyHint: "Se abre con {{method}}.",
       own: "Una billetera que ya tengo",
       ownHint: "Una billetera Stellar en este navegador.",
-      test: "Una segunda billetera de prueba",
+      test: "Una billetera de prueba",
       testHint:
         "Solo para verlo funcionar. Antes de cerrar esta página, recupera tu número o desactívalo.",
+      second: "Una segunda billetera de prueba",
+      first: "La primera billetera de prueba",
+      alsoTestHint: "Solo para verlo funcionar. Como esta, desaparece al cerrar la página.",
     },
     moving: "Moviendo tu número…",
     approve: "Apruébalo en {{wallet}}…",

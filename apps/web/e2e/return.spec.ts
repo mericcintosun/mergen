@@ -168,11 +168,33 @@ test("a browser that cannot open the wallet says so, and does not call it gone",
   await expect(page.getByRole("alert")).toHaveText("This browser cannot open it.");
 });
 
-test("a browser without passkeys gets a test wallet, and says so first", async ({ page }) => {
+test("a browser without passkeys gets test wallets, and shows the same with them", async ({
+  page,
+}) => {
   await page.addInitScript(() => Reflect.deleteProperty(window, "PublicKeyCredential"));
   await page.goto("/app");
   await expect(page.getByText(/^A quick test wallet\. It is gone when you close/)).toBeVisible();
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await numberOn(page);
   await expect(page.locator(WALLET)).toHaveText("Test wallet");
+  await bePaid(page);
+
+  // Nothing is offered that cannot work here, and there is still a wallet to change to.
+  await page.getByRole("button", { name: "Change wallet" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: /A wallet I already have/ })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /A new wallet here/ })).toHaveCount(0);
+  await dialog.getByRole("button", { name: /A second test wallet/ }).click();
+  await expect(page.locator(WALLET)).toHaveText("Second test wallet", { timeout: 90_000 });
+  await expect(page.getByText("Moved. Same number, new wallet.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Send both payments" }).click();
+  const payment = (which: string) => page.locator(`[data-payment="${which}"]:visible`);
+  await expect(payment("old")).toContainText("Stopped by Stellar.", { timeout: 60_000 });
+  await expect(payment("old")).toBeInViewport({ ratio: 1 });
+  await expect(payment("fresh")).toContainText("It is in your new wallet.", { timeout: 60_000 });
+
+  // The wallet that has the number now is the one that turns it off.
+  await keyboardOff(page);
+  await expectOff(page);
 });
