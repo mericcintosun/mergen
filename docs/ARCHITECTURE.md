@@ -33,7 +33,7 @@ Everything here runs on **Stellar's test network**, with test money. [On the mai
 ```mermaid
 flowchart TB
   subgraph clients["What people use"]
-    wallet["Any Stellar wallet"]
+    wallet["A Stellar wallet"]
     apps["Our web app, or any app with the SDK"]
   end
 
@@ -87,7 +87,7 @@ flowchart TB
 | [packages/cli](../packages/cli)                                                                | `mergen find` and `mergen pay`, from a terminal                                                | Node                               |
 | [packages/mcp](../packages/mcp)                                                                | A server that lets an AI assistant pay people, within a budget that Stellar enforces           | Node                               |
 | [apps/web](../apps/web)                                                                        | The site and the app                                                                           | Browser                            |
-| [examples](../examples)                                                                        | Twelve small programs that use the packages as an outsider would                               | Wherever you copy them             |
+| [examples](../examples)                                                                        | Twelve small programs that use Mergen as an outsider would                                     | Wherever you copy them             |
 | [scripts](../scripts)                                                                          | Set-up, deployment, the proof, the check of the deployed code, and the main-network launch     | Node                               |
 
 Almost every folder has a README with its interface and its tests. This document does not repeat them.

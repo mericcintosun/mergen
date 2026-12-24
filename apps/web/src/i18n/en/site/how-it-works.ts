@@ -100,7 +100,7 @@ export const howItWorks = {
     },
     {
       q: "Can someone else take my number?",
-      a: "Not while it is linked to your wallet. After a link ends, the number can go to someone else. The pictures change then. Whoever paid you with Mergen before is warned, and monthly payments to you stop.",
+      a: "Not while it is linked to your wallet. After a link ends, the number can go to someone else. The pictures change then, so a payer can tell. Monthly payments to you stop.",
     },
     {
       q: "Who can see my number?",

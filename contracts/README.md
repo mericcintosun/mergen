@@ -423,7 +423,7 @@ pnpm chain:keepalive
 
 [scripts/chain-keepalive.mjs](../scripts/chain-keepalive.mjs) extends all contracts of both deployments to the longest the network allows, from a throwaway account that Friendbot funds. It needs no key of this project, so anyone can run it. For each contract it prints the date it was stored until before and after, and a link to the transaction.
 
-All eleven contracts that are in use were last extended on 2026-12-24, the one for the practice login among them. As the network said then, they are stored until about 2027-06-21: the first of them until ledger 9,515,339, and the three that check logins until 9,516,848. The dates are estimates from the pace of the network, one ledger in five seconds. A new contract lives for seven days until this script has extended it.
+The script last ran for all eleven contracts that are in use on 2026-12-24, after the one for the practice login was made. Most of them had been extended the evening before, and kept that date. As the network said then, they are stored until about 2027-06-21: the first of them until ledger 9,515,339, and the three that check logins until 9,516,848. The dates are estimates from the pace of the network, one ledger in five seconds. A new contract lives for seven days until this script has extended it.
 
 ## What it costs
 

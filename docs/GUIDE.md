@@ -72,11 +72,11 @@ The link ends after a day, so that somebody else can have the number.
 
 ## The three pictures
 
-Everybody who has a number also has three small pictures, for example 🦊 🌙 🍋. You see yours on your own screen. Whoever pays you sees the same three.
+Everybody who has a number also has three small pictures, for example 🦊 🌙 🍋. You see yours on your own screen. Whoever pays you with Mergen sees the same three.
 
 **The first time**, ask: "Which pictures do you see?" If they say fox, moon, lemon, and you see fox, moon, lemon, it is the right person. A typing mistake shows at once.
 
-**After that**, Mergen compares for you:
+**After that**, Mergen compares for you, if you pay from a wallet that you made here, on the same device:
 
 | Mergen says                                 | What it means                                                             |
 | ------------------------------------------- | ------------------------------------------------------------------------- |
@@ -103,7 +103,7 @@ If the link has ended already, the button says **Link it again**. That works as 
 After a payment from the wallet you made here, the receipt has a button: **Repeat every month**. Mergen then sends the same amount five more times, a month apart.
 
 - The money stays in your own wallet until each payment. If there is too little on the day, the payment waits until there is enough, for up to a month.
-- Each payment goes out by itself, within a day of its date. You do not have to open Mergen for it.
+- Each payment goes out within a day of its date. A job of ours sees to that, for as long as we look after this demo. You do not have to open Mergen for it.
 - If the person changes wallets, the payment goes to the new one. If they turn their number off, or somebody else gets it, the payments stop.
 - Their number has to be linked on that day. If the link ends before that, the receipt and **Activity** say so. The person can [keep the number for longer](#keep-your-number-for-longer).
 - If the link has ended, the payment waits until they link the number again, for up to a month. After that, this payment is skipped.
@@ -111,7 +111,7 @@ After a payment from the wallet you made here, the receipt has a button: **Repea
 
 ## Turn it off
 
-Press **Turn off** and slide. Your number leads to no wallet from that moment, even for a payment that somebody has on their screen right then. Money you already have stays yours.
+Press **Turn off** and slide. Your number leads to no wallet from that moment, even for a payment with Mergen that somebody has on their screen right then. Money you already have stays yours.
 
 ## If you lose your phone
 
@@ -136,7 +136,7 @@ Not for your own number. Telegram confirms it, and Stellar checks it. Once it is
 Stellar is public. Anybody can see which wallet paid which, how much, and the note.
 
 **Can somebody take my number?**
-Not while it leads to your wallet. When a link has ended, the number can go to somebody else. They get other pictures, and people who have paid you with Mergen before are warned.
+Not while it leads to your wallet. When a link has ended, the number can go to somebody else. They get other pictures, so a payer can tell. Whoever has paid you before from a wallet made in Mergen, on the same device, is warned as well.
 
 **Can somebody link my number with the practice login?**
 No. That login counts for a hundred made-up numbers and for no other. For your number, only what Telegram confirms counts.
@@ -148,6 +148,6 @@ Yes, from many Stellar wallets. The text behind **Share** tells them what to typ
 A link is for one payment. A username works for people who have the same app. A number works from the wallets people already have, again and again, and it stays when you change yours.
 
 **What is not finished?**
-The app you can try uses test money, on Stellar's test network. The same code also runs on Stellar's main network, with one made-up number of ours. Linking your own number is the newest part. It is a trial on the test network only: experts have warned about the mathematics that the check behind it rests on. Nobody from outside has examined our work yet. Until that has happened, it is for trying out and not for your real money.
+The app you can try uses test money, on Stellar's test network. Two parts of it, the one that keeps the links and the one that pays, also run on Stellar's main network, with one made-up number of ours. Linking your own number is the newest part. It is a trial on the test network only: experts have warned about the mathematics that the check behind it rests on. Nobody from outside has examined our work yet. Until that has happened, it is for trying out and not for your real money.
 
 More detail, for people who like it: [how it is built](ARCHITECTURE.md), and [what is protected and what is not](../SECURITY.md).

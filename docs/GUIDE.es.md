@@ -72,11 +72,11 @@ El vínculo termina después de un día, para que otra persona pueda usar ese n�
 
 ## Las tres imágenes
 
-Quien tiene un número también tiene tres imágenes pequeñas, por ejemplo 🦊 🌙 🍋. Las tuyas las ves en tu propia pantalla. Quien te paga ve las mismas tres.
+Quien tiene un número también tiene tres imágenes pequeñas, por ejemplo 🦊 🌙 🍋. Las tuyas las ves en tu propia pantalla. Quien te paga con Mergen ve las mismas tres.
 
 **La primera vez**, pregunta: "¿Qué imágenes ves?" Si te dice zorro, luna, limón, y tú ves zorro, luna, limón, es la persona correcta. Un error al escribir se nota enseguida.
 
-**Después**, Mergen compara por ti:
+**Después**, Mergen compara por ti, si pagas desde una billetera que creaste aquí y en el mismo dispositivo:
 
 | Mergen dice                                  | Qué significa                                                                   |
 | -------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -103,7 +103,7 @@ Si el vínculo ya terminó, el botón dice **Vincularlo de nuevo**. Funciona mie
 Cuando pagas desde la billetera que creaste aquí, el recibo tiene un botón: **Repetir cada mes**. Mergen envía entonces el mismo monto cinco veces más, una vez al mes.
 
 - El dinero se queda en tu propia billetera hasta cada pago. Si ese día no alcanza, el pago espera hasta un mes a que haya suficiente.
-- Cada pago sale solo, a más tardar un día después de su fecha. No tienes que abrir Mergen para eso.
+- Cada pago sale a más tardar un día después de su fecha. De eso se encarga un programa nuestro, mientras cuidemos esta demo. No tienes que abrir Mergen para eso.
 - Si la persona cambia de billetera, el pago va a la nueva. Si desactiva su número, o el número pasa a otra persona, los pagos se detienen.
 - Su número tiene que estar vinculado ese día. Si el vínculo termina antes, el recibo y **Actividad** te avisan. La persona puede [conservar su número más tiempo](#conserva-tu-número-más-tiempo).
 - Si el vínculo ya terminó, el pago espera hasta un mes a que la persona vincule el número de nuevo. Después, ese pago se salta.
@@ -111,7 +111,7 @@ Cuando pagas desde la billetera que creaste aquí, el recibo tiene un botón: **
 
 ## Desactívalo
 
-Presiona **Desactivar** y desliza. Desde ese momento, tu número no lleva a ninguna billetera. Eso vale también para un pago que alguien tenga en pantalla en ese instante. El dinero que ya tienes sigue siendo tuyo.
+Presiona **Desactivar** y desliza. Desde ese momento, tu número no lleva a ninguna billetera. Eso vale también para un pago con Mergen que alguien tenga en pantalla en ese instante. El dinero que ya tienes sigue siendo tuyo.
 
 ## Si pierdes tu teléfono
 
@@ -136,7 +136,7 @@ Para tu propio número, no. Telegram lo confirma, y Stellar lo comprueba. Una ve
 Stellar es público. Cualquiera puede ver qué billetera le pagó a cuál, cuánto y con qué nota.
 
 **¿Alguien puede quedarse con mi número?**
-No mientras lleve a tu billetera. Cuando un vínculo termina, el número puede pasar a otra persona. Esa persona recibe otras imágenes, y quienes ya te pagaron con Mergen reciben un aviso.
+No mientras lleve a tu billetera. Cuando un vínculo termina, el número puede pasar a otra persona. Esa persona recibe otras imágenes, y así quien paga lo nota. Quien ya te pagó desde una billetera creada en Mergen, en el mismo dispositivo, recibe además un aviso.
 
 **¿Alguien puede vincular mi número con el acceso de práctica?**
 No. Ese acceso vale para cien números inventados y para ningún otro. Para tu número solo cuenta lo que confirma Telegram.
@@ -148,6 +148,6 @@ Sí, desde muchas billeteras Stellar. El texto de **Compartir** le dice qué esc
 Un enlace sirve para un solo pago. Un nombre de usuario funciona para quienes tienen la misma app. Un número funciona desde las billeteras que la gente ya tiene, una y otra vez. Y se queda cuando cambias la tuya.
 
 **¿Qué falta terminar?**
-La app que puedes probar usa dinero de prueba, en la red de prueba de Stellar. El mismo código también funciona en la red principal de Stellar, con un número inventado nuestro. Vincular tu propio número es la parte más nueva. Es un ensayo y solo está en la red de prueba: hay expertos que advierten sobre las matemáticas en las que se apoya la comprobación que hay detrás. Nadie de afuera ha revisado nuestro trabajo todavía. Hasta que eso pase, es para probar y no para tu dinero real.
+La app que puedes probar usa dinero de prueba, en la red de prueba de Stellar. Dos de sus partes, la que guarda los vínculos y la que paga, también funcionan en la red principal de Stellar, con un número inventado nuestro. Vincular tu propio número es la parte más nueva. Es un ensayo y solo está en la red de prueba: hay expertos que advierten sobre las matemáticas en las que se apoya la comprobación que hay detrás. Nadie de afuera ha revisado nuestro trabajo todavía. Hasta que eso pase, es para probar y no para tu dinero real.
 
 Más detalle, para quien lo quiera (en inglés): [cómo está hecho](ARCHITECTURE.md) y [qué está protegido y qué no](../SECURITY.md).

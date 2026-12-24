@@ -292,7 +292,7 @@ tell("Your own device makes a zero-knowledge proof of it.");
 card();
 tell("And a contract that nobody can change checks both.");
 card();
-tell("The number goes neither to that contract nor to us.");
+tell("Linking sends the number neither to that contract nor to us.");
 hear(0.9);
 scenes.proof = { from: proof, to: t, heard: told };
 say(

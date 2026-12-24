@@ -20,11 +20,12 @@ Most of this comes from five trial runs of version 0.3.0 by AI agents that had n
 - **A dropped connection is not blamed on the device.** When the program that makes the proof does not arrive, the app says that and that trying again helps. The errors of `packages/telegram-proof` tell the two apart.
 - **Sharing a number also shares the page to pay it on,** without the number in the link.
 - The landing page has a section about a number of one's own, with who gets it and who does not.
-- `pnpm dev` starts without waiting for a file of 17 MB from another server. It is fetched when the first proof needs it. On Windows it starts the three services as well, and [CI](.github/workflows/ci.yml) starts it there for every change.
-- The example [real-number](examples/real-number) takes another made-up number when the first one is in use, and unlinks it whatever happens.
+- `pnpm dev` starts without waiting for a file of 17 MB from another server. It is fetched in the background, while the app runs already. On Windows it starts the three services as well, and [CI](.github/workflows/ci.yml) starts it there for every change.
+- The example [real-number](examples/real-number) takes another made-up number when the first one is in use, and unlinks it also when the payment fails.
 - The README compares a number with a name on Stellar, such as `dani.xlm`, and `pnpm chain:proof` runs in a fresh clone against the public site: it builds what it needs by itself. A [job](.github/workflows/demo.yml) runs it every six hours, so we hear about it when the public site stops working.
 - [Which wallets can pay a number](docs/INTEGRATE.md#a-wallet-that-takes-namedomain) without knowing Mergen, by their own code, and which cannot.
 - **In the packages, for the version after 0.3.0:** `claimProvenNumber` takes the length of the link (`days`) and the practice login (`practice`), and tells an account at Telegram without a phone number apart (`not_a_phone`). `Deployment.practice`, `TESTNET_PRACTICE`, `isPracticeNumber` and `PRACTICE_RANGE` are new. With `includeEnded`, `resolvePhone` and `readDirectory` also say who had a number whose link has ended (`was`). None of them is on npm yet.
+- **Sentences that said more than is so** are corrected on the site, in the app, in the guides and here, in three languages. Many Stellar wallets can pay a number, and not any. A number of one's own in a test wallet is linked for a day, which the menu now says as well. New pictures mean that a number _may_ have a new owner: the same person gets new ones after turning it off. A payment that repeats ends after five times.
 - axios 1.22.0 in place of 1.21.1, which a dependency of ours brings along and which has a published vulnerability.
 
 ## v0.3.0

@@ -148,7 +148,7 @@ async function readers(number, identifier) {
         : lookup.status === "unavailable"
           ? "skipped"
           : "none",
-    "the wallet address service (any Stellar wallet)": wallets,
+    "the wallet address service (for other Stellar wallets)": wallets,
   };
 }
 

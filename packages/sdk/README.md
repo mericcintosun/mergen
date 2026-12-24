@@ -12,7 +12,7 @@ If npm warns about axios: Stellar's own SDK asks for an older version of it. `"o
 import { payPhoneNumber, picturesOf } from "@mergenpay/sdk";
 
 const result = await payPhoneNumber({
-  number: "+447700900100", // a made-up number that is always linked
+  number: "+447700900100", // a made-up number, linked until 18 March 2027
   amount: "5", // 5 test dollars
   note: "Invoice 014",
   from: address, // the payer

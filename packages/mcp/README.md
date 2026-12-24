@@ -2,7 +2,7 @@
 
 Lets an AI assistant pay people by phone number, on Stellar's **test network**, within a budget that Stellar itself enforces.
 
-You name the people and the limit once, and sign. From then on the assistant can pay those people and nobody else, up to that limit and no further. The rule is in a contract on Stellar, not in a prompt: it holds whatever the assistant is told, and whoever copies the assistant's key can do no more than the rule allows. The money stays in your own wallet until it is paid.
+You name the people and the limit once, and sign. From then on the assistant can pay those people with your money and nobody else, up to that limit and no further. The rule is in a contract on Stellar, not in a prompt: it holds whatever the assistant is told, and whoever copies the assistant's key can do no more with your money than the rule allows. The money stays in your own wallet until it is paid.
 
 ## Set it up
 

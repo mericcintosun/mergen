@@ -6,7 +6,7 @@ Find the person behind a phone number on Stellar, and pay the number, from a ter
 npx @mergenpay/cli find +447700900100
 ```
 
-That is the sample number, which is always linked. There is nothing to install or to set up. Node 22.12 or newer.
+That is the sample number, which is linked until 18 March 2027. There is nothing to install or to set up. Node 22.12 or newer.
 
 ```text
 Linked to a wallet.

@@ -65,7 +65,7 @@ It also opens every page of the production build in a browser: `E2E_TARGET=build
 
 One workspace at a time: `pnpm --filter @mergenpay/sdk test`.
 
-These need the test network, so they are not part of CI. Run the ones your change touches, with `pnpm dev` in another terminal:
+These need the test network, so no change has to pass them in CI. Run the ones your change touches, with `pnpm dev` in another terminal:
 
 ```sh
 pnpm --filter @mergenpay/web e2e         # the app in a real browser: desktop, phone, reduced motion (about 20 minutes)

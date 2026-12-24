@@ -84,7 +84,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "Numaramı başkası alabilir mi?",
-      a: "Cüzdanına bağlı olduğu sürece hayır. Bağlantı bittikten sonra numara başkasına geçebilir. O zaman resimler değişir. Sana daha önce Mergen’le gönderenler uyarılır, her ay gelen para da durur.",
+      a: "Cüzdanına bağlı olduğu sürece hayır. Bağlantı bittikten sonra numara başkasına geçebilir. O zaman resimler değişir, gönderen bunu görebilir. Sana her ay gelen para da durur.",
     },
     {
       q: "Numaramı kim görebilir?",

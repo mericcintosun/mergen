@@ -84,7 +84,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "¿Otra persona puede quedarse con mi número?",
-      a: "No mientras esté vinculado a tu billetera. Cuando un vínculo termina, el número puede pasar a otra persona. Entonces las imágenes cambian. Quien ya te pagó con Mergen recibe un aviso, y los pagos mensuales para ti se detienen.",
+      a: "No mientras esté vinculado a tu billetera. Cuando un vínculo termina, el número puede pasar a otra persona. Entonces las imágenes cambian, y así quien paga lo nota. Los pagos mensuales para ti se detienen.",
     },
     {
       q: "¿Quién puede ver mi número?",

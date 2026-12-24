@@ -2,7 +2,7 @@
 
 For developers of an app, a wallet, a contract or an assistant on Stellar. Your user types a phone number, sees who it is, and pays. The money goes straight from their wallet to the other person's, and Stellar checks inside the payment that the number still leads there.
 
-Everything on this page is on the **test network**, with test money, against the public demo at https://mergen-pi.vercel.app. The number in the examples, **+44 7700 900 100**, is always linked, so you can pay it at any time. It is made up, from a range that is reserved for fiction. People can link [a number that they really have](#real-phone-numbers) as well.
+Everything on this page is on the **test network**, with test money, against the public demo at https://mergen-pi.vercel.app. The number in the examples, **+44 7700 900 100**, is linked until 18 March 2027, so you can pay it at any time until then. It is made up, from a range that is reserved for fiction. People can link [a number that they really have](#real-phone-numbers) as well.
 
 The packages are on npm under [@mergenpay](https://www.npmjs.com/org/mergenpay). To try a change of your own, clone this repository and start any example with `node examples/run.mjs quickstart`: it packs the packages of the checkout the way npm would and installs them into a copy of the example.
 
@@ -63,7 +63,7 @@ npx @mergenpay/cli pay +447700900100 1 --test-wallet
 | [An app where people link their own number](#real-phone-numbers)             | A login with Telegram, and a proof made on their device     | Yes                                               |
 | [An app that knows its users' numbers](#your-own-users-numbers)              | A key of your own, to link those numbers for others to find | Yes                                               |
 
-Every program on this page is a copy of a file that runs, in [examples](../examples) or in [contracts/examples](../contracts/examples). On every push CI compares the two, and installs the examples from the packed packages, all but [real-number](../examples/real-number), which only runs in this repository.
+Every program on this page is a copy of a file that runs, in [examples](../examples) or in [contracts/examples](../contracts/examples). For every pull request and every push to `main`, CI compares the two and installs the examples from the packed packages, all but [real-number](../examples/real-number), which only runs in this repository, and [python](../examples/python), which has no package of ours.
 
 ## A payment in 60 seconds
 
@@ -208,9 +208,9 @@ curl -s 'https://mergen-pi.vercel.app/address?q=%2B447700900100*mergen-pi.vercel
 }
 ```
 
-A number can also lead to a smart wallet, which is a contract (`C…`). The standard has no form for one, so the answer is the same 404 as for a number that nobody has linked. Every other way on this page can pay it.
+A number can also lead to a smart wallet, which is a contract (`C…`). The standard has no form for one, so the answer is the same 404 as for a number that nobody has linked. Every other way on this page can pay it, except [from a custody wallet](#pay-numbers-from-a-custody-wallet-with-fystack).
 
-This way has a gap that the others do not have. The wallet sends a plain payment, so Stellar does not look the number up again: if the owner unlinks it between the lookup and the payment, the money still goes to the old wallet. The number also travels in the address of a request, because the standard says so.
+This way has a gap, which only [a payment from a custody wallet](#pay-numbers-from-a-custody-wallet-with-fystack) has as well. The wallet sends a plain payment, so Stellar does not look the number up again: if the owner unlinks it between the lookup and the payment, the money still goes to the old wallet. The number also travels in the address of a request, because the standard says so.
 
 ## Any other language
 
@@ -376,7 +376,7 @@ const { id } = await createOrder({
 
 The money stays in the payer's wallet. When a payment is due, anybody can trigger it (`runOrder`, or `askToRunOrder` to have the number service do it), and it can go to nobody else. Nothing on Stellar starts by itself, so somebody has to look every day. In the public demo [a job of ours](ARCHITECTURE.md#a-standing-order) does that, for every order. With contracts of your own, you need a job of your own. If somebody else gets the number, the order pays nobody. The last payment has to be within 160 days. The whole program is [examples/standing-order](../examples/standing-order).
 
-**The number has to be linked on that day.** The link of a real number ends after 30 days and that of a made-up one after a week, unless its owner renews it. Then `runOrder` throws `expired`, and `askToRunOrder` says `false`. Nothing is lost: the payment waits until the next one is due, and it goes out once the same wallet has linked the number again. So an app that shows an order should look the number up as well, and say when its link ends before the next payment.
+**The number has to be linked on that day.** The link of a real number ends after 30 days and that of a made-up one after a week, unless its owner renews it. Then `runOrder` throws `expired`, and `askToRunOrder` says `false`. The payment then waits until the next one is due, and it goes out once the same wallet has linked the number again. After that it is skipped, and the money stays with the payer. So an app that shows an order should look the number up as well, and say when its link ends before the next payment.
 
 ## Real phone numbers
 

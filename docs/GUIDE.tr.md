@@ -72,11 +72,11 @@ Bağlantı bir gün sonra biter, böylece o numarayı başkası da kullanabilir.
 
 ## Üç resim
 
-Numarası olan herkesin üç küçük resmi de vardır. Örneğin 🦊 🌙 🍋. Sen kendininkini ekranında görürsün. Sana para gönderen de aynı üçünü görür.
+Numarası olan herkesin üç küçük resmi de vardır. Örneğin 🦊 🌙 🍋. Sen kendininkini ekranında görürsün. Sana Mergen ile para gönderen de aynı üçünü görür.
 
 **İlk seferde** sor: "Hangi resimleri görüyorsun?" O tilki, ay, limon diyorsa ve sen de tilki, ay, limon görüyorsan doğru kişi. Yazım hatası hemen belli olur.
 
-**Sonrasında** karşılaştırmayı Mergen yapar:
+**Sonrasında**, burada oluşturduğun cüzdandan ve aynı cihazdan gönderiyorsan, karşılaştırmayı Mergen yapar:
 
 | Mergen'in yazdığı                       | Ne demek                                                     |
 | --------------------------------------- | ------------------------------------------------------------ |
@@ -103,7 +103,7 @@ Süre çoktan dolduysa düğmede **Tekrar bağla** yazar. Numarayı bu arada ba�
 Burada oluşturduğun cüzdandan para gönderince makbuzda bir düğme çıkar: **Her ay tekrarla**. Mergen aynı tutarı birer ay arayla beş kez daha gönderir.
 
 - Para, her gönderime kadar kendi cüzdanında kalır. O gün yeterli para yoksa gönderim, para gelene kadar en fazla bir ay bekler.
-- Her gönderim, günü gelince en geç bir gün içinde kendiliğinden yapılır. Bunun için Mergen'i açman gerekmez.
+- Her gönderim, günü gelince en geç bir gün içinde yapılır. Bu denemeyle ilgilendiğimiz sürece bunu bizim bir programımız sağlar. Bunun için Mergen'i açman gerekmez.
 - Kişi cüzdan değiştirirse para yenisine gider. Numarasını kapatırsa ya da numara başkasına geçerse gönderimler durur.
 - Numaranın o gün bağlı olması gerekir. Süresi daha önce doluyorsa bunu makbuzda ve **Hareketler** sekmesinde görürsün. Sahibi [numaranın süresini uzatabilir](#numaranın-süresini-uzat).
 - Süre dolmuşsa gönderim, numara tekrar bağlanana kadar en fazla bir ay bekler. Sonra o gönderim atlanır.
@@ -111,7 +111,7 @@ Burada oluşturduğun cüzdandan para gönderince makbuzda bir düğme çıkar: 
 
 ## Numarayı kapat
 
-**Kapat** düğmesine bas ve kaydır. Numaran o andan sonra hiçbir cüzdana gitmez. O sırada birinin ekranında duran gönderim de yapılmaz. Sana gelmiş olan para sende kalır.
+**Kapat** düğmesine bas ve kaydır. Numaran o andan sonra hiçbir cüzdana gitmez. O sırada birinin ekranında duran Mergen gönderimi de yapılmaz. Sana gelmiş olan para sende kalır.
 
 ## Telefonunu kaybedersen
 
@@ -136,7 +136,7 @@ Kendi numaran için hayır. Telegram onaylar, Stellar kontrol eder. Bağlandıkt
 Stellar herkese açıktır. Hangi cüzdanın hangisine, ne kadar ve hangi notla gönderdiğini herkes görebilir.
 
 **Numaramı başkası alabilir mi?**
-Cüzdanına gittiği sürece hayır. Bağlantı bitince numara başkasına geçebilir. O kişinin resimleri farklı olur, sana daha önce Mergen ile para gönderenler uyarılır.
+Cüzdanına gittiği sürece hayır. Bağlantı bitince numara başkasına geçebilir. O kişinin resimleri farklı olur, gönderen bunu görebilir. Sana daha önce aynı cihazda, Mergen'de oluşturduğu cüzdandan para gönderenler ayrıca uyarılır.
 
 **Biri prova girişiyle benim numaramı bağlayabilir mi?**
 Hayır. O giriş yalnızca yüz uydurma numara için geçerlidir. Senin numaranda ise yalnızca Telegram'ın onayı geçer.
@@ -148,6 +148,6 @@ Evet, birçok Stellar cüzdanından. Ne yazacağını **Paylaş** düğmesinin v
 Bağlantı tek bir gönderim içindir. Kullanıcı adı, aynı uygulamayı kullananlar arasında çalışır. Numara, insanların zaten kullandığı cüzdanlardan, tekrar tekrar çalışır ve sen cüzdan değiştirince de aynı kalır.
 
 **Henüz bitmemiş olan ne?**
-Deneyebildiğin uygulama, Stellar'ın test ağında test parasıyla çalışıyor. Aynı kod Stellar'ın ana ağında da çalışıyor; orada bizim uydurma bir numaramız var. Kendi numaranı bağlamak en yeni kısım. Yalnızca test ağında, deneme olarak var: uzmanlar, arkasındaki kontrolün dayandığı matematik konusunda uyardı. Yaptıklarımızı dışarıdan kimse henüz incelemedi. O yapılana kadar denemek için, gerçek paran için değil.
+Deneyebildiğin uygulama, Stellar'ın test ağında test parasıyla çalışıyor. İki parçası, bağlantıları tutan ile ödemeyi yapan, Stellar'ın ana ağında da çalışıyor; orada bizim uydurma bir numaramız var. Kendi numaranı bağlamak en yeni kısım. Yalnızca test ağında, deneme olarak var: uzmanlar, arkasındaki kontrolün dayandığı matematik konusunda uyardı. Yaptıklarımızı dışarıdan kimse henüz incelemedi. O yapılana kadar denemek için, gerçek paran için değil.
 
 Merak edenlere ayrıntı (İngilizce): [nasıl yapıldı](ARCHITECTURE.md), [neler korunuyor, neler korunmuyor](../SECURITY.md).
