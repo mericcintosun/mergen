@@ -3,7 +3,7 @@ import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createInitialState } from "@/state/machine";
 import { FRIEND, PASSKEY, deferred, linkedTo, run, type World } from "@/state/test-kit";
-import { leave, show } from "../test-screen";
+import { leave, plain, show, words } from "../test-screen";
 import NumberScreen from "../number/number-screen";
 
 afterEach(leave);
@@ -37,6 +37,33 @@ describe("coming back", () => {
     await act(async () => opened.resolve(remembered));
     expect(page.state().mine).toMatchObject({ kind: "linked", claim: { number: FRIEND } });
     expect(page.says("number.ready")).toBe(true);
+  });
+
+  it("takes the keyboard along when the button that was pressed goes with its screen", async () => {
+    const world: World = {
+      state: locked,
+      passkeys: { open: async () => remembered },
+      sdk: { readDirectory: async () => linkedTo(PASSKEY.address) },
+    };
+    const place = () => plain(document.activeElement?.textContent);
+    const page = await show(<NumberScreen />, world);
+    page.find("open.action")!.focus();
+    await page.press("open.action");
+    expect(page.says("number.ready")).toBe(true);
+    expect(place()).toBe(words("number.title"));
+
+    // Whoever is somewhere else by then stays there.
+    const again = await show(
+      <>
+        <NumberScreen />
+        <button>Elsewhere</button>
+      </>,
+      world,
+    );
+    const elsewhere = again.all("button").at(-1)!;
+    elsewhere.focus();
+    await again.press("open.action");
+    expect(place()).toBe("Elsewhere");
   });
 
   it("says why it did not open, and can be tried again", async () => {
