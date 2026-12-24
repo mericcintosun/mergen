@@ -14,7 +14,7 @@ The source of truth for every value below is `apps/web/src/index.css` (the shadc
 
 ## Site
 
-The site is the landing page (`/`), How it works (`/how-it-works`), Privacy (`/privacy`) and the app (`/app`, `/app/pay`, `/app/activity`). The site pages have a Spanish twin under `/es` and a Turkish twin under `/tr`. These rules hold on every page and in every language, the app included.
+The site is the landing page (`/`), How it works (`/how-it-works`), Privacy (`/privacy`) and the app (`/app`, `/app/pay`, `/app/activity`). The site pages have a Spanish twin under `/es` and a Turkish twin under `/tr`. The practice login (`/practice-login`) is a small page of ours that opens in a window beside the app. It looks like Mergen and never like Telegram. These rules hold on every page and in every language, the app included.
 
 ### Rule one: simple
 

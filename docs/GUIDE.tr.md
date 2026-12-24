@@ -29,7 +29,7 @@ Başlamanın başka yolları da düğmenin altında:
 - Bu tarayıcıda bir Stellar cüzdanı kullanıyorsan **Zaten bir Stellar cüzdanım var**.
 - Yeni bir telefonla geri geldiysen **Daha önce burada cüzdan oluşturdum**.
 - Yalnızca göndereceksen **Yalnızca para göndermek istiyorum**. Bunun için numara gerekmez.
-- Kendi numaranı bağlayacaksan **Kendi numaramı kullan**. Senin olduğunu Telegram onaylar. [Nasıl olduğu](#kendi-numaran) aşağıda.
+- Kendi numaranı bağlayacaksan **Kendi numaramı kullan**. Senin olduğunu Telegram onaylar. [Nasıl olduğu](#kendi-numaran) aşağıda. [Numaranı vermeden de deneyebilirsin](#yalnızca-bakıyor-musun).
 
 ### 2. Para al
 
@@ -59,6 +59,16 @@ Numaranın senin olduğunu Telegram onaylar, Stellar da bunu kendisi kontrol ede
 Bağlantı 30 gün sürer. Sonra yeniden giriş yaparsın, çünkü numaralar el değiştirir.
 
 İki şeyi bilmende fayda var. Telegram hangi cüzdanın senin olduğunu bulabilir. Biz de olası bütün numaraları deneyerek bunu bulabiliriz. Numaranı bağladığın anda da sayfamızın dürüst olması gerekir, çünkü Telegram'a soran odur.
+
+### Yalnızca bakıyor musun?
+
+Bunların hepsini numaranı vermeden, Telegram'a girmeden de deneyebilirsin. Yine **Kendi numaramı kullan** ile başla. Cüzdanın hazır olunca, Telegram düğmesinin altındaki **Yalnızca bakıyor musun? Prova girişiyle dene** düğmesine bas.
+
+Küçük bir pencere açılır. Burası Telegram değil, bizim bir sayfamız. Uydurma bir numara hazır gelir. İstersen +1 212 555 0100 ile 0199 arasından başka bir numara yazabilirsin. Bunlar kimsenin numarası değil. Oraya yazdığın hiçbir şey kimseye gönderilmez.
+
+Bundan sonrası gerçek. Telefonun ya da bilgisayarın aynı işi yapar, Stellar aynı kontrolü yapar ve o numaraya herkes para gönderebilir. Gerçek olmayan tek şey giriştir. Bu yüzden böyle bir numaranın olduğu her ekranda şu yazar: "Bu bir prova numarası. Girişi gerçek değildi." Ona para gönderen de bunu okur.
+
+Bağlantı bir gün sonra biter, böylece o numarayı başkası da kullanabilir.
 
 ## Üç resim
 
@@ -117,6 +127,9 @@ Stellar herkese açıktır. Hangi cüzdanın hangisine, ne kadar ve hangi notla 
 
 **Numaramı başkası alabilir mi?**
 Cüzdanına gittiği sürece hayır. Bağlantı bitince numara başkasına geçebilir. O kişinin resimleri farklı olur, sana daha önce Mergen ile para gönderenler uyarılır.
+
+**Biri prova girişiyle benim numaramı bağlayabilir mi?**
+Hayır. O giriş yalnızca yüz uydurma numara için geçerlidir. Senin numaranda ise yalnızca Telegram'ın onayı geçer.
 
 **Mergen'i bilmeyen biri bana gönderebilir mi?**
 Evet, birçok Stellar cüzdanından. Ne yazacağını **Paylaş** düğmesinin verdiği metin anlatır. O kişi resimleri ve uyarıları görmez. Bazı telefon ve bilgisayarlarda oluşan cüzdana yalnızca Mergen kullananlar gönderebilir. O zaman metinde yalnızca numaran olur.

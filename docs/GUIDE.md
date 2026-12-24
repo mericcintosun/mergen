@@ -29,7 +29,7 @@ Other ways to begin are under the button:
 - **I already have a Stellar wallet**, if you use one in this browser.
 - **I made a wallet here before**, if you come back on a new phone.
 - **I only want to pay someone.** You do not need a number for that.
-- **Use my own phone number.** Telegram confirms that it is yours. [How that works](#your-own-number) is further down.
+- **Use my own phone number.** Telegram confirms that it is yours. [How that works](#your-own-number) is further down. You can also [try it without your number](#just-looking).
 
 ### 2. Get paid
 
@@ -59,6 +59,16 @@ Telegram confirms that the number is yours, and Stellar checks that by itself. Y
 The link lasts 30 days. Then you log in again, because numbers change hands.
 
 Two things are good to know. Telegram could find out which wallet is yours, and so could we, by trying every possible number. And our page has to be honest at the moment when you link the number, because it is the one that asks Telegram.
+
+### Just looking?
+
+You can try all this without your number and without Telegram. Begin in the same way, with **Use my own phone number**. When your wallet is made, press **Just looking? Practise with a pretend login**, under the button for Telegram.
+
+A small window opens. It is a page of ours and not Telegram. A made-up number is filled in, and you can type another one from +1 212 555 0100 to 0199. Nobody has one of these. Nothing you type there is sent to anyone.
+
+What comes after that is real. Your phone or computer does the same work, Stellar makes the same check, and anybody can pay that number. Only the login was a pretend one. So every screen with such a number says: "This is a practice number. The login was a pretend one." Whoever pays it reads that too.
+
+The link ends after a day, so that somebody else can have the number.
 
 ## The three pictures
 
@@ -117,6 +127,9 @@ Stellar is public. Anybody can see which wallet paid which, how much, and the no
 
 **Can somebody take my number?**
 Not while it leads to your wallet. When a link has ended, the number can go to somebody else. They get other pictures, and people who have paid you with Mergen before are warned.
+
+**Can somebody link my number with the practice login?**
+No. That login counts for a hundred made-up numbers and for no other. For your number, only what Telegram confirms counts.
 
 **Can people who do not know Mergen pay me?**
 Yes, from many Stellar wallets. The text behind **Share** tells them what to type. They see no pictures there, and no warning. A few phones and computers make a wallet that only people with Mergen can pay. The text then has your number and nothing else.

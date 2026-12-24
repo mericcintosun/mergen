@@ -14,7 +14,7 @@ Everything is exported from [src/index.ts](src/index.ts).
 
 | Area                | Exports                                                                                                                                                                                                        |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phone numbers       | `toE164`, `tryToE164`, `formatGrouped`, `isDemoNumber`, `DEMO_RANGE`, `SAMPLE_NUMBER`, `E164_PATTERN`, `InvalidPhoneNumberError`                                                                               |
+| Phone numbers       | `toE164`, `tryToE164`, `formatGrouped`, `isDemoNumber`, `DEMO_RANGE`, `SAMPLE_NUMBER`, `isPracticeNumber`, `PRACTICE_RANGE`, `E164_PATTERN`, `InvalidPhoneNumberError`                                         |
 | Blind evaluation    | `hashToPoint`, `randomScalar`, `blind`, `evaluate`, `evaluateDirect`, `unblindAndVerify`, `publicKeyFor`, `decodeG1`, `decodeG2`, `BadPointError`, `VerificationError`, `SUITE`, `DST`, `G1_BYTES`, `G2_BYTES` |
 | People              | `picturesOf`, `picturesInWords`, `PICTURES`, `isMark`, `samePictures`                                                                                                                                          |
 | Identifier          | `derivePepper`, `deriveIdentifier`, `deriveNumberIdentifier`, `identifierForNumber`, `hmacDevPepper`, `isIdentifier`, `IdentifierVersion`                                                                      |
@@ -100,6 +100,7 @@ identifier === identifierForNumber(SAMPLE_NUMBER, TEST_KEY.secretKey, TEST_KEY.k
 
 - `toE164(input, defaultCountry?)` returns the E.164 form or throws `InvalidPhoneNumberError`; `tryToE164` returns `null` instead. Both accept a number that `libphonenumber-js` calls possible, because the demo range is possible but not valid.
 - `DEMO_RANGE` is +44 7700 900 000 to +44 7700 900 999, a range reserved for fiction. `isDemoNumber` tests membership, and `SAMPLE_NUMBER` is +44 7700 900 100.
+- `PRACTICE_RANGE` is +1 212 555 0100 to 0199, which North America keeps for fiction, and `isPracticeNumber` tests membership. Whoever names the contract behind [the practice login](../sdk/README.md#the-practice-login) takes its word for these numbers only.
 - `formatGrouped("+447700900100")` returns `"+44 7700 900 100"`.
 
 ## Test

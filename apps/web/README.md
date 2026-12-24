@@ -31,6 +31,7 @@ This is the map for somebody who changes it. How it fits into the rest is in [do
 | `/app/pay`                               | Pay                                                          |
 | `/app/activity`                          | Activity: payments that repeat, and what happened            |
 | `/pretend-telegram`                      | Only in the sandbox: stands in for Telegram's window         |
+| `/practice-login`                        | Only on the public site: a login for trying it, not Telegram |
 
 ## How the state works
 
@@ -60,9 +61,11 @@ The device works with Noir 1.0.0 (`@noir-lang/noir_js`, `acvm_js` and `noirc_abi
 
 In the sandbox the window is `/pretend-telegram`, a page of our own ([vite.pretend-telegram.ts](vite.pretend-telegram.ts)). It takes the American numbers for fiction, +1 212 555 0100 to 0199, so anybody can try the whole way without an account. The public site is built without that page, and its build fails if anything of it is inside.
 
+The public site has a page of its own for the same numbers, `/practice-login` ([src/practice-login.ts](src/practice-login.ts)). It is for people who only want to look and would rather not log in to Telegram, and it opens from "Just looking? Practise with a pretend login". It says first of all that it is not Telegram, in the person's language, and it sends nothing to anybody. Its key is public, and [one rule keeps that harmless](../../docs/ARCHITECTURE.md#the-practice-login). The page shares no module with the app, so nothing of it is in the app's files. [vite.complete.ts](vite.complete.ts) reads the finished build, and stops it when one of these things is not so.
+
 ## Words
 
-Every word is in `src/i18n/en`, `src/i18n/es` and `src/i18n/tr`: `app.ts` for the app, `site/` for the pages, and `src/i18n/seo` for search results and link previews. Nothing a person can read is written in a component.
+Every word is in `src/i18n/en`, `src/i18n/es` and `src/i18n/tr`: `app.ts` for the app, `site/` for the pages, `practice.ts` for the practice login, and `src/i18n/seo` for search results and link previews. Nothing a person can read is written in a component.
 
 - The English words decide which entries there are. A missing or a surplus one in Spanish or Turkish is a type error.
 - [copy.test.ts](src/i18n/copy.test.ts) reads every language. It fails on a technical word (contract, key, signature, testnet and the rest of the list), on an exclamation mark, on a phone number outside the made-up range, and on a payment that failed without saying that nothing was sent.
@@ -106,6 +109,6 @@ The dev server passes `/svc/attester`, `/svc/pepper` and `/svc/wallets` on to th
 
 ```sh
 E2E_BASE_URL=https://<site> pnpm e2e                             # against a deployment
-E2E_BASE_URL=https://<site> pnpm e2e own-number                  # only: does it open the real Telegram, and take nobody else's word?
+E2E_BASE_URL=https://<site> pnpm e2e own-number                  # only: the real Telegram's window, nobody else's word, and the practice login
 E2E_TARGET=build pnpm exec playwright test pages                 # against the production build, after `pnpm build`
 ```

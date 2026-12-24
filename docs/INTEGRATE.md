@@ -390,6 +390,7 @@ A contract, and a call that you put together yourself, has to name whose word it
 - **Take the identifier that fits.** `resolvePhone` gives it as `record.identifier`, and [the core package](../packages/core/README.md#how-an-identifier-is-derived) says how both are made.
 - **If your contract takes both kinds,** put both attesters into the list that you give to `resolve` or `pay`. A call asks for one identifier, and only one of the two has a record under it. But a contract cannot see which kind of identifier it was given. So with both in the list you also accept our word, because a key can vouch for any identifier.
 - **To accept only what Telegram has signed,** name the contract and nobody else. In the SDK that is a `deployment` with `attester: TESTNET_DEPLOYMENT.telegram.contractId`. Made-up numbers are not found then.
+- **Never put the practice contract into a list of attesters.** On our site people can try all this with [a practice login](ARCHITECTURE.md#the-practice-login) and one of the numbers +1 212 555 0100 to 0199. The contract behind it, `CD7MIKHBJF2KURSWNCKZ7A7Z4VNWY5IKUCTJAQWC2VVWN6RK5WKWMJHT`, believes a key that everybody knows, so everybody can have it vouch for any number. Your contract does not see which number an identifier stands for, so it could not tell. The packages take its word for those hundred numbers only, and only in [an app that names it](../packages/sdk/README.md#the-practice-login).
 
 ### Let people link theirs in your app
 

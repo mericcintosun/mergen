@@ -33,7 +33,7 @@ Apps show the mark as three small pictures ([`picturesOf`](../packages/core/READ
 
 ## On Stellar testnet
 
-Two deployments run the same code. Their addresses are in [deployments/](deployments), written by `pnpm chain:deploy` on 2026-12-18, and for real numbers on 2026-12-23.
+Two deployments run the same code. Their addresses are in [deployments/](deployments), written by `pnpm chain:deploy` on 2026-12-18, for real numbers on 2026-12-23, and for the practice login on 2026-12-24.
 
 | Contract       | Sandbox: `pnpm dev`, CI, contributors                                                                                                                                   | Demo: the public site                                                                                                                                                   |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -41,6 +41,7 @@ Two deployments run the same code. Their addresses are in [deployments/](deploym
 | Pay            | [`CCCYDQJAD2ASYR5LDYQJWHFNWIIWAMBNXJCMNBUYUJCTKA2Q73D76ZSX`](https://stellar.expert/explorer/testnet/contract/CCCYDQJAD2ASYR5LDYQJWHFNWIIWAMBNXJCMNBUYUJCTKA2Q73D76ZSX) | [`CC5SE2YCUM22JPMCK6Q26RYWRGCDRXTWGZOUEE2GOIIQFYDYCPMG6SJA`](https://stellar.expert/explorer/testnet/contract/CC5SE2YCUM22JPMCK6Q26RYWRGCDRXTWGZOUEE2GOIIQFYDYCPMG6SJA) |
 | Mandate        | [`CB5EKXQSJCD2F3CLCQDZKLVWERCUV2AFY6CFDXMQKDSE2OLGYOPNYJUM`](https://stellar.expert/explorer/testnet/contract/CB5EKXQSJCD2F3CLCQDZKLVWERCUV2AFY6CFDXMQKDSE2OLGYOPNYJUM) | [`CBW7KNQKOINWN42LY53T7Z3ZQF5ARDYPMMOFXCP7LSSXHSZJ55OXRAD6`](https://stellar.expert/explorer/testnet/contract/CBW7KNQKOINWN42LY53T7Z3ZQF5ARDYPMMOFXCP7LSSXHSZJ55OXRAD6) |
 | Real numbers   | [`CBMBFHZ23LKCG2OVP4G4DHXOWQ3MYXDJS5ANADNCVX3ITKWOK6G6NPVO`](https://stellar.expert/explorer/testnet/contract/CBMBFHZ23LKCG2OVP4G4DHXOWQ3MYXDJS5ANADNCVX3ITKWOK6G6NPVO) | [`CANRMO3V424M4JO2TXWJSSIQFP7F2DE6IABME7B6S7HM4LJ4SC3KP73Z`](https://stellar.expert/explorer/testnet/contract/CANRMO3V424M4JO2TXWJSSIQFP7F2DE6IABME7B6S7HM4LJ4SC3KP73Z) |
+| Practice login | None. Its contract for real numbers goes by the pretend Telegram already                                                                                                | [`CD7MIKHBJF2KURSWNCKZ7A7Z4VNWY5IKUCTJAQWC2VVWN6RK5WKWMJHT`](https://stellar.expert/explorer/testnet/contract/CD7MIKHBJF2KURSWNCKZ7A7Z4VNWY5IKUCTJAQWC2VVWN6RK5WKWMJHT) |
 | One per number | [`CDTOVZJZLIRZIQLHX63PVWTHWSXY3ELNCDC7EHME3COHL3MOVUUVQXB5`](https://stellar.expert/explorer/testnet/contract/CDTOVZJZLIRZIQLHX63PVWTHWSXY3ELNCDC7EHME3COHL3MOVUUVQXB5) | [`CCFAR7KDAY6UNHH6QMPK6GTOYW3EOX6LU24P6Z6PUGZ66ZQFJ36VFZVY`](https://stellar.expert/explorer/testnet/contract/CCFAR7KDAY6UNHH6QMPK6GTOYW3EOX6LU24P6Z6PUGZ66ZQFJ36VFZVY) |
 
 They differ in two things. One is the **lookup key** that turns a number into its identifier:
@@ -52,6 +53,7 @@ The other is **whose signature** the contract for real numbers looks for:
 
 - The sandbox's has the key of a [pretend Telegram](../packages/telegram-proof/src/pretend-telegram.ts), which is public on purpose. Anybody can link any number there with it, so a link there says nothing about anybody.
 - The demo's has the key of the real Telegram, and takes logins at the bot of the public site only.
+- The demo has the same code a second time, with the key of the pretend Telegram. That one is for [the practice login](../docs/ARCHITECTURE.md#the-practice-login). Anybody can have it vouch for any number, so our readers take its word for +1 212 555 0100 to 0199 and for nothing else. A contract cannot see which number an identifier stands for. So never name this one as an attester in a contract of yours.
 
 The rest is the same in both. Nobody can change any of it:
 
@@ -372,6 +374,7 @@ And what it does not say: **that a number has only one identifier.** Whoever mak
 
 ```sh
 pnpm chain:telegram    # the whole way on testnet in about a minute, with a pretend Telegram
+pnpm chain:practice    # the same with the contract for the practice login, and why its key does no harm
 pnpm circuit:check     # makes the circuit's key from its source, and compares it with circuit/vk.bin
 stellar contract invoke --network testnet --send no \
   --source-account GAHB4NJZPQZ4N74SNJHGTJPOD7LAHBGTEWYDVQEHTTNDB6NFYXJHKPZB \
@@ -379,6 +382,7 @@ stellar contract invoke --network testnet --send no \
 ```
 
 - [scripts/chain-telegram.mjs](../scripts/chain-telegram.mjs) links a made-up number, pays it as somebody else and unlinks it. In between it takes the evidence from the ledger and tries it again for another wallet, for another number, with another signature and for 90 days. It prints a link to each transaction, the refused ones included.
+- [scripts/chain-practice.mjs](../scripts/chain-practice.mjs) links a practice number on the demo and pays it. It shows that the contract for real numbers refuses the same login. Then it has the practice contract vouch for a number outside the hundred, and shows that this record counts for nobody.
 - `config` is a reading: any account's address will do, and nobody signs. It gives the key that the demo's contract has for Telegram. [Telegram publishes its keys](https://oauth.telegram.org/.well-known/jwks.json), and this one is called `oidc-1` there.
 - `circuit` instead of `config` gives the SHA-256 of `circuit/vk.bin`: `68d2cfbcfe17f17edc5ea0bd7e72a6d5de908fb3e06c60f2e060722e59aef20f`.
 - [Comparing the code](#check-that-the-deployed-code-is-this-source) works for this contract as for the others. CI does that and `pnpm circuit:check` for every commit.
@@ -419,7 +423,7 @@ pnpm chain:keepalive
 
 [scripts/chain-keepalive.mjs](../scripts/chain-keepalive.mjs) extends all contracts of both deployments to the longest the network allows, from a throwaway account that Friendbot funds. It needs no key of this project, so anyone can run it. For each contract it prints the date it was stored until before and after, and a link to the transaction.
 
-All ten contracts that are in use were last extended on 2026-12-23, the two for real numbers among them. As the network said that evening, they are stored until about 2027-06-21: the first of them until ledger 9,515,339, the two for real numbers until 9,516,848. The dates are estimates from the pace of the network, one ledger in five seconds.
+All eleven contracts that are in use were last extended on 2026-12-24, the one for the practice login among them. As the network said then, they are stored until about 2027-06-21: the first of them until ledger 9,515,339, and the three that check logins until 9,516,848. The dates are estimates from the pace of the network, one ledger in five seconds. A new contract lives for seven days until this script has extended it.
 
 ## What it costs
 
@@ -459,4 +463,4 @@ The tests run in the Soroban test environment, with no network. Five kinds are w
 - **Somebody else's test cases.** The signature check gives the right answer to all 257 cases of [Project Wycheproof](telegram-attester/src/rsa/wycheproof/README.md) for its kind of key: it accepts 7 and refuses 250. Each byte around the hash counts, and the arithmetic is compared with that of another library, on random numbers ([telegram-attester/src/rsa/test.rs](telegram-attester/src/rsa/test.rs)).
 - **A random walk.** A thousand random steps on one number, each checked against the rules, written down a second time ([directory/src/test_walk.rs](directory/src/test_walk.rs)).
 
-`pnpm chain:deploy` puts a new sandbox on testnet with throwaway keys and rewrites `deployments/sandbox.json`; `pnpm chain:deploy demo` does the same for the demo. With `--only telegram` it makes a new contract for real numbers and leaves the others. Run it only when the contracts change.
+`pnpm chain:deploy` puts a new sandbox on testnet with throwaway keys and rewrites `deployments/sandbox.json`; `pnpm chain:deploy demo` does the same for the demo. With `--only telegram` it makes a new contract for real numbers and leaves the others, and `demo --only practice` does that for the practice login. Run it only when the contracts change.

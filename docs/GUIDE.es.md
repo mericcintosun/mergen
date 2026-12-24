@@ -29,7 +29,7 @@ Debajo del botón hay otras formas de empezar:
 - **Ya tengo una billetera Stellar**, si usas una en este navegador.
 - **Ya creé una billetera aquí**, si vuelves con un teléfono nuevo.
 - **Solo quiero pagarle a alguien.** Para eso no necesitas un número.
-- **Usar mi propio número de teléfono.** Telegram confirma que es tuyo. Más abajo está [cómo funciona](#tu-propio-número).
+- **Usar mi propio número de teléfono.** Telegram confirma que es tuyo. Más abajo está [cómo funciona](#tu-propio-número). También puedes [probarlo sin tu número](#solo-estás-mirando).
 
 ### 2. Recibe pagos
 
@@ -59,6 +59,16 @@ Telegram confirma que el número es tuyo, y Stellar lo comprueba por su cuenta. 
 El vínculo dura 30 días. Después entras de nuevo, porque los números cambian de dueño.
 
 Conviene saber dos cosas. Telegram podría descubrir cuál es tu billetera, y nosotros también, probando todos los números posibles. Y nuestra página tiene que ser honesta en el momento en que vinculas el número, porque es ella la que le pregunta a Telegram.
+
+### ¿Solo estás mirando?
+
+Puedes probar todo esto sin tu número y sin Telegram. Empieza igual, con **Usar mi propio número de teléfono**. Cuando tu billetera esté lista, presiona **¿Solo estás mirando? Practica con un acceso simulado**, debajo del botón de Telegram.
+
+Se abre una ventana pequeña. Es una página nuestra, no Telegram. Ya trae un número inventado, y puedes escribir otro, del +1 212 555 0100 al 0199. Nadie tiene uno de estos. Nada de lo que escribas ahí se envía a nadie.
+
+Lo que viene después es real. Tu teléfono o tu computadora hace el mismo trabajo, Stellar hace la misma comprobación y cualquiera puede pagarle a ese número. Lo único simulado es el acceso. Por eso, cada pantalla con un número así dice: "Este es un número de práctica. El acceso fue simulado." Quien le paga también lo lee.
+
+El vínculo termina después de un día, para que otra persona pueda usar ese número.
 
 ## Las tres imágenes
 
@@ -117,6 +127,9 @@ Stellar es público. Cualquiera puede ver qué billetera le pagó a cuál, cuán
 
 **¿Alguien puede quedarse con mi número?**
 No mientras lleve a tu billetera. Cuando un vínculo termina, el número puede pasar a otra persona. Esa persona recibe otras imágenes, y quienes ya te pagaron con Mergen reciben un aviso.
+
+**¿Alguien puede vincular mi número con el acceso de práctica?**
+No. Ese acceso vale para cien números inventados y para ningún otro. Para tu número solo cuenta lo que confirma Telegram.
 
 **¿Me puede pagar alguien que no conoce Mergen?**
 Sí, desde muchas billeteras Stellar. El texto de **Compartir** le dice qué escribir. Ahí no ve imágenes ni avisos. Unos pocos teléfonos y computadoras crean una billetera que solo recibe pagos con Mergen. En ese caso, el texto tiene tu número y nada más.
