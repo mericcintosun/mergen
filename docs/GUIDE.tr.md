@@ -80,6 +80,8 @@ Resimleri kimse seçmez, biz de seçemeyiz. Kurayla belirlenirler ve numara baş
 
 **Cüzdan değiştir** düğmesine bas, yenisini seç. İki cüzdanda da onay verirsin. Numaran ve resimlerin aynı kalır, yeni gelen para yeni cüzdana gider. Eski cüzdandaki para orada durur ve senindir.
 
+**Peki birinin eski cüzdanın için önceden onayladığı bir ödeme varsa?** Mergen ile ödüyorsa o ödeme durdurulur, para onda kalır. Uygulama bunu sana gösterir. Sen cüzdan değiştirmeden önce test cüzdanımız eski cüzdanın için bir dolar onaylar. Değiştirdikten sonra **İki ödemeyi de gönder** düğmesine bas: o bir dolar durdurulur, sonraki ödeme yeni cüzdanına ulaşır.
+
 ## Her ay aynı tutar
 
 Burada oluşturduğun cüzdandan para gönderince makbuzda bir düğme çıkar: **Her ay tekrarla**. Mergen aynı tutarı birer ay arayla beş kez daha gönderir.

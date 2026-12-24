@@ -80,6 +80,8 @@ Nobody chooses the pictures, not even us. They are drawn at random, and they cha
 
 Press **Change wallet** and pick the new one. You say yes in both. Your number and your pictures stay, and new money goes to the new wallet. What is in the old wallet stays there: it is still yours.
 
+**And a payment that somebody had already approved for the old wallet?** If they pay with Mergen, it is stopped, and they keep the money. The app shows you how. Before the change, our test wallet approves one dollar for your old wallet. After it, press **Send both payments**: that dollar is stopped, and the next one arrives in the new wallet.
+
 ## The same amount every month
 
 After a payment from the wallet you made here, the receipt has a button: **Repeat every month**. Mergen then sends the same amount five more times, a month apart.
