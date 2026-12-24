@@ -41,6 +41,9 @@ const seen = (1080 - BOX.y) / zoom;
 /** Where the window stands: just under the header, or at the very bottom, where the sheets are. */
 const TOP = 62;
 const BOTTOM = screenHeight - seen;
+/** The guide is somewhere in between. The take says where. */
+const { guideAt } = JSON.parse(await readFile(join(source, "facts.json"), "utf8"));
+const GUIDE = Math.min(BOTTOM, Math.max(TOP, guideAt - 24));
 
 const clips = { dani: [], client: [], own: [] };
 const pan = {
@@ -164,39 +167,28 @@ show("dani", d.change - 0.25, d.choose + 0.3, { speed: 0.8 });
 move("dani", TOP, { after: -0.3 });
 show("dani", d.choose + 0.3, d.moved - 0.1, { speed: Math.max(0.75, (d.moved - d.choose) / 2.2) });
 say("The number stays. So do the pictures.", undefined, 0.15);
-show("dani", d.moved - 0.1, d.moved + 2.3, { speed: 0.9, stay: 1.2 });
-hear();
-say("The client pays the same number.", "The app tells them who it is.", 0.1);
-tell("The client pays the same number. The app says: the same person, with a new wallet.", 0.3);
-look("client", TOP);
-show("client", c.type2 - 0.4, c.found2 + 1.5, { speed: 1.15 });
-hear(0.4);
-move("client", BOTTOM, { after: 0.12 });
-show("client", c.review2 - 0.05, c.send2 - 0.02, { speed: 0.95, stay: 0.6 });
-show("client", c.send2 - 0.02, c.send2 + 0.5);
-show("client", c.sent2 - 0.15, c.sent2 + 0.8);
-say("It arrives in the new wallet.", "Nobody had to send a new address.", 0.25);
-tell("It arrives in the new wallet. Nobody had to send a new address.", 0.3);
-look("dani", TOP);
-show("dani", d.arrived2 - 0.25, d.arrived2 + 2.2);
+show("dani", d.moved - 0.1, d.moved + 2.3, { speed: 0.9, stay: 0.4 });
 hear();
 
-// 5. Dani turns the number off while a payment is waiting.
-say("Dani can turn the number off.", "Here a payment is already waiting.", 0.1);
-tell("Dani can turn the number off at any time. Here, a payment is already waiting.", 0.3);
-later("client", BOTTOM);
-show("client", c.waiting - 0.4, c.waiting, { stay: 2.6 });
-look("dani", BOTTOM);
-show("dani", d.off + 0.6, d.slide + 0.95, { speed: 0.75 });
-move("dani", TOP, { after: -0.1 });
-show("dani", d.isOff - 0.6, d.isOff + 1.4, { stay: 0.5 });
-hear(0.2);
-say("The payment pays nobody.", "Nothing was sent.", 0.5);
-tell("Now that payment pays nobody. Nothing was sent.", 0.5);
-look("client", BOTTOM);
-show("client", c.send3 - 0.5, c.send3 + 0.35, { speed: 0.8 });
-show("client", c.nothing - 0.2, c.nothing + 1.8);
-hear(0.5);
+// 5. A payment that was approved before the change, and one after it.
+say(
+  "But one payment was already approved.",
+  "Our test wallet had approved it for the old wallet.",
+  0.1,
+);
+tell("But what of a payment that was already approved for the old wallet?", 0.2);
+later("dani", GUIDE);
+show("dani", d.both - 0.4, d.both - 0.05, { stay: 2.1 });
+show("dani", d.both - 0.05, d.both + 0.5, { speed: 0.8 });
+hear(0.1);
+say("Stellar stops it.", "No money moved.", 0.1);
+tell("Stellar stops it, and no money moves.", 0.1);
+show("dani", d.oldStopped - 0.25, d.oldStopped + 1.2);
+hear(0.3);
+say("The next one arrives.", "It was approved after the change.", 0.1);
+tell("One that is approved after the change arrives in the new wallet.", 0.1);
+show("dani", d.newArrived - 0.25, d.newArrived + 1.6);
+hear(0.4);
 
 // 6. The same with real money.
 say(
@@ -218,19 +210,56 @@ scenes.refused = {
   hash: mainnet.proof.refusedAfterMove,
 };
 
-// 7. Somebody else gets the number.
+// 7. The client pays the same number again.
+say("The client pays the same number.", "The app tells them who it is.", 0.1);
+tell("The client pays the same number. The app says: the same person, with a new wallet.", 0.3);
+look("client", TOP);
+show("client", c.type2 - 0.4, c.found2 + 1.3, { speed: 1.25 });
+move("client", BOTTOM, { after: 0.12 });
+show("client", c.review2 - 0.05, c.send2 - 0.02, { speed: 0.95, stay: 0.6 });
+hear(0.1);
+show("client", c.send2 - 0.02, c.send2 + 0.5);
+show("client", c.sent2 - 0.15, c.sent2 + 0.8);
+say("It arrives in the new wallet.", "Nobody had to send a new address.", 0.25);
+tell("It arrives in the new wallet. Nobody had to send a new address.", 0.3);
+look("dani", TOP);
+show("dani", d.arrived2 - 0.25, d.arrived2 + 2.2);
+hear();
+
+// 8. Every month.
+say(
+  "Make it monthly, with one press.",
+  "It pays the wallet Dani has that day, and it can be stopped.",
+  0.1,
+);
+tell("The client can make it monthly. It follows Dani to any wallet, and can be stopped.", 0.3);
+look("client", BOTTOM);
+show("client", c.repeat - 0.4, c.repeat + 0.7, { speed: 0.7 });
+show("client", c.repeats - 0.15, c.repeats + 1.1);
+later("client", TOP);
+show("client", c.activity + 0.45, c.activity + 2);
+hear(0.6);
+
+// 9. Dani turns the number off, and somebody else gets it.
+say("Dani can turn the number off.", "At once, without asking anybody.", 0.1);
+tell("Dani can turn the number off at any time.", 0.2);
+look("dani", BOTTOM);
+show("dani", d.off + 0.6, d.slide + 0.95, { speed: 0.9 });
+move("dani", TOP, { after: -0.1 });
+show("dani", d.isOff - 0.6, d.isOff + 1.4);
+hear(0.2);
 say("Later, somebody else gets the number.", "The pictures change.", 0.1);
 tell("Later, somebody else may get that number. Then the pictures change.", 0.2);
-later("client", TOP);
-show("client", c.type4 - 0.4, c.found4 + 1.5, { speed: 1.05 });
-hear(0.5);
+look("client", TOP);
+show("client", c.type3 - 0.4, c.found3 + 1.5, { speed: 1.15 });
+hear(0.3);
 move("client", BOTTOM, { after: 0.1 });
 say("The app stops and asks.", undefined, 0.2);
 tell("The app stops, and asks before any money moves.", 0.3);
-show("client", c.review4 - 0.05, c.stopped + 2.2, { speed: 0.9 });
-hear(0.7);
+show("client", c.review3 - 0.05, c.stopped + 2, { speed: 0.9 });
+hear(0.6);
 
-// 8. A number of one's own, and whose word that is.
+// 10. A number of one's own, and whose word that is.
 say("It can be your own number.", "Telegram says that it is yours.", 0.1);
 tell("It can be your own number, too. Telegram confirms it.", 0.3);
 look("own", BOTTOM);
@@ -269,21 +298,7 @@ move("own", TOP, { after: -0.1 });
 show("own", o.linked - 0.15, o.linked + 2.6, { speed: 0.9, stay: 0.6 });
 hear(0.5);
 
-// 9. Every month.
-say(
-  "Make it monthly, with one press.",
-  "It pays the wallet Dani has that day, and it can be stopped.",
-  0.1,
-);
-tell("The client can make it monthly. It follows Dani to any wallet, and can be stopped.", 0.3);
-look("client", BOTTOM);
-show("client", c.repeat - 0.4, c.repeat + 0.7, { speed: 0.7 });
-show("client", c.repeats - 0.15, c.repeats + 1.1);
-later("client", TOP);
-show("client", c.activity + 0.45, c.activity + 2);
-hear(0.6);
-
-// 10. For somebody who builds an app. The call is read from the example, as it runs there.
+// 11. For somebody who builds an app. The call is read from the example, as it runs there.
 /** The name of the packages on npm. */
 const SCOPE = "@mergenpay";
 const pay = await readFile(join(root, "examples/quickstart/pay.mjs"), "utf8");
@@ -313,7 +328,7 @@ scenes.code = {
   ],
 };
 
-// 11. How it is built.
+// 12. How it is built.
 const stellar = t;
 captions.push({
   at: t + 0.1,
@@ -336,7 +351,7 @@ tell("Any wallet that takes standard Stellar addresses can pay a number as it is
 hear(0.7);
 scenes.stellar = { from: stellar, to: t, heard };
 
-// 12. The last card.
+// 13. The last card.
 captions.push({ at: t, text: "" });
 tell("Mergen. Change wallets, keep your phone number.", 0.7);
 scenes.last = { from: t, to: t + 60, stays: true };
