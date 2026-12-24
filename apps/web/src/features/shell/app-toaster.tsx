@@ -6,12 +6,11 @@ type Place = "page" | "stuck" | "layer";
 
 /**
  * Where a toast goes on a phone, so that it never covers a button:
- * - page: at the bottom centre, where the page ends. My number, Pay and Activity have nothing
- *   stuck to the bottom edge. Not at the top: there it hid the first row of Activity and the
- *   top of the number card.
- * - stuck: the setup screen's first button is stuck to the bottom edge (`.setup-action` in
- *   index.css), with the next button under it. The toast comes from the top, below the header,
- *   over the picture.
+ * - page: at the bottom centre, where the page ends. Pay and Activity have nothing stuck to the
+ *   bottom edge, and My number has not once its guide is closed. Not at the top: there it hid
+ *   the first row of Activity and the top of the number card.
+ * - stuck: a button is stuck to the bottom edge (`.setup-action` and `.guide-action` in
+ *   index.css). The toast comes from the top, below the header, over the picture.
  * - layer: a tray or a dialog is open. A tray's buttons are at its bottom, and it is at most 80%
  *   of the screen high: the toast comes from the top edge, over the dimmed page.
  */
@@ -31,7 +30,7 @@ function placeOnPhone(): Place {
   ) {
     return "layer";
   }
-  if (document.querySelector(".setup-action")) return "stuck";
+  if (document.querySelector(".setup-action, .guide-action")) return "stuck";
   return "page";
 }
 
@@ -48,8 +47,8 @@ function subscribe(onChange: () => void) {
 }
 
 /**
- * Stacked toasts for background events only. Bottom-right on wide screens; on a phone as
- * PLACES says.
+ * Stacked toasts for background events only. Bottom-right on wide screens, no wider than their
+ * words (index.css); on a phone as PLACES says.
  *
  * A toast only reports. It has no button, so it takes no press: a press on it
  * goes to whatever is under it. Before this, a toast that sat over the tabs ate

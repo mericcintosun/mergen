@@ -514,6 +514,13 @@ html:not(.dark):has(.landing-hero) [data-slot="header-bar"]:not([data-condensed]
   box-shadow: var(--elevation-lift);
   border-radius: 16px;
 }
+/* As wide as its words. With Sonner's 356 px it reached over the guide's button in a low window. */
+@media (min-width: 640px) {
+  [data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+    width: auto;
+    max-width: var(--width);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
