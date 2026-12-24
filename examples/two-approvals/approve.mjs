@@ -33,6 +33,7 @@ import {
 import { checkPayment } from "./check.mjs";
 import {
   needTwoSignatures,
+  nextNumberOf,
   patiently,
   prepareOrdinaryPayment,
   preparePayment,
@@ -74,11 +75,13 @@ console.log("\nMonday");
 const monday = await find(invoice.number);
 const payment = await preparePayment(wanted(monday));
 check((await look(payment.toXDR())).ok, "the payment is not the one on the invoice");
+const days = (Number(payment.timeBounds.maxTime) - Date.now() / 1000) / 86_400;
+check(days > 2.99, `the payment is good for ${days.toFixed(2)} days, and not for three`);
 payment.sign(ana);
 say(`Ana prepares ${invoice.amount} XLM for the number, good for three days, and signs.`);
 
-const { errorResult } = await server.sendTransaction(payment);
-check(errorResult?.result.results?.[0].type === "opBadAuth", "one signature was enough");
+const answer = await answerTo(payment);
+check(answer === "opBadAuth", `with one signature, Stellar's answer was ${answer}`);
 say("One signature is not enough: Stellar does not take the payment yet.");
 
 const text = payment.toXDR();
@@ -192,7 +195,17 @@ function wanted({ record, destination }) {
 
 /** What a person's program does before they sign. */
 async function look(encoded) {
-  return checkPayment(encoded, wanted(await find(invoice.number)));
+  const next = await nextNumberOf(ana.publicKey());
+  return checkPayment(encoded, { ...wanted(await find(invoice.number)), next });
+}
+
+/** What Stellar says at once about a payment that somebody hands over. "PENDING": it takes it. */
+function answerTo(tx) {
+  return patiently(async () => {
+    const { status, errorResult } = await server.sendTransaction(tx);
+    if (status === "TRY_AGAIN_LATER") throw new Error("Stellar's server is busy.");
+    return errorResult?.result.results?.[0].type ?? errorResult?.result.type ?? status;
+  });
 }
 
 /** A transaction in the public history, which can be a moment behind. */

@@ -1,7 +1,7 @@
 import type { RevokeResult } from "@mergenpay/sdk";
 import { Keypair, Networks } from "@stellar/stellar-sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ChangeFailure, State } from "../machine";
+import type { State } from "../machine";
 import {
   NOW,
   OWN,
@@ -146,7 +146,7 @@ describe("when nobody could say how it ended", () => {
 
   it("stays on after every other answer", async () => {
     const errors = ["not_owner", "bad_signature", "unavailable", "declined"] as const;
-    const reasons: ChangeFailure[] = [];
+    const reasons: string[] = [];
     for (const error of errors) {
       const app = await after({ ok: false, error });
       reasons.push(problemOf(app.state())!.reason);

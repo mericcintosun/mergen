@@ -10,7 +10,7 @@ Makes the proof that a phone number is somebody's, on their own device, from the
 | `@mergenpay/telegram-proof/browser` | `browserProver()`, which makes proofs beside the page                                                                                        |
 | `@mergenpay/telegram-proof/vite`    | `telegramProof()`, the plugin that a site with the prover needs                                                                              |
 | `@mergenpay/telegram-proof/node`    | `proveInNode`, for tests and scripts                                                                                                         |
-| `@mergenpay/telegram-proof/pretend` | A pretend Telegram, for tests and the sandbox. Its key is public on purpose                                                                  |
+| `@mergenpay/telegram-proof/pretend` | A pretend Telegram, for tests, the sandbox and [practice](../../docs/ARCHITECTURE.md#the-practice-login). Its key is public on purpose       |
 
 ## In a web app
 

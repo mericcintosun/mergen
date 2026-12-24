@@ -143,6 +143,37 @@ describe("setting a number up", () => {
     expect(run(start, { type: "MADE_UP_CHOSEN" })).toBe(start);
   });
 
+  it("asks for a login, and keeps the question of the practice login next to Telegram's", () => {
+    const asked = { type: "PROOF_ASKED", clientId: "42", nonce: "n" } as const;
+    const begun = run(start, { type: "SETUP_STARTED", how: "passkey", source: "telegram" });
+    expect(run(begun, asked).mine).toMatchObject({ proof: { nonce: "n", practice: null } });
+    const practice = { clientId: "43", nonce: "m" };
+    expect(run(begun, { ...asked, practice }).mine).toMatchObject({
+      source: "telegram",
+      proof: { clientId: "42", nonce: "n", practice },
+    });
+  });
+
+  it("speaks of the login that the person has chosen, also when they try again", () => {
+    const begun = run(start, { type: "SETUP_STARTED", how: "passkey", source: "telegram" });
+    const chosen = run(begun, { type: "LOGIN_CHOSEN", login: "practice" });
+    expect(chosen.mine).toMatchObject({ kind: "setup", source: "practice" });
+    // The same choice again changes nothing, and nothing is chosen where nobody was asked.
+    expect(run(chosen, { type: "LOGIN_CHOSEN", login: "practice" })).toBe(chosen);
+    expect(run(start, { type: "LOGIN_CHOSEN", login: "practice" })).toBe(start);
+
+    const again = run(
+      chosen,
+      { type: "SETUP_FAILED", reason: "no_proof", at: NOW },
+      { type: "SETUP_RETRY" },
+    );
+    expect(again.mine).toMatchObject({ source: "practice", error: null });
+    // Telegram is still one press away, and then it is Telegram that is meant.
+    expect(run(again, { type: "LOGIN_CHOSEN", login: "telegram" }).mine).toMatchObject({
+      source: "telegram",
+    });
+  });
+
   it("links: a fresh list of payments, one line in Activity and the first tick", () => {
     const before = run(linkedState(), {
       type: "PAYMENT_ARRIVED",

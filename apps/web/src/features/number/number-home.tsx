@@ -1,7 +1,8 @@
 /**
  * The number at work: the card with its pictures, and the three things a person does with a
- * number: share it, change the wallet behind it, turn it off. Next to it on a large screen, and
- * under it on a phone: the next thing worth trying, what is in the wallet, and what arrived.
+ * number: share it, change the wallet behind it, turn it off. Under them, how long the link
+ * lasts, and a way to keep it longer. Next to it on a large screen, and under it on a phone: the
+ * next thing worth trying, what is in the wallet, and what arrived.
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,16 +12,18 @@ import { NumberCard, Pictures, Spinner } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { textSwap } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { confirmedByTelegram, type Mine } from "@/state/machine";
+import { claimOf, loginBehind, type Mine } from "@/state/machine";
 import { useMergen } from "@/state/store";
+import { hasEnded } from "@/state/time";
 import type { Wallet } from "@/state/wallets/types";
 import { GuideCard } from "../guide/guide-card";
-import { endsText, useNow } from "../shared/clock";
+import { useNow } from "../shared/clock";
 import { Column, TwoColumns } from "../shared/columns";
-import { Confirmed, quietClass } from "../shared/parts";
+import { LoginLine, quietClass } from "../shared/parts";
 import { useUnlockMethod, useWalletName } from "../wallets/use-names";
 import { Balance } from "./balance";
 import { Incoming } from "./incoming";
+import { KeepLonger } from "./keep-longer";
 import { LinkRow } from "./link-row";
 import { MoveTray } from "./move-tray";
 import { OffTray } from "./off-tray";
@@ -34,15 +37,16 @@ export function NumberHome() {
   const now = useNow();
   const nameOf = useWalletName();
   const share = useShare();
-  const line = useStatusLine();
   const [tray, setTray] = useState<OpenTray>(null);
   const { mine } = state;
-  if (mine.kind !== "linked" && mine.kind !== "moving" && mine.kind !== "unlinking") return null;
+  const claim = claimOf(mine);
+  const ended = claim !== null && hasEnded(claim.record.expiresAt, now);
+  const line = useStatusLine(ended);
+  if (!claim || mine.kind === "unlinked") return null;
 
-  const { number, record, wallet } = mine.claim;
+  const { number, record, wallet } = claim;
   const busy = mine.kind !== "linked";
-  const confirmed = confirmedByTelegram(state, record);
-  const ends = endsText(t, record.expiresAt, now);
+  const login = loginBehind(state, record);
 
   return (
     <TwoColumns>
@@ -52,7 +56,7 @@ export function NumberHome() {
             e164={number}
             state="owned"
             layoutId="number-card"
-            chips={confirmed && <Confirmed />}
+            chips={!ended && login && <LoginLine login={login} />}
             footer={
               <div className="flex items-center justify-between gap-4">
                 <p className="min-w-0">
@@ -69,7 +73,7 @@ export function NumberHome() {
           >
             <LinkRow
               claimKey={`${record.identifier}:${record.owner}`}
-              off={false}
+              off={ended}
               wallet={nameOf(wallet)}
             />
           </NumberCard>
@@ -83,7 +87,7 @@ export function NumberHome() {
                 className={cn("inline-flex items-center gap-2", line.problem && "text-destructive")}
                 {...textSwap}
               >
-                {busy && <Spinner className="size-4" />}
+                {line.busy && <Spinner className="size-4" />}
                 {line.words}
               </m.span>
             </AnimatePresence>
@@ -101,10 +105,16 @@ export function NumberHome() {
         </div>
 
         <div className="order-3 grid grid-cols-3 gap-2">
-          <ActionButton icon={Share2} onClick={() => share(mine.claim)} disabled={busy}>
+          {/* A number that nobody can pay is not one to share, and Stellar does not move it. */}
+          <ActionButton icon={Share2} onClick={() => share(claim)} disabled={busy || ended}>
             {t("number.share")}
           </ActionButton>
-          <ActionButton icon={ArrowLeftRight} onClick={() => setTray("move")} disabled={busy} opens>
+          <ActionButton
+            icon={ArrowLeftRight}
+            onClick={() => setTray("move")}
+            disabled={busy || ended}
+            opens
+          >
             {t("number.move")}
           </ActionButton>
           <ActionButton icon={Power} onClick={() => setTray("off")} disabled={busy} opens>
@@ -112,20 +122,20 @@ export function NumberHome() {
           </ActionButton>
         </div>
 
-        <p className="order-6 text-center text-[13px] leading-[18px] text-muted-foreground">
-          {/* A number changes hands, so Telegram is asked again when the link has ended. */}
-          {confirmed ? t("number.renew", { ends }) : ends}
-        </p>
+        <KeepLonger className="order-4" />
       </Column>
 
       <Column>
-        <GuideCard
-          className="order-2"
-          onMove={() => setTray("move")}
-          onTurnOff={() => setTray("off")}
-        />
-        <Balance className="order-4" />
-        <Incoming className="order-5" />
+        {/* Nothing in it works without the link. The one thing to do then is to link it again. */}
+        {!ended && (
+          <GuideCard
+            className="order-2"
+            onMove={() => setTray("move")}
+            onTurnOff={() => setTray("off")}
+          />
+        )}
+        <Balance className="order-5" />
+        <Incoming className="order-6" />
       </Column>
 
       <MoveTray open={tray === "move"} onClose={() => setTray(null)} />
@@ -141,14 +151,18 @@ function walletAsked(mine: Mine): Wallet | null {
   return mine.kind === "moving" ? mine.asked : mine.claim.wallet;
 }
 
-/** One line on how the number is doing, or what the last change came to. */
-function useStatusLine(): { words: string; problem: boolean } {
+/**
+ * One line on how the number is doing, or what the last change came to. What comes of keeping it
+ * longer is said next to that button (keep-longer.tsx).
+ */
+function useStatusLine(ended: boolean): { words: string; problem: boolean; busy: boolean } {
   const { t } = useTranslation();
   const { state } = useMergen();
   const nameOf = useWalletName();
   const method = useUnlockMethod();
   const { mine, guide } = state;
-  const line = (words: string, problem = false) => ({ words, problem });
+  const busy = mine.kind === "moving" || mine.kind === "unlinking";
+  const line = (words: string, problem = false) => ({ words, problem, busy });
 
   const asked = walletAsked(mine);
   if (asked?.kind === "passkey") return line(t("tray.sending.approvePasskey", { method }));
@@ -158,10 +172,11 @@ function useStatusLine(): { words: string; problem: boolean } {
     return line(t(preparing ? "move.money" : "move.moving"));
   }
   if (mine.kind === "unlinking") return line(t("off.working"));
-  if (mine.kind === "linked" && mine.problem) {
+  if (mine.kind === "linked" && mine.problem && mine.problem.what !== "keep") {
     const { what, reason } = mine.problem;
     return line(t(what === "move" ? `move.errors.${reason}` : `off.errors.${reason}`), true);
   }
+  if (ended) return line(t("keep.nobody"));
   // Right after a move the card shows another wallet, and the line says what stayed.
   return line(t(guide.done.move && !guide.done.unlink ? "move.done" : "number.ready"));
 }

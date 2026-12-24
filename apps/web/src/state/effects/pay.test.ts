@@ -9,6 +9,7 @@ import {
   NOW,
   OWN,
   PASSKEY,
+  PRACTICE,
   REAL,
   TELEGRAM,
   TEST,
@@ -23,6 +24,7 @@ import {
   keys,
   linkedState,
   lookedUp,
+  practising,
   refusal,
   run,
   setup,
@@ -152,6 +154,29 @@ describe("sending dollars from our test wallet", () => {
     ];
     for (const [number, attester, named] of cases) {
       const app = confirmed({ number, attester });
+      await app.effects.send();
+      expect(
+        app.sdk.prepareCheckedPayment,
+        `${number} ${attester}`,
+      ).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ attester: named, identifier: IDENTIFIER, to: FRIENDS }),
+      );
+    }
+  });
+
+  it("pays a practice number by the practice contract, and nobody else by it", async () => {
+    const ours = config.directory.attester;
+    // REAL is one of the practice numbers, wherever a practice contract is named.
+    const cases: Array<[number: string, said: string | undefined, named: string]> = [
+      [REAL, PRACTICE, PRACTICE],
+      [REAL, TELEGRAM, PRACTICE],
+      [REAL, ours, PRACTICE],
+      [OWN, PRACTICE, ours],
+      [OWN, undefined, ours],
+    ];
+    for (const [number, attester, named] of cases) {
+      const app = confirmed({ number, attester }, { config: practising });
+      expect(trayOf(app.state(), "sending").recipient.e164).toBe(number);
       await app.effects.send();
       expect(
         app.sdk.prepareCheckedPayment,

@@ -9,10 +9,11 @@ import {
   linkedState,
   lookedUp,
   run,
+  standingOrder,
   txHref,
   unlinkedState,
 } from "../test-kit";
-import { createInitialState, type Event, type IncomingPaymentEvent, type StandingOrder } from ".";
+import { createInitialState, type Event, type IncomingPaymentEvent } from ".";
 
 const arrived = (
   over: Partial<IncomingPaymentEvent> = {},
@@ -145,18 +146,7 @@ describe("the Activity list", () => {
 });
 
 describe("payments that repeat", () => {
-  const order = (id: string, number: string | null = null): StandingOrder => ({
-    id,
-    identifier: "c".repeat(64),
-    number,
-    mark: 1,
-    amount: "1",
-    currency: "USDC",
-    everySeconds: 2_592_000,
-    left: 5,
-    nextAt: iso(NOW),
-    stopping: false,
-  });
+  const order = (id: string, number: string | null = null) => standingOrder({ id, number });
   const made = run(linkedState(), { type: "ORDER_MADE", order: order("1", OWN) });
 
   it("keep the number that was known when they were made", () => {
@@ -185,6 +175,20 @@ describe("payments that repeat", () => {
       { type: "ORDERS_READ", orders: [order("1")] },
     );
     expect(state.orders[0]).toMatchObject({ number: OWN, stopping: true });
+  });
+
+  it("learn how their numbers stand a moment after they were read", () => {
+    const ended = { state: "ended" } as const;
+    const read: Event = { type: "ORDERS_READ", orders: [order("1"), order("2")] };
+    const known = run(made, read, { type: "ORDER_LINKS_READ", links: { "1": ended } });
+    expect(known.orders.map(({ link }) => link)).toEqual([ended, null]);
+    // The next read of the list knows nothing about that. What was known stays until it has
+    // been asked for again, so no sentence comes and goes.
+    expect(run(known, read).orders.map(({ link }) => link)).toEqual([ended, null]);
+    // One that was ended meanwhile does not come back with it.
+    const stopped = run(known, { type: "ORDER_STOPPED", id: "1" });
+    const late = run(stopped, { type: "ORDER_LINKS_READ", links: { "1": ended } });
+    expect(late.orders.map(({ id }) => id)).toEqual(["2"]);
   });
 });
 

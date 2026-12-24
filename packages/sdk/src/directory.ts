@@ -52,13 +52,15 @@ export type DirectoryConfig = {
    * numbers only (see `vouchingFor`).
    */
   telegram?: TelegramAttester | null;
+  /** The contract that vouches for the practice numbers, and for no other (see `vouchingFor`). */
+  practice?: TelegramAttester | null;
   fetch?: typeof fetch;
 };
 
 /** The directory an app writes to and reads from: `DirectoryConfig` without the test hook. */
 export type DirectoryTarget = Pick<
   DirectoryConfig,
-  "rpcUrl" | "contractId" | "attester" | "telegram" | "networkPassphrase"
+  "rpcUrl" | "contractId" | "attester" | "telegram" | "practice" | "networkPassphrase"
 >;
 
 /** A record as the contract stores it. Times are unix seconds. */

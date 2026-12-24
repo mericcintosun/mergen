@@ -71,10 +71,11 @@ describe("a note that has been opened", () => {
     expect(parseNote('{"number":{"e164":"+447700900214"}}').number).toBeNull();
   });
 
-  it("calls a number made up unless it says that it was proven", () => {
+  it("calls a number made up unless it says which login was behind it", () => {
     const source = (value: unknown) =>
       parseNote(JSON.stringify({ number: { ...number, source: value }, people })).number?.source;
     expect(source("telegram")).toBe("telegram");
+    expect(source("practice")).toBe("practice");
     expect(source("demo")).toBe("demo");
     expect(source("something else")).toBe("demo");
     expect(source(undefined)).toBe("demo");

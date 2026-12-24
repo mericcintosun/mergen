@@ -1,7 +1,7 @@
 import type { LookupKey } from "@mergenpay/core";
 import { toRecordView, vouchingFor } from "@mergenpay/sdk";
 import { chainOf, readChain, type Chain } from "./chain";
-import { isDemoIdentifier } from "./demo-numbers";
+import { isDemoIdentifier, isPracticeIdentifier } from "./demo-numbers";
 import { deriveIdentifier, modeOfKey, standInMode } from "./derive";
 import { iso, UNAVAILABLE } from "./http";
 import type { Settings } from "./settings";
@@ -16,7 +16,8 @@ const NO_ANSWER: Lookup = { code: 503, body: UNAVAILABLE };
 /**
  * Who a number belongs to, wherever records are kept. Whose word counts for it, and under which
  * of its two identifiers it is stored, is the SDK's rule: a made-up number is this attester's to
- * vouch for, and a real one the contract's that checks what Telegram has signed.
+ * vouch for, a real one the contract's that checks what Telegram has signed, and a practice
+ * number the practice contract's.
  *
  * With `shared`, a number that leads into a shared account is found too, and comes with its
  * customer's number.
@@ -43,6 +44,9 @@ export async function lookupNumber(
  * it was made from, so both are asked whose word can count. What the contract says stands. Our
  * own record is given only when the identifier turns out to be a made-up number's: whoever asks
  * this way takes what they get, and our word for a real number must not reach them.
+ *
+ * The practice contract would vouch for anything, so it is asked only after the identifier has
+ * turned out to be one of the hundred practice numbers'. Nobody else is asked about those.
  */
 export async function lookupIdentifier(
   env: Settings,
@@ -51,7 +55,10 @@ export async function lookupIdentifier(
 ): Promise<Lookup> {
   const chain = chainOf(env);
   if (!chain) return lookupWithoutContract(env, identifier, key);
-  const { attester, telegram } = chain;
+  const { attester, telegram, practice } = chain;
+  if (practice && (await isPracticeIdentifier(identifier, key))) {
+    return lookupOnStellar(chain, identifier, practice.contractId);
+  }
   if (!telegram) return lookupOnStellar(chain, identifier, attester);
   const [proven, ours] = await Promise.all([
     lookupOnStellar(chain, identifier, telegram.contractId),

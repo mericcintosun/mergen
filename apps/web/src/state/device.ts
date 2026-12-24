@@ -116,6 +116,8 @@ export function writeSaved(passkey: string, sealed: string | null, smart = false
   }
 }
 
+const SOURCES: ReadonlySet<NumberSource> = new Set(["demo", "telegram", "practice"]);
+
 /** Reads a note that has been opened. A note that does not make sense is an empty one. */
 export function parseNote(text: string): Note {
   const empty: Note = { number: null, people: {} };
@@ -125,7 +127,7 @@ export function parseNote(text: string): Note {
     return {
       number:
         number && typeof number.e164 === "string" && typeof number.identifier === "string"
-          ? { ...number, source: number.source === "telegram" ? "telegram" : "demo" }
+          ? { ...number, source: SOURCES.has(number.source) ? number.source : "demo" }
           : null,
       people: value.people && typeof value.people === "object" ? value.people : {},
     };

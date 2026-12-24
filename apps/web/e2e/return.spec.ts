@@ -95,6 +95,7 @@ for (const { device, secret } of [
       await expect(dialog.getByText(/^It repeats every month, 5 times\./)).toBeVisible({
         timeout: 60_000,
       });
+      await expect(dialog.getByText(/^The next one is due on \w+ \d+\./)).toBeVisible();
       await dialog.getByRole("button", { name: "Done" }).click();
       await tab(page, "Activity").click();
       const orders = page.getByRole("region", { name: "Every month" });
@@ -102,7 +103,17 @@ for (const { device, secret } of [
       await orders.getByRole("button", { name: "Stop" }).click();
       await expect(orders).toHaveCount(0, { timeout: 60_000 });
 
+      // The link lasts longer in a wallet that was opened again, and it is the same person. The
+      // journey does this with the other kind of wallet. Each time counts as a made-up number,
+      // and the service gives only so many in an hour.
       await tab(page, "My number").click();
+      if (!secret) {
+        await page.getByRole("button", { name: "Keep it longer" }).click();
+        const done = page.getByText(/^Done\. Your number stays linked until \w+ \d+\.$/);
+        await expect(done).toBeVisible({ timeout: 90_000 });
+        expect(await picturesOn(main)).toBe(pictures);
+      }
+
       await keyboardOff(page);
       await expectOff(page);
       await expect(page.getByTestId("off-check")).toHaveText("Checked just now");

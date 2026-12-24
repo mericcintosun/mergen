@@ -11,6 +11,7 @@ import {
   OPTION,
   OWN,
   PASSKEY,
+  PRACTICE,
   SMART,
   TELEGRAM,
   TEST,
@@ -21,10 +22,12 @@ import {
   iso,
   linkedState,
   linkedTo,
+  ownLinkedState,
+  practising,
   run,
   txHref,
 } from "@/state/test-kit";
-import { leave, show, words } from "../test-screen";
+import { leave, show } from "../test-screen";
 import NumberScreen from "./number-screen";
 
 afterEach(async () => {
@@ -66,17 +69,26 @@ describe("the number at work", () => {
     expect(page.text()).not.toContain(THEIRS.address.slice(0, 6));
   });
 
-  it("says that Telegram has confirmed a person's own number, and what to do after a month", async () => {
-    vi.useFakeTimers({ now: NOW });
-    const own = linkedState(PASSKEY, { attester: TELEGRAM, expiresAt: iso(NOW + 30 * DAY) });
-    const page = await show(<NumberScreen />, { state: own });
+  it("says that Telegram has confirmed a person's own number", async () => {
+    const page = await show(<NumberScreen />, { state: ownLinkedState() });
     expect(page.says("number.confirmed")).toBe(true);
-    const ends = words("number.ends.days", { days: 30 });
-    expect(page.says("number.renew", { ends })).toBe(true);
     // Nobody but us stands behind a made-up one, so nothing of that is said.
     const madeUp = await show(<NumberScreen />, { state: linkedState(PASSKEY) });
     expect(madeUp.says("number.confirmed")).toBe(false);
     expect(madeUp.text()).not.toContain("Telegram");
+    expect(madeUp.says("number.practice")).toBe(false);
+  });
+
+  it("says that a practice number is one, and that nobody has confirmed it", async () => {
+    vi.useFakeTimers({ now: NOW });
+    const state = linkedState(PASSKEY, { attester: PRACTICE, expiresAt: iso(NOW + DAY) });
+    const page = await show(<NumberScreen />, { state, config: practising });
+    expect(page.says("number.practice")).toBe(true);
+    expect(page.says("number.confirmed")).toBe(false);
+    // Nobody is sent to Telegram either when the day is over.
+    expect(page.text()).not.toContain("Telegram");
+    // Once: on the card, and in no other place.
+    expect(page.all('[data-slot="login-line"]')).toHaveLength(1);
   });
 
   it("lists what arrived, with the payer's words as plain text", async () => {
@@ -108,6 +120,17 @@ describe("the number at work", () => {
 
 describe("sharing it", () => {
   const address = `${OWN}*${siteConfig.federationDomain}`;
+
+  it("gives only a practice number: a wallet without Mergen could not say that it is one", async () => {
+    const writeText = vi.fn(async () => undefined);
+    const state = linkedState(PASSKEY, { attester: PRACTICE });
+    const page = await show(<NumberScreen />, { state, config: practising });
+    vi.stubGlobal("navigator", { clipboard: { writeText }, languages: ["en"] });
+    await page.press("number.share");
+    const [text] = writeText.mock.calls[0] as unknown as [string];
+    expect(text).toContain(formatPhone(OWN));
+    expect(text).not.toContain("*");
+  });
 
   it("copies a text that works in any wallet", async () => {
     const writeText = vi.fn(async () => undefined);

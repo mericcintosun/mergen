@@ -29,7 +29,7 @@ Other ways to begin are under the button:
 - **I already have a Stellar wallet**, if you use one in this browser.
 - **I made a wallet here before**, if you come back on a new phone.
 - **I only want to pay someone.** You do not need a number for that.
-- **Use my own phone number.** Telegram confirms that it is yours. [How that works](#your-own-number) is further down.
+- **Use my own phone number.** Telegram confirms that it is yours. [How that works](#your-own-number) is further down. You can also [try it without your number](#just-looking).
 
 ### 2. Get paid
 
@@ -56,9 +56,19 @@ Press **Use my own phone number** on the first screen. You need the Telegram acc
 
 Telegram confirms that the number is yours, and Stellar checks that by itself. You do not have to take our word for it, and our servers do not get your number.
 
-The link lasts 30 days. Then you log in again, because numbers change hands.
+The link lasts 30 days, because numbers change hands. You can [keep your number for longer](#keep-your-number-for-longer).
 
 Two things are good to know. Telegram could find out which wallet is yours, and so could we, by trying every possible number. And our page has to be honest at the moment when you link the number, because it is the one that asks Telegram.
+
+### Just looking?
+
+You can try all this without your number and without Telegram. Begin in the same way, with **Use my own phone number**. When your wallet is made, press **Just looking? Practise with a pretend login**, under the button for Telegram.
+
+A small window opens. It is a page of ours and not Telegram. A made-up number is filled in, and you can type another one from +1 212 555 0100 to 0199. Nobody has one of these. Nothing you type there is sent to anyone.
+
+What comes after that is real. Your phone or computer does the same work, Stellar makes the same check, and anybody can pay that number. Only the login was a pretend one. So every screen with such a number says: "This is a practice number. The login was a pretend one." Whoever pays it reads that too.
+
+The link ends after a day, so that somebody else can have the number.
 
 ## The three pictures
 
@@ -82,14 +92,22 @@ Press **Change wallet** and pick the new one. You say yes in both. Your number a
 
 **And a payment that somebody had already approved for the old wallet?** If they pay with Mergen, it is stopped, and they keep the money. The app shows you how. Before the change, our test wallet approves one dollar for your old wallet. After it, press **Send both payments**: that dollar is stopped, and the next one arrives in the new wallet.
 
+## Keep your number for longer
+
+A made-up number stays linked for 7 days, your own for 30. **My number** says until when. Press **Keep it longer** there, and the time starts again. For your own number, Telegram asks you once more. Your three pictures stay the same.
+
+If the link has ended already, the button says **Link it again**. That works as long as nobody else has taken the number.
+
 ## The same amount every month
 
 After a payment from the wallet you made here, the receipt has a button: **Repeat every month**. Mergen then sends the same amount five more times, a month apart.
 
-- The money stays in your own wallet until each payment.
-- If the person changes wallets, the payment goes to the new one. If they turn their number off, it stops.
+- The money stays in your own wallet until each payment. It has to be there on the day.
+- Each payment goes out by itself, within a day of its date. You do not have to open Mergen for it.
+- If the person changes wallets, the payment goes to the new one. If they turn their number off, or somebody else gets it, the payments stop.
+- Their number has to be linked on that day. If the link ends before that, the receipt and **Activity** say so. The person can [keep the number for longer](#keep-your-number-for-longer).
+- If the link has ended, the payment waits until they link the number again, for up to a month. After that, this payment is skipped.
 - You can stop it in **Activity** whenever you like.
-- In this demo a payment goes out when your wallet is open in Mergen, on that day or later.
 
 ## Turn it off
 
@@ -119,6 +137,9 @@ Stellar is public. Anybody can see which wallet paid which, how much, and the no
 
 **Can somebody take my number?**
 Not while it leads to your wallet. When a link has ended, the number can go to somebody else. They get other pictures, and people who have paid you with Mergen before are warned.
+
+**Can somebody link my number with the practice login?**
+No. That login counts for a hundred made-up numbers and for no other. For your number, only what Telegram confirms counts.
 
 **Can people who do not know Mergen pay me?**
 Yes, from many Stellar wallets. The text behind **Share** tells them what to type. They see no pictures there, and no warning. A few phones and computers make a wallet that only people with Mergen can pay. The text then has your number and nothing else.

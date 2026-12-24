@@ -24,6 +24,20 @@ export const SAMPLE_NUMBER = "+447700900100";
 
 const DEMO_PATTERN = /^\+447700900[0-9]{3}$/;
 
+/**
+ * Practice numbers: the hundred that North America keeps for fiction, 555-0100 to 555-0199, in
+ * one area code. No real person can hold one either. They stand in for a real number, in the
+ * tests, in the sandbox and in the practice login of the public site.
+ */
+export const PRACTICE_RANGE = {
+  prefix: "+121255501",
+  first: "+12125550100",
+  last: "+12125550199",
+  size: 100,
+} as const;
+
+const PRACTICE_PATTERN = /^\+121255501[0-9]{2}$/;
+
 /** Thrown by toE164 when the input cannot be a phone number. */
 export class InvalidPhoneNumberError extends Error {
   override readonly name = "InvalidPhoneNumberError";
@@ -60,6 +74,11 @@ export function tryToE164(input: string, defaultCountry?: CountryCode): string |
 /** True for an E.164 string inside DEMO_RANGE. */
 export function isDemoNumber(e164: string): boolean {
   return DEMO_PATTERN.test(e164);
+}
+
+/** True for an E.164 string inside PRACTICE_RANGE. */
+export function isPracticeNumber(e164: string): boolean {
+  return PRACTICE_PATTERN.test(e164);
 }
 
 /**

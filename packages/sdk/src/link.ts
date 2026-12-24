@@ -32,17 +32,19 @@ export type ClaimResult =
       ok: false;
       /**
        * Nothing was linked. "taken": somebody has the number that was asked for. "not_proven":
-       * the proof that the number is the person's was not accepted. "no_proof": this device
-       * could not make the proof, for example because it has too little memory. "bad_voucher": the
-       * service's permission did not match what was asked for, so it was not used. "declined":
-       * the wallet did not sign. "low_reserve": the owner does not have the 0.5 XLM that the
-       * network holds back for the dollar line.
+       * the proof that the number is the person's was not accepted. "not_a_phone": the number
+       * works in Telegram and nowhere else. "no_proof": this device could not make the proof, for
+       * example because it has too little memory. "bad_voucher": the service's permission did not
+       * match what was asked for, so it was not used. "declined": the wallet did not sign.
+       * "low_reserve": the owner does not have the 0.5 XLM that the network holds back for the
+       * dollar line.
        */
       error:
         | "bad_signature"
         | "pool_exhausted"
         | "taken"
         | "not_proven"
+        | "not_a_phone"
         | "no_proof"
         | "rate_limited"
         | "bad_voucher"

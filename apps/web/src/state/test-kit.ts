@@ -40,6 +40,7 @@ import {
   type LookupResult,
   type NumberSource,
   type RecordInfo,
+  type StandingOrder,
   type State,
 } from "./machine";
 import { entryToE164 } from "./phone";
@@ -57,6 +58,8 @@ export const FRIEND = "+447700900777";
  * and it is none of the numbers that this demo gives away.
  */
 export const REAL = "+12125550123";
+/** A number of the practice login. Where there is none (`config` below), it is like REAL. */
+export const PRACTISED = "+12125550177";
 /** The last digits of OWN, as they are typed after the country. */
 export const OWN_TYPED = "7700900214";
 
@@ -118,6 +121,8 @@ export function recordView(over: Partial<RecordInfo> = {}): RecordView {
 export const TELEGRAM = "C-TELEGRAM";
 /** Where a record of one is read. */
 export const ownPlace = (): Config["directory"] => ({ ...config.directory, attester: TELEGRAM });
+/** Whose word counts for a practice number, in an app with a practice login (`practising`). */
+export const PRACTICE = "C-PRACTICE";
 
 /** What the directory on Stellar answers when a number leads to `owner`. */
 export function linkedTo(owner: string, over: Partial<DirectoryRecord> = {}): DirectoryRead {
@@ -135,6 +140,24 @@ export function linkedTo(owner: string, over: Partial<DirectoryRecord> = {}): Di
     ...over,
   };
   return { status: "found", attester: config.directory.attester, record };
+}
+
+/** A payment that repeats: five more, a month apart, the next one a month from now. */
+export function standingOrder(over: Partial<StandingOrder> = {}): StandingOrder {
+  return {
+    id: "7",
+    identifier: recordInfo().identifier,
+    number: OWN,
+    mark: 40_217,
+    amount: "5.0000000",
+    currency: "USDC",
+    everySeconds: 30 * 86_400,
+    left: 5,
+    nextAt: iso(NOW + 30 * DAY),
+    link: null,
+    stopping: false,
+    ...over,
+  };
 }
 
 /** A look-up that found somebody, as the SDK answers it. */
@@ -167,15 +190,26 @@ export function claimBy(wallet: Wallet, over: Partial<RecordInfo> = {}): Claim {
   return { number: OWN, source: "demo", record: recordInfo({ owner, ...over }), wallet };
 }
 
-/** A visit in which OWN was linked to `wallet`. */
-export function linkedState(wallet: Wallet = TEST, over: Partial<RecordInfo> = {}): State {
+/** A visit in which this number was linked. */
+function visit(claim: Claim): State {
+  const { wallet, source } = claim;
   return run(
     createInitialState(),
     { type: "GUEST_READY", owner: addressOf("owner"), payer: addressOf("payer"), dollars: true },
-    { type: "SETUP_STARTED", how: wallet.kind, wallet },
+    { type: "SETUP_STARTED", how: wallet.kind, source, wallet },
     { type: "SETUP_WALLET", wallet },
-    { type: "SETUP_DONE", ...claimBy(wallet, over), at: NOW },
+    { type: "SETUP_DONE", ...claim, at: NOW },
   );
+}
+
+/** A visit in which OWN was linked to `wallet`. */
+export const linkedState = (wallet: Wallet = TEST, over: Partial<RecordInfo> = {}): State =>
+  visit(claimBy(wallet, over));
+
+/** The same with REAL, a number of the person's own: Telegram has confirmed it. */
+export function ownLinkedState(wallet: Wallet = PASSKEY, over: Partial<RecordInfo> = {}): State {
+  const claim = claimBy(wallet, { attester: TELEGRAM, ...over });
+  return { ...visit({ ...claim, number: REAL, source: "telegram" }), telegram: TELEGRAM };
 }
 
 /** The same visit after the number was turned off. */
@@ -236,6 +270,14 @@ export const config: Config = {
     ],
   },
   mandateContractId: "C-MANDATE",
+};
+
+/** What the public site has besides: a practice login, with a contract of its own. */
+export const practising: Partial<Config> = {
+  directory: {
+    ...config.directory,
+    practice: { contractId: PRACTICE, app: "43", insteadOf: "G-ATTESTER" },
+  },
 };
 
 export const txHref = (hash: string): string => `${config.explorerUrl}/tx/${hash}`;
@@ -317,6 +359,7 @@ async function linkTo(
 }
 
 const SALT = new Uint8Array(16).fill(7);
+export const PRACTICE_SALT = new Uint8Array(16).fill(8);
 /** What the SDK has a proof made of. The words in it stand for the real ones. */
 export const PROOF_REQUEST: ProofRequest = {
   signed: "header.payload",
@@ -326,16 +369,23 @@ export const PROOF_REQUEST: ProofRequest = {
   salt: SALT,
 };
 
-/** Links the number in Telegram's answer the way the SDK does: with a proof, before the link. */
+/** Links the number in a login's answer the way the SDK does: with a proof, before the link. */
 const linkProven: Sdk["claimProvenNumber"] = async (asked) => {
-  asked.onNumber?.(REAL);
+  const [number, attester] = asked.practice ? [PRACTISED, PRACTICE] : [REAL, TELEGRAM];
+  asked.onNumber?.(number);
   try {
     await asked.makeProof(PROOF_REQUEST);
   } catch {
     return { ok: false, error: "no_proof" };
   }
-  const linked = await linkTo(REAL, "2", { owner: asked.owner });
-  return linked.ok ? { ...linked, record: { ...linked.record, attester: TELEGRAM } } : linked;
+  const linked = await linkTo(number, "2", { owner: asked.owner });
+  return linked.ok ? { ...linked, record: { ...linked.record, attester } } : linked;
+};
+
+/** The questions for both logins. There is none for a contract that the app does not name. */
+const startProof: Sdk["startNumberProof"] = ({ directory, practice }) => {
+  if (!practice) return { clientId: "42", nonce: "nonce-1", salt: SALT };
+  return directory?.practice ? { clientId: "43", nonce: "nonce-2", salt: PRACTICE_SALT } : null;
 };
 
 /** The SDK, as it answers when everything works. Only its two pure functions are the real ones. */
@@ -386,7 +436,8 @@ export function fakeSdk(over: Partial<Sdk> = {}): Sdk {
     ),
     sendAs: vi.fn(async () => ({ hash: hashOf("9") })),
     sendToContract: vi.fn(async () => ({ hash: hashOf("9") })),
-    startNumberProof: vi.fn(() => ({ clientId: "42", nonce: "nonce-1", salt: SALT })),
+    numberInToken: vi.fn(() => REAL),
+    startNumberProof: vi.fn(startProof),
     stopOrder: vi.fn(async () => ({ hash: hashOf("8") })),
     submitPayment: vi.fn(async () => ({ hash: hashOf("5"), ledger: 1 })),
     submitSigned: vi.fn(async () => ({ hash: hashOf("6") })),
@@ -457,7 +508,12 @@ export interface World {
 
 /** The app without its screens: a store and the effects, with fakes all around them. */
 export function setup(world: World = {}) {
-  const store = createMergenStore({ ...(world.state ?? createInitialState()), telegram: TELEGRAM });
+  const practice = world.config?.directory?.practice?.contractId ?? null;
+  const store = createMergenStore({
+    ...(world.state ?? createInitialState()),
+    telegram: TELEGRAM,
+    practice,
+  });
   const sdk = fakeSdk(world.sdk);
   const passkeys = fakePasskeys(world.passkeys);
   const kit = fakeWallets(world.wallets);

@@ -1,26 +1,27 @@
 /**
  * Payments that repeat, with a way to stop each one. The money stays in the person's wallet
  * until each payment is made, so stopping takes effect at once.
+ *
+ * A payment needs the number to be linked on its day. When that will not be so, or is not so
+ * now, the row says it and what helps.
  */
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, m } from "motion/react";
 import { Pictures } from "@/components/brand";
 import { Button } from "@/components/ui/button";
-import { useFormatLocale } from "@/i18n";
 import { formatPhone } from "@/lib/format";
 import { listEntry } from "@/lib/motion";
-import type { StandingOrder } from "@/state/machine";
+import { outlookOf, type StandingOrder } from "@/state/machine";
 import { formatMoney } from "@/state/money";
 import { useMergen } from "@/state/store";
+import { dayText, useNow } from "../shared/clock";
+import { outlookText } from "../shared/outlook";
 
-function Row({ order }: { order: StandingOrder }) {
+function Row({ order, now }: { order: StandingOrder; now: number }) {
   const { t } = useTranslation();
   const { actions } = useMergen();
-  const locale = useFormatLocale();
   const money = formatMoney(order.amount, order.currency);
-  const date = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(
-    new Date(order.nextAt),
-  );
+  const { at, due, left, note } = outlookOf(order, now);
   return (
     <m.li
       layout
@@ -34,9 +35,13 @@ function Row({ order }: { order: StandingOrder }) {
             : t("orders.toSomeone", { money })}
         </p>
         <Pictures mark={order.mark} className="[&>span]:size-7 [&>span]:text-[15px]" />
-        <p className="text-[13px] leading-[18px] text-muted-foreground">
-          {t("orders.next", { date })} · {t("orders.left", { left: order.left })}
-        </p>
+        {left > 0 && (
+          <p className="text-[13px] leading-[18px] text-muted-foreground">
+            {t(due ? "orders.due" : "orders.next", { date: dayText(at) })} ·{" "}
+            {t("orders.left", { left })}
+          </p>
+        )}
+        {note && <p className="text-[13px] leading-[18px] text-pretty">{outlookText(t, note)}</p>}
       </div>
       <Button
         variant="outline"
@@ -53,6 +58,7 @@ function Row({ order }: { order: StandingOrder }) {
 export function Orders() {
   const { t } = useTranslation();
   const { state } = useMergen();
+  const now = useNow();
   if (state.orders.length === 0) return null;
   return (
     <section aria-labelledby="orders-title" className="rounded-[20px] bg-card shadow-card">
@@ -67,7 +73,7 @@ export function Orders() {
       <ul className="flex flex-col">
         <AnimatePresence initial={false}>
           {state.orders.map((order) => (
-            <Row key={order.id} order={order} />
+            <Row key={order.id} order={order} now={now} />
           ))}
         </AnimatePresence>
       </ul>

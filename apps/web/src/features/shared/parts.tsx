@@ -3,8 +3,9 @@
  */
 import type { ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUpRight, CircleCheck, Phone } from "lucide-react";
+import { ArrowUpRight, CircleCheck, Info, Phone } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { Login } from "@/state/machine";
 
 /** The clay end of the "number to wallet" arc: clay always means a phone number. */
 export function PhoneDot({ ref, muted = false }: { ref?: Ref<HTMLSpanElement>; muted?: boolean }) {
@@ -33,22 +34,29 @@ export function EmptySlot({ ref }: { ref?: Ref<HTMLSpanElement> }) {
   );
 }
 
+const LOGIN_LINE = {
+  telegram: { icon: CircleCheck, words: "number.confirmed" },
+  practice: { icon: Info, words: "number.practice" },
+} as const;
+
 /**
- * The quiet line of a person's own number: whose word it is that the number is theirs. Shown
- * only when `confirmedByTelegram` says so. A made-up number has nobody's word, and no line.
+ * The quiet line about whose word it is that a number is somebody's: Telegram's, or nobody's at
+ * all after a practice login. Its owner reads it and so does whoever pays. `loginBehind` says
+ * which line it is. A made-up number of ours has no login behind it, and no line.
  */
-export function Confirmed({ className }: { className?: string }) {
+export function LoginLine({ login, className }: { login: Login; className?: string }) {
   const { t } = useTranslation();
+  const { icon: Icon, words } = LOGIN_LINE[login];
   return (
     <span
-      data-slot="confirmed"
+      data-slot="login-line"
       className={cn(
         "flex items-start gap-1.5 text-[13px] leading-[18px] text-muted-foreground",
         className,
       )}
     >
-      <CircleCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-      <span className="min-w-0 text-pretty">{t("number.confirmed")}</span>
+      <Icon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+      <span className="min-w-0 text-pretty">{t(words)}</span>
     </span>
   );
 }

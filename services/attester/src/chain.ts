@@ -26,7 +26,8 @@ import { networkOf, passphraseOf, type Network, type Settings } from "./settings
  *   set there by mistake is not even looked at.
  *
  * With TELEGRAM_ATTESTER, on the test network, a contract vouches for real numbers. Then only
- * its records count for those, and this attester's for made-up ones.
+ * its records count for those, and this attester's for made-up ones. With PRACTICE_ATTESTER a
+ * second one vouches for the practice numbers, and for no other.
  *
  * It never sends a transaction: the owner's wallet does, and pays the fee. Unlinking does not
  * pass through here at all. When the contract or the attester is missing, the local record
@@ -43,9 +44,11 @@ export type Chain = {
   attester: string;
   /**
    * The contract that vouches for real numbers, or null where there is none. An app is told the
-   * same two things, and `vouchingFor` of the SDK says which of them counts for a number.
+   * same things, and `vouchingFor` of the SDK says which of them counts for a number.
    */
   telegram: TelegramAttester | null;
+  /** The one that vouches for practice numbers, or null. */
+  practice: TelegramAttester | null;
   /** Address-bound signatures (CAP-71, the network default from protocol 30). */
   addressBound: boolean;
   /** The key that signs vouchers, or null on a host that only reads. */
@@ -72,10 +75,17 @@ export function chainOf(env: Settings): Chain | null {
   const attester = attesterOf(env, network);
   if (!attester) return null;
 
-  // The main network has no such contract, so one that is set there by mistake is not looked at.
-  const proofs = network === "mainnet" ? "" : env.TELEGRAM_ATTESTER;
+  // The main network has none of these contracts, so one that is set there by mistake is not
+  // looked at.
+  const [real, pretend] =
+    network === "mainnet" ? [] : [env.TELEGRAM_ATTESTER, env.PRACTICE_ATTESTER];
   // A mistake here must not bring our own word for real numbers back, so nothing is read at all.
-  if (proofs && !StrKey.isValidContract(proofs)) return null;
+  // The same goes for one address in both places: everybody could vouch for real numbers then.
+  const wrong = [real, pretend].some((id) => id && !StrKey.isValidContract(id));
+  if (wrong || (real && real === pretend)) return null;
+  // Reading needs no login, so the app that people log in to stays empty.
+  const vouching = (contract?: string) =>
+    contract ? { contractId: contract, app: "", insteadOf: attester.attester } : null;
 
   const [first, second] = network === "mainnet" ? MAINNET.rpcUrls : [DEFAULT_TESTNET_RPC_URL];
   return {
@@ -85,8 +95,8 @@ export function chainOf(env: Settings): Chain | null {
     rpcUrl: env.RPC_URL || first!,
     fallbackRpcUrl: env.RPC_URL_FALLBACK || second || null,
     addressBound: env.AUTH_V2 !== "false",
-    // Reading needs no Telegram bot, so its number stays empty.
-    telegram: proofs ? { contractId: proofs, app: "", insteadOf: attester.attester } : null,
+    telegram: vouching(real),
+    practice: vouching(pretend),
     ...attester,
   };
 }
@@ -107,12 +117,13 @@ function attesterOf(env: Settings, network: Network): Pick<Chain, "attester" | "
 /** The public half of the configuration, so a client can check what it is talking to. */
 export function chainInfo(chain: Chain | null) {
   if (!chain) return { store: "stand-in" } as const;
-  const { contractId, attester, telegram } = chain;
+  const { contractId, attester, telegram, practice } = chain;
   return {
     store: "stellar",
     contractId,
     attester,
     ...(telegram ? { telegram: telegram.contractId } : {}),
+    ...(practice ? { practice: practice.contractId } : {}),
   } as const;
 }
 
@@ -172,7 +183,7 @@ async function newestLedger({ rpcUrl, fallbackRpcUrl }: Chain): Promise<number> 
 
 /**
  * Reads the live record that `attester` has for an identifier: this host's own attester, or
- * the contract for real numbers. When the first RPC cannot answer and there is a second one,
+ * one of the two contracts. When the first RPC cannot answer and there is a second one,
  * that one is asked once. "Not linked" is an answer, so it is never asked twice.
  */
 export async function readChain(

@@ -181,6 +181,8 @@ function testnetProfile(vars: HostedVars, files: DeploymentFiles): Profile | nul
         given("MANDATE_CONTRACT_ID") || (ownDirectory ? "" : deployment!.mandate),
       TELEGRAM_ATTESTER:
         given("TELEGRAM_ATTESTER") || (ownDirectory ? "" : (deployment!.telegram ?? "")),
+      PRACTICE_ATTESTER:
+        given("PRACTICE_ATTESTER") || (ownDirectory ? "" : (deployment!.practice ?? "")),
       SEED_OWNER: "",
       SEED_AT: "",
     }),
@@ -208,10 +210,11 @@ function mainnetProfile(vars: HostedVars): Profile | null {
     RPC_URL: given("RPC_URL"),
     RPC_URL_FALLBACK: given("RPC_URL_FALLBACK"),
     // Nothing on this host signs, hands out demo numbers, runs orders or gives money away, and
-    // the contract that checks Telegram's signature is for the test network only.
+    // the contracts that check a login are for the test network only.
     ATTESTER_SECRET: "",
     MANDATE_CONTRACT_ID: "",
     TELEGRAM_ATTESTER: "",
+    PRACTICE_ATTESTER: "",
     AUTH_V2: "",
     DEMO_TTL_HOURS: "",
     DEMO_NUMBERS_PER_HOUR: "",

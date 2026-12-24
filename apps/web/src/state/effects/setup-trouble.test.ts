@@ -75,6 +75,7 @@ describe("what can go wrong", () => {
       ["pool_exhausted", "pool_exhausted"],
       ["taken", "taken"],
       ["not_proven", "not_proven"],
+      ["not_a_phone", "not_a_phone"],
       ["bad_signature", "bad_signature"],
       ["bad_voucher", "unavailable"],
       ["unavailable", "unavailable"],

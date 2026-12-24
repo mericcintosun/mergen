@@ -1,5 +1,6 @@
 import { Address, Keypair, StrKey, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
 import {
+  PRACTICE_RANGE,
   bytesToHex,
   evaluate,
   hexToBytes,
@@ -12,7 +13,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { allowAssistant } from "./assistant";
 import { revokeNumber } from "./claim";
 import * as callModule from "./contract-call";
-import { TESTNET_DEPLOYMENT, withAttester, type Deployment } from "./deployment";
+import { TESTNET_DEPLOYMENT, withAttester, withOwnAttester, type Deployment } from "./deployment";
+import type { DirectoryTarget } from "./directory";
 import { MergenError } from "./errors";
 import { moveNumber } from "./move";
 import { createOrder } from "./orders";
@@ -23,7 +25,8 @@ import { signWithKey } from "./wallet";
 // A real number after it is linked. Its record stands under another identifier than a made-up
 // one's, and with the Telegram contract as its attester. Whoever finds it hands that attester on,
 // and everything that is done with the number goes by it. Made-up numbers only: +1 212 555 01xx
-// stands in for a real one.
+// stands in for a real one, as long as no practice contract is named. Where one is, those are
+// practice numbers, and the numbers next to them stand in.
 vi.mock("./contract-call", async (original) => ({
   ...(await original<typeof callModule>()),
   send: vi.fn(),
@@ -34,6 +37,12 @@ const prepare = vi.mocked(callModule.prepare);
 
 const REAL = "+12125550123";
 const DEMO = "+447700900214";
+/**
+ * Just after and just before the practice numbers: whose word counts changes between them. Nobody
+ * has kept these two for fiction, so they are worked out here and not written down.
+ */
+const OUTSIDE = `+${Number(PRACTICE_RANGE.last) + 1}`;
+const UNLINKED = `+${Number(PRACTICE_RANGE.first) - 1}`;
 const PEPPER_URL = "https://blind.example";
 const SERVICE_URL = "https://numbers.example";
 const RPC_URL = "https://rpc.example";
@@ -41,6 +50,7 @@ const key = lookupKeyFromHex(newLookupSecret(), 1);
 const contract = (byte: number) => StrKey.encodeContract(new Uint8Array(32).fill(byte));
 const DIRECTORY = contract(7);
 const TELEGRAM = contract(6);
+const PRACTICE = contract(10);
 const SERVICE = Keypair.random().publicKey();
 const PARTNER = Keypair.random().publicKey();
 const person = () => Keypair.random().publicKey();
@@ -48,15 +58,23 @@ const person = () => Keypair.random().publicKey();
 const idOf = (number: string, version: IdentifierVersion) =>
   identifierForNumber(number, key.secretKey, key.keyVersion, "bls", version);
 
+type Row = { number: string; version: IdentifierVersion; attester: string; owner: string };
 /** Every record in the directory. Under each (identifier, attester) there is another wallet. */
-const RECORDS = [
+const RECORDS: Row[] = [
   { number: DEMO, version: 1, attester: SERVICE, owner: person() },
   { number: REAL, version: 2, attester: TELEGRAM, owner: person() },
+  { number: OUTSIDE, version: 2, attester: TELEGRAM, owner: person() },
   // What a number service said about a real number with its key, before there was the contract.
   { number: REAL, version: 1, attester: SERVICE, owner: person() },
   { number: REAL, version: 1, attester: PARTNER, owner: person() },
   { number: DEMO, version: 1, attester: PARTNER, owner: person() },
-] as const;
+  // What the practice contract says. Everybody knows the key it goes by, so somebody has had it
+  // write down a wallet of theirs for every number here, and more than its circuit allows. All
+  // tests in this file run with these records in the directory.
+  ...[REAL, OUTSIDE, UNLINKED, DEMO].flatMap((number) =>
+    ([1, 2] as const).map((version) => ({ number, version, attester: PRACTICE, owner: person() })),
+  ),
+];
 const ownerIn = (number: string, version: number, attester: string) =>
   RECORDS.find((r) => r.number === number && r.version === version && r.attester === attester)!
     .owner;
@@ -117,8 +135,11 @@ const network = (async (input: RequestInfo | URL, init?: RequestInit) => {
   return Response.json({ jsonrpc: "2.0", id: 1, result });
 }) as typeof fetch;
 
-const telegram = { contractId: TELEGRAM, app: "1234567890", insteadOf: SERVICE };
+const telegram = { contractId: TELEGRAM, app: "9999999999", insteadOf: SERVICE };
+const practice = { contractId: PRACTICE, app: "1234567890", insteadOf: SERVICE };
 const directory = { rpcUrl: RPC_URL, contractId: DIRECTORY, attester: SERVICE, telegram };
+/** The directory of an app that has named the practice contract beside the other two. */
+const practising: DirectoryTarget = { ...directory, practice };
 const places = { attesterUrl: SERVICE_URL, pepperUrl: PEPPER_URL, lookupKey: key, directory };
 /** The same places as one deployment, the way `payPhoneNumber` takes them. */
 const deployment: Deployment = {
@@ -323,6 +344,60 @@ describe("finding a number without a directory, where the service alone knows wh
   });
 });
 
+describe("finding a number where the practice contract is named", () => {
+  const find = (number: string, over: Partial<DirectoryTarget> = {}) =>
+    resolvePhone(number, { ...places, directory: { ...practising, ...over }, fetch: network });
+
+  it("goes by that contract for a practice number, also when Telegram's has a record of it", async () => {
+    expect(await find(REAL)).toMatchObject({
+      status: "found",
+      path: "blind",
+      destination: ownerIn(REAL, 2, PRACTICE),
+      record: { identifier: idOf(REAL, 2), attester: PRACTICE },
+    });
+  });
+
+  it("goes by nobody else for any other number, whatever that contract says of it", async () => {
+    // Under each of these identifiers there is a record by the practice contract as well.
+    for (const [number, attester, version] of [
+      [OUTSIDE, TELEGRAM, 2],
+      [DEMO, SERVICE, 1],
+    ] as const) {
+      const found = await find(number);
+      expect(found).toMatchObject({
+        destination: ownerIn(number, version, attester),
+        record: { attester },
+      });
+      // It is the very answer of an app that has never heard of a practice contract.
+      expect(await find(number, { practice: undefined })).toEqual(found);
+    }
+    // There are records of this one too, and nobody whose word counts has written them.
+    expect(await find(UNLINKED)).toEqual({ status: "none", path: "blind" });
+    expect(await find(UNLINKED, { telegram: null })).toEqual({ status: "none", path: "blind" });
+  });
+
+  it("finds no practice record for an app that names another word, or only Telegram's", async () => {
+    expect(await find(REAL, { attester: PARTNER })).toMatchObject({
+      destination: ownerIn(REAL, 1, PARTNER),
+      record: { attester: PARTNER },
+    });
+    expect(await find(REAL, { attester: TELEGRAM })).toMatchObject({
+      destination: ownerIn(REAL, 2, TELEGRAM),
+      record: { attester: TELEGRAM },
+    });
+  });
+
+  it("asks no service for a practice number, just as for a real one", async () => {
+    const service = vi.fn(async () => Response.json({ status: "none" }));
+    for (const number of [REAL, OUTSIDE]) {
+      const opts = { attesterUrl: SERVICE_URL, directory: practising };
+      const answer = await resolvePhone(number, { ...opts, fetch: service as typeof fetch });
+      expect(answer).toEqual({ status: "unavailable" });
+    }
+    expect(service).not.toHaveBeenCalled();
+  });
+});
+
 /** The function that an operation calls, and its arguments. */
 function callOf(operation: xdr.Operation) {
   if (operation.body.type !== "invokeHostFunction") throw new Error("not a call");
@@ -387,7 +462,42 @@ describe("a payment names whoever the reading rule names for its number", () => 
     }
   });
 
+  it("the practice contract for a practice number, where it is named, and for no other", async () => {
+    const naming = { deployment: { ...deployment, practice } };
+    for (const [number, attester, version] of [
+      [REAL, PRACTICE, 2],
+      [OUTSIDE, TELEGRAM, 2],
+      [DEMO, SERVICE, 1],
+    ] as const) {
+      expect(await pay(number, naming)).toMatchObject({ reason: "not_enough" });
+      expect(prepared().args[2], number).toEqual([attester]);
+      expect(prepared().args[6]).toBe(ownerIn(number, version, attester));
+    }
+    // Nobody but the practice contract knows this number, so nothing is put together at all.
+    prepare.mockClear();
+    expect(await pay(UNLINKED, naming)).toMatchObject({ status: "not_paid", reason: "not_found" });
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it("nobody for a number that only the practice contract knows, without it", async () => {
+    // What everybody has who installed version 0.3.0, or gives no address at all.
+    expect(await pay(UNLINKED)).toMatchObject({ status: "not_paid", reason: "not_found" });
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
   it("and nothing at all when the server names an attester that was not asked for", async () => {
+    // Here it shows what the practice contract says, for a number that has to be Telegram's.
+    const showing = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input) === RPC_URL
+        ? Response.json({
+            jsonrpc: "2.0",
+            id: 1,
+            result: { results: [{ xdr: resolved(PRACTICE, ownerIn(OUTSIDE, 2, PRACTICE)) }] },
+          })
+        : network(input, init)) as typeof fetch;
+    expect(await pay(OUTSIDE, { deployment: { ...deployment, practice }, fetch: showing })).toEqual(
+      expect.objectContaining({ status: "not_paid", reason: "unavailable" }),
+    );
     for (const number of [REAL, DEMO]) {
       expect(await resolvePhone(number, { ...places, fetch: lying })).toEqual({
         status: "unavailable",
@@ -500,6 +610,98 @@ describe("what is done with a real number goes by the attester of its record", (
     expect(withAttester(directory)).toBe(directory);
     expect(withAttester(directory, undefined)).toBe(directory);
     expect(withAttester(directory, SERVICE)).toBe(directory);
+  });
+});
+
+describe("what is done with a practice number", () => {
+  const owner = Keypair.random();
+  const identifier = idOf(REAL, 2);
+  const named = { ...places, directory: practising };
+
+  beforeEach(() => void send.mockReset().mockResolvedValue({ hash: "cd".repeat(32) }));
+
+  it("its owner unlinks and moves it by the practice contract, where that is named", async () => {
+    const unlinked = await revokeNumber({ ...named, owner, identifier, attester: PRACTICE });
+    expect(unlinked).toMatchObject({ ok: true });
+    expect(sent()).toMatchObject({ name: "revoke", args: [owner.publicKey(), PRACTICE, {}] });
+
+    const next = Keypair.random();
+    let holder = owner.publicKey();
+    const stellar = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { method: string };
+      return Response.json({
+        result:
+          body.method === "getLatestLedger"
+            ? { sequence: 1000, closeTime: "1798000000" }
+            : { results: [{ xdr: resolved(PRACTICE, holder) }] },
+      });
+    }) as typeof fetch;
+    send.mockImplementation(async () => {
+      holder = next.publicKey();
+      return { hash: "cd".repeat(32) };
+    });
+    const moved = await moveNumber({
+      ...named,
+      identifier,
+      attester: PRACTICE,
+      from: owner,
+      to: next,
+      fetch: stellar,
+    });
+    expect(moved).toMatchObject({ ok: true, record: { attester: PRACTICE } });
+    expect(sent().args[0]).toBe(PRACTICE);
+  });
+
+  it("nobody else does: not without the name, nor beside an attester of one's own", async () => {
+    const strict = { ...practising, attester: TELEGRAM };
+    const own = { ...practising, attester: PARTNER };
+    for (const place of [directory, { ...directory, practice: null }, strict, own]) {
+      expect(withOwnAttester(place, PRACTICE)).toBeNull();
+      const where = { ...places, directory: place };
+      expect(await revokeNumber({ ...where, owner, identifier, attester: PRACTICE })).toEqual({
+        ok: false,
+        error: "unavailable",
+      });
+    }
+    expect(send).not.toHaveBeenCalled();
+    // For all others the two say the same.
+    for (const attester of [undefined, SERVICE, TELEGRAM, PARTNER, THIEF.attester]) {
+      expect(withOwnAttester(practising, attester)).toEqual(withAttester(practising, attester));
+    }
+  });
+
+  it("no standing order and no budget goes by the practice contract", async () => {
+    // Both name an identifier and pay by it for months. A practice number has the same one as a
+    // real number would, so nobody could tell any more that this is not somebody's own.
+    expect(withAttester(practising, PRACTICE)).toBeNull();
+    const rules = {
+      ...named,
+      mandateContractId: contract(8),
+      from: owner.publicKey(),
+      signer: owner,
+      assetId: contract(4),
+      attester: PRACTICE,
+    };
+    const order = createOrder({
+      ...rules,
+      identifier: idOf(OUTSIDE, 2),
+      mark: 77,
+      amount: "5",
+      everySeconds: 86_400,
+      times: 2,
+      firstAt: 0,
+    });
+    await expect(order).rejects.toMatchObject({ name: "MergenError", reason: "unavailable" });
+    const budget = allowAssistant({
+      ...rules,
+      spender: person(),
+      people: [{ identifier: idOf(OUTSIDE, 2), mark: 77 }],
+      limit: "20",
+      windowSeconds: 604_800,
+      until: 1_900_000_000,
+    });
+    await expect(budget).rejects.toMatchObject({ name: "MergenError", reason: "unavailable" });
+    expect(send).not.toHaveBeenCalled();
   });
 });
 

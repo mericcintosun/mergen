@@ -8,13 +8,15 @@ import { deploymentFiles } from "./test-deployments";
 // What the host does around the function: redirects and caching. The content security policy
 // has tests of its own next to the site (apps/web/src/security-policy.test.ts).
 
+const valueOf = (headers: typeof testnet.headers, source: string, name: string) =>
+  headers.find((rule) => rule.source === source)?.headers.find(({ key }) => key === name)?.value;
 const cacheOf = (headers: typeof testnet.headers, source: string) =>
-  headers.find((rule) => rule.source === source)?.headers.find(({ key }) => key === "Cache-Control")
-    ?.value;
+  valueOf(headers, source, "Cache-Control");
 
 describe("vercel.json", () => {
   it("gives every page one address, in every language", () => {
-    const pages = ["/how-it-works", "/privacy", "/app", "/app/pay", "/app/activity"];
+    const app = ["/app", "/app/pay", "/app/activity", "/practice-login"];
+    const pages = ["/how-it-works", "/privacy", ...app];
     const local = ["es", "tr"].flatMap((language) => [
       `/${language}`,
       `/${language}/how-it-works`,
@@ -26,6 +28,13 @@ describe("vercel.json", () => {
         destination: page,
         permanent: true,
       });
+    }
+  });
+
+  it("keeps the app and its practice login out of the search engines", () => {
+    // Somebody who looks for a login has to find the real one of whatever they look for.
+    for (const source of ["/app/:path*", "/practice-login"]) {
+      expect(valueOf(testnet.headers, source, "X-Robots-Tag"), source).toBe("noindex");
     }
   });
 

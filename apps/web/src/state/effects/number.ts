@@ -1,14 +1,18 @@
 /**
- * The person's number: set it up, open it again, move it to another wallet, turn it off.
+ * The person's number: set it up, open it again, keep it for longer, move it to another wallet,
+ * turn it off.
  *
  * Every change is the owner's own transaction on Stellar's test network. Somebody has to vouch
- * for a number once, when it is linked; nobody but the owner takes part in a move or an unlink.
+ * for a number each time it is linked, so also when the link is to last longer; nobody but the
+ * owner takes part in a move or an unlink.
  *
  * - A made-up number: our number service vouches for it with its key.
  * - The person's own number: a contract on Stellar does. The person logs in with Telegram, this
  *   device makes a proof about the answer that Telegram has signed, and the contract checks
  *   both. No service of ours is told the number or can vouch for one, so when this device
  *   cannot make the proof, nothing else can do it for the person.
+ * - A practice number: the same as one's own from the login on, with a login that signs with a
+ *   key everybody knows, and a contract of its own whose word counts for those numbers alone.
  */
 import {
   toRecordView,
@@ -18,13 +22,16 @@ import {
   type RevokeResult,
 } from "@mergenpay/sdk";
 import { isDemoNumber, type RecordView } from "@mergenpay/core";
-import type {
-  ChangeFailure,
-  NumberSource,
-  ReaderId,
-  ReaderStatus,
-  SetupFailure,
-  SetupStage,
+import {
+  claimOf,
+  type ChangeFailure,
+  type KeepFailure,
+  type Login,
+  type NumberSource,
+  type ReaderId,
+  type ReaderStatus,
+  type SetupFailure,
+  type SetupStage,
 } from "../machine";
 import {
   isSmartAddress,
@@ -58,15 +65,21 @@ interface Unconfirmed {
 }
 let unconfirmed: Unconfirmed | null = null;
 
+/** What linking came to: the SDK's answer, or a failure that this file tells apart from it. */
+type Linked = ClaimResult | { ok: false; error: "name_too_long" | "no_prover" };
+
 /** The SDK's reason in the words the screen has. */
-function setupFailure(error: Extract<ClaimResult, { ok: false }>["error"]): SetupFailure {
+function setupFailure(error: Extract<Linked, { ok: false }>["error"]): SetupFailure {
   switch (error) {
     case "pool_exhausted":
     case "rate_limited":
     case "bad_signature":
     case "taken":
     case "not_proven":
+    case "not_a_phone":
     case "no_proof":
+    case "no_prover":
+    case "name_too_long":
       return error;
     case "low_reserve":
       return "low_funds";
@@ -75,6 +88,12 @@ function setupFailure(error: Extract<ClaimResult, { ok: false }>["error"]): Setu
     default:
       return "unavailable";
   }
+}
+
+/** What the person's login has answered, and which login that was. */
+interface LoginAnswer {
+  idToken: string;
+  login: Login;
 }
 
 /**
@@ -87,6 +106,23 @@ export function noProof(error: unknown): "name_too_long" | "no_prover" | "no_pro
   const says = error instanceof Error ? error.message : "";
   if (says.startsWith("Telegram's answer is too long")) return "name_too_long";
   return says.startsWith("The prover did not arrive") ? "no_prover" : "no_proof";
+}
+
+const noAnswer = (): ClaimResult => ({ ok: false, error: "unavailable" });
+const waitOf = (result: Extract<Linked, { ok: false }>): number | null =>
+  "retryAfter" in result ? (result.retryAfter ?? null) : null;
+
+/** The same, with the secret that belongs to the question. */
+interface Answer extends LoginAnswer {
+  salt: Uint8Array;
+}
+
+/** Who links a number, and whether the person is still here. */
+interface Linking {
+  holder: Holder;
+  wallet: Wallet;
+  current: () => boolean;
+  onStage: (stage: SetupStage) => void;
 }
 
 export function createNumberEffects(
@@ -104,6 +140,11 @@ export function createNumberEffects(
   const { ensureGuestKeys, wallets, smart, holderOf, keepOne } = deps;
   /** Whose word counts for this number. */
   const attesterOf = (number: string) => vouchingFor(number, config.directory).attester;
+  /** Where a number comes from, when only the number is known. */
+  const sourceOf = (number: string): NumberSource => {
+    if (attesterOf(number) === config.directory.practice?.contractId) return "practice";
+    return isDemoNumber(number) ? "demo" : "telegram";
+  };
   let inflight = false;
   /** Counts attempts, so that an answer to one the person has left is dropped. */
   let run = 0;
@@ -120,11 +161,13 @@ export function createNumberEffects(
    */
   let unfunded: string | null = null;
   /** Waits for the person to show that a number is theirs. */
-  let onProof: ((idToken: string | null) => void) | null = null;
+  let onProof: ((answer: LoginAnswer | null) => void) | null = null;
   /** Waits for the press after which the wallet can be asked. */
   let onPress: (() => void) | null = null;
-  /** What makes the proof, while somebody sets up a number of their own. */
+  /** What makes the proof, while somebody links a number of their own. */
   let proving: { make: MakeProof; close: () => void } | null = null;
+  /** A made-up number that used to lead to the wallet opened here. Its link has ended. */
+  let former: { owner: string; number: string } | null = null;
 
   /** Runs one change at a time. `work` gets a way to ask whether the person is still here. */
   async function alone(work: (current: () => boolean) => Promise<void>): Promise<void> {
@@ -239,24 +282,38 @@ export function createNumberEffects(
   }
 
   /**
-   * Waits for the person to log in with Telegram, or to take a made-up number after all.
-   * "unavailable" where no contract vouches for real numbers: then nobody offers this either.
+   * Waits for the person to log in with Telegram, or with the practice login where they may take
+   * it. Null when they would rather not, and "unavailable" where no contract vouches for real
+   * numbers: then nobody offers this either.
+   *
+   * The question is there at once, with nothing awaited before it. "Keep it longer" opens
+   * Telegram's window with it, and a browser allows that only within the press itself.
    */
   async function proven(
-    holder: Holder,
-  ): Promise<{ salt: Uint8Array; idToken: string } | "made-up" | "unavailable"> {
-    const started = sdk.startNumberProof({ ...place, owner: holder.address });
-    if (!started) return "unavailable";
-    // The salt never enters the state: with it, the number could be guessed from what is public.
-    const { clientId, nonce, salt } = started;
-    const idToken = await new Promise<string | null>((resolve) => {
+    owner: string,
+    { practising = false } = {},
+  ): Promise<Answer | null | "unavailable"> {
+    const asked = { ...place, owner };
+    const telegram = sdk.startNumberProof(asked);
+    if (!telegram) return "unavailable";
+    // Each contract takes only what was signed for it, so each login has a question of its own.
+    const practice = practising ? sdk.startNumberProof({ ...asked, practice: true }) : null;
+    const answer = await new Promise<LoginAnswer | null>((resolve) => {
       onProof = resolve;
-      dispatch({ type: "PROOF_ASKED", clientId, nonce });
+      // The salts never enter the state: with one, the number could be guessed from what is
+      // public.
+      const { clientId, nonce } = telegram;
+      dispatch({
+        type: "PROOF_ASKED",
+        clientId,
+        nonce,
+        practice: practice && { clientId: practice.clientId, nonce: practice.nonce },
+      });
     });
     onProof = null;
-    if (idToken !== null) return { salt, idToken };
-    dispatch({ type: "MADE_UP_CHOSEN" });
-    return "made-up";
+    if (!answer) return null;
+    const started = answer.login === "practice" ? practice : telegram;
+    return started ? { ...answer, salt: started.salt } : "unavailable";
   }
 
   /**
@@ -264,14 +321,74 @@ export function createNumberEffects(
    * takes longer. Then it asks for the passkey once more. Some browsers show that prompt only
    * right after a press, so this waits for one. False once the person has left.
    */
-  async function pressed(wallet: Wallet, current: () => boolean): Promise<boolean> {
+  async function pressed({ wallet, current, onStage }: Linking): Promise<boolean> {
     if (wallet.kind !== "passkey" || !passkeys.asks()) return true;
     await new Promise<void>((resolve) => {
       onPress = resolve;
-      dispatch({ type: "SETUP_STAGE", stage: "confirm" });
+      onStage("confirm");
     });
     onPress = null;
     return current();
+  }
+
+  /** Links the number that the login has named. This device makes the proof of it. */
+  async function linkProven(
+    answer: Answer,
+    prover: { make: MakeProof },
+    linking: Linking,
+    onNumber?: (number: string) => void,
+  ): Promise<Linked> {
+    const { holder, current, onStage } = linking;
+    let why: ReturnType<typeof noProof> = "no_proof";
+    onStage("proof");
+    const makeProof: MakeProof = async (request) => {
+      // Whoever has left needs no proof, and asking for one would start the prover again.
+      if (!current()) throw new Error("left");
+      const made = await prover.make(request).catch((error: unknown) => {
+        why = noProof(error);
+        throw error;
+      });
+      if (!current() || !(await pressed(linking))) throw new Error("left");
+      onStage("linking");
+      return made;
+    };
+    const { idToken, login, salt } = answer;
+    const practice = login === "practice";
+    // Until a link ends, only its wallet can turn the number off. A test wallet is gone with this
+    // page, so a day is all it gets: then the person can link their number again.
+    const days = linking.wallet.kind === "test" ? 1 : undefined;
+    const result = await sdk
+      .claimProvenNumber({
+        ...place,
+        owner: holder.owner,
+        idToken,
+        salt,
+        practice,
+        days,
+        makeProof,
+        onNumber,
+      })
+      .catch(noAnswer);
+    return !result.ok && result.error === "no_proof" && why !== "no_proof"
+      ? { ok: false, error: why }
+      : result;
+  }
+
+  /**
+   * Links a made-up number. Somebody who comes back after the end of a link gets the same one
+   * again while nobody else has it: payments that repeat wait for that number and no other.
+   */
+  async function linkMadeUp(
+    { address, owner }: Holder,
+    onNumber: (number: string) => void,
+  ): Promise<Linked> {
+    const claim = (number?: string) =>
+      sdk.claimDemoNumber({ ...place, owner, number, onNumber }).catch(noAnswer);
+    if (former?.owner !== address) return claim();
+    const again = await claim(former.number);
+    const taken = !again.ok && again.error === "taken";
+    if (again.ok || taken) former = null;
+    return taken ? claim() : again;
   }
 
   /** Makes or takes a wallet, gets a number and links the two. */
@@ -285,7 +402,7 @@ export function createNumberEffects(
       const onStage = (stage: SetupStage) => {
         if (current()) dispatch({ type: "SETUP_STAGE", stage });
       };
-      const prover = mine.source === "telegram" ? startProver() : null;
+      const prover = mine.source === "demo" ? null : startProver();
       proving = prover;
       try {
         const provided = await provide(mine.how, mine.wallet, onStage);
@@ -327,54 +444,30 @@ export function createNumberEffects(
             return finish(earlier.number, earlier.source, answer.record, earlier.hash);
         }
 
-        const proof = prover ? await proven(holder) : "made-up";
+        const answer = prover ? await proven(holder.address, { practising: true }) : null;
         if (!current()) return;
-        if (proof === "unavailable") return fail("unavailable");
-        const source: NumberSource = proof === "made-up" ? "demo" : "telegram";
+        if (answer === "unavailable") return fail("unavailable");
+        const source: NumberSource = answer?.login ?? "demo";
         const onNumber = (number: string) => {
           if (current()) dispatch({ type: "SETUP_NUMBER", number });
         };
-        let why: ReturnType<typeof noProof> = "no_proof";
-        const claim = () => {
-          if (!prover || proof === "made-up") {
-            prover?.close();
-            return sdk.claimDemoNumber({ ...place, owner: holder.owner, onNumber });
-          }
-          onStage("proof");
-          const makeProof: MakeProof = async (request) => {
-            // Whoever has left needs no proof, and asking for one would start the prover again.
-            if (!current()) throw new Error("left");
-            const made = await prover.make(request).catch((error: unknown) => {
-              why = noProof(error);
-              throw error;
-            });
-            if (!current() || !(await pressed(wallet, current))) throw new Error("left");
-            onStage("linking");
-            return made;
-          };
-          return sdk.claimProvenNumber({
-            ...place,
-            owner: holder.owner,
-            ...proof,
-            makeProof,
-            onNumber,
-          });
-        };
-        const result = await claim().catch((): ClaimResult => ({
-          ok: false,
-          error: "unavailable",
-        }));
+        let result: Linked;
+        if (prover && answer) {
+          dispatch({ type: "LOGIN_CHOSEN", login: answer.login });
+          result = await linkProven(answer, prover, { holder, wallet, current, onStage }, onNumber);
+        } else {
+          // Asked for their own number, they took a made-up one after all.
+          if (prover) dispatch({ type: "MADE_UP_CHOSEN" });
+          prover?.close();
+          result = await linkMadeUp(holder, onNumber);
+        }
         if (!result.ok && result.error === "timeout") {
           const { number, identifier, hash } = result;
           unconfirmed = { owner: holder.address, number, source, identifier, hash };
         }
         if (!current()) return;
         if (result.ok) return finish(result.number, source, result.record, result.hash);
-        const failure = result.error === "no_proof" ? why : setupFailure(result.error);
-        fail(
-          holder.refusal() ?? failure,
-          "retryAfter" in result ? (result.retryAfter ?? null) : null,
-        );
+        fail(holder.refusal() ?? setupFailure(result.error), waitOf(result));
       } catch {
         fail("unavailable");
       } finally {
@@ -383,9 +476,9 @@ export function createNumberEffects(
       }
     });
 
-  /** What Telegram said about the number, or null to go on with a made-up one. */
-  function answerProof(idToken: string | null): void {
-    onProof?.(idToken);
+  /** What the login said about the number, or null to go on without its answer. */
+  function answerProof(idToken: string | null, login: Login = "telegram"): void {
+    onProof?.(idToken === null ? null : { idToken, login });
   }
 
   /**
@@ -489,7 +582,10 @@ export function createNumberEffects(
       if (answer.state === "unknown") return dispatch({ type: "OPEN_FAILED", reason: "failed" });
       // The link has ended or does not count any more, or the number was moved from somewhere
       // else: the wallet is there, and the person can link a number again.
-      if (answer.state !== "yes") return dispatch(nothing);
+      if (answer.state !== "yes") {
+        if (source === "demo") former = { owner: address, number: e164 };
+        return dispatch(nothing);
+      }
       foundAgain(address, { number: e164, source, record: answer.record });
     });
 
@@ -505,12 +601,88 @@ export function createNumberEffects(
       const answer = await sdk.resolvePhone(number, place).catch(() => null);
       if (!current()) return;
       if (answer?.status === "found" && answer.record.owner === address) {
-        const source: NumberSource = isDemoNumber(number) ? "demo" : "telegram";
-        foundAgain(address, { number, source, record: answer.record });
+        foundAgain(address, { number, source: sourceOf(number), record: answer.record });
         return remember();
       }
       const asked = answer && answer.status !== "unavailable" && answer.status !== "rate_limited";
       dispatch({ type: "RECALL_FAILED", reason: asked ? "elsewhere" : "failed" });
+    });
+
+  /* --------------------------------------------------------- keep it longer */
+
+  /**
+   * Links the number once more to the wallet it leads to, so that the link lasts longer. For the
+   * same wallet the directory keeps the person's mark: the pictures stay, and so does every
+   * payment that repeats. It also works after the link has ended, while nobody else has the
+   * number.
+   *
+   * A person's own number is shown to be theirs again, because numbers change hands.
+   */
+  const keep = () =>
+    alone(async (current) => {
+      const { mine } = getState();
+      if (mine.kind !== "keeping") return;
+      const { number, source, wallet, record } = mine.claim;
+      const fail = (reason: KeepFailure, retryAfter: number | null = null) => {
+        if (current()) dispatch({ type: "KEEP_FAILED", reason, retryAfter, at: now() });
+      };
+      const onStage = (stage: SetupStage) => {
+        if (current()) dispatch({ type: "CHANGE_STAGE", stage, asked: wallet });
+      };
+      const done = (longer: RecordView, hash?: string) =>
+        dispatch({
+          type: "KEEP_DONE",
+          record: longer,
+          href: hash ? txHref(hash) : undefined,
+          at: now(),
+        });
+      const prover = source === "telegram" ? startProver() : null;
+      proving = prover;
+      try {
+        // Nothing is awaited before this: Telegram's window opens in the same press (proven).
+        const answer = prover ? await proven(record.owner) : null;
+        if (!current()) return;
+        if (answer === "unavailable") return fail("failed");
+        if (prover && !answer) return dispatch({ type: "KEEP_LEFT" });
+        // Somebody with two accounts at Telegram may have used the other one. This is about the
+        // number on the card, so nothing is linked then.
+        const named = answer && sdk.numberInToken(answer.idToken);
+        if (named && named !== number) return fail("other_number");
+
+        onStage("linking");
+        if (wallet.kind !== "test") {
+          const problem = await withMoney(wallet, onStage);
+          if (problem) return fail(problem);
+          if (!current()) return;
+        }
+        const holder = await holderOf(wallet, { current, onStage });
+        if (!current()) return;
+        if (!holder) return fail("failed");
+        await shared.turn.wait();
+        if (!current()) return;
+        const { owner } = holder;
+        const result: Linked =
+          prover && answer
+            ? await linkProven(answer, prover, { holder, wallet, current, onStage })
+            : await sdk.claimDemoNumber({ ...place, owner, number }).catch(noAnswer);
+        if (!current()) return;
+        if (result.ok) return done(result.record, result.hash);
+        if (result.error === "timeout") {
+          // Sent, and the answer never came. The end of the link says whether it worked.
+          const read = await linkedOnStellar(result, holder.address);
+          if (!current()) return;
+          const longer =
+            read.state === "yes" &&
+            Date.parse(read.record.expiresAt) > Date.parse(record.expiresAt);
+          return longer ? done(read.record, result.hash) : fail("unknown");
+        }
+        fail(holder.refusal() ?? keepFailure(result.error), waitOf(result));
+      } catch {
+        fail("failed");
+      } finally {
+        prover?.close();
+        if (proving === prover) proving = null;
+      }
     });
 
   /* ------------------------------------------------------------------ move */
@@ -648,10 +820,7 @@ export function createNumberEffects(
    */
   function stopChange(): void {
     const { mine } = getState();
-    const waiting =
-      (mine.kind === "setup" || mine.kind === "moving" || mine.kind === "unlinking") &&
-      STOPPABLE.has(mine.stage);
-    if (!waiting) return;
+    if (!("stage" in mine) || !STOPPABLE.has(mine.stage)) return;
     run += 1;
     inflight = false;
     proving?.close();
@@ -712,10 +881,8 @@ export function createNumberEffects(
   /** Reads what is in the wallet the number leads to, or in the one opened here. */
   async function readBalance(): Promise<void> {
     const { mine, wallets: ours } = getState();
-    const account =
-      mine.kind === "linked" || mine.kind === "moving" || mine.kind === "unlinking"
-        ? mine.claim.record.owner
-        : ours.passkey?.address;
+    const claim = mine.kind === "unlinked" ? null : claimOf(mine);
+    const account = claim?.record.owner ?? ours.passkey?.address;
     // A wallet made here shows its first figure when its test dollars are settled (addDollars).
     if (!account || account === unsettled) return;
     if (isSmartAddress(account)) {
@@ -737,6 +904,7 @@ export function createNumberEffects(
     confirmLink,
     open,
     recall,
+    keep,
     move,
     unlink,
     stopChange,
@@ -748,6 +916,23 @@ export function createNumberEffects(
 
 /** Where the person can stop waiting. Anywhere else a change is on its way, or needs a second. */
 const STOPPABLE: ReadonlySet<SetupStage> = new Set(["proof", "confirm", "approve"]);
+
+/** The reasons that only linking has. Everything else is said in one sentence. */
+function keepFailure(error: Extract<Linked, { ok: false }>["error"]): KeepFailure {
+  const reason = setupFailure(error);
+  switch (reason) {
+    case "taken":
+    case "not_proven":
+    case "no_proof":
+    case "no_prover":
+    case "name_too_long":
+    case "rate_limited":
+    case "low_funds":
+      return reason;
+    default:
+      return "failed";
+  }
+}
 
 /** A move says less about a wallet that could not be made: it has one sentence for it. */
 function changeReason(reason: SetupFailure): ChangeFailure {

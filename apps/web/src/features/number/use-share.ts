@@ -5,13 +5,14 @@
  * apps there; elsewhere it is copied.
  *
  * Not for a person's own number: such a wallet asks our server who it is, with the number in
- * the address of the question. That way still works, but nobody is sent there from here.
+ * the address of the question. That way still works, but nobody is sent there from here. Nor for
+ * a practice number: such a wallet could not say that it is one.
  */
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { config } from "@/lib/config";
 import { formatPhone } from "@/lib/format";
-import { confirmedByTelegram, type Claim } from "@/state/machine";
+import { loginBehind, type Claim } from "@/state/machine";
 import { useMergen } from "@/state/store";
 import { isSmartAddress } from "@/state/wallets/types";
 
@@ -24,7 +25,7 @@ export function useShare(): (claim: Claim) => void {
       page: new URL("/app/pay", window.location.origin).href,
     };
     const text =
-      isSmartAddress(record.owner) || confirmedByTelegram(state, record)
+      isSmartAddress(record.owner) || loginBehind(state, record)
         ? t("number.shareNumber", shown)
         : t("number.shareText", { ...shown, address: `${number}*${config.federationDomain}` });
     const onPhone = window.matchMedia("(pointer: coarse)").matches;

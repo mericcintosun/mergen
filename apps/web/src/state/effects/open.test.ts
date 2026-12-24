@@ -6,6 +6,8 @@ import {
   NOW,
   OWN,
   PASSKEY,
+  PRACTICE,
+  PRACTISED,
   REAL,
   TELEGRAM,
   addressOf,
@@ -15,9 +17,11 @@ import {
   iso,
   linkedTo,
   ownPlace,
+  practising,
   run,
   setup,
   start,
+  type App,
   type World,
 } from "../test-kit";
 import { clearGuestKeys } from "../wallets/key-vault";
@@ -25,6 +29,7 @@ import { clearGuestKeys } from "../wallets/key-vault";
 beforeEach(clearGuestKeys);
 
 const IDENTIFIER = "e".repeat(64);
+const OFFLINE = { ok: false, error: "unavailable" } as const;
 const friend = { mark: 3, owner: addressOf("stranger") };
 const note = (over: Partial<Note> = {}): Note => ({
   number: { e164: FRIEND, identifier: IDENTIFIER, source: "demo" },
@@ -93,6 +98,26 @@ describe("opening the wallet that was made here", () => {
     });
   });
 
+  it("reads a practice number by the contract that counts for those alone", async () => {
+    const number = { e164: PRACTISED, identifier: IDENTIFIER, source: "practice" } as const;
+    const place = { ...practising.directory!, attester: PRACTICE };
+    const { app, open } = comeBack(
+      {
+        config: practising,
+        sdk: {
+          readDirectory: async () => ({ ...linkedTo(PASSKEY.address), attester: PRACTICE }),
+        },
+      },
+      note({ number }),
+    );
+    await open();
+    expect(app.sdk.readDirectory).toHaveBeenCalledExactlyOnceWith(IDENTIFIER, place);
+    expect(app.state().mine).toMatchObject({
+      kind: "linked",
+      claim: { number: PRACTISED, source: "practice", record: { attester: PRACTICE } },
+    });
+  });
+
   it("shows the wallet without a number that only we have vouched for", async () => {
     // From the time before Telegram's signature was checked on Stellar: the record is still
     // there under our own word, and nobody is paid by it any more.
@@ -132,6 +157,38 @@ describe("opening the wallet that was made here", () => {
       expect(app.state().mine).toMatchObject({ kind: "linked", claim: { number: OWN } });
       expect(app.passkeys.make).not.toHaveBeenCalled();
     }
+  });
+
+  it("gives a made-up number back after its end, while nobody else has it", async () => {
+    // Payments that repeat wait for that number, in that wallet. Another one would not help them.
+    const ended = { readDirectory: async () => ({ status: "expired", expiredAt: 1 }) as const };
+    const numbers = (app: App) =>
+      vi.mocked(app.sdk.claimDemoNumber).mock.calls.map(([{ number }]) => number);
+    const begin = async (app: App) => {
+      app.dispatch({ type: "SETUP_STARTED", how: "passkey" });
+      await app.effects.setUp();
+    };
+
+    const back = comeBack({ sdk: ended });
+    await back.open();
+    vi.mocked(back.app.sdk.claimDemoNumber).mockResolvedValueOnce(OFFLINE);
+    await begin(back.app);
+    back.app.dispatch({ type: "SETUP_RETRY" });
+    await back.app.effects.setUp();
+    expect(numbers(back.app)).toEqual([FRIEND, FRIEND]);
+    expect(back.app.state().mine.kind).toBe("linked");
+
+    // Somebody else has it by now: then any other one will do, and it is asked for once only.
+    const late = comeBack({ sdk: ended });
+    await late.open();
+    vi.mocked(late.app.sdk.claimDemoNumber)
+      .mockResolvedValueOnce({ ok: false, error: "taken" })
+      .mockResolvedValueOnce(OFFLINE);
+    await begin(late.app);
+    late.app.dispatch({ type: "SETUP_RETRY" });
+    await late.app.effects.setUp();
+    expect(numbers(late.app)).toEqual([FRIEND, undefined, undefined]);
+    expect(late.app.state().mine).toMatchObject({ kind: "linked", claim: { number: OWN } });
   });
 
   it("asks Stellar nothing when it never had a number", async () => {
@@ -291,6 +348,26 @@ describe("opening a wallet on a device that does not know of it", () => {
       number: { e164: FRIEND, identifier: "c".repeat(64), source: "demo" },
       people: {},
     });
+  });
+
+  it("knows from the number which login was behind it", async () => {
+    const named = [
+      [REAL, "telegram", {}],
+      [PRACTISED, "practice", { config: practising }],
+      [FRIEND, "demo", { config: practising }],
+    ] as const;
+    for (const [number, source, world] of named) {
+      const { app, open, type } = elsewhere({
+        ...world,
+        sdk: { resolvePhone: async (typed) => found({ owner: PASSKEY.address }, typed) },
+      });
+      await open();
+      await type(number);
+      expect(app.state().mine, number).toMatchObject({ kind: "linked", claim: { number, source } });
+      expect(app.passkeys.remember).toHaveBeenCalledWith(
+        expect.objectContaining({ number: expect.objectContaining({ e164: number, source }) }),
+      );
+    }
   });
 
   it("does not take it for theirs when the network drops", async () => {

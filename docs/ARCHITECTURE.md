@@ -224,12 +224,13 @@ The directory, the tokens (at most four) and the price feed are fixed when the c
 **A rule names a person, not an address.** An address is a wallet, and people change wallets: an order to an address would go on paying the old one. A rule has the identifier of a number and the mark of the person who holds it. Every payment reads the directory again.
 
 - The same mark: the money goes to the wallet that person has on that day.
-- The number was unlinked: nothing is paid.
+- The link has ended: nothing is paid (`Expired`), and the order waits. When the same wallet links the number again, the mark is the same, and the order goes on.
+- The number was unlinked: nothing is paid. Linked again, it has another mark.
 - Another mark: somebody else has the number now, and nothing is paid (`PersonChanged`).
 
 **The limit of a budget slides.** The contract keeps the payments of the last window as a list of at most 32, adds them up, and refuses one that would go over the limit. A single number that shrinks with time would be cheaper, and would let almost twice the limit through. There is a limit on the whole as well: the limit times the number of windows until the end, rounded to a whole one.
 
-**Nothing runs by itself.** There is no clock on Stellar, so somebody has to call `run` when a payment is due. The web app does it for the orders of the wallet that is open in it, through the number service. A payment that comes late is made once. Payments that were missed are skipped and not made up for: after a pause, nobody wants three months at once.
+**Nothing runs by itself.** There is no clock on Stellar, so somebody has to call `run` when a payment is due. Anybody may. [The app does it, and so does a public job once a day](#a-standing-order). A payment that comes late is made once. It can come late until the next one is due. After that it was missed, and it is skipped and not made up for: after a pause, nobody wants three months at once.
 
 **Bounds:** a period of 60 seconds to 160 days, in which an order pays at most once (a payment that was triggered late can be followed directly by the next one), the last payment due at most 160 days ahead (the network keeps an allowance for 180 days), at most ten rules for each payer, notes of at most 64 bytes. Stellar charges for keeping a rule until its last payment, and in advance: an order of three monthly payments cost 0.64 XLM, and running it 0.0012 XLM.
 
@@ -266,7 +267,7 @@ The version of the lookup key is part of every identifier, and the directory wri
 | Which Telegram     | A **pretend one**, whose key is public on purpose ([pretend-telegram.ts](../packages/telegram-proof/src/pretend-telegram.ts)). Anybody can sign any number with it | The real one, with the key that it publishes                                |
 | Addresses          | [sandbox.json](../contracts/deployments/sandbox.json)                                                                                                              | [demo.json](../contracts/deployments/demo.json)                             |
 
-Both run the same code: `pnpm chain:verify` builds the contracts from this checkout and compares them with what the network has, byte for byte. Both use the same price feed and the same tokens: XLM, and Circle's test dollar.
+Both run the same code: `pnpm chain:verify` builds the contracts from this checkout and compares them with what the network has, byte for byte. Both use the same price feed and the same tokens: XLM, and Circle's test dollar. The demo has one contract more: it goes by the pretend Telegram, for [the practice login](#the-practice-login) and its hundred numbers.
 
 ### What this hides, and from whom
 
@@ -313,6 +314,8 @@ sequenceDiagram
 When the connection drops after the transaction was sent, the SDK keeps asking for as long as a ledger could still take it. If nobody can say how it ended, the answer is `timeout`, with the number and the transaction. The app then looks that number up before it asks for another.
 
 A wallet that is new to the test network gets free test money first, from Friendbot. A demo number stays linked for 7 days, a real one for 30.
+
+**To keep a number for longer**, the same wallet links it once more: with a new voucher, or for a real number with a new login and a new proof. The mark and `owner_since` stay, so nothing changes for the people who pay it. Only `verified_at` and `expires_at` are new. In the app this is **Keep it longer** on My number. When Telegram answers with another number, the app stops there and changes nothing. After the end it still works, as long as nobody else has linked the number.
 
 ### Pay
 
@@ -394,7 +397,16 @@ sequenceDiagram
   end
 ```
 
-In the app, "Repeat every month" on a receipt sets up five payments, 30 days apart, from the wallet the person made there. While that wallet is open, the app reads its orders once a minute and asks the number service to run the ones that are due (`POST /v1/orders/run`). The service sends the transaction and pays the fee, from an account that is used for nothing else. It cannot change who is paid or how much, and an order pays at most once in each period: the service picks only the moment inside it.
+In the app, "Repeat every month" on a receipt sets up five payments, 30 days apart, from the wallet the person made there.
+
+**Who starts a payment.** Two things do. Neither can change who is paid or how much, and an order pays at most once in each period, so they pick only the moment inside it.
+
+- **The app**, while the payer's wallet is open in it. It reads the orders once a minute and asks the number service to run the ones that are due (`POST /v1/orders/run`). The service sends the transaction and pays the fee, from an account that is used for nothing else.
+- **[A job on GitHub](../.github/workflows/orders.yml)**, once a day, for every order of the public site. It runs `pnpm chain:orders demo` ([chain-orders.mjs](../scripts/chain-orders.mjs)), and anybody else can run that too. It needs no secret: a throwaway account with test money from Friendbot pays the fees.
+
+An order's id is a hash, so the job cannot count the orders up. It finds them in the contract's public events. Stellar's RPC server forgets an event after about seven days, and [stellar.expert](https://stellar.expert) keeps all of them, so the job asks both. It asks the contract about each payment before it sends one. It prints counts, reasons and links to the transactions, never a number or an identifier.
+
+**The number has to be linked on that day.** The link of a real number lasts 30 days and that of a demo number 7. So by the day of the next payment it has ended, unless the person [kept the number for longer](#link-a-number). The app reads the number's record together with the order. When a link ends too early, the receipt and **Activity** say so beforehand. When a payment is due and cannot go out, its row in **Activity** says why: the link has ended, the number is off, or somebody else may have it now.
 
 ### Turn it off
 
@@ -445,6 +457,8 @@ Nothing is sent to the main network for this. Reading is a simulated call.
 On the test network a person can link their own phone number, and nobody has to take our word for it. [Telegram](https://core.telegram.org/bots/telegram-login) says who has which number, and a contract on Stellar checks that Telegram said it.
 
 Before there was this contract, our number service looked at Telegram's answer and vouched for the number with its key. Everybody had to believe that it had looked. Now a contract looks, and nobody has a key to it. It never gets the answer itself: the number is in there, and everybody can read the ledger. It gets Telegram's signature and a **zero-knowledge proof**, which the person's own device makes. The proof shows that the answer says what it has to say, and shows nothing else that is in it.
+
+Nobody has to give Telegram their number to see all this. On the public site [the practice login](#the-practice-login) does the same with a made-up one.
 
 | Part                                                                                           | What it is                                                                                                                                              |
 | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -558,14 +572,34 @@ Anybody can ask the contract for its `config` (the directory, the bot and Telegr
 
 A reader has to ask for the right identifier and trust the right attester. One function of the SDK decides both, `vouchingFor` in [deployment.ts](../packages/sdk/src/deployment.ts), and every lookup goes through it. It depends on the `attester` that an app names:
 
-| The number                       | Ours, as in the demo              | The contract                | One of your own          |
-| -------------------------------- | --------------------------------- | --------------------------- | ------------------------ |
-| Made up, +44 7700 900 000 to 999 | Our number service, version 1     | Nobody. None is found       | That attester, version 1 |
-| Any other                        | **The contract alone**, version 2 | **The contract**, version 2 | That attester, version 1 |
+| The number                            | Ours, as in the demo                                                                                               | The contract                | One of your own          |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------- | ------------------------ |
+| Made up, +44 7700 900 000 to 999      | Our number service, version 1                                                                                      | Nobody. None is found       | That attester, version 1 |
+| For practice, +1 212 555 0100 to 0199 | [The practice contract](#the-practice-login) alone, version 2, in an app that names it. Without it, like any other | **The contract**, version 2 | That attester, version 1 |
+| Any other                             | **The contract alone**, version 2                                                                                  | **The contract**, version 2 | That attester, version 1 |
 
 - **A record of ours for a real number is not found.** We could still write one into the directory, because anybody can vouch there. Nobody who goes by the rule reads it. That is also true of the real numbers that our service vouched for itself, from 20 December 2026 until the contract took its place: their owners have to link them again.
 - **Made-up numbers keep the key.** Nobody has a Telegram account with one, so nobody could prove it.
 - **A payment names the attester that the lookup named** (`record.attester`), and the pay contract asks for the same one again. An order or a budget has one attester, so real and made-up numbers do not go into the same one.
+
+### The practice login
+
+To see a number of their own at work, people have to log in to Telegram. Somebody who is only looking around may not want that. For them the public site has a second login, under the button for Telegram. It opens a page of ours, `/practice-login`, which says first of all that it is not Telegram. That page signs an answer as Telegram would, for a made-up number from +1 212 555 0100 to 0199, with the key of the [pretend Telegram](../packages/telegram-proof/src/pretend-telegram.ts). **Everybody knows that key.** All that comes after it is the real thing: the proof on the device, the checks on Stellar, the link and the payments.
+
+A contract of its own goes by that key: `practice` in [demo.json](../contracts/deployments/demo.json). It has the same code as the contract for real numbers, and another key in it.
+
+**Why a key that everybody knows does no harm.** With it, anybody can sign that any number is theirs. The practice contract believes them, so anybody can write a record for anybody's number into the demo's directory. That is nothing new: anybody can be an [attester](#the-directory) and vouch there for whatever they like. What counts is whose word a reader takes. Readers take the word of the practice contract for those hundred numbers and for no other. `vouchingFor` decides it, and the hundred are a fixed pattern in its code: nothing on the ledger, in a login or in the answer of a server can add a number to them.
+
+- **For a real number, nobody asks the practice contract.** The SDK reads what the contract for real numbers has approved, and the pay contract asks for exactly that record again.
+- **For the hundred numbers, nobody else is asked.** If the contract for real numbers had a record of one of them too, it would not count. We expect none: they are kept for fiction, and no phone company gives them to anybody.
+- **It counts only where it is named,** and only beside the attester that it was set up for. The app of the public site names it, and so does its number service. The packages do not by themselves. For them the hundred numbers are like any others, and lead to nobody. How an app of yours names it is in the [README of the SDK](../packages/sdk/README.md#the-practice-login).
+- **Everybody is told.** Where a real number says that Telegram has confirmed it, a practice number says that it is one, and that its login was a pretend one. In the app its owner reads that, and so does everybody who looks it up or pays it. A wallet that uses [the standard address lookup](#wallet-address-service) shows no such line, about any number.
+- **There are no orders and no budgets for it.** They keep an identifier and not the number, and they pay by it for months. Nobody could see any more that it was a practice number. So the SDK does not make one.
+- **A link lasts one day.** A hundred numbers have to do for everybody.
+
+**The page sends nothing to anybody.** Its content security policy stops every request and every form that a script on it could try. What it signs goes to the page of this site that has opened it, and to no other. It refuses every number but the hundred, so nobody signs their own by mistake, and search engines leave it out. The build looks at what it has made ([vite.complete.ts](../apps/web/vite.complete.ts)): the page is there, it says in all three languages that it is not Telegram, and the key is in the script of that page and in no part of the app.
+
+The sandbox needs neither the page nor the second contract. Its contract for real numbers goes by the pretend key for every number, and that is why the sandbox proves nothing about anybody.
 
 ### What it costs
 
@@ -597,6 +631,7 @@ Measured on 23 December 2026, on the test network.
 
 - **We.** No key of ours counts for a real number, and the contract cannot be changed. Our number service has no code left that could sign for one. We can neither link a real number nor move it.
 - **A thief with the attester's key.** It counts for made-up numbers only.
+- **Anybody with the key of the practice login, which is everybody.** It counts for [a hundred made-up numbers](#the-practice-login) only.
 - **A thief with the lookup key.** They can find out which numbers are linked, by trying them. They cannot make a link.
 - **Somebody who copies an answer or a proof.** It is for one wallet, on one network, with one contract, and that wallet has to approve.
 - **The blind lookup service.** It can refuse to answer, and then a number can neither be linked nor found. A wrong answer does not fit its public key and is thrown away.
@@ -649,6 +684,7 @@ Whoever pays the numbers that are linked there has to name that contract. Our ap
 | `pnpm circuit:check`                                     | The circuit in this repository is the one that the contract checks                                                                                                                                            |
 | `cd contracts && cargo test -p mergen-telegram-attester` | Two real proofs link a number. Evidence for another wallet, number, bot, contract or network is refused, and so is a changed proof or signature. The RSA check gets all 257 cases of Project Wycheproof right |
 | `pnpm chain:telegram`                                    | The whole way on the test network, with the pretend Telegram and throwaway keys                                                                                                                               |
+| `pnpm chain:practice`                                    | [The practice login](#the-practice-login) on the public demo: linked, found, paid. The contract for real numbers refuses that login, and a practice record of any other number counts for nobody              |
 | `pnpm chain:verify`                                      | The contracts on Stellar are the code in this repository, byte for byte                                                                                                                                       |
 
 The key in the demo's contract is the one that Telegram publishes as `oidc-1` at [oauth.telegram.org](https://oauth.telegram.org/.well-known/jwks.json): ask the contract for its `config`, and compare the 256 bytes.
@@ -737,6 +773,8 @@ stateDiagram-v2
   recall --> linked: the number typed leads to this wallet
   recall --> setup: I do not remember it
   locked --> start: opened without a number, or started again without it
+  linked --> keeping: Keep it longer
+  keeping --> linked: linked for longer, or not
   linked --> moving: Change wallet
   moving --> linked: moved, or not
   linked --> unlinking: Slide to turn off
@@ -789,11 +827,13 @@ Everything else is in memory. The phone number is never in a URL of the site or 
 | `/tr`, `/tr/how-it-works`, `/tr/privacy` | The site, in Turkish                                                                                               | Yes                      |
 | `/app`, `/app/pay`, `/app/activity`      | The app: My number, Pay, Activity                                                                                  | No                       |
 | `/pretend-telegram`                      | Stands in for Telegram's window, in `pnpm dev` and in a build for the sandbox. The public site is built without it | No                       |
+| `/practice-login`                        | [The practice login](#the-practice-login), in a build for the public site. It says that it is not Telegram         | No                       |
 | Anything else                            | Not found, with status 404                                                                                         | No                       |
 
 - **One address for each language on the site, one for all in the app.** A link keeps its language. A visit without one follows the person's own choice, then the browser's languages, then English.
 - **Every word is in `src/i18n`**, one folder for each language. The English words decide which entries there are, and a missing one in another language is a compile error. One test ([copy.test.ts](../apps/web/src/i18n/copy.test.ts)) checks every language against the words the interface never uses.
 - **English is part of the first script.** The Spanish and the Turkish words are files of their own, and only their readers load them.
+- **The two logins of our own are not part of the app.** Each is a small page that its own script draws ([vite.own-page.ts](../apps/web/vite.own-page.ts)), and a build has one of the two. The app opens it in a window, as it opens Telegram's.
 
 ### What the server sends
 
@@ -830,13 +870,15 @@ All three services send `Access-Control-Allow-Origin: *`, so a page on any site 
 | `POST /v1/dev/fund`                           | Free test money, for browsers that cannot reach Friendbot                                                                                                                                                                               |
 | `POST /v1/demo/claim`, `POST /v1/demo/revoke` | Only with the local stand-in store, on a machine without a contract                                                                                                                                                                     |
 
+By identifier, a record of [the practice contract](#the-practice-login) is given in the same way: only when the identifier belongs to one of the hundred practice numbers.
+
 A lookup answers `{ status, record }`. `status` is `found`, `none`, `expired` or `conflict`:
 
 ```ts
 type RecordView = {
   identifier: string; // 64 hex characters, never the number
   owner: string; // the wallet to pay (G…, or C… for a smart wallet)
-  attester?: string; // who vouches: an account (G…), or the contract for real numbers (C…)
+  attester?: string; // who vouches: an account (G…), or a contract that checks a login (C…)
   ownerSince: string; // since when the number leads to this wallet
   mark: number; // the person; picturesOf(mark) gives the three pictures
   markSince: string; // since when this person has the number
@@ -926,9 +968,11 @@ pnpm dev
 | `pnpm chain:setup`                      | Prepares this machine, as `pnpm dev` does                                                               | Once, and again when the sample has ended            |
 | `pnpm chain:proof`                      | [Shows what the contracts promise](#turn-it-off), with links                                            | Yes, with throwaway keys                             |
 | `pnpm chain:telegram`                   | Links [a real number](#proving-a-real-number) with a pretend login, and shows what the contract refuses | Yes, with throwaway keys                             |
+| `pnpm chain:practice`                   | Shows [the practice login](#the-practice-login) at work, and that its public key does no harm           | Yes, with throwaway keys                             |
 | `pnpm chain:verify`                     | Compares the code on Stellar with this checkout                                                         | No                                                   |
 | `pnpm circuit:check`                    | Builds the circuit again and compares it with what the contract checks                                  | No                                                   |
 | `pnpm chain:keepalive`                  | Extends how long the test network stores the contracts. Needs no key of this project                    | Yes, from a throwaway account                        |
+| `pnpm chain:orders`                     | Makes the payments of [standing orders](#a-standing-order) that are due. Needs no key of this project   | Yes, from a throwaway account. None with `--dry`     |
 | `pnpm chain:deploy`                     | Puts new contracts on the test network and rewrites a deployment file                                   | Yes, with throwaway keys                             |
 | `pnpm mainnet`, `pnpm mainnet:rehearse` | [The main-network launch](../scripts/mainnet/README.md), and its rehearsal on the test network          | On the main network only with a person at a terminal |
 
@@ -967,6 +1011,7 @@ On a developer's machine they are in [wrangler.jsonc](../services/attester/wrang
 | `DIRECTORY_CONTRACT_ID`               | empty; `pnpm dev` writes the sandbox's                     | The directory                                                                                                                        |
 | `MANDATE_CONTRACT_ID`                 | empty; `pnpm dev` writes the sandbox's                     | With it, the service can trigger standing orders                                                                                     |
 | `TELEGRAM_ATTESTER`                   | empty; `pnpm dev` writes the sandbox's                     | [The contract that vouches for real numbers](#proving-a-real-number). With it, the attester above counts for made-up numbers only    |
+| `PRACTICE_ATTESTER`                   | empty, on a developer's machine too                        | [The practice contract](#the-practice-login). It counts for +1 212 555 0100 to 0199 only, and never on the main network              |
 | `LOOKUP_SECRET`, `LOOKUP_KEY_VERSION` | empty: the published test key                              | **Secret.** A lookup key of the host's own, 64 hex characters, and its version from 1                                                |
 | `DEMO_TTL_HOURS`                      | `168`                                                      | How long a made-up number stays linked                                                                                               |
 | `RPC_URL`                             | `https://soroban-testnet.stellar.org`                      | Soroban RPC                                                                                                                          |
@@ -1002,6 +1047,8 @@ The demo has two. Neither is ever printed, committed or put on a command line. N
 | The attester's key (`ATTESTER_SECRET`) | `services/attester/.dev.vars`, and the host's secret settings | With made-up numbers, [what a dishonest attester can do](#what-a-dishonest-attester-can-do)     |
 | The lookup key (`LOOKUP_SECRET`)       | `services/hosted/.demo.vars`, and the host's secret settings  | Work out which numbers are linked, by trying them. If it is lost, no link can be found any more |
 
+The key of the practice login is not one of them. It is in this repository for everybody to read, and [that does no harm](#the-practice-login).
+
 ## Hosting
 
 The site and the three services run on one origin. [vercel.json](../vercel.json) describes it, [api/svc.js](../api/svc.js) is the function, and [services/hosted](../services/hosted/README.md) is the code behind it.
@@ -1009,7 +1056,7 @@ The site and the three services run on one origin. [vercel.json](../vercel.json)
 1. The build ([build-all.mjs](../services/hosted/scripts/build-all.mjs)) makes the packages, then the site for the contracts that `MERGEN_DEPLOYMENT` names, then one file with the three services in it. The two secrets are kept out of the site's build. The site's build also makes [the prover's files](../packages/telegram-proof/src/files.ts). 16.8 MB of them come from Aztec's server the first time, and a file with another SHA-256 than expected stops the build.
 2. The host serves the site's files. Five paths go to the function: `/svc/attester`, `/svc/pepper`, `/svc/wallets`, `/address` and `/.well-known/stellar.toml`.
 3. Every page has a file of its own, so there is no catch-all: an address that is no page gets a real 404.
-4. Every answer has a content security policy. Scripts come from the site itself, apart from one inline script that is named by its hash. WebAssembly may run, because the prover needs it; a text may not become a script. `vite preview` sends the same headers, and a test keeps the policy and the code in step.
+4. Every answer has a content security policy. Scripts come from the site itself, apart from one inline script that is named by its hash. WebAssembly may run, because the prover needs it; a text may not become a script. `vite preview` sends the same headers, and a test keeps the policy and the code in step. The practice login brings a stricter policy of its own along, in its HTML.
 
 **How it differs from your machine:**
 
@@ -1062,14 +1109,16 @@ Only made-up numbers are linked there. The public history keeps every link for g
 
 - **Nothing of ours is audited**: not the contracts, not the circuit, not the cryptography around them. The checker of the proofs was audited [in an earlier version only](../SECURITY.md#what-is-audited-and-what-is-not).
 - **Real numbers are a trial, and not for real money.** Nobody outside has checked their proofs, and the curve under them [has been called insecure](../SECURITY.md#known-and-not-solved-yet).
-- **A real number needs a device that can make the proof**, with about 310 MB of memory to spare. There is no other way in.
+- **A real number needs a device that can make the proof**, with about 310 MB of memory to spare. There is no other way in. A practice number needs the same.
+- **The practice numbers can run out.** There are a hundred. Our page links one for a day, but whoever uses the public key without our page can hold one for up to 31 days, and all hundred if they like. Then nobody else can practise until those links end. Real numbers have nothing to do with it.
 - **One server holds the lookup key.** Whoever gets it can work out which numbers are linked, by trying them. Somebody without it can only ask our services about one number after the other. [The limits](#limits-on-callers) make that slow, and not impossible for somebody with many networks.
 - **The lookup key cannot be changed.** A new key means a new directory, and every number has to be linked again.
 - **Limits on callers are kept in memory**, in each copy of a service. They start again when it restarts.
 - **The passkey wallet has one key.** Deleting the passkey deletes the wallet, and there is no second way in.
 - **A smart wallet cannot send anything by itself.** Our test wallet does it and pays the fees. With real money an app needs a service for that.
 - **Notes about the people a person has paid live on one device.** On another one, everybody is "the first time" again.
-- **A standing order waits for somebody to trigger it.** There is no service that watches for due payments.
+- **A standing order waits for somebody to trigger it.** [A job on GitHub](#a-standing-order) looks once a day, so a payment can be a day late. It comes later still when that job, Friendbot or the RPC server is down for a day. Orders in the sandbox have no such job, and a deployment of your own needs one.
+- **A monthly payment needs the other person.** They have to keep their number linked, and nothing reminds them of it. The payer sees in the app that a payment waits, and has to tell them.
 - **Browser wallets were tested with a stand-in**, and passkeys with Chromium's virtual device. Real extensions and phones have to be tried by hand.
 - **Contracts are stored for a limited time.** Somebody has to extend it, which `pnpm chain:keepalive` does. The test network is also reset from time to time. Then everything has to be deployed again, and the examples with other companies have to run again: the landing page links to a payment of theirs ([partners.ts](../apps/web/src/pages/landing/partners.ts)).
 - **The contracts cannot be changed.** A fix means new contracts, new addresses, and linking again. So does [a new key of Telegram's](#when-telegram-changes-its-key-or-we-change-the-circuit), for real numbers.

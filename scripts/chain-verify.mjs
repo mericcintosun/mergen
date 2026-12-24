@@ -16,6 +16,10 @@
 // On Linux two of the contracts come out with the same size and other bytes from the same
 // source: this script then says which ones it confirmed and which ones it could not.
 //
+// Two contracts of the demo have the same code: the one that vouches for real numbers, and the
+// practice contract, which believes a key that everybody knows. So the bytes do not say which is
+// which. What each of them was set up with does, and that is compared too, on every machine.
+//
 // Reads only: no key, no account, no fee.
 //
 // Run: pnpm chain:verify
@@ -31,8 +35,9 @@ import {
   contractOf,
   readDeployment,
 } from "./lib/contracts.mjs";
-import { sha256 } from "./lib/ledger.mjs";
-import { EXPLORER, RPC_URL } from "./lib/settings.mjs";
+import { PRETEND_KEY } from "../packages/telegram-proof/src/pretend-telegram.ts";
+import { ledgerOf, sha256 } from "./lib/ledger.mjs";
+import { EXPLORER, RPC_URL, TESTNET } from "./lib/settings.mjs";
 import { stellar } from "./lib/stellar.mjs";
 
 const PUBLIC_EXPLORER = "https://stellar.expert/explorer/public";
@@ -57,6 +62,32 @@ const local = {};
 for (const name of Object.keys(CONTRACTS)) {
   const code = await builtCode(name);
   local[name] = code && sha256(code);
+}
+
+/** The contracts that check a login, and whether each has to believe the pretend Telegram. */
+const LOGINS = {
+  sandbox: { telegram: true },
+  demo: { telegram: false, practice: true },
+};
+
+/**
+ * What a contract that checks logins was set up with, in words, or what is wrong with it. Nobody
+ * can change it afterwards. One that vouches for real numbers must never know the public key.
+ */
+async function setUpOf(deployment, name, contracts) {
+  const { contractId, app } = contracts[name];
+  const config = await ledgerOf(TESTNET)
+    .read(contractId, "config")
+    .catch(() => null);
+  if (!config) fail(`the network did not say what ${name} was set up with (${contractId}).`);
+  const pretend = Buffer.from(config.telegram_key).equals(Buffer.from(PRETEND_KEY));
+  const whose = pretend ? "the key that everybody knows" : "a key that is not the pretend one";
+  const right =
+    config.directory === contracts.directory &&
+    String(config.app) === app &&
+    pretend === LOGINS[deployment][name];
+  if (!right) fail(`${name} of the ${deployment} was set up with something else (${whose}).`);
+  return `this directory, app ${app}, ${whose}`;
 }
 
 /** The kind of machine the deployed contracts were built on. */
@@ -99,6 +130,9 @@ for (const { name: deployment, title, explorer } of DEPLOYMENTS) {
     console.log(`  ${name}  ${explorer}/contract/${id}`);
     console.log(`    on Stellar  ${there}`);
     console.log(`    built here  ${here ?? "-"}  ${verdict}`);
+    if (name in (LOGINS[deployment] ?? {})) {
+      console.log(`    set up with ${await setUpOf(deployment, name, contracts)}`);
+    }
   }
 }
 

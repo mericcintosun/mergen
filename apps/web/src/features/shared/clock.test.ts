@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
-import { describe, expect, it } from "vitest";
-import { agoText, clockText, endsText } from "./clock";
+import { afterEach, describe, expect, it } from "vitest";
+import { setCurrentLocale } from "@/i18n/locale";
+import { agoText, clockText, dayText, endsText } from "./clock";
 
 /** Gives back which words would be used, and with what. The words themselves may change. */
 const t = ((key: string, values?: object) =>
@@ -26,6 +27,19 @@ describe("when a link ends", () => {
     expect(ends(2 * HOUR)).toBe('number.ends.hours {"hours":2}');
     expect(ends(80 * 60_000)).toBe("number.ends.soon");
     expect(ends(-HOUR)).toBe("number.ends.soon");
+  });
+});
+
+describe("a day", () => {
+  afterEach(() => setCurrentLocale("en"));
+
+  it("is written as people of that language write it", () => {
+    const days = (["en", "es", "tr"] as const).map((language) => {
+      setCurrentLocale(language);
+      return dayText(NOW);
+    });
+    expect(days).toEqual(["December 17", "17 de diciembre", "17 Aralık"]);
+    expect(dayText(iso(NOW))).toBe("17 Aralık");
   });
 });
 

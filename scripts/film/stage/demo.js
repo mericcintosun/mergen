@@ -284,9 +284,9 @@ function buildLast(root) {
     root,
   );
   el(
-    `<p class="honest">Every payment made in the app is a real transaction on Stellar’s test network,
-      and the refused one is on the main network. Only the waiting was cut. Dani and the phone
-      numbers are made up, and a page of ours stands in for Telegram’s.</p>`,
+    `<p class="honest">Every payment here is a real transaction: in the app on Stellar’s test network,
+      and on the card on its main network. Only the waiting was cut. Dani and the phone numbers are
+      made up, and a page of ours stands in for Telegram’s.</p>`,
     root,
   );
   return (s) => {

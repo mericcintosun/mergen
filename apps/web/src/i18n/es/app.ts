@@ -18,6 +18,8 @@ export const app: AppWords = {
     about: {
       title: "Sobre esta demo",
       body: "Esta es una demo en la red de prueba de Stellar. El dinero es de prueba, no es dinero real. Tu vínculo se guarda ahí y termina por sí solo después de {{days}} días.",
+      bodyDay:
+        "Esta es una demo en la red de prueba de Stellar. El dinero es de prueba, no es dinero real. Tu vínculo se guarda ahí y termina por sí solo después de 1 día.",
       real: "Los números de teléfono reales también funcionan, como ensayo. La forma de comprobarlos es nueva y ningún experto externo la ha revisado. Úsalos solo para probar, nunca con dinero real.",
       close: "Entendido",
     },
@@ -61,6 +63,7 @@ export const app: AppWords = {
     lead: "Tres pasos. Tú solo haces el primero.",
     leadBack: "Tu billetera está lista. Todavía no tiene un número.",
     leadOwn: "Tres pasos. El segundo es con Telegram.",
+    leadPractice: "Tres pasos. El segundo es un acceso de práctica.",
     steps: {
       wallet: {
         title: "Crea tu billetera",
@@ -76,11 +79,15 @@ export const app: AppWords = {
       number: {
         title: "Consigue un número",
         titleOwn: "Usa tu propio número",
+        titlePractice: "Usa un número de práctica",
         idle: "Un número de teléfono inventado para esta demo.",
         idleOwn: "Telegram confirma que es tuyo.",
+        idlePractice: "Uno inventado, con un acceso simulado.",
         finding: "Buscando un número libre…",
         prove: "Presiona el botón de abajo y acepta en Telegram. Tu número no nos llega.",
+        provePractice: "Presiona el botón de abajo. Se abre una página nuestra, no Telegram.",
         checking: "Tu dispositivo comprueba la respuesta de Telegram…",
+        checkingPractice: "Tu dispositivo comprueba la respuesta…",
         done: "Listo.",
       },
       link: {
@@ -100,12 +107,31 @@ export const app: AppWords = {
     note: "Gratis, con dinero de prueba.",
     telegram: "Continuar con Telegram",
     telegramLink: "Abrir Telegram en otra pestaña",
+    open: {
+      telegram: "La ventana de Telegram está abierta. Acepta allí.",
+      practice: "La ventana de práctica está abierta. Sigue allí.",
+    },
     telegramErrors: {
       blocked: "Tu navegador no abrió la ventana de Telegram. Ábrela en otra pestaña.",
       no_answer:
         "Telegram todavía no responde. Di que sí allí, o ábrelo otra vez. Si no llega nada, permite las ventanas en esta página y vuelve a cargarla.",
       inside_telegram: "Abre esta página en un navegador fuera de Telegram e intenta de nuevo.",
       refused: "Telegram no compartió tu número. Puedes intentar de nuevo.",
+    },
+    practice: {
+      offer: "¿Solo estás mirando? Practica con un acceso simulado",
+      open: "Abrir el acceso de práctica",
+      link: "Abrir el acceso de práctica en otra pestaña",
+      errors: {
+        blocked: "Tu navegador no abrió la ventana. Ábrela en otra pestaña.",
+        no_answer:
+          "Todavía no llega nada. Continúa en la otra pestaña, o ábrela otra vez. Si no llega nada, permite las ventanas en esta página y vuelve a cargarla.",
+        refused: "Saliste del acceso de práctica. Puedes intentar de nuevo.",
+        taken:
+          "Otra persona está practicando con ese número. No se vinculó nada. Intenta de nuevo y elige otro.",
+        not_proven:
+          "La respuesta no sirve aquí, o ya es demasiado antigua. No se vinculó nada. Intenta de nuevo.",
+      },
     },
     madeUp: "Usar un número inventado",
     checking: {
@@ -132,6 +158,8 @@ export const app: AppWords = {
         "Este número ya lleva a otra billetera. Desactívalo ahí primero, o espera a que ese vínculo termine.",
       not_proven:
         "Telegram no confirmó el número, o su respuesta ya es demasiado antigua. No se vinculó nada. Intenta de nuevo.",
+      not_a_phone:
+        "Telegram dio un número que solo funciona en Telegram. Nadie podría pagarle, así que no se vinculó nada. Entra allí con una cuenta que tenga un número de teléfono.",
       no_proof:
         "Este dispositivo no pudo terminar la comprobación. No se vinculó nada. Intenta de nuevo. Una computadora puede lograrlo donde un teléfono no.",
       no_prover:
@@ -213,7 +241,7 @@ export const app: AppWords = {
       soon: "Termina en menos de una hora",
     },
     confirmed: "Telegram confirmó este número.",
-    renew: "{{ends}}. Después, entra otra vez con Telegram.",
+    practice: "Este es un número de práctica. El acceso fue simulado.",
     share: "Compartir",
     shareText:
       "Puedes pagarme con mi número de teléfono: {{number}}. Abre {{page}} o envía a {{address}} desde cualquier billetera Stellar.",
@@ -221,6 +249,47 @@ export const app: AppWords = {
     shared: "Copiado. Envíaselo a quien te paga.",
     move: "Cambiar de billetera",
     off: "Desactivar",
+  },
+
+  keep: {
+    action: "Conservarlo más tiempo",
+    again: "Vincularlo de nuevo",
+    passing:
+      "{{ends}}. Esta billetera de prueba desaparece al cerrar la página. Desactiva tu número antes, o espera a que termine y vincúlalo de nuevo.",
+    renew: "{{ends}}. Para conservarlo más tiempo, di que sí otra vez en Telegram.",
+    ended: "El vínculo terminó.",
+    endedOwn: "El vínculo terminó. Para vincular el número de nuevo, di que sí en Telegram.",
+    nobody: "Ahora nadie puede pagarle a este número.",
+    working: "Vinculándolo de nuevo…",
+    done: "Listo. Tu número sigue vinculado hasta el {{date}}.",
+    errors: {
+      failed: "No funcionó. No cambió nada. Intenta de nuevo.",
+      unknown:
+        "Se cortó la conexión. Puede que haya funcionado. Intenta de nuevo para comprobarlo.",
+      no_money: "El dinero de prueba no llegó. No cambió nada. Intenta de nuevo.",
+      low_funds: "Tu billetera no tiene suficiente dinero de prueba. No cambió nada.",
+      stopped: "Cancelaste. No cambió nada.",
+      cancelled: "No se aprobó. No cambió nada.",
+      no_answer: "Tu billetera no respondió. Ábrela e intenta de nuevo. No cambió nada.",
+      wrong_network:
+        "Tu billetera está en otra red. Cámbiala a la red de prueba e intenta de nuevo.",
+      other_account:
+        "Tu billetera respondió con otra cuenta. Vuelve a la anterior e intenta de nuevo.",
+      changed: "Tu billetera devolvió otra cosa. No cambió nada.",
+      wallet_failed: "Tu billetera no pudo aprobarlo. No cambió nada.",
+      other_number:
+        "Telegram respondió con otro número. No cambió nada. Entra allí con la cuenta de este número.",
+      taken: "Este número ya lleva a otra billetera. Para tener uno nuevo, empieza de nuevo.",
+      not_proven:
+        "Telegram no confirmó el número, o su respuesta ya es demasiado antigua. No cambió nada. Intenta de nuevo.",
+      no_proof:
+        "Este dispositivo no pudo terminar la comprobación. No cambió nada. Intenta de nuevo. Una computadora puede lograrlo donde un teléfono no.",
+      no_prover:
+        "Se cortó la conexión antes de que este dispositivo tuviera lo que necesita. No cambió nada. Intenta de nuevo.",
+      name_too_long:
+        "Tu nombre en Telegram es demasiado largo y no cabe en esta comprobación. No cambió nada. Acórtalo allí e intenta de nuevo.",
+      rate_limited: "Demasiados intentos desde aquí. Espera {{remaining}}.",
+    },
   },
 
   move: {
@@ -446,6 +515,7 @@ export const app: AppWords = {
     sent: "Enviaste {{money}} a {{number}}",
     unconfirmed: "No se pudo confirmar el envío de {{money}} a {{number}}",
     linked: "Vinculaste {{number}}",
+    kept: "Vinculaste {{number}} por más tiempo",
     moved: "Moviste {{number}} a otra billetera",
     unlinked: "Desactivaste {{number}}",
     viewLabel: "Ver en Stellar: {{what}}, {{when}}",
@@ -462,10 +532,23 @@ export const app: AppWords = {
     to: "{{money}} a {{number}}",
     toSomeone: "{{money}} a un número al que pagaste",
     next: "Próximo: {{date}}",
+    due: "Pendiente desde el {{date}}",
     left: "{{left}} más",
     stop: "Detener",
     stopping: "Deteniendo…",
-    note: "El pago sigue a la persona si cambia de billetera. Termina si desactiva su número.",
+    note: "Cada pago sale a más tardar un día después de su fecha, si el número está vinculado. Sigue a la persona a su billetera nueva.",
+    outlook: {
+      goes: "Sale en un día como máximo, si tu billetera tiene suficiente dinero.",
+      endsBefore:
+        "El vínculo de este número termina el {{date}}, antes de ese día. La persona puede conservarlo más tiempo en Mergen.",
+      ended:
+        "El vínculo de este número terminó. La persona tiene que vincularlo de nuevo antes de ese día.",
+      waits:
+        "El vínculo de este número terminó. El pago espera a que la persona lo vincule de nuevo, pero no más allá del {{date}}.",
+      off: "Este número está desactivado, así que no sale nada.",
+      someoneElse: "Puede que este número ya sea de otra persona, así que no sale nada.",
+      over: "Esto terminó. Ya no sale nada más.",
+    },
   },
 
   tray: {
@@ -504,8 +587,11 @@ export const app: AppWords = {
       view: "Ver en Stellar",
       done: "Listo",
       repeat: "Repetir cada mes",
+      repeatFrom: "Desde la billetera que creas en Mi número, este pago se puede repetir cada mes.",
       repeating: "Programándolo…",
       repeats: "Se repite cada mes, {{times}} veces. Puedes detenerlo en Actividad.",
+      repeatsNext:
+        "El próximo pago toca el {{date}}. Sale en un día como máximo, si para entonces el número está vinculado.",
       repeatFailed: "No funcionó. No se programó nada.",
     },
     failed: {

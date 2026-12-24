@@ -1,5 +1,6 @@
 import { env } from "cloudflare:test";
 import {
+  PRACTICE_RANGE,
   bytesToHex,
   identifierForNumber,
   lookupKeyFromHex,
@@ -190,6 +191,93 @@ describe("a lookup by identifier, which does not say what kind of number it is",
     // The contract's records could not be read: then nobody knows, and ours is no answer.
     directory([ours, { by: TELEGRAM, identifier, says: { error: "HostError: no answer" } }]);
     expect((await call(`/v1/records/${identifier}`)).status).toBe(503);
+  });
+});
+
+describe("the practice contract, whose key everybody knows", () => {
+  const PRACTICE = contract(9);
+  const practising: Settings = { ...settings, PRACTICE_ATTESTER: PRACTICE };
+  /**
+   * Where that contract is named, REAL is a practice number. The one after the last of them
+   * stands in for a real one then. It is worked out, because it is not kept for fiction.
+   */
+  const OUTSIDE = `+${Number(PRACTICE_RANGE.last) + 1}`;
+  const thief = Keypair.random().publicKey();
+  // What somebody can have it say: that every number is theirs, under every identifier.
+  const lies: Entry[] = [REAL, OUTSIDE, DEMO]
+    .flatMap((number) => [v1(number), v2(number)])
+    .map((identifier) => ({ by: PRACTICE, identifier, says: found(PRACTICE, thief) }));
+  const truth: Entry[] = [
+    { by: TELEGRAM, identifier: v2(REAL) },
+    { by: TELEGRAM, identifier: v2(OUTSIDE) },
+    { by: OURS, identifier: v1(DEMO) },
+  ];
+
+  it("is asked for a practice number, and for no other one", async () => {
+    const { asked } = directory([...lies, ...truth]);
+    const answers = [REAL, OUTSIDE, DEMO].map((number) => lookup(number, practising));
+    expect(await Promise.all(answers)).toMatchObject([
+      { record: { owner: thief, attester: PRACTICE } },
+      { record: { owner, attester: TELEGRAM } },
+      { record: { owner, attester: OURS } },
+    ]);
+    expect(asked).toHaveLength(3);
+    expect(asked).toContainEqual([PRACTICE, v2(REAL)]);
+    expect(asked).toContainEqual([TELEGRAM, v2(OUTSIDE)]);
+    expect(asked).toContainEqual([OURS, v1(DEMO)]);
+  });
+
+  it("is asked by identifier only when that is one of a practice number", async () => {
+    const { asked } = directory([...lies, ...truth]);
+    expect(await record(v2(REAL), practising)).toMatchObject({ record: { attester: PRACTICE } });
+    expect(asked).toEqual([[PRACTICE, v2(REAL)]]);
+
+    asked.length = 0;
+    const real = await record(v2(OUTSIDE), practising);
+    expect(real).toMatchObject({ record: { owner, attester: TELEGRAM } });
+    expect(await record(v1(DEMO), practising)).toMatchObject({ record: { attester: OURS } });
+    expect(asked.map(([by]) => by)).not.toContain(PRACTICE);
+    // The same answers as from a host that has never heard of a practice contract.
+    expect(await record(v2(OUTSIDE))).toEqual(real);
+  });
+
+  it("finds nobody for a number that only it knows", { timeout: 60_000 }, async () => {
+    directory(lies);
+    expect(await lookup(OUTSIDE, practising)).toEqual({ status: "none" });
+    expect(await lookup(DEMO, practising)).toEqual({ status: "none" });
+    for (const identifier of [v1(OUTSIDE), v2(OUTSIDE), v1(DEMO), v2(DEMO), v1(REAL)]) {
+      expect(await record(identifier, practising)).toEqual({ status: "none" });
+    }
+    // Nor does a host that does not name it, for a practice number either.
+    expect(await lookup(REAL)).toEqual({ status: "none" });
+    expect(await record(v2(REAL))).toEqual({ status: "none" });
+  });
+
+  it("alone speaks for a practice number: no other word takes the place of its own", async () => {
+    directory([
+      { by: TELEGRAM, identifier: v2(REAL) },
+      { by: OURS, identifier: v2(REAL) },
+    ]);
+    expect(await lookup(REAL, practising)).toEqual({ status: "none" });
+    expect(await record(v2(REAL), practising)).toEqual({ status: "none" });
+  });
+
+  it("is named on /health where there is one", async () => {
+    const health = async (of: Settings) => (await call("/health", undefined, of)).json();
+    expect(await health(practising)).toMatchObject({ telegram: TELEGRAM, practice: PRACTICE });
+    expect(await health(settings)).not.toHaveProperty("practice");
+  });
+
+  it("stops everything when its address is wrong, or is that of the contract for real numbers", () => {
+    for (const wrong of ["no contract", OURS, PRACTICE.toLowerCase(), `${PRACTICE}A`, TELEGRAM]) {
+      expect(chainOf({ ...settings, PRACTICE_ATTESTER: wrong }), wrong).toBeNull();
+    }
+    expect(chainOf(practising)?.practice).toEqual({
+      contractId: PRACTICE,
+      app: "",
+      insteadOf: OURS,
+    });
+    expect(chainOf(settings)?.practice).toBeNull();
   });
 });
 

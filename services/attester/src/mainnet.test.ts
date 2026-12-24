@@ -110,11 +110,18 @@ describe("a host on the main network", () => {
     expect(chainOf({ ...settings, ATTESTER_ADDRESS: "" })).toBeNull();
   });
 
-  it("goes by its attester for every number, also when a contract for real ones is set", async () => {
-    // That contract is for the test network: parts of what it checks with are not audited.
+  it("goes by its attester for every number, also when a contract for others is set", async () => {
+    // Those contracts are for the test network: parts of what they check with are not audited,
+    // and everybody knows the key of the one for practice numbers.
     const real = "+12125550123"; // made up, like every number here
-    for (const set of [StrKey.encodeContract(new Uint8Array(32).fill(8)), "no contract"]) {
-      const settings = { ...mainnet, TELEGRAM_ATTESTER: set };
+    const elsewhere = StrKey.encodeContract(new Uint8Array(32).fill(8));
+    for (const set of [
+      { TELEGRAM_ATTESTER: elsewhere },
+      { TELEGRAM_ATTESTER: "no contract" },
+      { PRACTICE_ATTESTER: elsewhere },
+      { PRACTICE_ATTESTER: "no contract" },
+    ]) {
+      const settings = { ...mainnet, ...set };
       expect(chainOf(settings)).toEqual(chainOf(mainnet));
       const health = await (await call("/health", undefined, settings)).json();
       expect(health).toEqual(await (await call("/health")).json());

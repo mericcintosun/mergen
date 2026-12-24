@@ -2,14 +2,18 @@
  * Payments that repeat. The person allows a fixed amount to one person, a number of times; the
  * money stays in their own wallet until each payment. Every one of them reads the number's
  * record again: it follows the person to a new wallet, and stops when they turn the number off
- * or when it has gone to somebody else.
+ * or when it has gone to somebody else. While the link has ended it waits.
  *
- * Something has to ask for each payment when it is due. This app does so while it is open, and
- * our service does it on request; neither can change the amount, the person or the time.
+ * Something has to ask for each payment when it is due. For the public site that happens once a
+ * day (scripts/chain-orders.mjs), and this app asks our service for it while it is open. Neither
+ * can change the amount, the person or the time.
+ *
+ * When one does not go out, the app looks at the number's record and not at the refusal: the
+ * record also says beforehand that a payment will not go out as things are.
  */
 import { vouchingFor, type Signer, type StandingOrder as ReadOrder } from "@mergenpay/sdk";
 import type { Transaction } from "@stellar/stellar-sdk";
-import type { Payment, StandingOrder } from "../machine";
+import type { OrderLink, Payment, StandingOrder } from "../machine";
 import type { Currency } from "../money";
 import { getPayerKey } from "../wallets/key-vault";
 import { isSmartAddress, type Wallet } from "../wallets/types";
@@ -30,6 +34,8 @@ export function createOrderEffects(
   const { dispatch, getState, config, sdk, now, place } = shared;
   const target = { ...place, mandateContractId: config.mandateContractId };
   const askedAt = new Map<string, number>();
+  /** Who has a record of a number, by its identifier, once that was found out. */
+  const attesters = new Map<string, string>();
 
   /** The account that pays, and how it approves. Null when there is none right now. */
   async function payerOf(wallet: Wallet): Promise<{ address: string; signer: Signer } | null> {
@@ -57,7 +63,10 @@ export function createOrderEffects(
     };
   }
 
-  function shown(order: ReadOrder, number: string | null): StandingOrder {
+  function shown(
+    order: ReadOrder,
+    { number = null, link = null }: { number?: string | null; link?: OrderLink | null } = {},
+  ): StandingOrder {
     const asset = config.pay.assets.find((a) => a.contractId === order.assetId);
     return {
       id: order.id,
@@ -69,8 +78,50 @@ export function createOrderEffects(
       everySeconds: order.everySeconds,
       left: order.left,
       nextAt: new Date(order.nextAt * 1000).toISOString(),
+      link,
       stopping: false,
     };
+  }
+
+  /** What one attester's record of a number says about the person an order is for. */
+  async function linkBy(
+    attester: string,
+    { identifier, mark }: ReadOrder,
+  ): Promise<OrderLink | null> {
+    const read = await sdk.readDirectory(identifier, { ...config.directory, attester });
+    switch (read.status) {
+      case "found":
+        return read.record.mark === mark
+          ? { state: "linked", until: new Date(read.record.expiresAt * 1000).toISOString() }
+          : { state: "someone-else" };
+      case "expired":
+        return { state: "ended" };
+      case "none":
+        return { state: "off" };
+      default:
+        return null;
+    }
+  }
+
+  /**
+   * How the number of an order stands. An order that is read back says nothing about who vouched
+   * for the number. Made-up numbers and people's own have different identifiers, so only one of
+   * the two can have a record of it, and the other one answers "none".
+   */
+  async function linkOf(order: ReadOrder): Promise<OrderLink | null> {
+    const { attester, telegram } = config.directory;
+    const known = attesters.get(order.identifier);
+    const all = known ? [known] : telegram ? [attester, telegram.contractId] : [attester];
+    const links = await Promise.all(
+      all.map((one) => linkBy(one, order).catch((): OrderLink | null => null)),
+    );
+    const found = links.findIndex((link) => link && link.state !== "off");
+    if (found >= 0) {
+      attesters.set(order.identifier, all[found]!);
+      return links[found]!;
+    }
+    // Off only when everybody has said so.
+    return links.every((link) => link?.state === "off") ? { state: "off" } : null;
   }
 
   /** Makes the payment on the receipt repeat every month, starting a month from now. */
@@ -105,7 +156,8 @@ export function createOrderEffects(
         firstAt,
       });
       const made = { id, ...order, note, left: TIMES, nextAt: firstAt };
-      dispatch({ type: "ORDER_MADE", order: shown(made, recipient.e164) });
+      const link: OrderLink = { state: "linked", until: recipient.record.expiresAt };
+      dispatch({ type: "ORDER_MADE", order: shown(made, { number: recipient.e164, link }) });
     } catch {
       dispatch({ type: "ORDER_FAILED" });
     }
@@ -124,23 +176,40 @@ export function createOrderEffects(
     }
   }
 
-  /** Reads the orders of the wallet opened here, and asks for the ones that are due. */
+  /**
+   * Reads the orders of the wallet opened here, asks for the ones that are due, and then looks
+   * how the numbers behind them stand. The list does not wait for that.
+   */
   async function readOrders(): Promise<void> {
     const { passkey } = getState().wallets;
     if (!passkey) return;
     try {
       const orders = await sdk.readOrders({ ...target, from: passkey.address });
-      dispatch({ type: "ORDERS_READ", orders: orders.map((order) => shown(order, null)) });
+      dispatch({ type: "ORDERS_READ", orders: orders.map((order) => shown(order)) });
       for (const order of orders) {
         const due = order.nextAt * 1000 <= now();
         const asked = askedAt.get(order.id) ?? 0;
         if (!due || now() - asked < ASK_EVERY_MS) continue;
         askedAt.set(order.id, now());
-        void sdk.askToRunOrder({ attesterUrl: config.attesterUrl, id: order.id });
+        void askFor(order.id);
       }
+      const links: Record<string, OrderLink> = {};
+      await Promise.all(
+        orders.map(async (order) => {
+          const link = await linkOf(order);
+          if (link) links[order.id] = link;
+        }),
+      );
+      dispatch({ type: "ORDER_LINKS_READ", links });
     } catch {
       // The list stays as it was and is read again later.
     }
+  }
+
+  /** Asks our service to make a payment that is due. Once it is made, the list says so. */
+  async function askFor(id: string): Promise<void> {
+    if (await sdk.askToRunOrder({ attesterUrl: config.attesterUrl, id }).catch(() => false))
+      await readOrders();
   }
 
   return { repeat, stopOrder, readOrders };

@@ -18,6 +18,7 @@ import {
   recordInfo,
   refusal,
   run,
+  standingOrder,
   txHref,
   type World,
 } from "@/state/test-kit";
@@ -138,24 +139,13 @@ describe("a wallet on this device that is not open yet", () => {
 });
 
 describe("payments that repeat", () => {
-  const order = (over: Partial<StandingOrder> = {}): StandingOrder => ({
-    id: "7",
-    identifier: recordInfo().identifier,
-    number: OWN,
-    mark: 40_217,
-    amount: "5.0000000",
-    currency: "USDC",
-    everySeconds: 30 * 86_400,
-    left: 4,
-    nextAt: iso(NOW + 30 * DAY),
-    stopping: false,
-    ...over,
-  });
+  const order = (over: Partial<StandingOrder> = {}) => standingOrder({ left: 4, ...over });
   const withOrders = (...orders: StandingOrder[]): State => ({ ...linkedState(PASSKEY), orders });
   /** Asking Stellar for the list gives back what the test put there. */
   const sdk = { readOrders: () => Promise.reject(refusal("unavailable")) };
 
   it("say how much, to whom, when next and how many are left", async () => {
+    vi.useFakeTimers({ now: NOW });
     const orders = [
       order(),
       order({ id: "8", number: null, amount: "50.0000000", currency: "XLM" }),
@@ -166,6 +156,77 @@ describe("payments that repeat", () => {
     expect(page.says("orders.toSomeone", { money: "50 XLM" })).toBe(true);
     expect(page.says("orders.left", { left: 4 })).toBe(true);
     expect(page.says("orders.next", { date: "January 16" })).toBe(true);
+    // What every one of them needs on its day is said once, over the list.
+    expect(page.says("orders.note")).toBe(true);
+  });
+
+  it("say why one will not go out, or cannot, and what helps", async () => {
+    vi.useFakeTimers({ now: NOW });
+    const row = async (over: Partial<StandingOrder>) => {
+      const page = await show(<ActivityScreen />, { state: withOrders(order(over)), sdk });
+      return plain(page.all("section li p:last-of-type")[0]?.textContent);
+    };
+    const linked = (days: number): StandingOrder["link"] => ({
+      state: "linked",
+      until: iso(NOW + days * DAY),
+    });
+    const ENDED: StandingOrder["link"] = { state: "ended" };
+    const nextAt = iso(NOW + 10 * DAY);
+    const since = iso(NOW - 2 * DAY);
+    const dates = (key: "next" | "due", date: string) =>
+      `${words(`orders.${key}`, { date })} · ${words("orders.left", { left: 4 })}`;
+
+    // The link lasts until that day: there is nothing to say but the date.
+    expect(await row({ nextAt, link: linked(11) })).toBe(dates("next", "December 27"));
+    expect(await row({ nextAt, link: linked(7) })).toBe(
+      words("orders.outlook.endsBefore", { date: "December 24" }),
+    );
+    expect(await row({ nextAt, link: ENDED })).toBe(words("orders.outlook.ended"));
+    expect(await row({ nextAt: since, link: linked(7) })).toBe(words("orders.outlook.goes"));
+    expect(await row({ nextAt: since, link: ENDED })).toBe(
+      words("orders.outlook.waits", { date: "January 14" }),
+    );
+    expect(await row({ nextAt: since, link: null })).toBe(dates("due", "December 15"));
+  });
+
+  it("have no next date any more once nothing will go out", async () => {
+    vi.useFakeTimers({ now: NOW });
+    for (const [over, what] of [
+      [{ link: { state: "off" } }, "off"],
+      [{ link: { state: "someone-else" } }, "someoneElse"],
+      [{ link: { state: "ended" }, nextAt: iso(NOW - 120 * DAY) }, "over"],
+    ] as const) {
+      const page = await show(<ActivityScreen />, { state: withOrders(order(over)), sdk });
+      expect(page.says(`orders.outlook.${what}`), what).toBe(true);
+      expect(page.all("section li p"), what).toHaveLength(2);
+      // It can still be ended, so that it is off the list.
+      expect(page.find("orders.stop"), what).not.toBeNull();
+    }
+  });
+
+  it("learn it from Stellar while the list is open", async () => {
+    vi.useFakeTimers({ now: NOW });
+    const page = await show(<ActivityScreen />, {
+      state: linkedState(PASSKEY),
+      sdk: {
+        readOrders: async () => [
+          {
+            id: "7",
+            identifier: recordInfo().identifier,
+            mark: 40_217,
+            assetId: "C-USDC",
+            amount: "5",
+            everySeconds: 30 * 86_400,
+            left: 5,
+            nextAt: NOW / 1000 - 60,
+            note: null,
+          },
+        ],
+        readDirectory: async () => ({ status: "expired", expiredAt: NOW / 1000 }),
+        askToRunOrder: async () => false,
+      },
+    });
+    expect(page.says("orders.outlook.waits", { date: "January 16" })).toBe(true);
   });
 
   it("can be ended, each one for itself", async () => {

@@ -18,7 +18,14 @@ import { config as appConfig, type Config } from "@/lib/config";
 import { createActions, type MergenActions } from "./actions";
 import type { EffectContext, Effects, Sdk } from "./effects";
 import { effectsLater } from "./effects-later";
-import { claimOf, createInitialState, reducer, type Event, type State } from "./machine";
+import {
+  claimOf,
+  createInitialState,
+  linkedSince,
+  reducer,
+  type Event,
+  type State,
+} from "./machine";
 import type { PasskeyKit } from "./wallets/passkey";
 import type { WalletKit } from "./wallets/types";
 
@@ -63,9 +70,9 @@ function useLookup(state: State, effects: Effects) {
 
 /** Watches for money while a number leads to one of the person's wallets. */
 function useIncoming(state: State, effects: Effects, dispatch: MergenStore["dispatch"]) {
-  const claim = claimOf(state.mine);
-  const owner = claim?.record.owner ?? null;
-  const since = claim?.record.claimedAt ?? null;
+  const record = claimOf(state.mine)?.record;
+  const owner = record?.owner ?? null;
+  const since = record ? linkedSince(record) : null;
   useEffect(() => {
     if (!owner || since === null) return;
     const stop = effects.startWatcher(owner);
@@ -85,7 +92,8 @@ function useIncoming(state: State, effects: Effects, dispatch: MergenStore["disp
 function useBalance(state: State, effects: Effects) {
   const claim = claimOf(state.mine);
   const account = claim?.record.owner ?? state.wallets.passkey?.address ?? null;
-  // A new number in the same wallet starts with a balance that nobody has read.
+  // A new number in the same wallet starts with a balance that nobody has read, and keeping one
+  // for longer costs a fee.
   const since = claim?.record.claimedAt ?? null;
   const last = state.incoming.lastArrivedId;
   useEffect(() => {
@@ -142,7 +150,8 @@ export function MergenProvider({
   const [{ store, effects, actions }] = useState(() => {
     // Known from the settings, so the first screen has the right buttons from its first moment.
     const telegram = config.directory.telegram?.contractId ?? null;
-    const store = createMergenStore({ ...initialState, telegram });
+    const practice = config.directory.practice?.contractId ?? null;
+    const store = createMergenStore({ ...initialState, telegram, practice });
     const { dispatch, getState } = store;
     const ctx = { dispatch, getState, config, sdk, wallets, passkeys, prover };
     const effects = makeEffects(ctx, setMissing);

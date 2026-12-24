@@ -25,7 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { LocalLink } from "@/i18n/local-link";
-import { claimOf } from "@/state/machine";
+import { claimOf, type NumberSource } from "@/state/machine";
 import { useMergen } from "@/state/store";
 
 export interface AppMenuProps {
@@ -34,8 +34,14 @@ export interface AppMenuProps {
   canStartOver: boolean;
 }
 
-/** How long a link lasts: a made-up number's (DEMO_TTL_HOURS of the number service), or one's own. */
-const LINK_DAYS = { demo: 7, telegram: 30 };
+/**
+ * How long a link lasts, in days: a made-up number's (DEMO_TTL_HOURS of the number service), one's
+ * own, or a practice number's (packages/sdk/src/proof.ts for the last two).
+ */
+const LINK_DAYS = { demo: 7, telegram: 30, practice: 1 } as const satisfies Record<
+  NumberSource,
+  number
+>;
 
 const itemClass = "min-h-11 rounded-lg px-2.5 text-[15px]";
 
@@ -44,6 +50,7 @@ export function AppMenu({ onStartOver, canStartOver }: AppMenuProps) {
   const { state, actions } = useMergen();
   const [aboutOpen, setAboutOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const days = LINK_DAYS[claimOf(state.mine)?.source ?? "demo"];
   return (
     <>
       {/* Not modal: a press outside the menu closes it and still reaches what was pressed.
@@ -108,11 +115,7 @@ export function AppMenu({ onStartOver, canStartOver }: AppMenuProps) {
               className="flex flex-col gap-2 text-[15px] leading-[22px] text-pretty text-muted-foreground"
             >
               <div>
-                <p>
-                  {t("shell.about.body", {
-                    days: LINK_DAYS[claimOf(state.mine)?.source ?? "demo"],
-                  })}
-                </p>
+                <p>{t(days === 1 ? "shell.about.bodyDay" : "shell.about.body", { days })}</p>
                 {state.telegram && <p>{t("shell.about.real")}</p>}
               </div>
             </DialogDescription>

@@ -35,13 +35,15 @@ const attester = readRequired(env.VITE_DIRECTORY_ATTESTER, deployment.attester);
 /**
  * Where links between numbers and wallets are kept: the directory contract on Stellar's test
  * network. Only records of the attester named here count, and for real numbers only those of
- * the contract that checks what Telegram has signed.
+ * the contract that checks what Telegram has signed. The practice numbers have a contract of
+ * their own, whose word counts for nothing else (`vouchingFor` in @mergenpay/sdk).
  */
 const directory: DirectoryTarget = {
   rpcUrl: readRequired(env.VITE_RPC_URL, deployment.rpcUrl),
   contractId: deployment.directory,
   attester,
   telegram: deployment.telegram && { ...deployment.telegram, insteadOf: attester },
+  practice: deployment.practice ? { ...deployment.practice, insteadOf: attester } : null,
 };
 
 /** The contract that payments go through, and what it can move. */

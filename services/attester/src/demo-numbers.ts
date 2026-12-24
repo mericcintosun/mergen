@@ -1,4 +1,10 @@
-import { DEMO_RANGE, isDemoNumber, type LookupKey } from "@mergenpay/core";
+import {
+  DEMO_RANGE,
+  PRACTICE_RANGE,
+  isDemoNumber,
+  type IdentifierVersion,
+  type LookupKey,
+} from "@mergenpay/core";
 import { deriveIdentifier, modeOfKey, type IdentifierMode } from "./derive";
 
 /**
@@ -44,40 +50,74 @@ export function randomSlots(count: number): Slot[] {
   return [...picked];
 }
 
-// The identifiers of these numbers never change, so they are kept, apart for every lookup key.
+// The identifiers of made-up numbers never change, so they are kept, apart for every lookup key.
 const known = new WeakMap<LookupKey, Map<string, string>>();
+const nameOf = (number: string, mode: IdentifierMode, version: IdentifierVersion) =>
+  `${mode}:${version}:${number}`;
 
-export function slotIdentifier(slot: Slot, mode: IdentifierMode, key: LookupKey): string {
+function keptIdentifier(
+  number: string,
+  mode: IdentifierMode,
+  key: LookupKey,
+  version: IdentifierVersion,
+): string {
   let ids = known.get(key);
   if (!ids) known.set(key, (ids = new Map()));
-  const name = `${mode}:${slot}`;
+  const name = nameOf(number, mode, version);
   let id = ids.get(name);
-  if (!id) ids.set(name, (id = deriveIdentifier(demoNumber(slot), mode, key)));
+  if (!id) ids.set(name, (id = deriveIdentifier(number, mode, key, version)));
   return id;
 }
+
+export const slotIdentifier = (slot: Slot, mode: IdentifierMode, key: LookupKey): string =>
+  keptIdentifier(demoNumber(slot), mode, key, 1);
 
 /** How many identifiers are worked out in a row before other requests get their turn. */
 const AT_ONCE = 8;
 
 /**
- * Whether an identifier, as it is used on Stellar, belongs to a demo number. It does not say so
- * itself, but there are only a thousand to compare it with. Working one out takes milliseconds,
- * and all of them seconds. So this begins with the sample, which the examples ask for, ends at
- * the first match, and works each one out only once.
+ * Whether an identifier, as it is used on Stellar, belongs to one of these numbers. It does not
+ * say so itself, so it is compared with theirs. Working one out takes milliseconds. So this ends
+ * at the first match, and works each one out only once.
  */
-export async function isDemoIdentifier(identifier: string, key: LookupKey): Promise<boolean> {
+async function isOneOf(
+  numbers: readonly string[],
+  version: IdentifierVersion,
+  identifier: string,
+  key: LookupKey,
+): Promise<boolean> {
   const mode = modeOfKey(key);
-  const isIt = (slot: Slot) => slotIdentifier(slot, mode, key) === identifier;
-  const isKnown = (slot: Slot) => known.get(key)?.has(`${mode}:${slot}`) === true;
-  const all = Array.from({ length: COUNT }, (_, n) => ((SAMPLE_SLOT + n) % COUNT) as Slot);
-  if (all.filter(isKnown).some(isIt)) return true;
-  const rest = all.filter((slot) => !isKnown(slot));
+  const isIt = (number: string) => keptIdentifier(number, mode, key, version) === identifier;
+  const isKnown = (number: string) => known.get(key)?.has(nameOf(number, mode, version)) === true;
+  if (numbers.filter(isKnown).some(isIt)) return true;
+  const rest = numbers.filter((number) => !isKnown(number));
   while (rest.length > 0) {
     if (rest.splice(0, AT_ONCE).some(isIt)) return true;
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
   return false;
 }
+
+/** All of them, beginning with the sample, which the examples ask for. */
+const DEMO_NUMBERS = Array.from({ length: COUNT }, (_, n) =>
+  demoNumber(((SAMPLE_SLOT + n) % COUNT) as Slot),
+);
+
+/** Whether an identifier belongs to a demo number. All thousand take seconds the first time. */
+export const isDemoIdentifier = (identifier: string, key: LookupKey): Promise<boolean> =>
+  isOneOf(DEMO_NUMBERS, 1, identifier, key);
+
+const PRACTICE_NUMBERS = Array.from(
+  { length: PRACTICE_RANGE.size },
+  (_, n) => PRACTICE_RANGE.prefix + String(n).padStart(2, "0"),
+);
+
+/**
+ * Whether an identifier belongs to a practice number, under which the practice contract keeps
+ * it. This service hands none of those out and vouches for none of them.
+ */
+export const isPracticeIdentifier = (identifier: string, key: LookupKey): Promise<boolean> =>
+  isOneOf(PRACTICE_NUMBERS, 2, identifier, key);
 
 /** How long a demo number stays linked: a week, so that somebody can come back to it. */
 export function demoTtlMs(env: Pick<Env, "DEMO_TTL_HOURS">): number {

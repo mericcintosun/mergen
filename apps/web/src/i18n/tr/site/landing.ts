@@ -109,7 +109,7 @@ export const ownNumber: Landing["ownNumber"] = {
 export const monthly: Landing["monthly"] = {
   title: "Bir kez ayarla.",
   lead: "Her ay aynı tutarı gönder. Kişi cüzdan değiştirirse para onu takip eder.",
-  body: "Numarasını kapatırsa durur.",
+  body: "Her gönderim, günü gelince en geç bir gün içinde kendiliğinden yapılır. Numara o sırada bağlı değilse bir aya kadar bekler. Kişi numarasını kapatırsa durur.",
   note: "Para, her gönderime kadar senin cüzdanında kalır.",
   figure: {
     title: "Her ay",

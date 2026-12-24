@@ -361,8 +361,9 @@ function step(state: State, event: Event): State {
         return state;
       return setTray(state, { ...tray, repeat: "asking" });
     case "ORDER_MADE": {
-      const next: State = { ...state, orders: [event.order, ...state.orders] };
-      return tray.kind === "receipt" ? setTray(next, { ...tray, repeat: "done" }) : next;
+      const { order } = event;
+      const next: State = { ...state, orders: [order, ...state.orders] };
+      return tray.kind === "receipt" ? setTray(next, { ...tray, repeat: "done", order }) : next;
     }
     case "ORDER_FAILED":
       return tray.kind === "receipt" ? setTray(state, { ...tray, repeat: "failed" }) : state;

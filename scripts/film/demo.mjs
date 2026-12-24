@@ -54,6 +54,7 @@ const pan = {
 const focus = [{ at: 0, who: "nobody" }];
 const captions = [];
 const spoken = [];
+const chapters = [];
 const scenes = {};
 let t = 0;
 
@@ -87,12 +88,15 @@ const tell = (text, after = 0) => {
   const at = Math.max(t + after, last ? last.to + 0.2 : 0);
   spoken.push({ at, to: at + wordsTake(text), text });
 };
+/** A new part begins, of ten seconds or more: a video site shows no shorter ones. */
+const chapter = (name) => chapters.push({ at: t, name });
 /** Stays on the picture until what was told has been said. */
 const hear = (rest = 0.35) => {
   t = Math.max(t, spoken.at(-1).to + rest);
 };
 
 // 1. The problem.
+chapter("An address cannot follow you");
 say("Dani edits video in Medellín.", "Clients abroad pay them in digital dollars.");
 tell(
   "This is Dani. They edit video in Medellín, and clients abroad pay them in digital dollars.",
@@ -111,6 +115,7 @@ hear(0.9);
 scenes.problem = { from: 0, to: t, changed, astray };
 
 // 2. A number in place of an address.
+chapter("Get a number");
 say("Give people your number, not an address.", "One press and a fingerprint.", 0.1);
 tell("With Mergen, Dani gives people a number, not an address.", 0.3);
 t += 0.1;
@@ -126,11 +131,11 @@ show("dani", d.hasWallet + 0.05, d.hasNumber, { speed: 0.3 });
 show("dani", d.hasNumber, d.hasNumber + 0.72, { speed: 0.9, stay: 1.1 });
 move("dani", TOP, { after: -0.15 });
 say("The number now leads to Dani.", "The link is on Stellar. The number itself is not.", 0.15);
-tell("The link is kept on Stellar. The phone number itself is not.", 0.4);
-show("dani", d.linked - 0.05, d.seen - 0.1, { speed: 0.9 });
+show("dani", d.linked - 0.05, d.seen - 0.1, { speed: 0.9, stay: 0.5 });
 hear(0.5);
 
 // 3. A client pays it.
+chapter("Get paid");
 say("A client types the number.", "Three pictures show who it is. Dani sees the same three.", 0.1);
 tell("A client types the number, and sees three pictures. Dani has the same three.", 0.3);
 look("client", TOP);
@@ -151,7 +156,7 @@ show("client", c.send1 - 0.02, c.send1 + 0.9, { speed: 0.9 });
 show("client", c.sent1 - 0.15, c.sent1 + 1.2);
 hear(0.2);
 say("The money is in Dani’s wallet.", undefined, 0.25);
-tell("A moment later, the money is in Dani’s wallet.", 0.3);
+tell("A moment later, Dani has the money.", 0.3);
 look("dani", TOP);
 show("dani", d.arrived1 - 0.25, d.arrived1 + 1.2);
 move("dani", 262, { over: 0.7 });
@@ -159,6 +164,7 @@ show("dani", d.arrived1 + 1.2, d.arrived1 + 2.4, { stay: 0.9 });
 hear();
 
 // 4. Dani changes wallets.
+chapter("Change wallets, and a payment for the old one is stopped");
 say("Dani changes wallets again.", undefined, 0.1);
 tell("Then Dani changes wallets again. The number stays, and so do the pictures.", 0.2);
 later("dani", TOP);
@@ -211,6 +217,7 @@ scenes.refused = {
 };
 
 // 7. The client pays the same number again.
+chapter("Pay the same number again, and every month");
 say("The client pays the same number.", "The app tells them who it is.", 0.1);
 tell("The client pays the same number. The app says: the same person, with a new wallet.", 0.3);
 look("client", TOP);
@@ -241,6 +248,7 @@ show("client", c.activity + 0.45, c.activity + 2);
 hear(0.6);
 
 // 9. Dani turns the number off, and somebody else gets it.
+chapter("When somebody else gets the number");
 say("Dani can turn the number off.", "At once, without asking anybody.", 0.1);
 tell("Dani can turn the number off at any time.", 0.2);
 look("dani", BOTTOM);
@@ -260,6 +268,7 @@ show("client", c.review3 - 0.05, c.stopped + 2, { speed: 0.9 });
 hear(0.6);
 
 // 10. A number of one's own, and whose word that is.
+chapter("A real number, without our word");
 say("It can be your own number.", "Telegram says that it is yours.", 0.1);
 tell("It can be your own number, too. Telegram confirms it.", 0.3);
 look("own", BOTTOM);
@@ -299,6 +308,7 @@ show("own", o.linked - 0.15, o.linked + 2.6, { speed: 0.9, stay: 0.6 });
 hear(0.5);
 
 // 11. For somebody who builds an app. The call is read from the example, as it runs there.
+chapter("For developers");
 /** The name of the packages on npm. */
 const SCOPE = "@mergenpay";
 const pay = await readFile(join(root, "examples/quickstart/pay.mjs"), "utf8");
@@ -314,7 +324,7 @@ say(
 tell("Any app can do this. One function finds the person, checks the price, and pays.", 0.4);
 look("nobody");
 const code = t;
-t += 8.6;
+t += 7.8;
 scenes.code = {
   from: code,
   to: t,
@@ -347,7 +357,7 @@ tell("One pays every month.");
 next();
 tell("And one checks real numbers.");
 next();
-tell("Any wallet that takes standard Stellar addresses can pay a number as it is.");
+tell("Wallets that take standard Stellar addresses can pay a number, too.");
 hear(0.7);
 scenes.stellar = { from: stellar, to: t, heard };
 
@@ -355,7 +365,7 @@ scenes.stellar = { from: stellar, to: t, heard };
 captions.push({ at: t, text: "" });
 tell("Mergen. Change wallets, keep your phone number.", 0.7);
 scenes.last = { from: t, to: t + 60, stays: true };
-hear(2.8);
+hear(2.4);
 const length = Math.ceil(t * 60) / 60;
 
 /* --------------------------------------------------------------- the stage */
@@ -415,8 +425,10 @@ const srt = subtitles
   .map(({ from, to, text }, i) => `${i + 1}\n${stamp(from)} --> ${stamp(to)}\n${text}\n`)
   .join("\n");
 
-const minutes = `${Math.floor(length / 60)}:${String(Math.round(length % 60)).padStart(2, "0")}`;
-console.log(`The long film: ${minutes}`);
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+/** As a video site reads them from the text under a film: the first at 0:00, one in each line. */
+const parts = chapters.map(({ at, name }) => `${clock(at)} ${name}\n`).join("");
+console.log(`The long film: ${clock(Math.round(length))}\n${parts}`);
 await writeFile(join(work, "demo.json"), JSON.stringify({ length, subtitles }, null, 2));
 
 if (process.argv.includes("--look")) {
@@ -433,6 +445,7 @@ if (process.argv.includes("--look")) {
   // It stands on its own, on a video site.
   await mp4(shots, cut, join(out, "mergen-demo-en.mp4"), { crf: 19, meant: "upload" });
   await writeFile(join(out, "mergen-demo-en.srt"), srt);
+  await writeFile(join(out, "mergen-demo-en.chapters.txt"), parts);
   await poster(thumbnail, join(out, "mergen-demo-en.jpg"), {
     page: "demo.html",
     at: 1,

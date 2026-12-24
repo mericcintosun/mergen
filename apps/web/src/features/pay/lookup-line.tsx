@@ -15,16 +15,10 @@ import { Button } from "@/components/ui/button";
 import { LinkArc, Pictures, Spinner, type LinkArcState } from "@/components/brand";
 import { enter, exit } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import {
-  confirmedByTelegram,
-  familiarity,
-  isMine,
-  type Lookup,
-  type RecordInfo,
-} from "@/state/machine";
+import { familiarity, isMine, loginBehind, type Lookup, type RecordInfo } from "@/state/machine";
 import { checkEntry, countryInSentence, type CountryCode } from "@/state/phone";
 import { useMergen } from "@/state/store";
-import { Confirmed, EmptySlot, PhoneDot } from "@/features/shared/parts";
+import { EmptySlot, LoginLine, PhoneDot } from "@/features/shared/parts";
 import { clockText, useNow } from "@/features/shared/clock";
 
 /**
@@ -46,6 +40,7 @@ function FoundRow({ record }: { record: RecordInfo }) {
   const familiar = familiarity(state, record);
   const changed = familiar === "someone-else";
   const mine = isMine(state, record);
+  const login = loginBehind(state, record);
   return (
     <div className="flex min-h-[66px] items-center justify-between gap-4 pt-3 pb-1.5">
       <p className="min-w-0">
@@ -63,7 +58,7 @@ function FoundRow({ record }: { record: RecordInfo }) {
         <span className="mt-0.5 block text-[13px] leading-[18px] text-pretty text-muted-foreground">
           {t(mine ? "pictures.mineSeen" : "pictures.theirsHint")}
         </span>
-        {confirmedByTelegram(state, record) && <Confirmed className="mt-1" />}
+        {login && <LoginLine login={login} className="mt-1" />}
       </p>
       <Pictures mark={record.mark} />
     </div>
