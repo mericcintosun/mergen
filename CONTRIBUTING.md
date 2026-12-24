@@ -71,6 +71,7 @@ These need the test network, so they are not part of CI. Run the ones your chang
 pnpm --filter @mergenpay/web e2e         # the app in a real browser: desktop, phone, reduced motion (about 20 minutes)
 pnpm chain:proof                      # link, pay, move, standing order and unlink, with a link to every transaction
 pnpm chain:telegram                   # a number of one's own, with a pretend Telegram; after `pnpm build:packages`, without `pnpm dev`
+pnpm chain:orders --dry               # which standing orders are due; without --dry it makes the payments, without `pnpm dev`
 pnpm --filter @mergenpay/passkey e2e     # passkeys in Chromium's virtual device
 node examples/run.mjs quickstart      # one example against the packages as they are here
 ```

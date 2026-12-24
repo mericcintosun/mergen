@@ -25,6 +25,8 @@ pnpm circuit:check                 # builds the circuit and compares it with wha
 pnpm chain:verify                  # builds the contracts and compares them with the code on Stellar; reads only
                                    # (needs Rust 1.96.0, wasm32v1-none and the Stellar CLI; without them: the last local build)
 pnpm chain:keepalive               # extends how long testnet stores the contracts; needs no key of this project
+pnpm chain:orders                  # makes the payments of standing orders that are due; needs no key of this project
+                                   # (`demo` for the public site; with --dry it only says what is due)
 pnpm contracts:build               # optional: build the contracts without comparing them
 pnpm chain:deploy                  # optional: deploy a sandbox of your own to testnet (needs Rust and the Stellar CLI)
 pnpm mainnet:rehearse --yes        # the main-network launch, rehearsed on testnet; never run `pnpm mainnet` as an agent
