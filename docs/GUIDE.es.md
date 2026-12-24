@@ -80,6 +80,8 @@ Nadie elige las imágenes, ni siquiera nosotros. Salen al azar, y cambian cuando
 
 Presiona **Cambiar de billetera** y elige la nueva. Dices que sí en las dos. Tu número y tus imágenes se quedan. El dinero nuevo va a la billetera nueva. Lo que hay en la billetera anterior se queda ahí: sigue siendo tuyo.
 
+**¿Y un pago que alguien ya había aprobado para la billetera anterior?** Si paga con Mergen, el pago se detiene y esa persona conserva su dinero. La app te lo muestra. Antes del cambio, nuestra billetera de prueba aprueba un dólar para tu billetera anterior. Después, presiona **Enviar los dos pagos**: ese dólar se detiene y el siguiente llega a la billetera nueva.
+
 ## El mismo monto cada mes
 
 Cuando pagas desde la billetera que creaste aquí, el recibo tiene un botón: **Repetir cada mes**. Mergen envía entonces el mismo monto cinco veces más, una vez al mes.
