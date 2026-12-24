@@ -124,8 +124,9 @@ await pay(1);
 await client.tap(tray.getByRole("button", { name: t("tray.receipt.done") }));
 await rest(700);
 
-// Dani changes wallets. With the guide on the screen, our test wallet approves a payment for the
-// old wallet first, and keeps it.
+// Dani changes wallets, once the word about the first payment has gone. With the guide on the
+// screen, our test wallet approves a payment for the old wallet first, and keeps it.
+await dani.page.locator("[data-sonner-toast]").first().waitFor({ state: "detached" });
 await dani.tap(button(dani, t("shell.menu.label")));
 await dani.tap(dani.page.getByRole("menuitem", { name: t("shell.menu.guide") }));
 await rest(900);

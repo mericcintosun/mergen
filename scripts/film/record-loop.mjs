@@ -95,6 +95,8 @@ async function pay(round) {
 }
 
 await pay(1);
+// The word that the money arrived has gone before the wallet changes.
+await owner.page.locator("[data-sonner-toast]").first().waitFor({ state: "detached" });
 
 owner.mark("change");
 await owner.tap(button(owner, t("number.move")));
