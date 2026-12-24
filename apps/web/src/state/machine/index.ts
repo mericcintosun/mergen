@@ -28,7 +28,10 @@ export {
   confirmedByTelegram,
   guideNext,
   incomingTotals,
+  linkedSince,
+  outlookOf,
   setupSteps,
+  type Outlook,
   type SetupStep,
   type StepState,
 } from "./selectors";

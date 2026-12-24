@@ -21,10 +21,11 @@ import {
   iso,
   linkedState,
   linkedTo,
+  ownLinkedState,
   run,
   txHref,
 } from "@/state/test-kit";
-import { leave, show, words } from "../test-screen";
+import { leave, show } from "../test-screen";
 import NumberScreen from "./number-screen";
 
 afterEach(async () => {
@@ -66,13 +67,9 @@ describe("the number at work", () => {
     expect(page.text()).not.toContain(THEIRS.address.slice(0, 6));
   });
 
-  it("says that Telegram has confirmed a person's own number, and what to do after a month", async () => {
-    vi.useFakeTimers({ now: NOW });
-    const own = linkedState(PASSKEY, { attester: TELEGRAM, expiresAt: iso(NOW + 30 * DAY) });
-    const page = await show(<NumberScreen />, { state: own });
+  it("says that Telegram has confirmed a person's own number", async () => {
+    const page = await show(<NumberScreen />, { state: ownLinkedState() });
     expect(page.says("number.confirmed")).toBe(true);
-    const ends = words("number.ends.days", { days: 30 });
-    expect(page.says("number.renew", { ends })).toBe(true);
     // Nobody but us stands behind a made-up one, so nothing of that is said.
     const madeUp = await show(<NumberScreen />, { state: linkedState(PASSKEY) });
     expect(madeUp.says("number.confirmed")).toBe(false);

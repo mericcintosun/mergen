@@ -12,9 +12,11 @@ import type {
 import type {
   Balance,
   ChangeFailure,
+  KeepFailure,
   Known,
   LookupResult,
   NumberSource,
+  OrderLink,
   PasskeyFailure,
   Rates,
   ReaderId,
@@ -54,6 +56,8 @@ type Action =
   | { type: "RECALL_REQUESTED" }
   /** "Start without it" on the screen that asks for the passkey. */
   | { type: "OPEN_SKIPPED" }
+  /** "Keep it longer": the same number and the same wallet, linked once more. */
+  | { type: "KEEP_REQUESTED" }
   | { type: "MOVE_REQUESTED"; to: Wallet | null }
   | { type: "UNLINK_REQUESTED" }
   | { type: "PAY_OWN" }
@@ -122,6 +126,10 @@ type Report =
   /** `asked` is the wallet that has to approve now, while the stage is "approve". */
   | { type: "CHANGE_STAGE"; stage: SetupStage; asked: Wallet | null }
   | { type: "CHANGE_STOPPED" }
+  /** The person left Telegram without an answer. Nothing was changed, and they know it. */
+  | { type: "KEEP_LEFT" }
+  | { type: "KEEP_DONE"; record: RecordInfo; href?: string; at: number }
+  | { type: "KEEP_FAILED"; reason: KeepFailure; retryAfter?: number | null; at: number }
   | { type: "MOVE_DONE"; wallet: Wallet; record: RecordInfo; href?: string; at: number }
   | { type: "UNLINK_DONE"; unlinkedAt: string; href?: string; at: number }
   | { type: "CHANGE_FAILED"; reason: ChangeFailure }
@@ -149,6 +157,8 @@ type Report =
   | { type: "BALANCE_READ"; balance: Balance | null }
   | { type: "RATES_READ"; rates: Rates }
   | { type: "ORDERS_READ"; orders: StandingOrder[] }
+  /** How the number of each order stands, by the order's id. Read a moment after the orders. */
+  | { type: "ORDER_LINKS_READ"; links: Readonly<Record<string, OrderLink>> }
   | { type: "ORDER_MADE"; order: StandingOrder }
   | { type: "ORDER_FAILED" }
   | { type: "ORDER_STOPPED"; id: string }

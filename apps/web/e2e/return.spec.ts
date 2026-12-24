@@ -96,6 +96,7 @@ for (const { device, secret } of [
       await expect(dialog.getByText(/^It repeats every month, 5 times\./)).toBeVisible({
         timeout: 60_000,
       });
+      await expect(dialog.getByText(/^The next one is due on \w+ \d+\./)).toBeVisible();
       await dialog.getByRole("button", { name: "Done" }).click();
       await tab(page, "Activity").click();
       const orders = page.getByRole("region", { name: "Every month" });

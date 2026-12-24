@@ -14,12 +14,91 @@ import {
   mineOf,
   recordInfo,
   run,
+  standingOrder,
   txHref,
   unlinkedState,
 } from "../test-kit";
 import { createInitialState, type State } from ".";
 
 const start = createInitialState();
+
+describe("keeping the number for longer", () => {
+  const keeping = run(linkedState(PASSKEY), { type: "KEEP_REQUESTED" });
+  const longer = {
+    ...claimBy(PASSKEY).record,
+    claimedAt: iso(NOW),
+    expiresAt: iso(NOW + 60 * DAY),
+  };
+
+  it("changes when the link ends, and nothing about the person", () => {
+    expect(keeping.mine).toEqual({
+      kind: "keeping",
+      claim: claimBy(PASSKEY),
+      stage: "linking",
+      proof: null,
+    });
+    const state = run(
+      { ...keeping, balance: { USDC: 1, XLM: 1 } },
+      { type: "KEEP_DONE", record: longer, href: txHref("k"), at: NOW },
+    );
+    expect(state.mine).toEqual({
+      kind: "linked",
+      claim: { ...claimBy(PASSKEY), record: longer },
+      problem: null,
+      kept: true,
+    });
+    expect(state.activity[0]).toMatchObject({ kind: "kept", number: OWN, href: txHref("k") });
+    // The same wallet is behind it, so its balance is still the right one.
+    expect(state.balance).toEqual({ USDC: 1, XLM: 1 });
+    expect(state.guide).toBe(keeping.guide);
+  });
+
+  it("shows what Telegram has to be asked only while it waits for the answer", () => {
+    const asked = run(keeping, { type: "PROOF_ASKED", clientId: "42", nonce: "n" });
+    expect(asked.mine).toMatchObject({ kind: "keeping", proof: { clientId: "42", nonce: "n" } });
+    const checking = run(asked, { type: "CHANGE_STAGE", stage: "proof", asked: PASSKEY });
+    expect(checking.mine).toMatchObject({ kind: "keeping", stage: "proof", proof: null });
+  });
+
+  it("goes back without a word when the person did not go through with it", () => {
+    const state = run(keeping, { type: "KEEP_LEFT" });
+    expect(state.mine).toEqual({ kind: "linked", claim: claimBy(PASSKEY), problem: null });
+    expect(state.activity).toBe(keeping.activity);
+  });
+
+  it("leaves the link as it was when it did not work, and says why", () => {
+    const failed = run(keeping, { type: "KEEP_FAILED", reason: "other_number", at: NOW });
+    const problem = { what: "keep", reason: "other_number", retryUntil: null };
+    expect(failed.mine).toEqual({ kind: "linked", claim: claimBy(PASSKEY), problem });
+    const wait = run(keeping, {
+      type: "KEEP_FAILED",
+      reason: "rate_limited",
+      retryAfter: 60,
+      at: NOW,
+    });
+    expect(wait.mine).toMatchObject({ problem: { retryUntil: NOW + 60_000 } });
+    const stopped = run(keeping, { type: "CHANGE_STOPPED" });
+    expect(stopped.mine).toMatchObject({ problem: { what: "keep", reason: "stopped" } });
+    // The next try starts with a clean line.
+    expect(run(failed, { type: "KEEP_REQUESTED" }).mine).toEqual(keeping.mine);
+  });
+
+  it("needs a number that nothing else is happening to", () => {
+    for (const state of [start, keeping, unlinkedState()]) {
+      expect(run(state, { type: "KEEP_REQUESTED" })).toBe(state);
+    }
+    expect(run(keeping, { type: "MOVE_REQUESTED", to: null })).toBe(keeping);
+    expect(run(keeping, { type: "UNLINK_REQUESTED" })).toBe(keeping);
+    for (const late of [
+      { type: "KEEP_LEFT" },
+      { type: "KEEP_DONE", record: longer, at: NOW },
+      { type: "KEEP_FAILED", reason: "failed", at: NOW },
+    ] as const) {
+      const state = linkedState(PASSKEY);
+      expect(run(state, late)).toBe(state);
+    }
+  });
+});
 
 describe("moving the number to another wallet", () => {
   const moving = run(linkedState(TEST), { type: "MOVE_REQUESTED", to: PASSKEY });
@@ -147,27 +226,14 @@ describe("turning the number off", () => {
 });
 
 describe("starting over", () => {
-  const busy = (): State => {
-    const order = {
-      id: "1",
-      identifier: "i",
-      number: OWN,
-      mark: 1,
-      amount: "1",
-      currency: "USDC" as const,
-      everySeconds: 60,
-      left: 1,
-      nextAt: iso(NOW + DAY),
-      stopping: false,
-    };
-    return run(
+  const busy = (): State =>
+    run(
       payingFromTheirs(linkedState(PASSKEY)),
       { type: "RATES_READ", rates: { at: iso(NOW), dollarsPer: { XLM: 0.1 } } },
-      { type: "ORDER_MADE", order },
+      { type: "ORDER_MADE", order: standingOrder() },
       { type: "NOTE_CHANGED", note: "Lunch" },
       { type: "AMOUNT_CHANGED", amount: 9 },
     );
-  };
 
   it("forgets the number, the payment and the person's own wallet", () => {
     const state = run(busy(), { type: "START_OVER" });

@@ -13,7 +13,10 @@ import {
   useMergen,
 } from "./store";
 import {
+  DAY,
   FRIEND,
+  NOW,
+  OWN,
   PASSKEY,
   TEST,
   addressOf,
@@ -22,6 +25,7 @@ import {
   fakeSdk,
   fakeWallets,
   hashOf,
+  iso,
   linkedState,
   recordView,
 } from "./test-kit";
@@ -129,6 +133,19 @@ describe("watching the wallet behind the number", () => {
     await pass(0);
     const accounts = vi.mocked(sdk.watchPayments).mock.calls.map(([options]) => options.account);
     expect(accounts).toEqual([PASSKEY.address, addressOf("owner")]);
+  });
+
+  it("goes on without a pause when the number is kept for longer", async () => {
+    await open(linkedState(PASSKEY));
+    const longer = { owner: PASSKEY.address, claimedAt: iso(NOW), expiresAt: iso(NOW + 99 * DAY) };
+    const record = recordView(longer);
+    vi.mocked(sdk.claimDemoNumber).mockResolvedValue({ ok: true, number: OWN, record });
+    await act(async () => now.actions.keepNumber());
+    await pass(0);
+    expect(now.state.mine).toMatchObject({ kept: true, claim: { record: longer } });
+    expect(sdk.watchPayments).toHaveBeenCalledTimes(1);
+    // It cost a fee, so what is in the wallet is read again.
+    expect(sdk.readBalances).toHaveBeenCalledTimes(2);
   });
 
   it("reads the balance at the start and after every payment that arrives", async () => {

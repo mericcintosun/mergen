@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { setCurrentLocale } from "@/i18n/locale";
 import { formatLocal, formatMoney } from "./money";
 import { DAY, NOW, iso } from "./test-kit";
-import { isJustNow, isNewNumber, relativeAgo, remaining } from "./time";
+import { hasEnded, isJustNow, isNewNumber, relativeAgo, remaining } from "./time";
 
 afterEach(() => setCurrentLocale("en"));
 
@@ -12,6 +12,14 @@ describe("how long a wallet has had a number", () => {
     expect(isNewNumber(iso(NOW - 7 * DAY + 1), NOW)).toBe(true);
     expect(isNewNumber(iso(NOW - 7 * DAY), NOW)).toBe(false);
     expect(isNewNumber("not a time", NOW)).toBe(true);
+  });
+});
+
+describe("the end of a link", () => {
+  it("is over in the very second in which it ends, as on Stellar", () => {
+    expect(hasEnded(iso(NOW + 1), NOW)).toBe(false);
+    expect(hasEnded(iso(NOW), NOW)).toBe(true);
+    expect(hasEnded(iso(NOW - DAY), NOW)).toBe(true);
   });
 });
 

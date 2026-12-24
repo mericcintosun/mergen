@@ -83,7 +83,7 @@ function saidBy(url: string, body: Buffer | null): string {
 test.describe("a number of one's own", () => {
   test.skip(isPublic, "The public site takes no answers of a pretend Telegram.");
 
-  test("is linked with Telegram, is paid, and is there again on the next visit", async ({
+  test("is linked with Telegram, is paid, is there again on the next visit, and is kept", async ({
     page,
     context,
     baseURL,
@@ -117,7 +117,10 @@ test.describe("a number of one's own", () => {
     // 3. The number is linked for a month, and the card says whose word that is.
     expect(await numberOn(page, OWN)).toBe(number);
     await expect(main.getByText(CONFIRMED)).toBeVisible();
-    await expect(main.getByText(/^Ends in (29|30) days\. After that, log in/)).toBeVisible();
+    const ends = main.getByText(
+      /^Ends in (29|30) days\. To keep it longer, say yes in Telegram again\.$/,
+    );
+    await expect(ends).toBeVisible();
     await expect(page.getByText("In your wallet")).toBeVisible({ timeout: 30_000 });
     await checkScreen(page, "the own number at work");
     const pictures = await picturesOn(main);
@@ -150,16 +153,40 @@ test.describe("a number of one's own", () => {
     await expect(main.getByText(CONFIRMED)).toBeVisible();
     expect(await picturesOn(main)).toBe(pictures);
 
-    // 6. Turned off, it is off for everybody.
+    // 6. Kept for longer: Telegram opens straight from the press again. The answer has to be
+    // about this number, so one about another number changes nothing.
+    const other = `${number.slice(0, -2)}${String((Number(number.slice(-2)) + 1) % 100).padStart(2, "0")}`;
+    const keep = page.getByRole("button", { name: "Keep it longer" });
+    const askAgain = async () => (await Promise.all([page.waitForEvent("popup"), keep.click()]))[0];
+    await (await askAgain()).close();
+    await expect(keep).toBeEnabled();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await share(await askAgain(), other);
+    await expect(page.getByRole("alert")).toHaveText(
+      /^Telegram answered with a different number\./,
+    );
+    await checkScreen(page, "another number at Telegram");
+    await share(await askAgain(), number);
+    await expect(page.getByText("Your device is checking Telegram’s answer…")).toBeVisible();
+    await expect(page.getByText(/^Done\. Your number stays linked until \w+ \d+\.$/)).toBeVisible({
+      timeout: 120_000,
+    });
+    await expect(ends).toBeVisible();
+    expect(await numberOn(page, OWN)).toBe(number);
+    expect(await picturesOn(main)).toBe(pictures);
+    await checkScreen(page, "the own number, kept for longer");
+
+    // 7. Turned off, it is off for everybody.
     await keyboardOff(page);
     await expectOff(page);
     await expect(page.getByTestId("off-check")).toHaveText("Checked just now", { timeout: 30_000 });
 
-    // 7. Neither the number nor Telegram's answer has gone anywhere, or was kept.
+    // 8. Neither the numbers nor Telegram's answer have gone anywhere, or were kept.
     expect(claims.length).toBeGreaterThan(100);
     expect(sent.length).toBeGreaterThan(20);
     for (const text of [...sent, said.join("\n"), kept, await stored(page), page.url()]) {
       expect(mentions(text, number), "the number").toBe(false);
+      expect(mentions(text, other), "the other number").toBe(false);
       expect(text.includes(claims), "Telegram's answer").toBe(false);
     }
   });

@@ -5,24 +5,22 @@
  * Where the browser cannot keep a wallet, the same press makes a test wallet instead, and the
  * first step says so before anything happens.
  */
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUpRight } from "lucide-react";
 import { m } from "motion/react";
 import { passkeySupport } from "@mergenpay/passkey/support";
 import { Button } from "@/components/ui/button";
-import { useLanguage } from "@/i18n";
 import { enter } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import type { ProofRequest } from "@/state/machine";
 import { useMergen } from "@/state/store";
 import type { WalletKind } from "@/state/wallets/types";
 import { clockText, useNow } from "../shared/clock";
 import { primaryClass, quietClass } from "../shared/parts";
 import { OwnWalletTray } from "../wallets/own-wallet-tray";
-import { useUnlockMethod } from "../wallets/use-names";
-import { askTelegram, hearTelegram, telegramLink } from "./telegram";
 import { SetupPicture } from "./setup-picture";
 import { SetupSteps, waitsForPress } from "./setup-steps";
+import { AskTelegram, Checking, Confirm, useTelegram } from "./telegram-step";
 
 const fade = {
   initial: { opacity: 0, y: 6 },
@@ -155,7 +153,7 @@ function Working() {
   const { mine } = state;
   if (mine.kind !== "setup") return null;
   if (mine.error) return <Problem />;
-  if (mine.proof) return <AskTelegram clientId={mine.proof.clientId} nonce={mine.proof.nonce} />;
+  if (mine.proof) return <OwnNumber question={mine.proof} />;
   if (mine.stage === "proof") return <Checking />;
   if (mine.stage === "confirm") return <Confirm />;
   if (mine.stage === "approve" && mine.wallet?.kind === "own") {
@@ -169,181 +167,11 @@ function Working() {
   return <div aria-hidden className="h-12" />;
 }
 
-/**
- * The one thing a person does to use their own number: say yes in Telegram.
- *
- * The app opens Telegram's window. Some browsers open none for this page, whatever their own
- * settings say: a page blocker can stand in the way. Then the button becomes a link, which the
- * browser follows by itself, and the page listens for the answer of whatever window that opens.
- */
-function AskTelegram(question: { clientId: string; nonce: string }) {
+/** The person's own number, or a made-up one after all. */
+function OwnNumber({ question }: { question: ProofRequest }) {
   const { t } = useTranslation();
-  const { actions } = useMergen();
-  const language = useLanguage();
-  const [problem, setProblem] = useState<
-    "blocked" | "no_answer" | "inside_telegram" | "refused" | null
-  >(null);
-  /** No window opened for the app. From then on the person opens it, with the link. */
-  const [byLink, setByLink] = useState(false);
-  const link = useRef<HTMLAnchorElement>(null);
-  /** From a press on the link until Telegram's page has said something. */
-  const away = useRef(false);
-  /** The link's menu was opened. It can open a tab too, and tells this page nothing about it. */
-  const menu = useRef(false);
-
-  const ask = async () => {
-    setProblem(null);
-    // The window has to open inside the press itself, or the browser blocks it.
-    const answer = await askTelegram({ ...question, language });
-    if (answer.ok) return actions.answerProof(answer.idToken);
-    if (answer.reason === "blocked") setByLink(true);
-    // Somebody who closed the window knows that they did.
-    if (answer.reason !== "closed") setProblem(answer.reason);
-  };
-
-  useEffect(() => {
-    if (!byLink) return;
-    // The button that was pressed is gone. Somebody with a keyboard goes on from the link.
-    link.current?.focus();
-    const stop = hearTelegram((reply) => {
-      away.current = false;
-      menu.current = false;
-      if (reply.ok) actions.answerProof(reply.idToken);
-      else setProblem("refused");
-    });
-    // A page behind a link cannot be watched, so nobody knows when it was closed. What can be
-    // known: the person is looking at this page again, and nothing has come.
-    const back = () => {
-      if (document.visibilityState !== "visible") {
-        // Leaving this page after the link's menu is taken for a visit to the tab it opened.
-        if (menu.current) away.current = true;
-        menu.current = false;
-        return;
-      }
-      if (!away.current) return;
-      away.current = false;
-      setProblem("no_answer");
-    };
-    window.addEventListener("focus", back);
-    document.addEventListener("visibilitychange", back);
-    return () => {
-      stop();
-      window.removeEventListener("focus", back);
-      document.removeEventListener("visibilitychange", back);
-    };
-  }, [byLink, actions]);
-
-  /**
-   * The middle button, or a press with a key held, opens a tab that the browser gives no way
-   * back to this page: its answer would go nowhere. So the app makes a plain press of it.
-   */
-  const pressPlainly = (event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault();
-    event.currentTarget.click();
-  };
-
-  return (
-    <div className="flex flex-col gap-1">
-      {problem && (
-        <p role="alert" className="pb-2 text-[15px] leading-[22px] text-pretty">
-          {t(`setup.telegramErrors.${problem}`)}
-        </p>
-      )}
-      {byLink ? (
-        <Button asChild className={primaryClass}>
-          <a
-            ref={link}
-            {...telegramLink({ ...question, language })}
-            onClick={(event) => {
-              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-                return pressPlainly(event);
-              away.current = true;
-            }}
-            onAuxClick={(event) => {
-              if (event.button === 1) pressPlainly(event);
-            }}
-            onContextMenu={() => {
-              menu.current = true;
-            }}
-          >
-            {t("setup.telegramLink")}
-            <ArrowUpRight aria-hidden />
-          </a>
-        </Button>
-      ) : (
-        <Button className={primaryClass} onClick={() => void ask()}>
-          {t("setup.telegram")}
-        </Button>
-      )}
-      <Button variant="ghost" className={quietClass} onClick={() => actions.answerProof(null)}>
-        {t("setup.madeUp")}
-      </Button>
-    </div>
-  );
-}
-
-/**
- * While this device checks Telegram's answer. Nobody can tell how far it is, so the screen says
- * how long it takes and how long it has been, and makes up nothing in between.
- */
-function Checking() {
-  const { t } = useTranslation();
-  const { actions } = useMergen();
-  const [since] = useState(() => Date.now());
-  const now = useNow(1000);
-  return (
-    <div className="flex flex-col gap-1">
-      <div className="flex flex-col gap-1 rounded-2xl bg-muted/60 px-4 py-3.5 text-[15px] leading-[22px]">
-        <div className="flex items-start justify-between gap-5">
-          <p className="min-w-0 text-pretty">{t("setup.checking.body")}</p>
-          <span
-            role="timer"
-            aria-label={t("setup.checking.elapsed")}
-            className="font-mono font-medium nums"
-          >
-            {clockText(t, now, since)}
-          </span>
-        </div>
-        <p className="text-pretty text-muted-foreground">{t("setup.checking.keep")}</p>
-      </div>
-      <Button variant="ghost" className={quietClass} onClick={actions.stopChange}>
-        {t("setup.stop")}
-      </Button>
-    </div>
-  );
-}
-
-/** The wallet has closed again while the person was at Telegram. Their press opens it. */
-function Confirm() {
-  const { t } = useTranslation();
-  const { actions } = useMergen();
-  const method = useUnlockMethod();
-  const [asking, setAsking] = useState(false);
-  const [refused, setRefused] = useState(false);
-
-  const confirm = async () => {
-    setAsking(true);
-    setRefused(false);
-    const opened = await actions.confirmLink();
-    setAsking(false);
-    setRefused(!opened);
-  };
-
-  return (
-    <div className="flex flex-col gap-1">
-      {refused && (
-        <p role="alert" className="pb-2 text-[15px] leading-[22px] text-pretty">
-          {t("open.errors.cancelled")}
-        </p>
-      )}
-      <Button className={primaryClass} disabled={asking} onClick={() => void confirm()}>
-        {t("setup.confirm", { method })}
-      </Button>
-      <Button variant="ghost" className={quietClass} onClick={actions.stopChange}>
-        {t("setup.stop")}
-      </Button>
-    </div>
-  );
+  const telegram = useTelegram();
+  return <AskTelegram question={question} telegram={telegram} without={t("setup.madeUp")} />;
 }
 
 function Problem() {

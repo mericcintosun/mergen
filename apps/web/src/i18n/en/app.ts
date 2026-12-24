@@ -223,9 +223,8 @@ export const en = {
       hours: "Ends in {{hours}} hours",
       soon: "Ends in less than an hour",
     },
-    /** Under a person's own number: one line about whose word it is, and one about the end. */
+    /** On a person's own number: whose word it is. */
     confirmed: "Telegram has confirmed this number.",
-    renew: "{{ends}}. After that, log in with Telegram again.",
     share: "Share",
     shareText:
       "You can pay me by phone number: {{number}}. From any Stellar wallet, send to {{address}}",
@@ -233,6 +232,45 @@ export const en = {
     shared: "Copied. Send it to whoever pays you.",
     move: "Change wallet",
     off: "Turn off",
+  },
+
+  /** When the link ends, and making it last longer. All of it stands under the three buttons. */
+  keep: {
+    action: "Keep it longer",
+    /** The same button, once the link has ended. */
+    again: "Link it again",
+    /** For a person's own number: what the button is about to ask of them. */
+    renew: "{{ends}}. To keep it longer, say yes in Telegram again.",
+    ended: "The link has ended.",
+    endedOwn: "The link has ended. To link the number again, say yes in Telegram.",
+    /** Up at the card, in place of "Anyone can now pay this number." */
+    nobody: "Nobody can pay this number right now.",
+    working: "Linking it again…",
+    done: "Done. Your number stays linked until {{date}}.",
+    errors: {
+      failed: "That did not work. Nothing was changed. Try again.",
+      unknown: "The connection dropped. It may have worked. Try again to be sure.",
+      no_money: "The test money did not arrive. Nothing was changed. Try again.",
+      low_funds: "Your wallet does not have enough test money. Nothing was changed.",
+      stopped: "You stopped. Nothing was changed.",
+      cancelled: "It was not approved. Nothing was changed.",
+      no_answer: "Your wallet did not answer. Open it, then try again. Nothing was changed.",
+      wrong_network:
+        "Your wallet is on a different network. Switch it to the test network, then try again.",
+      other_account: "Your wallet answered with a different account. Switch back, then try again.",
+      changed: "Your wallet sent back something else. Nothing was changed.",
+      wallet_failed: "Your wallet could not approve it. Nothing was changed.",
+      other_number:
+        "Telegram answered with a different number. Nothing was changed. Log in there with the account of this number.",
+      taken: "This number leads to another wallet now. To get a new one, start over.",
+      not_proven:
+        "Telegram did not confirm the number, or its answer is too old by now. Nothing was changed. Try again.",
+      no_proof:
+        "This device could not finish the check. Nothing was changed. Try again. A computer may manage where a phone cannot.",
+      name_too_long:
+        "Your name on Telegram is too long for this check. Nothing was changed. Shorten it there, then try again.",
+      rate_limited: "Too many tries from here. Wait {{remaining}}.",
+    },
   },
 
   move: {
@@ -437,6 +475,7 @@ export const en = {
     sent: "Sent {{money}} to {{number}}",
     unconfirmed: "Could not confirm {{money}} to {{number}}",
     linked: "Linked {{number}}",
+    kept: "Linked {{number}} for longer",
     moved: "Moved {{number}} to another wallet",
     unlinked: "Turned off {{number}}",
     viewLabel: "View on Stellar: {{what}}, {{when}}",
@@ -454,10 +493,23 @@ export const en = {
     to: "{{money}} to {{number}}",
     toSomeone: "{{money}} to a number you paid",
     next: "Next: {{date}}",
+    due: "Due since {{date}}",
     left: "{{left}} to go",
     stop: "Stop",
     stopping: "Stopping…",
-    note: "It follows them when they change wallets. It ends when they turn their number off.",
+    note: "Each goes out within a day of its date, if the number is linked. It follows the person to a new wallet.",
+    /** What stands in the way of the next one, or will. Said on the receipt and in the list. */
+    outlook: {
+      goes: "It goes out within a day, if your wallet has enough money.",
+      endsBefore:
+        "The link of this number ends on {{date}}, before that day. They can keep it longer in Mergen.",
+      ended: "The link of this number has ended. They have to link it again before that day.",
+      waits:
+        "The link of this number has ended. The payment waits until they link it again, but not past {{date}}.",
+      off: "This number is off, so nothing goes out.",
+      someoneElse: "This number may be somebody else’s now, so nothing goes out.",
+      over: "This has ended. Nothing more goes out.",
+    },
   },
 
   tray: {
@@ -498,6 +550,8 @@ export const en = {
       repeat: "Repeat every month",
       repeating: "Setting it up…",
       repeats: "It repeats every month, {{times}} times. You can stop it in Activity.",
+      repeatsNext:
+        "The next one is due on {{date}}. It goes out within a day, if the number is linked then.",
       repeatFailed: "That did not work. Nothing was set up.",
     },
     failed: {

@@ -16,8 +16,10 @@ import {
   keys,
   linkedState,
   mineOf,
+  ownLinkedState,
   recordView,
   setup,
+  standingOrder,
   trayOf,
   type World,
 } from "./test-kit";
@@ -39,6 +41,21 @@ describe("what a press starts", () => {
     press.start("passkey");
     expect(mine().kind).toBe("setup");
     await until(() => expect(mine().kind).toBe("linked"));
+  });
+
+  it("makes a link last longer, and hands over a question only for a number of one's own", async () => {
+    const { press, until, mine } = screen({ state: linkedState(PASSKEY) });
+    expect(press.keepNumber()).toBeNull();
+    expect(mine().kind).toBe("keeping");
+    await until(() => expect(mine()).toMatchObject({ kind: "linked", kept: true }));
+
+    const own = screen({ state: ownLinkedState() });
+    expect(own.press.keepNumber()).toEqual({ clientId: "42", nonce: "nonce-1" });
+    own.press.answerProof("token");
+    await own.until(() => expect(own.mine()).toMatchObject({ kind: "linked", kept: true }));
+    // Nothing is asked while something else is happening to the number.
+    own.press.unlink();
+    expect(own.press.keepNumber()).toBeNull();
   });
 
   it("asks the person's own wallet for access before it starts anything", async () => {
@@ -93,20 +110,8 @@ describe("what a press starts", () => {
   });
 
   it("ends a payment that repeats with the wallet that makes it", async () => {
-    const order = {
-      id: "7",
-      identifier: "c".repeat(64),
-      number: OWN,
-      mark: 1,
-      amount: "5",
-      currency: "USDC" as const,
-      everySeconds: 60,
-      left: 1,
-      nextAt: iso(0),
-      stopping: false,
-    };
     const { app, press, until } = screen({
-      state: { ...linkedState(PASSKEY), orders: [order] },
+      state: { ...linkedState(PASSKEY), orders: [standingOrder({ id: "7" })] },
     });
     press.stopOrder("7");
     await until(() => expect(app.state().orders).toEqual([]));

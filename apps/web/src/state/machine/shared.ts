@@ -30,6 +30,7 @@ export const isSending = (state: State): boolean => state.pay.tray.kind === "sen
 export function claimOf(mine: Mine): Claim | null {
   switch (mine.kind) {
     case "linked":
+    case "keeping":
     case "moving":
     case "unlinking":
     case "unlinked":
@@ -41,6 +42,7 @@ export function claimOf(mine: Mine): Claim | null {
 
 /** Something about the person's number is being written to Stellar right now. */
 export const isChanging = (mine: Mine): boolean =>
+  mine.kind === "keeping" ||
   mine.kind === "moving" ||
   mine.kind === "unlinking" ||
   (mine.kind === "setup" && mine.error === null) ||

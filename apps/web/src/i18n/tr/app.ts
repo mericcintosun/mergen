@@ -207,7 +207,6 @@ export const app: AppWords = {
       soon: "1 saatten az kaldı",
     },
     confirmed: "Bu numarayı Telegram onayladı.",
-    renew: "{{ends}}. Ondan sonra Telegram ile tekrar giriş yap.",
     share: "Paylaş",
     shareText:
       "Bana telefon numaramla para gönderebilirsin: {{number}}. Herhangi bir Stellar cüzdanından şu adrese gönder: {{address}}",
@@ -215,6 +214,41 @@ export const app: AppWords = {
     shared: "Kopyalandı. Sana para gönderecek kişiye yolla.",
     move: "Cüzdan değiştir",
     off: "Kapat",
+  },
+
+  keep: {
+    action: "Süresini uzat",
+    again: "Tekrar bağla",
+    renew: "{{ends}}. Süresini uzatmak için Telegram’da tekrar onay ver.",
+    ended: "Bağlantının süresi doldu.",
+    endedOwn: "Bağlantının süresi doldu. Numarayı tekrar bağlamak için Telegram’da onay ver.",
+    nobody: "Şu an kimse bu numaraya para gönderemez.",
+    working: "Tekrar bağlanıyor…",
+    done: "Tamam. Numaran {{date}} tarihine kadar bağlı kalacak.",
+    errors: {
+      failed: "Olmadı. Hiçbir şey değişmedi. Tekrar dene.",
+      unknown: "İnternet bağlantısı koptu. Süre uzamış olabilir. Emin olmak için tekrar dene.",
+      no_money: "Test parası gelmedi. Hiçbir şey değişmedi. Tekrar dene.",
+      low_funds: "Cüzdanında yeterli test parası yok. Hiçbir şey değişmedi.",
+      stopped: "Vazgeçtin. Hiçbir şey değişmedi.",
+      cancelled: "Onaylanmadı. Hiçbir şey değişmedi.",
+      no_answer: "Cüzdanın yanıt vermedi. Onu aç, sonra tekrar dene. Hiçbir şey değişmedi.",
+      wrong_network: "Cüzdanın başka bir ağda. Test ağına geçir, sonra tekrar dene.",
+      other_account:
+        "Cüzdanın başka bir hesapla yanıt verdi. Önceki hesaba geç, sonra tekrar dene.",
+      changed: "Cüzdanın başka bir şey gönderdi. Hiçbir şey değişmedi.",
+      wallet_failed: "Cüzdanın onaylayamadı. Hiçbir şey değişmedi.",
+      other_number:
+        "Telegram başka bir numarayla yanıt verdi. Hiçbir şey değişmedi. Orada bu numaranın hesabıyla giriş yap.",
+      taken: "Bu numara artık başka bir cüzdana gidiyor. Yeni bir numara için baştan başla.",
+      not_proven:
+        "Telegram numarayı onaylamadı ya da yanıtının süresi doldu. Hiçbir şey değişmedi. Tekrar dene.",
+      no_proof:
+        "Bu cihaz kontrolü tamamlayamadı. Hiçbir şey değişmedi. Tekrar dene. Telefonun yapamadığını bir bilgisayar yapabilir.",
+      name_too_long:
+        "Telegram’daki adın bu kontrol için çok uzun. Hiçbir şey değişmedi. Adını orada kısalt, sonra tekrar dene.",
+      rate_limited: "Buradan çok fazla deneme yapıldı. Bekle: {{remaining}}.",
+    },
   },
 
   move: {
@@ -418,6 +452,7 @@ export const app: AppWords = {
     sent: "{{money}} gönderildi: {{number}}",
     unconfirmed: "{{money}} için onay alınamadı: {{number}}",
     linked: "Bağlandı: {{number}}",
+    kept: "Bağlantı süresi uzatıldı: {{number}}",
     moved: "Başka bir cüzdana taşındı: {{number}}",
     unlinked: "Kapatıldı: {{number}}",
     viewLabel: "Stellar’da gör: {{what}}, {{when}}",
@@ -434,10 +469,23 @@ export const app: AppWords = {
     to: "{{money}}, {{number}}",
     toSomeone: "{{money}}, daha önce para gönderdiğin bir numara",
     next: "Sıradaki: {{date}}",
+    due: "Günü geldi: {{date}}",
     left: "{{left}} kez kaldı",
     stop: "Durdur",
     stopping: "Durduruluyor…",
-    note: "Kişi cüzdan değiştirirse onu takip eder, numarasını kapatırsa biter.",
+    note: "Numara o gün bağlıysa her gönderim en geç bir gün içinde yapılır. Kişi cüzdan değiştirirse para onu takip eder.",
+    outlook: {
+      goes: "Cüzdanında yeterli para varsa en geç bir gün içinde gönderilir.",
+      endsBefore:
+        "Bu numaranın bağlantısı o günden önce bitiyor: {{date}}. Sahibi Mergen’de süresini uzatabilir.",
+      ended:
+        "Bu numaranın bağlantı süresi doldu. Sahibinin o günden önce tekrar bağlaması gerekiyor.",
+      waits:
+        "Bu numaranın bağlantı süresi doldu. Gönderim, numara tekrar bağlanana kadar bekler, ama en geç {{date}} tarihine kadar.",
+      off: "Bu numara kapalı, o yüzden para gönderilmiyor.",
+      someoneElse: "Bu numara artık başka birinin olabilir, o yüzden para gönderilmiyor.",
+      over: "Bitti. Artık para gönderilmeyecek.",
+    },
   },
 
   tray: {
@@ -478,6 +526,8 @@ export const app: AppWords = {
       repeat: "Her ay tekrarla",
       repeating: "Ayarlanıyor…",
       repeats: "Her ay tekrarlanacak, toplam {{times}} kez. Hareketler’den durdurabilirsin.",
+      repeatsNext:
+        "Sıradaki gönderimin günü: {{date}}. Numara o sırada bağlıysa en geç bir gün içinde yapılır.",
       repeatFailed: "Olmadı. Hiçbir şey ayarlanmadı.",
     },
     failed: {

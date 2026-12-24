@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
+  DAY,
   NOW,
   OWN,
   PASSKEY,
   TELEGRAM,
   THEIRS,
+  iso,
   linkedState,
   lookedUp,
   recordInfo,
   run,
+  standingOrder,
   unlinkedState,
 } from "../test-kit";
 import {
@@ -21,8 +24,11 @@ import {
   guideNext,
   incomingTotals,
   isChanging,
+  linkedSince,
+  outlookOf,
   setupSteps,
   type GuideStep,
+  type OrderLink,
   type SendFailure,
   type SetupStage,
   type State,
@@ -69,6 +75,7 @@ describe("the number the person has", () => {
     const linked = linkedState(PASSKEY);
     for (const state of [
       linked,
+      run(linked, { type: "KEEP_REQUESTED" }),
       run(linked, { type: "MOVE_REQUESTED", to: null }),
       run(linked, { type: "UNLINK_REQUESTED" }),
       unlinkedState(PASSKEY),
@@ -84,6 +91,85 @@ describe("the number the person has", () => {
     expect(isChanging(failed.mine)).toBe(false);
     expect(isChanging(linkedState().mine)).toBe(false);
     expect(isChanging(run(linkedState(), { type: "UNLINK_REQUESTED" }).mine)).toBe(true);
+    expect(isChanging(run(linkedState(), { type: "KEEP_REQUESTED" }).mine)).toBe(true);
+  });
+
+  it("gets money from when it led to this wallet, also after it was kept for longer", () => {
+    const linkedAt = iso(NOW - 6 * DAY);
+    const fresh = { claimedAt: linkedAt, ownerSince: linkedAt };
+    expect(linkedSince(recordInfo(fresh))).toBe(linkedAt);
+    expect(linkedSince(recordInfo({ ...fresh, claimedAt: iso(NOW) }))).toBe(linkedAt);
+    // A move dates the wallet anew. What had reached the new one before still counts, as ever.
+    expect(linkedSince(recordInfo({ ...fresh, ownerSince: iso(NOW) }))).toBe(linkedAt);
+  });
+});
+
+describe("what will become of a payment that repeats", () => {
+  const MONTH = 30 * DAY;
+  const until = (at: number): OrderLink => ({ state: "linked", until: iso(at) });
+  const ENDED: OrderLink = { state: "ended" };
+  /** Five left, the next one due at NOW + `dueIn`. */
+  const outlook = (dueIn: number, link: OrderLink | null, left = 5) =>
+    outlookOf(standingOrder({ nextAt: iso(NOW + dueIn), left, link }), NOW);
+
+  it("is nothing to speak of while the link lasts until that day", () => {
+    const at = NOW + 10 * DAY;
+    expect(outlook(10 * DAY, until(at + 1))).toEqual({ at, due: false, left: 5, note: null });
+    // Nobody has looked yet. The date is known all the same.
+    expect(outlook(10 * DAY, null)).toEqual({ at, due: false, left: 5, note: null });
+  });
+
+  it("says when the link ends before that day", () => {
+    const end = NOW + 10 * DAY;
+    // Stellar turns a payment away in the same second in which the link ends.
+    const note = { what: "endsBefore", day: end };
+    expect(outlook(10 * DAY, until(end)).note).toEqual(note);
+    expect(outlook(MONTH, until(end)).note).toEqual(note);
+  });
+
+  it("says that a link has ended, before that day and after it", () => {
+    for (const link of [ENDED, until(NOW), until(NOW - DAY)]) {
+      expect(outlook(DAY, link).note).toEqual({ what: "ended" });
+      // Due since yesterday. It can wait until the one after it is due.
+      const waits = { what: "waits", day: NOW - DAY + MONTH };
+      expect(outlook(-DAY, link)).toMatchObject({ at: NOW - DAY, due: true, left: 5, note: waits });
+    }
+  });
+
+  it("says that one is on its way when nothing about the number stops it", () => {
+    expect(outlook(0, until(NOW + 1))).toEqual({
+      at: NOW,
+      due: true,
+      left: 5,
+      note: { what: "goes" },
+    });
+    expect(outlook(-DAY, null)).toMatchObject({ due: true, note: null });
+  });
+
+  it("does not make up for a month that was missed, as on Stellar", () => {
+    // The last second of the first month, and the first second of the next one.
+    expect(outlook(1 - MONTH, ENDED)).toMatchObject({ at: NOW + 1 - MONTH, left: 5 });
+    expect(outlook(-MONTH, ENDED)).toMatchObject({ at: NOW, due: true, left: 4 });
+    expect(outlook(DAY - 2 * MONTH, ENDED)).toMatchObject({
+      at: NOW + DAY - MONTH,
+      left: 4,
+      note: { what: "waits", day: NOW + DAY },
+    });
+  });
+
+  it("is over when the last one has waited too long", () => {
+    const over = { left: 0, note: { what: "over" } };
+    expect(outlook(1 - MONTH, ENDED, 1)).toMatchObject({ left: 1, note: { what: "waits" } });
+    expect(outlook(-MONTH, ENDED, 1)).toMatchObject(over);
+    expect(outlook(-5 * MONTH, until(NOW + DAY))).toMatchObject(over);
+  });
+
+  it("is nothing any more when the number is off, or somebody else's", () => {
+    for (const dueIn of [DAY, -DAY]) {
+      expect(outlook(dueIn, { state: "off" })).toMatchObject({ left: 0, note: { what: "off" } });
+      const theirs = { left: 0, note: { what: "someoneElse" } };
+      expect(outlook(dueIn, { state: "someone-else" })).toMatchObject(theirs);
+    }
   });
 });
 

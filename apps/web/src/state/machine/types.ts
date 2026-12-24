@@ -147,6 +147,13 @@ export type ChangeFailure =
   | "stopped"
   | WalletRefusal;
 
+/** Why a link was not made to last longer. */
+export type KeepFailure =
+  | ChangeFailure
+  /** Telegram named another number than the one that is linked. */
+  | "other_number"
+  | Extract<SetupFailure, "taken" | "not_proven" | "no_proof" | "name_too_long" | "rate_limited">;
+
 export type ReaderId = "thisApp" | "walletLookup";
 export type ReaderStatus = "checking" | "found" | "not-found" | "error";
 export interface Reader {
@@ -176,12 +183,24 @@ export type Mine =
       proof: ProofRequest | null;
       error: SetupError | null;
     }
-  /** problem: why the last change (a move or an unlink) did not work. */
+  /**
+   * problem: why the last change did not work.
+   * kept: the last change was that the link lasts longer, and it worked.
+   */
   | {
       kind: "linked";
       claim: Claim;
-      problem: { what: "move" | "unlink"; reason: ChangeFailure } | null;
+      problem:
+        | { what: "move" | "unlink"; reason: ChangeFailure }
+        | { what: "keep"; reason: KeepFailure; retryUntil: number | null }
+        | null;
+      kept?: boolean;
     }
+  /**
+   * The number is being linked once more to the same wallet, so that the link lasts longer.
+   * proof: set while Telegram is asked whether the number is still the person's.
+   */
+  | { kind: "keeping"; claim: Claim; stage: SetupStage; proof: ProofRequest | null }
   | { kind: "moving"; claim: Claim; to: Wallet | null; stage: SetupStage; asked: Wallet | null }
   | { kind: "unlinking"; claim: Claim; stage: "approve" | "linking" }
   | { kind: "unlinked"; claim: Claim; at: string; readers: Reader[] };
@@ -292,7 +311,14 @@ export type Tray =
   /** sure: the person said it is the right one, after the number had gone to somebody else. */
   | ({ kind: "confirm"; sure: boolean } & Payment)
   | ({ kind: "sending"; stage: SendStage } & Payment)
-  | ({ kind: "receipt"; hash: string; href: string; repeat: Repeat } & Payment)
+  /** order: what repeats this payment, as it was made. The list is read again meanwhile. */
+  | ({
+      kind: "receipt";
+      hash: string;
+      href: string;
+      repeat: Repeat;
+      order?: StandingOrder;
+    } & Payment)
   /**
    * unknown: the submit result is not known, so the copy must not say "Nothing was sent".
    * href: the payment's page on the explorer when one was submitted, else null.
@@ -399,6 +425,8 @@ export type ActivityItem = { id: number; at: number } & (
   /** Submitted, but the answer never came back: it may or may not have gone through. */
   | { kind: "unconfirmed"; money: Money; number: string; note: string | null; href: string | null }
   | { kind: "linked"; number: string; href: string | null }
+  /** Linked once more to the same wallet, so that the link lasts longer. */
+  | { kind: "kept"; number: string; href: string | null }
   | { kind: "moved"; number: string; href: string | null }
   | { kind: "unlinked"; number: string; href: string | null }
 );
@@ -408,6 +436,20 @@ export type NewActivity = ActivityItem extends infer Item
     ? Omit<Item, "id" | "at">
     : never
   : never;
+
+/**
+ * How the number that a repeating payment goes to stands right now. Every payment reads the
+ * number's record again, so this decides whether the next one can go out.
+ */
+export type OrderLink =
+  /** Linked by the person that is meant, until then. */
+  | { state: "linked"; until: string }
+  /** The link has ended. It goes on once they link the number again, with the same wallet. */
+  | { state: "ended" }
+  /** The number leads to nobody. Its owner turned it off. */
+  | { state: "off" }
+  /** Linked by somebody else, or by the same person as if they were new. */
+  | { state: "someone-else" };
 
 /** A payment that repeats until the person stops it. */
 export interface StandingOrder {
@@ -422,6 +464,8 @@ export interface StandingOrder {
   everySeconds: number;
   left: number;
   nextAt: string;
+  /** Null while nobody could tell. */
+  link: OrderLink | null;
   stopping: boolean;
 }
 

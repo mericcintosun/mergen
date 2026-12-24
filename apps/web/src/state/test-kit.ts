@@ -40,6 +40,7 @@ import {
   type LookupResult,
   type NumberSource,
   type RecordInfo,
+  type StandingOrder,
   type State,
 } from "./machine";
 import { entryToE164 } from "./phone";
@@ -137,6 +138,24 @@ export function linkedTo(owner: string, over: Partial<DirectoryRecord> = {}): Di
   return { status: "found", attester: config.directory.attester, record };
 }
 
+/** A payment that repeats: five more, a month apart, the next one a month from now. */
+export function standingOrder(over: Partial<StandingOrder> = {}): StandingOrder {
+  return {
+    id: "7",
+    identifier: recordInfo().identifier,
+    number: OWN,
+    mark: 40_217,
+    amount: "5.0000000",
+    currency: "USDC",
+    everySeconds: 30 * 86_400,
+    left: 5,
+    nextAt: iso(NOW + 30 * DAY),
+    link: null,
+    stopping: false,
+    ...over,
+  };
+}
+
 /** A look-up that found somebody, as the SDK answers it. */
 export function found(
   over: Partial<RecordInfo> = {},
@@ -167,15 +186,26 @@ export function claimBy(wallet: Wallet, over: Partial<RecordInfo> = {}): Claim {
   return { number: OWN, source: "demo", record: recordInfo({ owner, ...over }), wallet };
 }
 
-/** A visit in which OWN was linked to `wallet`. */
-export function linkedState(wallet: Wallet = TEST, over: Partial<RecordInfo> = {}): State {
+/** A visit in which this number was linked. */
+function visit(claim: Claim): State {
+  const { wallet, source } = claim;
   return run(
     createInitialState(),
     { type: "GUEST_READY", owner: addressOf("owner"), payer: addressOf("payer"), dollars: true },
-    { type: "SETUP_STARTED", how: wallet.kind, wallet },
+    { type: "SETUP_STARTED", how: wallet.kind, source, wallet },
     { type: "SETUP_WALLET", wallet },
-    { type: "SETUP_DONE", ...claimBy(wallet, over), at: NOW },
+    { type: "SETUP_DONE", ...claim, at: NOW },
   );
+}
+
+/** A visit in which OWN was linked to `wallet`. */
+export const linkedState = (wallet: Wallet = TEST, over: Partial<RecordInfo> = {}): State =>
+  visit(claimBy(wallet, over));
+
+/** The same with REAL, a number of the person's own: Telegram has confirmed it. */
+export function ownLinkedState(wallet: Wallet = PASSKEY, over: Partial<RecordInfo> = {}): State {
+  const claim = claimBy(wallet, { attester: TELEGRAM, ...over });
+  return { ...visit({ ...claim, number: REAL, source: "telegram" }), telegram: TELEGRAM };
 }
 
 /** The same visit after the number was turned off. */
@@ -386,6 +416,7 @@ export function fakeSdk(over: Partial<Sdk> = {}): Sdk {
     ),
     sendAs: vi.fn(async () => ({ hash: hashOf("9") })),
     sendToContract: vi.fn(async () => ({ hash: hashOf("9") })),
+    numberInToken: vi.fn(() => REAL),
     startNumberProof: vi.fn(() => ({ clientId: "42", nonce: "nonce-1", salt: SALT })),
     stopOrder: vi.fn(async () => ({ hash: hashOf("8") })),
     submitPayment: vi.fn(async () => ({ hash: hashOf("5"), ledger: 1 })),

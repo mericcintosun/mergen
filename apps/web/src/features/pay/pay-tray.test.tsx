@@ -209,6 +209,33 @@ describe("after it was sent", () => {
     expect(page.says("tray.receipt.repeats", { times: 5 })).toBe(true);
     expect(page.find("tray.receipt.repeat")).toBeNull();
   });
+
+  it("says when the next one is due, and that the link ends before", async () => {
+    vi.useFakeTimers({ now: NOW });
+    const receipt = async (days: number) => {
+      const friend = foundInfo({ owner: FRIENDS, expiresAt: iso(NOW + days * DAY) });
+      const page = await show(<PayTray />, { state: sent(reviewed(fromPasskey, friend)) });
+      await page.press("tray.receipt.repeat");
+      return page;
+    };
+    const said = () =>
+      [...document.querySelectorAll('[role="status"] p')].map((line) => plain(line.textContent));
+    const both = [
+      words("tray.receipt.repeats", { times: 5 }),
+      words("tray.receipt.repeatsNext", { date: "January 16" }),
+    ];
+    // A made-up number is linked for a week, and the first payment is due in thirty days.
+    const week = await receipt(7);
+    const before = words("orders.outlook.endsBefore", { date: "December 24" });
+    expect(said()).toEqual([...both, before]);
+    // It says what was made, also when the list is read again and Stellar is a moment behind.
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(week.state().orders).toEqual([]);
+    expect(said()).toEqual([...both, before]);
+
+    await receipt(31);
+    expect(said()).toEqual(both);
+  });
 });
 
 describe("after it did not go through", () => {

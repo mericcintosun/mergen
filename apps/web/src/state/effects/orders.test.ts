@@ -1,4 +1,4 @@
-import type { StandingOrder } from "@mergenpay/sdk";
+import type { DirectoryRead, StandingOrder } from "@mergenpay/sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Sdk } from "../effects";
 import type { State } from "../machine";
@@ -13,14 +13,18 @@ import {
   TEST,
   addressOf,
   config,
+  deferred,
   foundInfo,
   hashOf,
   iso,
   keys,
   linkedState,
+  linkedTo,
   lookedUp,
+  ownPlace,
   run,
   setup,
+  standingOrder,
   transactionOf,
   trayOf,
   txHref,
@@ -119,6 +123,8 @@ describe("making a payment repeat", () => {
         everySeconds: MONTH,
         left: 5,
         nextAt: iso(NOW + 30 * DAY),
+        // From the record that the payment on this receipt went by.
+        link: { state: "linked", until: iso(NOW + 30 * DAY) },
         stopping: false,
       },
     ]);
@@ -280,6 +286,33 @@ describe("the orders on Stellar", () => {
     });
   });
 
+  it("are read once more when one was paid, so that the list says so", async () => {
+    let paid = false;
+    const due = order({ nextAt: NOW / 1000 });
+    const app = reading([], {
+      sdk: {
+        readOrders: async () => [paid ? order({ left: 3, nextAt: NOW / 1000 + MONTH }) : due],
+        askToRunOrder: async () => (paid = true),
+      },
+    });
+    await app.effects.readOrders();
+    await vi.waitFor(() => expect(app.state().orders).toMatchObject([{ left: 3 }]));
+    expect(app.sdk.askToRunOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it("stay as they are when our service could not pay one, or cannot be reached", async () => {
+    for (const askToRunOrder of [
+      async () => false,
+      () => Promise.reject(new Error("offline")),
+    ] as const) {
+      const app = reading([order({ nextAt: 0 })], { sdk: { askToRunOrder } });
+      await app.effects.readOrders();
+      await vi.waitFor(() => expect(app.sdk.askToRunOrder).toHaveBeenCalledTimes(1));
+      expect(app.sdk.readOrders).toHaveBeenCalledTimes(1);
+      expect(app.state().orders).toHaveLength(1);
+    }
+  });
+
   it("are asked for once a minute at most, each on its own", async () => {
     let now = NOW;
     const due = [order({ id: "1", nextAt: 0 }), order({ id: "2", nextAt: 0 })];
@@ -291,5 +324,77 @@ describe("the orders on Stellar", () => {
     now += 1;
     await app.effects.readOrders();
     expect(app.sdk.askToRunOrder).toHaveBeenCalledTimes(4);
+  });
+
+  describe("and the numbers they are for", () => {
+    /** What each of the two who vouch for numbers says about this one. */
+    const answers = (ours: DirectoryRead, telegram: DirectoryRead) =>
+      vi.fn(async (_identifier: string, { attester }: { attester: string }) =>
+        attester === TELEGRAM ? telegram : ours,
+      );
+    const NONE = { status: "none" } as const;
+    const theirs = (over = {}) => linkedTo(addressOf("stranger"), over);
+    const linkOf = async (readDirectory: Sdk["readDirectory"]) => {
+      const app = reading([order()], { sdk: { readDirectory } });
+      await app.effects.readOrders();
+      return app.state().orders[0]!.link;
+    };
+
+    it("are looked up, whoever vouches for them", async () => {
+      const until = { state: "linked", until: iso(NOW + 30 * DAY) };
+      const ended = { status: "expired", expiredAt: NOW / 1000 } as const;
+      const other = { state: "someone-else" };
+      const cases: Array<[ours: DirectoryRead, telegram: DirectoryRead, link: unknown]> = [
+        [theirs(), NONE, until],
+        [NONE, theirs(), until],
+        [ended, NONE, { state: "ended" }],
+        [NONE, ended, { state: "ended" }],
+        // Another person has other pictures. The payment is for the one who had these.
+        [theirs({ mark: 7 }), NONE, other],
+        [NONE, theirs({ mark: 7 }), other],
+        [NONE, NONE, { state: "off" }],
+      ];
+      for (const [ours, telegram, link] of cases) {
+        expect(await linkOf(answers(ours, telegram))).toEqual(link);
+      }
+    });
+
+    it("are not called off while somebody has not answered", async () => {
+      const silent = { status: "unavailable" } as const;
+      expect(await linkOf(answers(NONE, silent))).toBeNull();
+      expect(await linkOf(answers(silent, NONE))).toBeNull();
+      expect(await linkOf(() => Promise.reject(new Error("offline")))).toBeNull();
+    });
+
+    it("are asked about where they were found, from then on", async () => {
+      const readDirectory = answers(NONE, theirs());
+      const app = reading([order()], { sdk: { readDirectory } });
+      const asked = () => readDirectory.mock.calls.map(([, { attester }]) => attester);
+      await app.effects.readOrders();
+      expect(readDirectory).toHaveBeenCalledWith(IDENTIFIER, ownPlace());
+      expect(asked()).toHaveLength(2);
+      // Turned off since. One answer says so now.
+      readDirectory.mockResolvedValue(NONE);
+      await app.effects.readOrders();
+      expect(asked().slice(2)).toEqual([TELEGRAM]);
+      expect(app.state().orders[0]?.link).toEqual({ state: "off" });
+    });
+
+    it("do not keep the list waiting, and undo nothing that happened meanwhile", async () => {
+      const answer = deferred<DirectoryRead>();
+      const app = reading([order({ id: "1" }), order({ id: "2" })], {
+        sdk: { readDirectory: () => answer.promise },
+      });
+      const done = app.effects.readOrders();
+      await vi.waitFor(() => expect(app.state().orders).toHaveLength(2));
+      app.dispatch({ type: "ORDER_STOPPED", id: "1" });
+      app.dispatch({ type: "ORDER_MADE", order: standingOrder({ id: "3" }) });
+      answer.resolve(theirs());
+      await done;
+      expect(app.state().orders).toMatchObject([
+        { id: "3", link: null },
+        { id: "2", link: { state: "linked" } },
+      ]);
+    });
   });
 });

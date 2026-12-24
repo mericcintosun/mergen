@@ -4,7 +4,7 @@
  * effect that does it.
  */
 import type { Effects } from "./effects";
-import { MAX_AMOUNT, MIN_AMOUNT, type NumberSource, type Tab } from "./machine";
+import { MAX_AMOUNT, MIN_AMOUNT, type NumberSource, type ProofRequest, type Tab } from "./machine";
 import type { Currency } from "./money";
 import { parsePasted, type CountryCode } from "./phone";
 import type { MergenStore } from "./store";
@@ -37,7 +37,7 @@ export function createActions({ dispatch, getState }: MergenStore, effects: Effe
       void effects.setUp();
     },
     leaveSetup: () => dispatch({ type: "SETUP_LEFT" }),
-    /** What Telegram answered, or null to take a made-up number after all. */
+    /** What Telegram answered, or null to go on without it. */
     answerProof: (idToken: string | null) => effects.answerProof(idToken),
     /** Opens the wallet for the last step. False when the person did not confirm it. */
     confirmLink: async (): Promise<boolean> => effects.confirmLink(),
@@ -55,6 +55,16 @@ export function createActions({ dispatch, getState }: MergenStore, effects: Effe
     recallNumber: (e164: string) => {
       dispatch({ type: "RECALL_REQUESTED" });
       void effects.recall(e164);
+    },
+    /**
+     * Makes the link last longer. For a person's own number it gives back what Telegram has to be
+     * asked, in the same moment: a browser opens a window only from within the press.
+     */
+    keepNumber: (): ProofRequest | null => {
+      dispatch({ type: "KEEP_REQUESTED" });
+      void effects.keep();
+      const { mine } = getState();
+      return mine.kind === "keeping" ? mine.proof : null;
     },
     moveTo: (how: "passkey" | "test") => {
       const { passkey } = getState().wallets;

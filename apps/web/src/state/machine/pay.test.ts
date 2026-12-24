@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  DAY,
   FRIEND,
   NOW,
   OWN,
@@ -11,8 +10,8 @@ import {
   iso,
   linkedState,
   lookedUp,
-  recordInfo,
   run,
+  standingOrder,
   trayOf,
   txHref,
   unlinkedState,
@@ -258,18 +257,7 @@ describe("a number that nobody can be paid with", () => {
 
 describe("making a payment repeat", () => {
   const receipt = run(sending, SENT);
-  const order = {
-    id: "7",
-    identifier: recordInfo().identifier,
-    number: OWN,
-    mark: 40_217,
-    amount: "1",
-    currency: "USDC" as const,
-    everySeconds: 30 * 86_400,
-    left: 6,
-    nextAt: iso(NOW + 30 * DAY),
-    stopping: false,
-  };
+  const order = standingOrder({ id: "7" });
 
   it("is offered on a receipt only, once", () => {
     expect(run(confirming, { type: "REPEAT_REQUESTED" })).toBe(confirming);
@@ -277,7 +265,7 @@ describe("making a payment repeat", () => {
     expect(trayOf(asking, "receipt").repeat).toBe("asking");
     expect(run(asking, { type: "REPEAT_REQUESTED" })).toBe(asking);
     const made = run(asking, { type: "ORDER_MADE", order });
-    expect(trayOf(made, "receipt").repeat).toBe("done");
+    expect(trayOf(made, "receipt")).toMatchObject({ repeat: "done", order });
     expect(made.orders).toEqual([order]);
     expect(run(made, { type: "REPEAT_REQUESTED" })).toBe(made);
   });

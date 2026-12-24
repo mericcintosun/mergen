@@ -1,6 +1,6 @@
 /**
- * Activity: the payments that repeat, and what happened in this visit, newest first: money
- * sent and received, and numbers linked, moved and turned off. Every row is one plain
+ * Activity: the payments that repeat, and what happened in this visit, newest first: money sent
+ * and received, and numbers linked, kept for longer, moved and turned off. Every row is one plain
  * sentence, the note when the payment had one, and when it happened. Each also links to its
  * page on a Stellar explorer.
  *
@@ -16,6 +16,7 @@ import {
   ArrowUpRight,
   CircleDashed,
   ArrowLeftRight,
+  CalendarSync,
   Link2,
   Unlink2,
   type LucideIcon,
@@ -39,6 +40,7 @@ const LOOK: Record<ActivityItem["kind"], { icon: LucideIcon; tone: string }> = {
   sent: { icon: ArrowUpRight, tone: "text-foreground" },
   unconfirmed: { icon: CircleDashed, tone: "text-muted-foreground" },
   linked: { icon: Link2, tone: "text-number-ink" },
+  kept: { icon: CalendarSync, tone: "text-number-ink" },
   moved: { icon: ArrowLeftRight, tone: "text-number-ink" },
   unlinked: { icon: Unlink2, tone: "text-muted-foreground" },
 };
@@ -60,6 +62,8 @@ function sentence(t: TFunction, item: ActivityItem): string {
       });
     case "linked":
       return t("activity.linked", { number: formatPhone(item.number) });
+    case "kept":
+      return t("activity.kept", { number: formatPhone(item.number) });
     case "moved":
       return t("activity.moved", { number: formatPhone(item.number) });
     case "unlinked":
