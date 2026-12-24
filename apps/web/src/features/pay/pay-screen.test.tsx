@@ -10,6 +10,7 @@ import {
   OWN,
   OWN_TYPED,
   PASSKEY,
+  PRACTICE,
   TELEGRAM,
   THEIRS,
   entryE164,
@@ -18,6 +19,7 @@ import {
   iso,
   linkedState,
   lookedUp,
+  practising,
   recordInfo,
   run,
 } from "@/state/test-kit";
@@ -69,6 +71,18 @@ describe("typing a number", () => {
     expect(await at(TELEGRAM)).toBe(true);
     expect(await at("G-ATTESTER")).toBe(false);
     expect(await at()).toBe(false);
+  });
+
+  it("says of a practice number that it is one, to whoever looks it up", async () => {
+    const at = async (attester: string) => {
+      const state = lookedUp(pay, foundInfo({ attester }));
+      const page = await show(<PayScreen />, { state, config: practising });
+      expect(page.all('[data-slot="pictures"]')).not.toHaveLength(0);
+      return [page.says("number.practice"), page.says("number.confirmed")];
+    };
+    expect(await at(PRACTICE)).toEqual([true, false]);
+    expect(await at(TELEGRAM)).toEqual([false, true]);
+    expect(await at("G-ATTESTER")).toEqual([false, false]);
   });
 
   it("says what is wrong only when no further digit can help", async () => {

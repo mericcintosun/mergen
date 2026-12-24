@@ -1,10 +1,23 @@
 // @vitest-environment happy-dom
 import { act } from "react";
+import { MemoryRouter } from "react-router";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createInitialState, type State } from "@/state/machine";
-import { DAY, NOW, addressOf, hashOf, iso, linkedState } from "@/state/test-kit";
-import { leave, show } from "../test-screen";
+import { createInitialState, type NumberSource, type State } from "@/state/machine";
+import {
+  DAY,
+  NOW,
+  PASSKEY,
+  addressOf,
+  claimBy,
+  hashOf,
+  iso,
+  linkedState,
+  practising,
+  run,
+} from "@/state/test-kit";
+import { leave, show, words } from "../test-screen";
+import { AppMenu } from "./app-menu";
 import { StartOverConfirm } from "./start-over-confirm";
 import { useArrivalToast } from "./use-arrival-toast";
 import { useWarmUp } from "./use-warm-up";
@@ -110,6 +123,42 @@ describe("getting ready while the person reads", () => {
     expect(page.state().mine).toEqual({ kind: "start" });
     expect(page.sdk.createGuestKeys).toHaveBeenCalledTimes(1);
     expect(page.text()).toBe("");
+  });
+});
+
+describe("what the menu says about this demo", () => {
+  /** A number of this kind, linked to the wallet made here. */
+  const withA = (source: NumberSource): State =>
+    run(
+      createInitialState(),
+      { type: "SETUP_STARTED", how: "passkey", source },
+      { type: "SETUP_DONE", ...claimBy(PASSKEY), source, at: NOW },
+    );
+  const about = async (state?: State) => {
+    const menu = (
+      <MemoryRouter>
+        <AppMenu onStartOver={() => undefined} canStartOver />
+      </MemoryRouter>
+    );
+    const page = await show(menu, { state, config: practising });
+    const trigger = page.find("shell.menu.label")!;
+    await act(async () => {
+      trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    const item = page
+      .all('[role="menuitem"]')
+      .find((element) => element.textContent?.trim() === words("shell.menu.about"))!;
+    await act(async () => item.click());
+    return page;
+  };
+
+  it("is how long the link of this kind of number lasts", async () => {
+    expect((await about()).says("shell.about.body", { days: 7 })).toBe(true);
+    expect((await about(withA("telegram"))).says("shell.about.body", { days: 30 })).toBe(true);
+    // A practice number is there for everybody who wants to try it, so it is free again soon.
+    const practice = await about(withA("practice"));
+    expect(practice.says("shell.about.bodyDay")).toBe(true);
+    expect(practice.says("shell.about.body", { days: 1 })).toBe(false);
   });
 });
 

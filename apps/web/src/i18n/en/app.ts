@@ -23,6 +23,9 @@ export const en = {
     about: {
       title: "About this demo",
       body: "This is a demo on the Stellar test network. The money is test money, not real money. Your link is saved there and ends by itself after {{days}} days.",
+      /** The same for a practice number, which is linked for a day. */
+      bodyDay:
+        "This is a demo on the Stellar test network. The money is test money, not real money. Your link is saved there and ends by itself after 1 day.",
       /** Where real numbers can be linked. What is known and not solved is in SECURITY.md. */
       real: "Real phone numbers work too, as a trial. How they are checked is new, and no outside expert has looked at it. Use them to try things out, never for real money.",
       close: "Got it",
@@ -68,6 +71,7 @@ export const en = {
     title: "Get paid by phone number",
     lead: "Three steps. You only do the first one.",
     leadOwn: "Three steps. The second is with Telegram.",
+    leadPractice: "Three steps. The second is a practice login.",
     steps: {
       wallet: {
         title: "Make your wallet",
@@ -82,11 +86,15 @@ export const en = {
       number: {
         title: "Get a number",
         titleOwn: "Use your own number",
+        titlePractice: "Use a practice number",
         idle: "A made-up phone number for this demo.",
         idleOwn: "Telegram confirms that it is yours.",
+        idlePractice: "A made-up one, from a pretend login.",
         finding: "Finding a free number…",
         prove: "Press the button below, then say yes in Telegram. We do not get your number.",
+        provePractice: "Press the button below. It opens a page of ours, not Telegram.",
         checking: "Your device is checking Telegram’s answer…",
+        checkingPractice: "Your device is checking the answer…",
         done: "Ready.",
       },
       link: {
@@ -117,6 +125,28 @@ export const en = {
         "Telegram has not answered yet. Say yes there, or open it again. If nothing comes back, allow windows for this page, then reload it.",
       inside_telegram: "Open this page in a browser outside Telegram, then try again.",
       refused: "Telegram did not share your number. You can try again.",
+    },
+    /**
+     * For somebody who only wants to see how a number of one's own works. The login is a page of
+     * ours (practice.ts), and everything after it is the real thing.
+     */
+    practice: {
+      /** Under the button for Telegram. */
+      offer: "Just looking? Practise with a pretend login",
+      /** The button itself, once the person has chosen it. */
+      open: "Open the practice login",
+      /** In place of either, once the browser has opened no window for it. */
+      link: "Open the practice login in a new tab",
+      errors: {
+        blocked: "Your browser did not open the window. Open it in a new tab instead.",
+        no_answer:
+          "Nothing has come back yet. Go on in the other tab, or open it again. If nothing comes back, allow windows for this page, then reload it.",
+        refused: "You left the practice login. You can try again.",
+        taken:
+          "Someone else is practising with that number. Nothing was linked. Try again and pick another one.",
+        not_proven:
+          "The answer does not fit here, or it is too old by now. Nothing was linked. Try again.",
+      },
     },
     madeUp: "Use a made-up number instead",
     /**
@@ -225,6 +255,8 @@ export const en = {
     },
     /** Under a person's own number: one line about whose word it is, and one about the end. */
     confirmed: "Telegram has confirmed this number.",
+    /** In its place under a practice number. Whoever looks the number up reads the same. */
+    practice: "This is a practice number. The login was a pretend one.",
     renew: "{{ends}}. After that, log in with Telegram again.",
     share: "Share",
     shareText:

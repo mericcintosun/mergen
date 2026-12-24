@@ -88,7 +88,7 @@ export const howItWorks = {
     },
     {
       q: "Can I use my real number?",
-      a: "Yes, as a trial on the test network. You log in with Telegram, which confirms that the number is yours. Your device then shows Stellar that this is true, without showing the number. The link lasts 30 days. Then you log in again, because numbers change hands.",
+      a: "Yes, as a trial on the test network. You log in with Telegram, which confirms that the number is yours. Your device then shows Stellar that this is true, without showing the number. The link lasts 30 days. Then you log in again, because numbers change hands. Just looking? The app has a practice login, with a made-up number.",
     },
     {
       q: "Do I have to trust Mergen?",

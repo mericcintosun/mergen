@@ -9,6 +9,8 @@
  *   device makes a proof about the answer that Telegram has signed, and the contract checks
  *   both. No service of ours is told the number or can vouch for one, so when this device
  *   cannot make the proof, nothing else can do it for the person.
+ * - A practice number: the same as one's own from the login on, with a login that signs with a
+ *   key everybody knows, and a contract of its own whose word counts for those numbers alone.
  */
 import {
   toRecordView,
@@ -20,6 +22,7 @@ import {
 import { isDemoNumber, type RecordView } from "@mergenpay/core";
 import type {
   ChangeFailure,
+  Login,
   NumberSource,
   ReaderId,
   ReaderStatus,
@@ -76,6 +79,12 @@ function setupFailure(error: Extract<ClaimResult, { ok: false }>["error"]): Setu
   }
 }
 
+/** What the person's login has answered, and which login that was. */
+interface LoginAnswer {
+  idToken: string;
+  login: Login;
+}
+
 /**
  * Whether the prover stopped because Telegram's answer does not fit (`proofInputs` in
  * packages/telegram-proof says so in these words, before it starts anything). The SDK reports
@@ -97,6 +106,11 @@ export function createNumberEffects(
   const { ensureGuestKeys, wallets, smart, holderOf } = deps;
   /** Whose word counts for this number. */
   const attesterOf = (number: string) => vouchingFor(number, config.directory).attester;
+  /** Where a number comes from, when only the number is known. */
+  const sourceOf = (number: string): NumberSource => {
+    if (attesterOf(number) === config.directory.practice?.contractId) return "practice";
+    return isDemoNumber(number) ? "demo" : "telegram";
+  };
   let inflight = false;
   /** Counts attempts, so that an answer to one the person has left is dropped. */
   let run = 0;
@@ -113,7 +127,7 @@ export function createNumberEffects(
    */
   let unfunded: string | null = null;
   /** Waits for the person to show that a number is theirs. */
-  let onProof: ((idToken: string | null) => void) | null = null;
+  let onProof: ((answer: LoginAnswer | null) => void) | null = null;
   /** Waits for the press after which the wallet can be asked. */
   let onPress: (() => void) | null = null;
   /** What makes the proof, while somebody sets up a number of their own. */
@@ -229,24 +243,37 @@ export function createNumberEffects(
   }
 
   /**
-   * Waits for the person to log in with Telegram, or to take a made-up number after all.
-   * "unavailable" where no contract vouches for real numbers: then nobody offers this either.
+   * Waits for the person to log in with Telegram or with the practice login, or to take a
+   * made-up number after all. "unavailable" where no contract vouches for real numbers: then
+   * nobody offers this either.
    */
   async function proven(
     holder: Holder,
-  ): Promise<{ salt: Uint8Array; idToken: string } | "made-up" | "unavailable"> {
-    const started = sdk.startNumberProof({ ...place, owner: holder.address });
-    if (!started) return "unavailable";
-    // The salt never enters the state: with it, the number could be guessed from what is public.
-    const { clientId, nonce, salt } = started;
-    const idToken = await new Promise<string | null>((resolve) => {
+  ): Promise<(LoginAnswer & { salt: Uint8Array }) | "made-up" | "unavailable"> {
+    const asked = { ...place, owner: holder.address };
+    const telegram = sdk.startNumberProof(asked);
+    if (!telegram) return "unavailable";
+    // Each contract takes only what was signed for it, so each login has a question of its own.
+    const practice = sdk.startNumberProof({ ...asked, practice: true });
+    const answer = await new Promise<LoginAnswer | null>((resolve) => {
       onProof = resolve;
-      dispatch({ type: "PROOF_ASKED", clientId, nonce });
+      // The salts never enter the state: with one, the number could be guessed from what is
+      // public.
+      const { clientId, nonce } = telegram;
+      dispatch({
+        type: "PROOF_ASKED",
+        clientId,
+        nonce,
+        practice: practice && { clientId: practice.clientId, nonce: practice.nonce },
+      });
     });
     onProof = null;
-    if (idToken !== null) return { salt, idToken };
-    dispatch({ type: "MADE_UP_CHOSEN" });
-    return "made-up";
+    if (!answer) {
+      dispatch({ type: "MADE_UP_CHOSEN" });
+      return "made-up";
+    }
+    const started = answer.login === "practice" ? practice : telegram;
+    return started ? { ...answer, salt: started.salt } : "unavailable";
   }
 
   /**
@@ -275,7 +302,7 @@ export function createNumberEffects(
       const onStage = (stage: SetupStage) => {
         if (current()) dispatch({ type: "SETUP_STAGE", stage });
       };
-      const prover = mine.source === "telegram" ? startProver() : null;
+      const prover = mine.source === "demo" ? null : startProver();
       proving = prover;
       try {
         const provided = await provide(mine.how, mine.wallet, onStage);
@@ -320,7 +347,7 @@ export function createNumberEffects(
         const proof = prover ? await proven(holder) : "made-up";
         if (!current()) return;
         if (proof === "unavailable") return fail("unavailable");
-        const source: NumberSource = proof === "made-up" ? "demo" : "telegram";
+        const source: NumberSource = proof === "made-up" ? "demo" : proof.login;
         const onNumber = (number: string) => {
           if (current()) dispatch({ type: "SETUP_NUMBER", number });
         };
@@ -330,6 +357,8 @@ export function createNumberEffects(
             prover?.close();
             return sdk.claimDemoNumber({ ...place, owner: holder.owner, onNumber });
           }
+          const { idToken, login, salt } = proof;
+          dispatch({ type: "LOGIN_CHOSEN", login });
           onStage("proof");
           const makeProof: MakeProof = async (request) => {
             // Whoever has left needs no proof, and asking for one would start the prover again.
@@ -345,7 +374,9 @@ export function createNumberEffects(
           return sdk.claimProvenNumber({
             ...place,
             owner: holder.owner,
-            ...proof,
+            idToken,
+            salt,
+            practice: login === "practice",
             makeProof,
             onNumber,
           });
@@ -374,9 +405,9 @@ export function createNumberEffects(
       }
     });
 
-  /** What Telegram said about the number, or null to go on with a made-up one. */
-  function answerProof(idToken: string | null): void {
-    onProof?.(idToken);
+  /** What the login said about the number, or null to go on with a made-up one. */
+  function answerProof(idToken: string | null, login: Login = "telegram"): void {
+    onProof?.(idToken === null ? null : { idToken, login });
   }
 
   /**
@@ -496,8 +527,7 @@ export function createNumberEffects(
       const answer = await sdk.resolvePhone(number, place).catch(() => null);
       if (!current()) return;
       if (answer?.status === "found" && answer.record.owner === address) {
-        const source: NumberSource = isDemoNumber(number) ? "demo" : "telegram";
-        foundAgain(address, { number, source, record: answer.record });
+        foundAgain(address, { number, source: sourceOf(number), record: answer.record });
         return remember();
       }
       const asked = answer && answer.status !== "unavailable" && answer.status !== "rate_limited";

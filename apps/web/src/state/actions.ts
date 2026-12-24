@@ -4,7 +4,7 @@
  * effect that does it.
  */
 import type { Effects } from "./effects";
-import { MAX_AMOUNT, MIN_AMOUNT, type NumberSource, type Tab } from "./machine";
+import { MAX_AMOUNT, MIN_AMOUNT, type Login, type NumberSource, type Tab } from "./machine";
 import type { Currency } from "./money";
 import { parsePasted, type CountryCode } from "./phone";
 import type { MergenStore } from "./store";
@@ -37,8 +37,10 @@ export function createActions({ dispatch, getState }: MergenStore, effects: Effe
       void effects.setUp();
     },
     leaveSetup: () => dispatch({ type: "SETUP_LEFT" }),
-    /** What Telegram answered, or null to take a made-up number after all. */
-    answerProof: (idToken: string | null) => effects.answerProof(idToken),
+    /** Which login the person wants, when the screen has to put it in front of the other. */
+    chooseLogin: (login: Login) => dispatch({ type: "LOGIN_CHOSEN", login }),
+    /** What that login answered, or null to take a made-up number after all. */
+    answerProof: (idToken: string | null, login?: Login) => effects.answerProof(idToken, login),
     /** Opens the wallet for the last step. False when the person did not confirm it. */
     confirmLink: async (): Promise<boolean> => effects.confirmLink(),
     openWallet: () => {

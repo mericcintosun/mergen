@@ -6,6 +6,8 @@ import {
   NOW,
   OWN,
   PASSKEY,
+  PRACTICE,
+  PRACTISED,
   REAL,
   TELEGRAM,
   addressOf,
@@ -15,6 +17,7 @@ import {
   iso,
   linkedTo,
   ownPlace,
+  practising,
   run,
   setup,
   start,
@@ -90,6 +93,26 @@ describe("opening the wallet that was made here", () => {
     expect(theirs.app.state().mine).toMatchObject({
       kind: "linked",
       claim: { number: REAL, source: "telegram", record: { attester: TELEGRAM } },
+    });
+  });
+
+  it("reads a practice number by the contract that counts for those alone", async () => {
+    const number = { e164: PRACTISED, identifier: IDENTIFIER, source: "practice" } as const;
+    const place = { ...practising.directory!, attester: PRACTICE };
+    const { app, open } = comeBack(
+      {
+        config: practising,
+        sdk: {
+          readDirectory: async () => ({ ...linkedTo(PASSKEY.address), attester: PRACTICE }),
+        },
+      },
+      note({ number }),
+    );
+    await open();
+    expect(app.sdk.readDirectory).toHaveBeenCalledExactlyOnceWith(IDENTIFIER, place);
+    expect(app.state().mine).toMatchObject({
+      kind: "linked",
+      claim: { number: PRACTISED, source: "practice", record: { attester: PRACTICE } },
     });
   });
 
@@ -291,6 +314,26 @@ describe("opening a wallet on a device that does not know of it", () => {
       number: { e164: FRIEND, identifier: "c".repeat(64), source: "demo" },
       people: {},
     });
+  });
+
+  it("knows from the number which login was behind it", async () => {
+    const named = [
+      [REAL, "telegram", {}],
+      [PRACTISED, "practice", { config: practising }],
+      [FRIEND, "demo", { config: practising }],
+    ] as const;
+    for (const [number, source, world] of named) {
+      const { app, open, type } = elsewhere({
+        ...world,
+        sdk: { resolvePhone: async (typed) => found({ owner: PASSKEY.address }, typed) },
+      });
+      await open();
+      await type(number);
+      expect(app.state().mine, number).toMatchObject({ kind: "linked", claim: { number, source } });
+      expect(app.passkeys.remember).toHaveBeenCalledWith(
+        expect.objectContaining({ number: expect.objectContaining({ e164: number, source }) }),
+      );
+    }
   });
 
   it("does not take it for theirs when the network drops", async () => {

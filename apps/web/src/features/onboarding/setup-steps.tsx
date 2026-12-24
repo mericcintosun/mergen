@@ -8,7 +8,13 @@ import { X } from "lucide-react";
 import { DrawnCheck, Spinner } from "@/components/brand";
 import { textSwap } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { setupSteps, type Mine, type SetupStep, type StepState } from "@/state/machine";
+import {
+  setupSteps,
+  type Mine,
+  type NumberSource,
+  type SetupStep,
+  type StepState,
+} from "@/state/machine";
 import { isSmartAddress, type Wallet, type WalletKind } from "@/state/wallets/types";
 import { useUnlockMethod, useWalletName } from "../wallets/use-names";
 
@@ -17,7 +23,29 @@ const STEPS: readonly SetupStep[] = ["wallet", "number", "link"];
 const isSmartWallet = (wallet: Wallet) =>
   wallet.kind === "passkey" && isSmartAddress(wallet.address);
 
-const usesOwnNumber = (mine: Mine) => mine.kind === "setup" && mine.source === "telegram";
+/** What the step that gets the number says, for each kind of number. */
+const NUMBER_STEP = {
+  demo: {
+    title: "setup.steps.number.title",
+    idle: "setup.steps.number.idle",
+    asking: "setup.steps.number.finding",
+    checking: "setup.steps.number.finding",
+  },
+  telegram: {
+    title: "setup.steps.number.titleOwn",
+    idle: "setup.steps.number.idleOwn",
+    asking: "setup.steps.number.prove",
+    checking: "setup.steps.number.checking",
+  },
+  practice: {
+    title: "setup.steps.number.titlePractice",
+    idle: "setup.steps.number.idlePractice",
+    asking: "setup.steps.number.provePractice",
+    checking: "setup.steps.number.checkingPractice",
+  },
+} as const satisfies Record<NumberSource, Record<string, string>>;
+
+const numberStep = (mine: Mine) => NUMBER_STEP[mine.kind === "setup" ? mine.source : "demo"];
 
 /** Nothing runs right now: the next thing is the person's press. */
 export const waitsForPress = (mine: Mine) =>
@@ -29,7 +57,6 @@ function useLines(mine: Mine, how: WalletKind): Record<SetupStep, string> {
   const method = useUnlockMethod();
   const nameOf = useWalletName();
   const setup = mine.kind === "setup" ? mine : null;
-  const own = usesOwnNumber(mine);
   const steps = setupSteps(mine);
   const wallet = setup?.wallet ? nameOf(setup.wallet) : "";
 
@@ -44,14 +71,13 @@ function useLines(mine: Mine, how: WalletKind): Record<SetupStep, string> {
     return t(`setup.steps.wallet.${how}`, { method, wallet });
   };
   const numberLine = () => {
+    const words = numberStep(mine);
     if (steps.number === "done") return t("setup.steps.number.done");
-    if (setup?.proof) return t("setup.steps.number.prove");
-    if (steps.number !== "active")
-      return t(own ? "setup.steps.number.idleOwn" : "setup.steps.number.idle");
-    if (!own) return t("setup.steps.number.finding");
-    return t(
-      setup?.stage === "proof" ? "setup.steps.number.checking" : "setup.steps.number.idleOwn",
-    );
+    if (setup?.proof) return t(words.asking);
+    if (steps.number !== "active") return t(words.idle);
+    // Our number service is looking for a free one, or this device checks what the login said.
+    // In between, the step is about to ask for the login.
+    return t(setup?.source === "demo" || setup?.stage === "proof" ? words.checking : words.idle);
   };
   const linkLine = () => {
     if (steps.link !== "active") return t("setup.steps.link.idle");
@@ -128,9 +154,7 @@ export function SetupSteps({ mine, how }: { mine: Mine; how: WalletKind }) {
                   started && state === "waiting" && "text-muted-foreground",
                 )}
               >
-                {step === "number" && usesOwnNumber(mine)
-                  ? t("setup.steps.number.titleOwn")
-                  : t(`setup.steps.${step}.title`)}
+                {t(step === "number" ? numberStep(mine).title : `setup.steps.${step}.title`)}
               </span>
               <span className="relative block text-[15px] leading-[22px] text-pretty text-muted-foreground">
                 <AnimatePresence mode="popLayout" initial={false}>

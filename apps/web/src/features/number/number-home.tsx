@@ -11,13 +11,13 @@ import { NumberCard, Pictures, Spinner } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { textSwap } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { confirmedByTelegram, type Mine } from "@/state/machine";
+import { loginBehind, type Mine } from "@/state/machine";
 import { useMergen } from "@/state/store";
 import type { Wallet } from "@/state/wallets/types";
 import { GuideCard } from "../guide/guide-card";
 import { endsText, useNow } from "../shared/clock";
 import { Column, TwoColumns } from "../shared/columns";
-import { Confirmed, quietClass } from "../shared/parts";
+import { LoginLine, quietClass } from "../shared/parts";
 import { useUnlockMethod, useWalletName } from "../wallets/use-names";
 import { Balance } from "./balance";
 import { Incoming } from "./incoming";
@@ -41,7 +41,7 @@ export function NumberHome() {
 
   const { number, record, wallet } = mine.claim;
   const busy = mine.kind !== "linked";
-  const confirmed = confirmedByTelegram(state, record);
+  const login = loginBehind(state, record);
   const ends = endsText(t, record.expiresAt, now);
 
   return (
@@ -52,7 +52,7 @@ export function NumberHome() {
             e164={number}
             state="owned"
             layoutId="number-card"
-            chips={confirmed && <Confirmed />}
+            chips={login && <LoginLine login={login} />}
             footer={
               <div className="flex items-center justify-between gap-4">
                 <p className="min-w-0">
@@ -114,7 +114,7 @@ export function NumberHome() {
 
         <p className="order-6 text-center text-[13px] leading-[18px] text-muted-foreground">
           {/* A number changes hands, so Telegram is asked again when the link has ended. */}
-          {confirmed ? t("number.renew", { ends }) : ends}
+          {login === "telegram" ? t("number.renew", { ends }) : ends}
         </p>
       </Column>
 

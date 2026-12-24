@@ -67,7 +67,7 @@ export function numberStep(state: State, event: Event): State {
       return { ...state, mine: { kind: "start" } };
     case "SETUP_STAGE":
       if (mine.kind !== "setup" || mine.error || mine.stage === event.stage) return state;
-      // Telegram has been asked only while the app waits for its answer.
+      // The person can log in only while the app waits for an answer.
       return { ...state, mine: { ...mine, stage: event.stage, proof: null } };
     case "SETUP_WALLET": {
       const { wallet } = event;
@@ -86,12 +86,16 @@ export function numberStep(state: State, event: Event): State {
     }
     case "PROOF_ASKED": {
       if (mine.kind !== "setup") return state;
-      const { clientId, nonce } = event;
-      return { ...state, mine: { ...mine, stage: "number", proof: { clientId, nonce } } };
+      const { clientId, nonce, practice = null } = event;
+      return { ...state, mine: { ...mine, stage: "number", proof: { clientId, nonce, practice } } };
     }
     case "MADE_UP_CHOSEN":
       if (mine.kind !== "setup") return state;
       return { ...state, mine: { ...mine, source: "demo", proof: null } };
+    case "LOGIN_CHOSEN":
+      // From here on the screen speaks of this login, also on the next try.
+      if (mine.kind !== "setup" || mine.source === event.login) return state;
+      return { ...state, mine: { ...mine, source: event.login } };
     case "SETUP_DONE": {
       if (mine.kind !== "setup" && mine.kind !== "locked" && mine.kind !== "recall") return state;
       const { number, source, record: info, wallet } = event;

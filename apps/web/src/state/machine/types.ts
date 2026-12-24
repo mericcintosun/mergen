@@ -20,8 +20,9 @@ export type LookupPath = "blind" | "server";
 export interface RecordInfo {
   identifier: string;
   /**
-   * Who vouched for the number: our number service, or for a real one the contract that checks
-   * what Telegram has signed. Everything that is done with the record later has to name it.
+   * Who vouched for the number: our number service, for a real one the contract that checks
+   * what Telegram has signed, or for a practice number the contract of the practice login.
+   * Everything that is done with the record later has to name it.
    */
   attester?: string;
   /** The wallet the number leads to. */
@@ -93,10 +94,22 @@ export type SetupStage =
   | "approve"
   | "linking";
 
-/** What Telegram needs to know to say that a number is the person's. */
-export interface ProofRequest {
+/** Where the person can log in to say that a number is theirs. */
+export type Login = "telegram" | "practice";
+
+/** What a login needs to know to say so. */
+export interface LoginQuestion {
   clientId: string;
   nonce: string;
+}
+
+/**
+ * The questions the person can answer now: Telegram's, and the practice login's where there is
+ * one. An answer fits only the question it was given to, so each login has its own. Both are
+ * ready before the press, because a browser opens a window only inside one.
+ */
+export interface ProofRequest extends LoginQuestion {
+  practice: LoginQuestion | null;
 }
 
 export type SetupFailure =
@@ -127,8 +140,13 @@ export interface SetupError {
   retryUntil: number | null;
 }
 
-/** Where a number comes from: a made-up one, or the person's own, shown by Telegram to be theirs. */
-export type NumberSource = "demo" | "telegram";
+/**
+ * Where a number comes from:
+ * - "demo": a made-up one that our number service gives out;
+ * - "telegram": the person's own, shown by Telegram to be theirs;
+ * - "practice": a made-up one from the practice login, which is linked the way a real one is.
+ */
+export type NumberSource = "demo" | Login;
 
 /** A number that leads to one of the person's wallets. */
 export interface Claim {
@@ -172,7 +190,7 @@ export type Mine =
       stage: SetupStage;
       /** Shown as soon as it is known, while Stellar is still linking it. */
       number: string | null;
-      /** Set while the app waits for the person to prove a number of their own. */
+      /** Set while the app waits for the person to log in and show which number is theirs. */
       proof: ProofRequest | null;
       error: SetupError | null;
     }
@@ -451,6 +469,8 @@ export interface State {
    * only made-up numbers can be had. It is a setting, and nothing changes it.
    */
   telegram: string | null;
+  /** The same for the numbers of the practice login. Null where there is no such login. */
+  practice: string | null;
   people: Readonly<Record<string, Known>>;
   orders: readonly StandingOrder[];
   guide: Guide;

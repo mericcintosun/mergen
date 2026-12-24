@@ -31,7 +31,7 @@ export function SetupPicture({ mine }: { mine: Mine }) {
       <span aria-hidden className="setup-ink absolute inset-0 -z-10 rounded-[28px]" />
       <NumberCard
         e164={number}
-        own={setup?.source === "telegram"}
+        own={setup !== null && setup.source !== "demo"}
         state={number ? "owned" : steps.number === "active" ? "dealing" : "placeholder"}
         layoutId="number-card"
         className="w-full"

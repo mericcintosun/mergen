@@ -18,6 +18,8 @@ export const app: AppWords = {
     about: {
       title: "Sobre esta demo",
       body: "Esta es una demo en la red de prueba de Stellar. El dinero es de prueba, no es dinero real. Tu vínculo se guarda ahí y termina por sí solo después de {{days}} días.",
+      bodyDay:
+        "Esta es una demo en la red de prueba de Stellar. El dinero es de prueba, no es dinero real. Tu vínculo se guarda ahí y termina por sí solo después de 1 día.",
       real: "Los números de teléfono reales también funcionan, como ensayo. La forma de comprobarlos es nueva y ningún experto externo la ha revisado. Úsalos solo para probar, nunca con dinero real.",
       close: "Entendido",
     },
@@ -60,6 +62,7 @@ export const app: AppWords = {
     title: "Cobra con tu número de teléfono",
     lead: "Tres pasos. Tú solo haces el primero.",
     leadOwn: "Tres pasos. El segundo es con Telegram.",
+    leadPractice: "Tres pasos. El segundo es un acceso de práctica.",
     steps: {
       wallet: {
         title: "Crea tu billetera",
@@ -74,11 +77,15 @@ export const app: AppWords = {
       number: {
         title: "Consigue un número",
         titleOwn: "Usa tu propio número",
+        titlePractice: "Usa un número de práctica",
         idle: "Un número de teléfono inventado para esta demo.",
         idleOwn: "Telegram confirma que es tuyo.",
+        idlePractice: "Uno inventado, con un acceso simulado.",
         finding: "Buscando un número libre…",
         prove: "Presiona el botón de abajo y acepta en Telegram. Tu número no nos llega.",
+        provePractice: "Presiona el botón de abajo. Se abre una página nuestra, no Telegram.",
         checking: "Tu dispositivo comprueba la respuesta de Telegram…",
+        checkingPractice: "Tu dispositivo comprueba la respuesta…",
         done: "Listo.",
       },
       link: {
@@ -104,6 +111,21 @@ export const app: AppWords = {
         "Telegram todavía no responde. Di que sí allí, o ábrelo otra vez. Si no llega nada, permite las ventanas en esta página y vuelve a cargarla.",
       inside_telegram: "Abre esta página en un navegador fuera de Telegram e intenta de nuevo.",
       refused: "Telegram no compartió tu número. Puedes intentar de nuevo.",
+    },
+    practice: {
+      offer: "¿Solo estás mirando? Practica con un acceso simulado",
+      open: "Abrir el acceso de práctica",
+      link: "Abrir el acceso de práctica en otra pestaña",
+      errors: {
+        blocked: "Tu navegador no abrió la ventana. Ábrela en otra pestaña.",
+        no_answer:
+          "Todavía no llega nada. Continúa en la otra pestaña, o ábrela otra vez. Si no llega nada, permite las ventanas en esta página y vuelve a cargarla.",
+        refused: "Saliste del acceso de práctica. Puedes intentar de nuevo.",
+        taken:
+          "Otra persona está practicando con ese número. No se vinculó nada. Intenta de nuevo y elige otro.",
+        not_proven:
+          "La respuesta no sirve aquí, o ya es demasiado antigua. No se vinculó nada. Intenta de nuevo.",
+      },
     },
     madeUp: "Usar un número inventado",
     checking: {
@@ -207,6 +229,7 @@ export const app: AppWords = {
       soon: "Termina en menos de una hora",
     },
     confirmed: "Telegram confirmó este número.",
+    practice: "Este es un número de práctica. El acceso fue simulado.",
     renew: "{{ends}}. Después, entra otra vez con Telegram.",
     share: "Compartir",
     shareText:

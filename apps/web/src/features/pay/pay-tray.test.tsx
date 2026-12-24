@@ -10,6 +10,7 @@ import {
   OPTION,
   OWN,
   PASSKEY,
+  PRACTICE,
   TELEGRAM,
   THEIRS,
   addressOf,
@@ -20,6 +21,7 @@ import {
   linkedState,
   lookedUp,
   payingFromTheirs,
+  practising,
   recordInfo,
   refusal,
   run,
@@ -82,6 +84,13 @@ describe("the last look before money moves", () => {
     const state = reviewed(linkedState(), foundInfo({ owner: FRIENDS, attester: TELEGRAM }));
     const page = await show(<PayTray />, { state });
     expect(page.says("number.confirmed")).toBe(true);
+  });
+
+  it("says of a practice number that it is one, before the payer agrees", async () => {
+    const state = reviewed(linkedState(), foundInfo({ owner: FRIENDS, attester: PRACTICE }));
+    const page = await show(<PayTray />, { state, config: practising });
+    expect(page.says("number.practice")).toBe(true);
+    expect(page.says("number.confirmed")).toBe(false);
   });
 
   it("says how much, to which number, from which wallet, and shows who has it", async () => {
@@ -208,6 +217,18 @@ describe("after it was sent", () => {
     await page.press("tray.receipt.repeat");
     expect(page.says("tray.receipt.repeats", { times: 5 })).toBe(true);
     expect(page.find("tray.receipt.repeat")).toBeNull();
+  });
+
+  it("does not offer to repeat it to a practice number, which is linked for a day", async () => {
+    const at = async (attester: string) => {
+      const result = foundInfo({ owner: FRIENDS, attester });
+      const state = sent(reviewed(fromPasskey, result));
+      const page = await show(<PayTray />, { state, config: practising });
+      expect(page.says("tray.receipt.sent", { money: "$5", number })).toBe(true);
+      return page.find("tray.receipt.repeat") !== null;
+    };
+    expect(await at(PRACTICE)).toBe(false);
+    expect(await at(TELEGRAM)).toBe(true);
   });
 });
 

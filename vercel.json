@@ -19,7 +19,8 @@
     { "source": "/tr/privacy/", "destination": "/tr/privacy", "permanent": true },
     { "source": "/app/", "destination": "/app", "permanent": true },
     { "source": "/app/pay/", "destination": "/app/pay", "permanent": true },
-    { "source": "/app/activity/", "destination": "/app/activity", "permanent": true }
+    { "source": "/app/activity/", "destination": "/app/activity", "permanent": true },
+    { "source": "/practice-login/", "destination": "/practice-login", "permanent": true }
   ],
   "rewrites": [
     { "source": "/svc/:__path*", "destination": "/api/svc?__path=/svc/:__path*" },
@@ -65,6 +66,10 @@
     },
     {
       "source": "/app/:path*",
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+    },
+    {
+      "source": "/practice-login",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
     },
     {

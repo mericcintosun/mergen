@@ -4,6 +4,7 @@ import { currenciesNow } from "./pay";
 import {
   GUIDE_STEPS,
   type GuideStep,
+  type Login,
   type Mine,
   type RecordInfo,
   type SendFailure,
@@ -46,11 +47,15 @@ export function guideNext(state: State): GuideStep | null {
 }
 
 /**
- * Whether Telegram's own signature stands behind this record. Never for a made-up number: our
- * number service vouches for those, and nobody else knows them.
+ * Whose login stands behind this record: Telegram's own signature, or the practice login, which
+ * signs with a key that everybody knows. Null for a made-up number of ours: our number service
+ * vouches for those, and nobody else knows them.
  */
-export function confirmedByTelegram({ telegram }: State, { attester }: RecordInfo): boolean {
-  return telegram !== null && attester === telegram;
+export function loginBehind({ telegram, practice }: State, { attester }: RecordInfo): Login | null {
+  // A record that does not say who vouched for it has no login behind it.
+  if (!attester) return null;
+  if (attester === telegram) return "telegram";
+  return attester === practice ? "practice" : null;
 }
 
 /** Review is enabled only once a lookup has finished with a reviewable result. */

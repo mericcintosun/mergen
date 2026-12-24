@@ -18,6 +18,8 @@ export const app: AppWords = {
     about: {
       title: "Bu deneme hakkında",
       body: "Bu, Stellar test ağında çalışan bir deneme. Para gerçek değil, test parası. Bağlantın orada saklanır ve {{days}} gün sonra kendiliğinden biter.",
+      bodyDay:
+        "Bu, Stellar test ağında çalışan bir deneme. Para gerçek değil, test parası. Bağlantın orada saklanır ve 1 gün sonra kendiliğinden biter.",
       real: "Gerçek numaralar da çalışır, ama şimdilik deneme aşamasında. Onları kontrol etme yöntemi yeni ve dışarıdan hiçbir uzman incelemedi. Yalnızca denemek için kullan, gerçek para için değil.",
       close: "Anladım",
     },
@@ -60,6 +62,7 @@ export const app: AppWords = {
     title: "Telefon numaranla para al",
     lead: "Üç adım. Sen yalnızca ilkini yapıyorsun.",
     leadOwn: "Üç adım. İkincisi Telegram ile.",
+    leadPractice: "Üç adım. İkincisi bir prova girişi.",
     steps: {
       wallet: {
         title: "Cüzdanını oluştur",
@@ -74,11 +77,15 @@ export const app: AppWords = {
       number: {
         title: "Numaranı al",
         titleOwn: "Kendi numaranı kullan",
+        titlePractice: "Prova numarası kullan",
         idle: "Bu deneme için uydurma bir telefon numarası.",
         idleOwn: "Senin olduğunu Telegram onaylar.",
+        idlePractice: "Uydurma bir numara, gerçek olmayan bir girişle.",
         finding: "Boş bir numara aranıyor…",
         prove: "Aşağıdaki düğmeye bas, sonra Telegram’da onayla. Numaran bize gelmez.",
+        provePractice: "Aşağıdaki düğmeye bas. Telegram değil, bizim bir sayfamız açılır.",
         checking: "Telegram’ın yanıtını cihazın kontrol ediyor…",
+        checkingPractice: "Yanıtı cihazın kontrol ediyor…",
         done: "Hazır.",
       },
       link: {
@@ -104,6 +111,20 @@ export const app: AppWords = {
         "Telegram henüz yanıt vermedi. Orada onayla ya da yeniden aç. Yine bir şey gelmezse bu sayfa için pencerelere izin ver ve sayfayı yeniden yükle.",
       inside_telegram: "Bu sayfayı Telegram dışında bir tarayıcıda aç, sonra tekrar dene.",
       refused: "Telegram numaranı paylaşmadı. Tekrar deneyebilirsin.",
+    },
+    practice: {
+      offer: "Yalnızca bakıyor musun? Prova girişiyle dene",
+      open: "Prova girişini aç",
+      link: "Prova girişini yeni sekmede aç",
+      errors: {
+        blocked: "Tarayıcın pencereyi açmadı. Onu yeni bir sekmede aç.",
+        no_answer:
+          "Henüz bir şey gelmedi. Diğer sekmede devam et ya da yeniden aç. Yine bir şey gelmezse bu sayfa için pencerelere izin ver ve sayfayı yeniden yükle.",
+        refused: "Prova girişinden çıktın. Tekrar deneyebilirsin.",
+        taken:
+          "Şu an o numarayla başka biri prova yapıyor. Hiçbir şey bağlanmadı. Tekrar dene ve başka bir numara seç.",
+        not_proven: "Yanıt buraya uymadı ya da süresi doldu. Hiçbir şey bağlanmadı. Tekrar dene.",
+      },
     },
     madeUp: "Uydurma bir numara kullan",
     checking: {
@@ -207,6 +228,7 @@ export const app: AppWords = {
       soon: "1 saatten az kaldı",
     },
     confirmed: "Bu numarayı Telegram onayladı.",
+    practice: "Bu bir prova numarası. Girişi gerçek değildi.",
     renew: "{{ends}}. Ondan sonra Telegram ile tekrar giriş yap.",
     share: "Paylaş",
     shareText:

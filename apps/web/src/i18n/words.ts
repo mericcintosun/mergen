@@ -3,6 +3,7 @@
  * in their place. A missing or a surplus entry in another language is a type error.
  */
 import type * as en from "./en";
+import type { practice } from "./en/practice";
 
 /** Entries the code goes by, not words for a reader. They are the same in every language. */
 type Fixed = "id" | "code" | "dial" | "src";
@@ -18,3 +19,5 @@ export type Dictionary = Words<typeof en>;
 export type AppWords = Dictionary["app"];
 /** The words of the site pages, read with useSite(). */
 export type SiteWords = Dictionary["site"];
+/** The words of the practice login, which is a page of its own (src/practice-login.ts). */
+export type PracticeWords = Words<typeof practice>;

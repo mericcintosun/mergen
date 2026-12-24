@@ -19,6 +19,11 @@ export interface Deployment {
   attester: string;
   /** The contract that vouches for real numbers, and the Telegram bot people log in to. */
   telegram: { contractId: string; app: string } | null;
+  /**
+   * The one that vouches for the practice numbers, and only for them: it goes by a key that
+   * everybody knows. The sandbox needs none, because its `telegram` is of that kind already.
+   */
+  practice?: { contractId: string; app: string };
   lookupKeyVersion: number;
   /** BLS12-381 G2, compressed, as hex. */
   lookupPublicKey: string;
@@ -35,3 +40,9 @@ export const telegramLogin =
   import.meta.env.VITE_MERGEN_DEPLOYMENT === "demo"
     ? "https://oauth.telegram.org/auth"
     : "/pretend-telegram";
+
+/**
+ * The practice login of the public site: a page of ours that says what it is, for the practice
+ * numbers alone (vite.practice-login.ts). Offered only where a practice contract is named above.
+ */
+export const practiceLogin = "/practice-login";

@@ -11,6 +11,7 @@ import {
   OPTION,
   OWN,
   PASSKEY,
+  PRACTICE,
   SMART,
   TELEGRAM,
   TEST,
@@ -21,6 +22,7 @@ import {
   iso,
   linkedState,
   linkedTo,
+  practising,
   run,
   txHref,
 } from "@/state/test-kit";
@@ -77,6 +79,19 @@ describe("the number at work", () => {
     const madeUp = await show(<NumberScreen />, { state: linkedState(PASSKEY) });
     expect(madeUp.says("number.confirmed")).toBe(false);
     expect(madeUp.text()).not.toContain("Telegram");
+    expect(madeUp.says("number.practice")).toBe(false);
+  });
+
+  it("says that a practice number is one, and that nobody has confirmed it", async () => {
+    vi.useFakeTimers({ now: NOW });
+    const state = linkedState(PASSKEY, { attester: PRACTICE, expiresAt: iso(NOW + DAY) });
+    const page = await show(<NumberScreen />, { state, config: practising });
+    expect(page.says("number.practice")).toBe(true);
+    expect(page.says("number.confirmed")).toBe(false);
+    // Nobody is sent to Telegram either when the day is over.
+    expect(page.text()).not.toContain("Telegram");
+    // Once: on the card, and in no other place.
+    expect(page.all('[data-slot="login-line"]')).toHaveLength(1);
   });
 
   it("lists what arrived, with the payer's words as plain text", async () => {
@@ -108,6 +123,17 @@ describe("the number at work", () => {
 
 describe("sharing it", () => {
   const address = `${OWN}*${siteConfig.federationDomain}`;
+
+  it("gives only a practice number: a wallet without Mergen could not say that it is one", async () => {
+    const writeText = vi.fn(async () => undefined);
+    const state = linkedState(PASSKEY, { attester: PRACTICE });
+    const page = await show(<NumberScreen />, { state, config: practising });
+    vi.stubGlobal("navigator", { clipboard: { writeText }, languages: ["en"] });
+    await page.press("number.share");
+    const [text] = writeText.mock.calls[0] as unknown as [string];
+    expect(text).toContain(formatPhone(OWN));
+    expect(text).not.toContain("*");
+  });
 
   it("copies a text that works in any wallet", async () => {
     const writeText = vi.fn(async () => undefined);

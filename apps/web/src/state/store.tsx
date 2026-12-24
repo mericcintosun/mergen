@@ -142,7 +142,8 @@ export function MergenProvider({
   const [{ store, effects, actions }] = useState(() => {
     // Known from the settings, so the first screen has the right buttons from its first moment.
     const telegram = config.directory.telegram?.contractId ?? null;
-    const store = createMergenStore({ ...initialState, telegram });
+    const practice = config.directory.practice?.contractId ?? null;
+    const store = createMergenStore({ ...initialState, telegram, practice });
     const { dispatch, getState } = store;
     const ctx = { dispatch, getState, config, sdk, wallets, passkeys, prover };
     const effects = makeEffects(ctx, setMissing);

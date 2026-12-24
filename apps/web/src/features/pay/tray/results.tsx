@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DrawnCheck, Spinner } from "@/components/brand";
 import { config } from "@/lib/config";
 import { formatPhone } from "@/lib/format";
-import { afterFailure, type OutcomeKind, type Tray } from "@/state/machine";
+import { afterFailure, loginBehind, type OutcomeKind, type Tray } from "@/state/machine";
 import { useMergen } from "@/state/store";
 import { clockText, useNow } from "../../shared/clock";
 import { ViewOnStellar, primaryClass, quietClass } from "../../shared/parts";
@@ -47,6 +47,8 @@ function RepeatOffer({ tray }: { tray: TrayOf<"receipt"> }) {
   const { state, actions } = useMergen();
   // Our test wallet is gone when the page closes, and with it the way to stop the payments.
   if (tray.from.kind !== "passkey") return null;
+  // A practice number is linked for a day only, and the SDK makes no order that goes by one.
+  if (loginBehind(state, tray.recipient.record) === "practice") return null;
   if (tray.repeat === "done") {
     const times = state.orders[0]?.left ?? 0;
     return (

@@ -72,7 +72,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "Gerçek numaramı kullanabilir miyim?",
-      a: "Evet, test ağında ve deneme olarak. Telegram ile giriş yaparsın, numaranın senin olduğunu o onaylar. Sonra cihazın bunun doğru olduğunu Stellar’a kanıtlar, numarayı göstermeden. Bağlantı 30 gün sürer. Sonra yeniden giriş yaparsın, çünkü numaralar el değiştirir.",
+      a: "Evet, test ağında ve deneme olarak. Telegram ile giriş yaparsın, numaranın senin olduğunu o onaylar. Sonra cihazın bunun doğru olduğunu Stellar’a kanıtlar, numarayı göstermeden. Bağlantı 30 gün sürer. Sonra yeniden giriş yaparsın, çünkü numaralar el değiştirir. Yalnızca bakıyor musun? Uygulamada uydurma bir numarayla prova girişi de var.",
     },
     {
       q: "Mergen’e güvenmem gerekiyor mu?",

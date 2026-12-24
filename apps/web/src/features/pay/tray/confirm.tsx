@@ -9,11 +9,11 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { HoldToConfirm, Pictures } from "@/components/brand";
-import { confirmedByTelegram, type Tray } from "@/state/machine";
+import { loginBehind, type Tray } from "@/state/machine";
 import { formatMoney } from "@/state/money";
 import { useMergen } from "@/state/store";
 import { agoText, useNow } from "../../shared/clock";
-import { Confirmed, primaryClass, quietClass } from "../../shared/parts";
+import { LoginLine, primaryClass, quietClass } from "../../shared/parts";
 import { useUnlockMethod } from "../../wallets/use-names";
 import { Buttons, Caution, TrayNote, typed } from "./parts";
 
@@ -25,6 +25,7 @@ function Person({ tray }: { tray: ConfirmTray }) {
   const now = useNow(1000);
   const { record } = tray.recipient;
   const ago = agoText(t, record.ownerSince, now);
+  const login = loginBehind(state, record);
   const hint =
     tray.familiar === "moved"
       ? t("tray.confirm.moved", { ago })
@@ -40,7 +41,7 @@ function Person({ tray }: { tray: ConfirmTray }) {
         <span className="mt-0.5 block text-[13px] leading-[18px] text-pretty text-muted-foreground">
           {hint}
         </span>
-        {confirmedByTelegram(state, record) && <Confirmed className="mt-1" />}
+        {login && <LoginLine login={login} className="mt-1" />}
       </p>
       <Pictures mark={record.mark} className="[&>span]:bg-card" />
     </div>

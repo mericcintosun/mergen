@@ -3,6 +3,7 @@ import {
   NOW,
   OWN,
   PASSKEY,
+  PRACTICE,
   TELEGRAM,
   THEIRS,
   linkedState,
@@ -16,11 +17,11 @@ import {
   afterFailure,
   balanceInDollars,
   claimOf,
-  confirmedByTelegram,
   createInitialState,
   guideNext,
   incomingTotals,
   isChanging,
+  loginBehind,
   setupSteps,
   type GuideStep,
   type SendFailure,
@@ -87,18 +88,28 @@ describe("the number the person has", () => {
   });
 });
 
-describe("a number that Telegram has confirmed", () => {
-  const here: State = { ...start, telegram: TELEGRAM };
+describe("the login behind a number", () => {
+  const here: State = { ...start, telegram: TELEGRAM, practice: PRACTICE };
+  const behind = (state: State, attester?: string) => loginBehind(state, recordInfo({ attester }));
 
-  it("is one that the contract vouches for, which looks at what Telegram has signed", () => {
-    expect(confirmedByTelegram(here, recordInfo({ attester: TELEGRAM }))).toBe(true);
-    // A made-up one goes by our word, and an older note says nothing.
-    expect(confirmedByTelegram(here, recordInfo({ attester: "G-ATTESTER" }))).toBe(false);
-    expect(confirmedByTelegram(here, recordInfo())).toBe(false);
+  it("is Telegram's, when the contract vouches that looks at what Telegram has signed", () => {
+    expect(behind(here, TELEGRAM)).toBe("telegram");
+  });
+
+  it("is a pretend one, when the practice contract vouches, and never passes for Telegram's", () => {
+    expect(behind(here, PRACTICE)).toBe("practice");
+  });
+
+  it("is none for a made-up number, which goes by our word, and for an older note", () => {
+    expect(behind(here, "G-ATTESTER")).toBeNull();
+    expect(behind(here)).toBeNull();
   });
 
   it("is none where no such contract is named", () => {
-    expect(confirmedByTelegram(start, recordInfo())).toBe(false);
+    // Neither a record without a name nor one with somebody else's fits "no contract".
+    for (const attester of [undefined, TELEGRAM, PRACTICE]) {
+      expect(behind(start, attester), String(attester)).toBeNull();
+    }
   });
 });
 

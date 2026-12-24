@@ -72,7 +72,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "¿Puedo usar mi número real?",
-      a: "Sí, como ensayo en la red de prueba. Entras con Telegram, que confirma que el número es tuyo. Luego tu dispositivo le demuestra a Stellar que es cierto, sin mostrar el número. El vínculo dura 30 días. Después entras de nuevo, porque los números cambian de dueño.",
+      a: "Sí, como ensayo en la red de prueba. Entras con Telegram, que confirma que el número es tuyo. Luego tu dispositivo le demuestra a Stellar que es cierto, sin mostrar el número. El vínculo dura 30 días. Después entras de nuevo, porque los números cambian de dueño. ¿Solo estás mirando? La app tiene un acceso de práctica, con un número inventado.",
     },
     {
       q: "¿Tengo que confiar en Mergen?",

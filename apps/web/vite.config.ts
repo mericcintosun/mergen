@@ -7,6 +7,7 @@ import { defineConfig, loadEnv, type ProxyOptions } from "vite";
 import { configDefaults } from "vitest/config";
 import { resolveSiteUrl } from "./src/lib/seo.ts";
 import { completeBuild } from "./vite.complete.ts";
+import { practiceLogin } from "./vite.practice-login.ts";
 import { pretendTelegram } from "./vite.pretend-telegram.ts";
 import { seoPages } from "./vite.seo.ts";
 
@@ -70,7 +71,8 @@ export default defineConfig(({ mode }) => {
       // Makes the large files that a device needs to check Telegram's answer, before anything
       // looks for them.
       telegramProof(),
-      !isPublic && pretendTelegram(),
+      // The page to log in at without a Telegram account: one for each kind of build.
+      isPublic ? practiceLogin() : pretendTelegram(),
       seoPages(siteUrl),
       completeBuild({ isPublic }),
     ],

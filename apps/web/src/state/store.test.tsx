@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Config } from "@/lib/config";
 import type { MergenActions } from "./actions";
 import { createEffects } from "./effects";
 import type { State } from "./machine";
@@ -15,6 +16,7 @@ import {
 import {
   FRIEND,
   PASSKEY,
+  PRACTICE,
   TEST,
   addressOf,
   config,
@@ -23,6 +25,7 @@ import {
   fakeWallets,
   hashOf,
   linkedState,
+  practising,
   recordView,
 } from "./test-kit";
 
@@ -39,14 +42,14 @@ function Screen() {
 }
 
 /** A page with the provider on it, as main.tsx makes it, and nothing of the real world. */
-async function open(initialState?: State) {
+async function open(initialState?: State, over: Partial<Config> = {}) {
   sdk = fakeSdk();
   const page = createRoot(document.createElement("div"));
   root = page;
   await act(async () => {
     page.render(
       <MergenProvider
-        config={config}
+        config={{ ...config, ...over }}
         sdk={sdk}
         initialState={initialState}
         passkeys={fakePasskeys()}
@@ -176,6 +179,10 @@ describe("what the whole app needs", () => {
   it("knows from its settings whether people can use a number of their own", async () => {
     await open();
     expect(now.state.telegram).toBe("C-TELEGRAM");
+    // The sandbox has no practice login, and the public site has one.
+    expect(now.state.practice).toBeNull();
+    await open(undefined, practising);
+    expect(now.state).toMatchObject({ telegram: "C-TELEGRAM", practice: PRACTICE });
   });
 
   it("reads the payments that repeat each minute while the wallet made here is open", async () => {

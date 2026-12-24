@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { telegramLogin } from "@/lib/deployment";
 import { phoneForSpeech } from "@/lib/format";
 import { createInitialState } from "@/state/machine";
 import {
@@ -127,11 +128,10 @@ describe("a number of the person's own", () => {
     // Nothing runs while the app waits for them, so nothing turns.
     expect(document.querySelector("li [class*=spin]")).toBeNull();
     await page.press("setup.telegram");
-    expect(askTelegram).toHaveBeenCalledExactlyOnceWith({
-      clientId: "42",
-      nonce: "nonce-1",
-      language: "en",
-    });
+    expect(askTelegram).toHaveBeenCalledExactlyOnceWith(
+      { clientId: "42", nonce: "nonce-1", language: "en" },
+      telegramLogin,
+    );
     expect(page.state().mine).toMatchObject({ claim: { number: REAL, source: "telegram" } });
   });
 

@@ -13,6 +13,8 @@ import type {
   Balance,
   ChangeFailure,
   Known,
+  Login,
+  LoginQuestion,
   LookupResult,
   NumberSource,
   PasskeyFailure,
@@ -46,6 +48,8 @@ type Action =
   | { type: "TAB_CHANGED"; tab: Tab }
   /** Start: a wallet, a number and the link between them. */
   | { type: "SETUP_STARTED"; how: WalletKind; source?: NumberSource; wallet?: Wallet }
+  /** With which login the person goes on, when there are two. */
+  | { type: "LOGIN_CHOSEN"; login: Login }
   | { type: "SETUP_RETRY" }
   /** Back to the first screen after setting up did not work. */
   | { type: "SETUP_LEFT" }
@@ -102,7 +106,8 @@ type Report =
   | { type: "SETUP_STAGE"; stage: SetupStage }
   | { type: "SETUP_WALLET"; wallet: Wallet }
   | { type: "SETUP_NUMBER"; number: string }
-  | { type: "PROOF_ASKED"; clientId: string; nonce: string }
+  /** The person can log in now. `practice`: also with the practice login, where there is one. */
+  | { type: "PROOF_ASKED"; clientId: string; nonce: string; practice?: LoginQuestion | null }
   /** Asked for their own number, the person took a made-up one instead. */
   | { type: "MADE_UP_CHOSEN" }
   /** What an earlier visit remembered about the numbers this wallet has paid. */
