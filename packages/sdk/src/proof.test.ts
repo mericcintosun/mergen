@@ -15,6 +15,7 @@ import {
   type Transaction,
 } from "@stellar/stellar-sdk";
 import {
+  PRACTICE_RANGE,
   TEST_LOOKUP_KEY,
   base64ToBytes,
   bytesToBase64,
@@ -36,7 +37,7 @@ import {
   pretendLogin,
   pretendToken,
 } from "../../telegram-proof/src/pretend-telegram";
-import { TESTNET_DEPLOYMENT } from "./deployment";
+import { TESTNET_DEPLOYMENT, TESTNET_PRACTICE } from "./deployment";
 import type { ContractOwner, Owner } from "./owner";
 import { claimProvenNumber, numberInToken, startNumberProof, type MakeProof } from "./proof";
 
@@ -736,6 +737,109 @@ describe("a link that cannot be", () => {
     const signTransaction = () => Promise.reject(new Error("the person said no"));
     const owner = { address: wallet.publicKey(), signTransaction };
     expect((await link({ owner })).result).toEqual({ ok: false, error: "declined" });
+  });
+});
+
+describe("a practice login", () => {
+  /** The numbers around the practice ones, worked out: they are not kept for fiction. */
+  const BEFORE = `+${Number(PRACTICE_RANGE.first) - 1}`;
+  const AFTER = `+${Number(PRACTICE_RANGE.last) + 1}`;
+  const PRACTICE = contract(10);
+  const owner = wallet.publicKey();
+  const practice = { contractId: PRACTICE, app: PRETEND_APP, insteadOf: attester };
+  /** As in the public demo: Telegram's contract is for another app, and the practice one is named. */
+  const directoryHere = { ...directory, telegram: { ...telegram, app: "9999999999" }, practice };
+  const here = { ...places, directory: directoryHere };
+  const start = (login: { practice?: boolean }) => startNumberProof({ ...here, ...login, owner })!;
+
+  /** Logs in at the pretend Telegram with this number, and links in the way that `over` says. */
+  async function practise(number: string, over: Partial<Parameters<typeof link>[0]> = {}) {
+    const { nonce, salt } = start({ practice: true });
+    const idToken = await pretendLogin({ number, nonce, madeAt: NOW - 20 });
+    const answer = { salt, idToken, directory: directoryHere, practice: true };
+    return (await link({ ...answer, ...over })).result;
+  }
+
+  beforeEach(() => {
+    stellar.vouchedBy = PRACTICE;
+  });
+
+  it("links a practice number by the practice contract, for a day", async () => {
+    expect(await practise(NUMBER)).toMatchObject({
+      ok: true,
+      number: NUMBER,
+      record: { identifier: IDENTIFIER, owner, attester: PRACTICE },
+    });
+    // The same proof, checks and link as for a real number, by the other contract.
+    expect(makeProof).toHaveBeenCalledTimes(1);
+    const { called, name, args, approval } = sentLink();
+    expect([called, name]).toEqual([PAY, "link"]);
+    expect(scValToNative(args[0]!)).toBe(PRACTICE);
+    expect(scValToNative(args[5]!)).toBe(BigInt(NOW - 20 + DAY));
+    expect(inspectAuthEntry(approval)).toMatchObject({ address: PRACTICE });
+  });
+
+  it("links no other number, although the contract would believe it", async () => {
+    for (const number of [BEFORE, AFTER, "+447700900214"]) {
+      expect(await practise(number), number).toEqual({ ok: false, error: "not_proven" });
+    }
+    expect(network).not.toHaveBeenCalled();
+    expect(makeProof).not.toHaveBeenCalled();
+  });
+
+  it("has a word of its own, and is worth nothing where Telegram's login is asked for", async () => {
+    expect(start({ practice: true }).clientId).toBe(PRETEND_APP);
+    expect(start({}).clientId).toBe("9999999999");
+
+    // What came out of the practice login, handed in as Telegram's.
+    expect(await practise(NUMBER, { practice: false })).toMatchObject({ error: "not_proven" });
+    expect(await practise(AFTER, { practice: undefined })).toMatchObject({
+      error: "not_proven",
+    });
+    // And an answer for the other login's word, whoever signed it.
+    const other = start({});
+    const idToken = await pretendLogin({ number: NUMBER, nonce: other.nonce, app: "9999999999" });
+    expect(await practise(NUMBER, { idToken, salt: other.salt })).toMatchObject({
+      error: "not_proven",
+    });
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  it("is the only way to a practice number: Telegram's contract does not link one here", async () => {
+    // Nobody would find such a link, because the rule names the practice contract for it.
+    const { nonce, salt } = start({});
+    const idToken = await pretendLogin({ number: NUMBER, nonce, app: "9999999999" });
+    const { result } = await link({ directory: directoryHere, salt, idToken });
+    expect(result).toEqual({ ok: false, error: "not_proven" });
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  it("is taken when somebody else practises with the number", async () => {
+    stellar.record = { owner: Keypair.random().publicKey(), expiresAt: NOW + 60 };
+    expect(await practise(NUMBER)).toEqual({ ok: false, error: "taken" });
+    expect(makeProof).not.toHaveBeenCalled();
+  });
+
+  it("is there only for an app that names the practice contract", async () => {
+    const strict = { ...directoryHere, attester: TELEGRAM };
+    const own = { ...directoryHere, attester: Keypair.random().publicKey() };
+    for (const place of [directory, { ...directory, practice: null }, strict, own]) {
+      const where = { ...places, directory: place, practice: true };
+      expect(startNumberProof({ ...where, owner })).toBeNull();
+      expect(await practise(NUMBER, { directory: place })).toEqual({
+        ok: false,
+        error: "unavailable",
+      });
+    }
+    // The ready-made demo has none until it is put in.
+    expect(startNumberProof({ owner, practice: true })).toBeNull();
+    const deployment = { ...TESTNET_DEPLOYMENT, practice: TESTNET_PRACTICE };
+    const begun = startNumberProof({ deployment, owner, practice: true });
+    expect(begun).toMatchObject({ clientId: PRETEND_APP });
+    expect(startNumberProof({ deployment, owner })).toMatchObject({
+      clientId: TESTNET_DEPLOYMENT.telegram!.app,
+    });
+    expect(network).not.toHaveBeenCalled();
   });
 });
 

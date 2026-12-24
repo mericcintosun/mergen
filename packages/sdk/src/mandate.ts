@@ -21,7 +21,8 @@ export type MandatePlaces = Places & {
   /**
    * Who vouches for the numbers of a new rule: `attester` of their records. That of the places
    * if left out. A rule has one, so real and made-up numbers do not go into the same budget.
-   * One that the places do not name is refused as "unavailable", before anything is signed.
+   * One that the places do not name is refused as "unavailable", before anything is signed. So
+   * is the practice contract: a rule pays for months, and a practice number is linked for a day.
    */
   attester?: string;
   fetch?: typeof fetch;
@@ -44,7 +45,7 @@ function target(opts: MandatePlaces): { mandate: string; directory: DirectoryTar
 export function attesterOf(opts: MandatePlaces): string {
   const record = withAttester(target(opts).directory, opts.attester);
   if (!record) {
-    const cause = new TypeError("attester is none that these places name.");
+    const cause = new TypeError("attester is none that these places name for a rule.");
     throw new MergenError("unavailable", null, null, { cause });
   }
   return record.attester;

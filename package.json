@@ -30,6 +30,7 @@
     "chain:deploy": "node scripts/chain-deploy.mjs",
     "chain:proof": "node scripts/chain-proof.mjs",
     "chain:telegram": "node scripts/chain-telegram.mjs",
+    "chain:practice": "node scripts/chain-practice.mjs",
     "chain:verify": "node scripts/chain-verify.mjs",
     "chain:keepalive": "node scripts/chain-keepalive.mjs",
     "mainnet": "node scripts/mainnet/run.mjs",

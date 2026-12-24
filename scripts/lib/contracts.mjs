@@ -19,10 +19,14 @@ export const CONTRACTS = {
   mandate: "mergen_mandate.wasm",
   onePerNumber: "one_per_number.wasm",
   telegram: "mergen_telegram_attester.wasm",
+  // The same code once more, with a key that everybody knows. Only the demo has it.
+  practice: "mergen_telegram_attester.wasm",
 };
-/** Where a contract is, by that name. The one for real numbers stands next to its Telegram bot. */
-export const contractOf = (deployment, name) =>
-  (name === "telegram" ? deployment?.telegram?.contractId : deployment?.[name]) ?? null;
+/** Where a contract is, by that name. The two that check a login stand next to its app. */
+export const contractOf = (deployment, name) => {
+  const there = deployment?.[name];
+  return there?.contractId ?? there ?? null;
+};
 const BUILT = "contracts/target/wasm32v1-none/release";
 export const builtFile = (name) => at(BUILT, CONTRACTS[name]);
 

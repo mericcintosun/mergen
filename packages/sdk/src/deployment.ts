@@ -2,6 +2,7 @@ import {
   SAMPLE_NUMBER,
   hexToBytes,
   isDemoNumber,
+  isPracticeNumber,
   type IdentifierVersion,
   type LookupPublicKey,
 } from "@mergenpay/core";
@@ -23,8 +24,8 @@ export type TelegramAttester = Readonly<{
   /** The Telegram bot that people log in to: digits. */
   app: string;
   /**
-   * The attester (G...) that it takes the real numbers from. Whoever names another `attester`
-   * goes by that one alone, for every number.
+   * The attester (G...) beside which it counts, and from which it takes its numbers. Whoever
+   * names another `attester` goes by that one alone, for every number.
    */
   insteadOf: string;
 }>;
@@ -50,6 +51,13 @@ export type Deployment = Readonly<{
   attester: string;
   /** The contract whose records count for every real number, or null without one. */
   telegram: TelegramAttester | null;
+  /**
+   * The practice contract, for an app that lets people try the login without a number of their
+   * own. The same code as `telegram`, with a key that everybody knows. So everybody can have it
+   * vouch for any number, and it counts for +1 212 555 0100 to 0199 and for nothing else (see
+   * `vouchingFor`). Leave it out, and those numbers are like any others.
+   */
+  practice?: TelegramAttester | null;
   /** The contracts (C...). */
   directory: string;
   pay: string;
@@ -69,6 +77,12 @@ export type Deployment = Readonly<{
 const DEMO_HOST = "mergen-pi.vercel.app";
 
 const telegram = demo.telegram as Pick<TelegramAttester, "contractId" | "app"> | null;
+
+/**
+ * The practice contract of the public demo. No function uses it unless it is told to: put it
+ * into the deployment, as in `{ ...TESTNET_DEPLOYMENT, practice: TESTNET_PRACTICE }`.
+ */
+export const TESTNET_PRACTICE: TelegramAttester = { ...demo.practice, insteadOf: demo.attester };
 
 /**
  * The public demo on Stellar's TEST network, with made-up numbers and test money. Every
@@ -135,11 +149,11 @@ export type Places = {
 export type SettledPlaces = Omit<Places, "deployment" | "attesterUrl"> & { attesterUrl: string };
 
 export function directoryOf(deployment: Deployment): DirectoryTarget {
-  const { rpcUrl, networkPassphrase, directory, attester, telegram } = deployment;
-  return { rpcUrl, networkPassphrase, contractId: directory, attester, telegram };
+  const { rpcUrl, networkPassphrase, directory, attester, telegram, practice } = deployment;
+  return { rpcUrl, networkPassphrase, contractId: directory, attester, telegram, practice };
 }
 
-type Vouching = Pick<DirectoryTarget, "attester" | "telegram">;
+type Vouching = Pick<DirectoryTarget, "attester" | "telegram" | "practice">;
 
 /**
  * The contract that vouches for real numbers here, or null when `attester` vouches for every
@@ -153,15 +167,36 @@ export function telegramOf({ attester, telegram }: Vouching): TelegramAttester |
 }
 
 /**
- * Whose word counts for a number, and under which of its two identifiers it is stored. Where a
- * Telegram contract is named, it alone vouches for real numbers, and the attester it stands
- * beside keeps the made-up ones: nobody has a Telegram account with those.
+ * The practice contract that counts here, or null. It counts beside the attester that it was set
+ * up for, and nowhere else: not for an app that goes by a word of its own, and not for one that
+ * takes nothing but what Telegram has signed.
+ */
+export function practiceOf({
+  attester,
+  practice,
+}: Pick<Vouching, "attester" | "practice">): TelegramAttester | null {
+  return practice && attester === practice.insteadOf ? practice : null;
+}
+
+/**
+ * Whose word counts for a number, and under which of its two identifiers it is stored. This is
+ * the one place that decides it.
+ *
+ * Where a Telegram contract is named, it alone vouches for real numbers, and the attester it
+ * stands beside keeps the made-up ones: nobody has a Telegram account with those.
+ *
+ * Where a practice contract is named, it alone vouches for the practice numbers. That it does so
+ * for no other number is all that stands between its public key and somebody's real number:
+ * anybody can write a record by it, for whatever number they like. So its range is a fixed
+ * pattern in this package, and nothing that a caller, a server or the ledger says can widen it.
  */
 export function vouchingFor(
   e164: string,
   directory: Vouching,
 ): { attester: string; version: IdentifierVersion } {
   const { attester } = directory;
+  const practice = practiceOf(directory);
+  if (practice && isPracticeNumber(e164)) return { attester: practice.contractId, version: 2 };
   const telegram = telegramOf(directory);
   return telegram && (attester === telegram.contractId || !isDemoNumber(e164))
     ? { attester: telegram.contractId, version: 2 }
@@ -173,6 +208,10 @@ export function vouchingFor(
  * Only two can be named: the attester of these places, and the contract for real numbers beside
  * it. Null for any other. So an attester that came out of a server's answer, and that these
  * places know nothing of, never gets into a transaction.
+ *
+ * The practice contract is none of the two. What is made with this, a standing order or a budget,
+ * names an identifier and not the number behind it, and pays by it for months. Nobody could see
+ * any more that the number is a practice number.
  */
 export function withAttester(
   directory: DirectoryTarget,
@@ -180,6 +219,21 @@ export function withAttester(
 ): DirectoryTarget | null {
   if (!attester || attester === directory.attester) return directory;
   return attester === telegramOf(directory)?.contractId ? { ...directory, attester } : null;
+}
+
+/**
+ * The same for what owners do with a record of their own: they unlink it, or move it. Here the
+ * practice contract can be named as well. It decides nothing about anybody's money, because a
+ * payment goes by the number.
+ */
+export function withOwnAttester(
+  directory: DirectoryTarget,
+  attester?: string,
+): DirectoryTarget | null {
+  const practice = practiceOf(directory)?.contractId;
+  return practice && attester === practice
+    ? { ...directory, attester }
+    : withAttester(directory, attester);
 }
 
 /**

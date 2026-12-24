@@ -7,18 +7,21 @@
 //   pnpm chain:deploy sandbox demo
 //   pnpm chain:deploy sandbox --only mandate      one new contract next to those there are
 //   pnpm chain:deploy demo --only telegram        the one that vouches for real numbers
+//   pnpm chain:deploy demo --only practice        the one that vouches for practice numbers
 //
 // What it does:
 // 1. Builds the contracts and puts their code on testnet, unless it is there already.
 // 2. Creates a directory, a pay contract, a mandate contract, the contract that vouches for real
-//    numbers and the example, with a throwaway key that is dropped when the script ends. None of
-//    them has an admin, so nobody can replace their code afterwards.
+//    numbers and the example, with a throwaway key that is dropped when the script ends. The
+//    demo gets the practice contract as well. None of them has an admin, so nobody can replace
+//    their code afterwards.
 // 3. Links the sample number in the new directory, the way the app links a number.
 // 4. Writes the public addresses to contracts/deployments/<name>.json.
 //
-// With --only it replaces just the mandate contract, the example or the contract for real
-// numbers. A new directory or pay contract always means a whole new deployment. With another
-// contract for real numbers, the links that the old one approved do not count any more.
+// With --only it replaces just the mandate contract, the example, the contract for real numbers
+// or the one for practice numbers. A new directory or pay contract always means a whole new
+// deployment. With another contract for real numbers, or for practice numbers, the links that
+// the old one approved do not count any more.
 //
 // The two deployments differ in two things. One is the lookup key behind the identifiers. The
 // sandbox uses the PUBLISHED TEST KEY, so anybody can run the whole system, and it hides
@@ -28,10 +31,16 @@
 // takes the word of the real one, and the sandbox that of a pretend one, whose key is public
 // (packages/telegram-proof/src/pretend-telegram.ts).
 //
+// The practice contract of the demo takes the word of that pretend one too, so everybody can
+// have it vouch for any number. Its word counts for +1 212 555 0100 to 0199 only, because every
+// reader keeps to that (`vouchingFor` in packages/sdk). The sandbox needs none: there the
+// contract for real numbers believes the pretend Telegram already.
+//
 // The attester is the one in services/attester/.dev.vars. No key is ever printed.
 //
 // Needs: the `stellar` CLI, Rust with the wasm32v1-none target, and `pnpm install` done.
 // Afterwards: `pnpm chain:setup` points this machine at the new sandbox (`pnpm dev` does it too).
+// And `pnpm chain:keepalive`, because the network stores a new contract for seven days only.
 
 import { chmod, stat } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
@@ -84,12 +93,17 @@ function fail(message) {
 const wanted = process.argv.slice(2);
 const flag = wanted.indexOf("--only");
 const only = flag < 0 ? null : (wanted.splice(flag, 2)[1] ?? "");
-if (only !== null && !["mandate", "onePerNumber", "telegram"].includes(only)) {
-  fail("--only takes mandate, onePerNumber or telegram.");
+if (only !== null && !["mandate", "onePerNumber", "telegram", "practice"].includes(only)) {
+  fail("--only takes mandate, onePerNumber, telegram or practice.");
 }
 if (wanted.length === 0) wanted.push("sandbox");
 for (const name of wanted) {
   if (name !== "sandbox" && name !== "demo") fail(`there is no deployment called "${name}".`);
+}
+if (only === "practice" && wanted.includes("sandbox")) {
+  fail(
+    "the sandbox needs no practice contract: the one for real numbers believes the pretend Telegram there.",
+  );
 }
 
 console.log("Building the contracts…");
@@ -135,7 +149,7 @@ async function readAttester() {
   return key;
 }
 
-// The mandate contract and the one for real numbers have nothing to do with that key.
+// The mandate contract and the two that check a login have nothing to do with that key.
 const attester = only === null || only === "onePerNumber" ? await readAttester() : null;
 const deployer = Keypair.random();
 
@@ -172,13 +186,19 @@ async function telegramKey() {
   return modulus;
 }
 
+/** A contract that believes the pretend Telegram, whose key everybody knows. */
+async function createPretend(name, directory) {
+  const { PRETEND_APP: app, PRETEND_KEY: key } =
+    await import("../packages/telegram-proof/src/pretend-telegram.ts");
+  return { contractId: await create(name, telegramArgs({ directory, app, key })), app };
+}
+
 /** The contract for real numbers: the real Telegram for the demo, a pretend one for the sandbox. */
 async function createTelegram(name, directory) {
-  const { PRETEND_APP, PRETEND_KEY } =
-    await import("../packages/telegram-proof/src/pretend-telegram.ts");
-  const [app, key] =
-    name === "demo" ? [TELEGRAM.app, await telegramKey()] : [PRETEND_APP, PRETEND_KEY];
-  return { contractId: await create("telegram", telegramArgs({ directory, app, key })), app };
+  if (name !== "demo") return createPretend("telegram", directory);
+  const { app } = TELEGRAM;
+  const values = telegramArgs({ directory, app, key: await telegramKey() });
+  return { contractId: await create("telegram", values), app };
 }
 
 /** The example, with money for its first gifts. */
@@ -207,6 +227,7 @@ async function replace(name) {
     mandate: () => createMandate(directory),
     onePerNumber: () => createOnePerNumber(name, directory),
     telegram: () => createTelegram(name, directory),
+    practice: () => createPretend("practice", directory),
   };
   deployment[only] = await makers[only]();
   await writeDeployment(name, deployment);
@@ -228,6 +249,7 @@ async function deploy(name) {
   const mandate = await createMandate(directory);
   const onePerNumber = await createOnePerNumber(name, directory);
   const telegram = await createTelegram(name, directory);
+  const practice = name === "demo" ? await createPretend("practice", directory) : null;
 
   console.log("Linking the sample number…");
   const number = core.SAMPLE_NUMBER;
@@ -252,6 +274,7 @@ async function deploy(name) {
     assets,
     attester: attester.publicKey(),
     telegram,
+    ...(practice && { practice }),
     lookupKeyVersion: key.keyVersion,
     lookupPublicKey: core.publicKeyHex(key),
     deployedAt: new Date().toISOString(),
@@ -262,6 +285,7 @@ async function deploy(name) {
   Mandate        ${EXPLORER}/contract/${mandate}
   One per number ${EXPLORER}/contract/${onePerNumber}
   Real numbers   ${EXPLORER}/contract/${telegram.contractId}
+  Practice       ${practice ? `${EXPLORER}/contract/${practice.contractId}` : "none"}
   Sample number  ${EXPLORER}/tx/${hash}
   Wrote contracts/deployments/${name}.json.`);
 }
@@ -269,4 +293,6 @@ async function deploy(name) {
 for (const name of wanted) {
   await (only ? replace(name) : deploy(name)).catch((err) => fail(err.message));
 }
-console.log("\nDone. Run `pnpm chain:setup` to point this machine at the sandbox.");
+console.log(`
+Done. Run \`pnpm chain:keepalive\` within seven days, or the network archives what is new here.
+\`pnpm chain:setup\` points this machine at the sandbox.`);
