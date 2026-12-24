@@ -195,12 +195,14 @@ await rest(2_600);
 const { Keypair } = stellar;
 const file = new URL("../../contracts/deployments/sandbox.json", import.meta.url);
 const place = JSON.parse(await readFile(file, "utf8"));
+// Each machine that runs `pnpm dev` has an attester of its own.
+const { attester } = await fetch(`${site}/svc/attester/health`).then((answer) => answer.json());
 const other = Keypair.random();
 await fetch(`https://friendbot.stellar.org?addr=${other.publicKey()}`);
 const taken = await sdk.claimDemoNumber({
   attesterUrl: `${site}/svc/attester`,
   pepperUrl: `${site}/svc/pepper`,
-  directory: { rpcUrl: place.rpcUrl, contractId: place.directory, attester: place.attester },
+  directory: { rpcUrl: place.rpcUrl, contractId: place.directory, attester },
   pay: { payContractId: place.pay, assets: place.assets },
   owner: other,
   number: `+44${number}`,
