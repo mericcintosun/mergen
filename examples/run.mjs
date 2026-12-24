@@ -20,6 +20,7 @@ const EXAMPLES = [
   "web-vanilla",
   "node-payout",
   "standing-order",
+  "two-approvals",
   "own-numbers",
   "contract-claim",
   "mcp",

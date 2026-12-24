@@ -79,7 +79,7 @@ jobs:
         continue-on-error: true
         run: |
           failed=""
-          for example in quickstart node-payout standing-order own-numbers contract-claim "mcp --xlm"; do
+          for example in quickstart node-payout standing-order two-approvals own-numbers contract-claim "mcp --xlm"; do
             echo "::group::$example"
             node examples/run.mjs $example || failed="$failed $example"
             echo "::endgroup::"
