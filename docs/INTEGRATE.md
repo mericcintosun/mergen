@@ -368,7 +368,9 @@ const { id } = await createOrder({
 });
 ```
 
-The money stays in the payer's wallet. When a payment is due, anybody can trigger it (`runOrder`, or `askToRunOrder` to have the number service do it), and it can go to nobody else. If somebody else gets the number, the order pays nobody. The last payment has to be within 160 days. The whole program is [examples/standing-order](../examples/standing-order).
+The money stays in the payer's wallet. When a payment is due, anybody can trigger it (`runOrder`, or `askToRunOrder` to have the number service do it), and it can go to nobody else. Nothing on Stellar starts by itself, so somebody has to look every day. In the public demo [a job of ours](ARCHITECTURE.md#a-standing-order) does that, for every order. With contracts of your own, you need a job of your own. If somebody else gets the number, the order pays nobody. The last payment has to be within 160 days. The whole program is [examples/standing-order](../examples/standing-order).
+
+**The number has to be linked on that day.** The link of a real number ends after 30 days and that of a made-up one after a week, unless its owner renews it. Then `runOrder` throws `expired`, and `askToRunOrder` says `false`. Nothing is lost: the payment waits until the next one is due, and it goes out once the same wallet has linked the number again. So an app that shows an order should look the number up as well, and say when its link ends before the next payment.
 
 ## Real phone numbers
 
@@ -437,7 +439,7 @@ It can also end like any other link: `declined`, `low_reserve` (the 0.5 XLM for 
 - **It still rests on Telegram.** Telegram says who has which number: we took our own word out, and not theirs. It can also find out which wallet its user linked, because it knows the answer that it signed.
 - **It does not help against a dishonest page.** While somebody links their number, the page could ask Telegram for an answer for a wallet of its own.
 - **It is not for "one gift for each number".** The proof does not show that a number has only one identifier. With a wrong secret, a person gets another one for their own number. Nobody ever looks for that one, so no payment goes wrong. But a contract that gives something once for each number must not take this contract's word: the same person could come again and again. [Ours](#a-contract) stays with an attester that has a key.
-- **It does not last.** Numbers change hands, so a link ends after 30 days and the person logs in again. In the same wallet they stay the same person, with the same pictures. Until it ends, only that wallet can unlink the number or move it, and somebody who has lost the wallet has to wait.
+- **It does not last.** Numbers change hands, so a link ends after 30 days and the person logs in again, before the end or after it. In the same wallet they stay the same person, with the same pictures. Until it ends, only that wallet can unlink the number or move it, and somebody who has lost the wallet has to wait.
 - **It does not outlive Telegram's key.** When Telegram signs with a new one, a new contract is needed, and people link their numbers again.
 - **It is a trial, and not for real money.** Nobody from outside has checked our contract, the circuit, which says what a proof has to show, or the parts of the proof checker that our proofs go through: OpenZeppelin's audit of that checker covers an earlier version. The curve under the proofs has been called insecure. So somebody who breaks one of these parts may get a false proof past the contract and link a number that is not theirs. [What is known, and what it takes](../SECURITY.md#known-and-not-solved-yet). Real numbers are on the test network only, for trying out.
 

@@ -56,7 +56,7 @@ Press **Use my own phone number** on the first screen. You need the Telegram acc
 
 Telegram confirms that the number is yours, and Stellar checks that by itself. You do not have to take our word for it, and our servers do not get your number.
 
-The link lasts 30 days. Then you log in again, because numbers change hands.
+The link lasts 30 days, because numbers change hands. You can [keep your number for longer](#keep-your-number-for-longer).
 
 Two things are good to know. Telegram could find out which wallet is yours, and so could we, by trying every possible number. And our page has to be honest at the moment when you link the number, because it is the one that asks Telegram.
 
@@ -80,14 +80,22 @@ Nobody chooses the pictures, not even us. They are drawn at random, and they cha
 
 Press **Change wallet** and pick the new one. You say yes in both. Your number and your pictures stay, and new money goes to the new wallet. What is in the old wallet stays there: it is still yours.
 
+## Keep your number for longer
+
+A made-up number stays linked for 7 days, your own for 30. **My number** says until when. Press **Keep it longer** there, and the time starts again. For your own number, Telegram asks you once more. Your three pictures stay the same.
+
+If the link has ended already, the button says **Link it again**. That works as long as nobody else has taken the number.
+
 ## The same amount every month
 
 After a payment from the wallet you made here, the receipt has a button: **Repeat every month**. Mergen then sends the same amount five more times, a month apart.
 
-- The money stays in your own wallet until each payment.
-- If the person changes wallets, the payment goes to the new one. If they turn their number off, it stops.
+- The money stays in your own wallet until each payment. It has to be there on the day.
+- Each payment goes out by itself, within a day of its date. You do not have to open Mergen for it.
+- If the person changes wallets, the payment goes to the new one. If they turn their number off, or somebody else gets it, the payments stop.
+- Their number has to be linked on that day. If the link ends before that, the receipt and **Activity** say so. The person can [keep the number for longer](#keep-your-number-for-longer).
+- If the link has ended, the payment waits until they link the number again, for up to a month. After that, this payment is skipped.
 - You can stop it in **Activity** whenever you like.
-- In this demo a payment goes out when your wallet is open in Mergen, on that day or later.
 
 ## Turn it off
 

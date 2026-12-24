@@ -256,10 +256,10 @@ When the token itself refuses, its own number comes back, in every contract here
 
 Permission to pay a person later, in two forms:
 
-- **A standing order**: "send Mum 50 dollars every month, six times". Anyone may trigger a payment that is due, and nothing else.
+- **A standing order**: "send Mum 50 dollars every month, six times". Anyone may trigger a payment that is due, and nothing else. Nothing on Stellar starts by itself, so somebody has to: [`pnpm chain:orders`](../scripts/chain-orders.mjs) triggers all that are due, and [a job](../.github/workflows/orders.yml) runs it once a day for the public site.
 - **A budget for an assistant**: "this assistant may pay these three people, at most 20 dollars in any seven days". The assistant signs with a key of its own, and that key can do nothing else with the payer's money.
 
-Both name people and not wallets: the identifier of a number and the mark of its holder. Every payment reads the directory again. If the person has moved the number to another wallet, the money follows them. If the number was unlinked, or somebody else has it now, nothing moves.
+Both name people and not wallets: the identifier of a number and the mark of its holder. Every payment reads the directory again. If the person has moved the number to another wallet, the money follows them. If the link has ended, nothing moves until the same wallet has linked the number again. If the number was unlinked, or somebody else has it now, nothing moves any more.
 
 | Function                                                                                                  | Who may call  | What it does                                                                                                                                                             |
 | --------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

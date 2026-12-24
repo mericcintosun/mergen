@@ -109,7 +109,7 @@ export const ownNumber: Landing["ownNumber"] = {
 export const monthly: Landing["monthly"] = {
   title: "Prográmalo una vez.",
   lead: "Envía el mismo monto cada mes. El pago sigue a la persona a su billetera nueva.",
-  body: "Si desactiva el número, se detiene.",
+  body: "Cada pago sale solo, a más tardar un día después de su fecha. Si el número no está vinculado entonces, espera hasta un mes. Si la persona lo desactiva, se detiene.",
   note: "El dinero se queda en tu billetera hasta cada pago.",
   figure: {
     title: "Cada mes",

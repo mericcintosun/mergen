@@ -117,7 +117,7 @@ export const ownNumber = {
 export const monthly = {
   title: "Set it once.",
   lead: "Send the same amount every month. It follows the person to their new wallet.",
-  body: "If they turn the number off, it stops.",
+  body: "Each payment goes out by itself, within a day of its date. If the number is not linked then, it waits for up to a month. If they turn the number off, it stops.",
   note: "The money stays in your wallet until each payment.",
   figure: {
     title: "Every month",

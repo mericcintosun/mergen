@@ -224,12 +224,13 @@ The directory, the tokens (at most four) and the price feed are fixed when the c
 **A rule names a person, not an address.** An address is a wallet, and people change wallets: an order to an address would go on paying the old one. A rule has the identifier of a number and the mark of the person who holds it. Every payment reads the directory again.
 
 - The same mark: the money goes to the wallet that person has on that day.
-- The number was unlinked: nothing is paid.
+- The link has ended: nothing is paid (`Expired`), and the order waits. When the same wallet links the number again, the mark is the same, and the order goes on.
+- The number was unlinked: nothing is paid. Linked again, it has another mark.
 - Another mark: somebody else has the number now, and nothing is paid (`PersonChanged`).
 
 **The limit of a budget slides.** The contract keeps the payments of the last window as a list of at most 32, adds them up, and refuses one that would go over the limit. A single number that shrinks with time would be cheaper, and would let almost twice the limit through. There is a limit on the whole as well: the limit times the number of windows until the end, rounded to a whole one.
 
-**Nothing runs by itself.** There is no clock on Stellar, so somebody has to call `run` when a payment is due. The web app does it for the orders of the wallet that is open in it, through the number service. A payment that comes late is made once. Payments that were missed are skipped and not made up for: after a pause, nobody wants three months at once.
+**Nothing runs by itself.** There is no clock on Stellar, so somebody has to call `run` when a payment is due. Anybody may. [The app does it, and so does a public job once a day](#a-standing-order). A payment that comes late is made once. It can come late until the next one is due. After that it was missed, and it is skipped and not made up for: after a pause, nobody wants three months at once.
 
 **Bounds:** a period of 60 seconds to 160 days, in which an order pays at most once (a payment that was triggered late can be followed directly by the next one), the last payment due at most 160 days ahead (the network keeps an allowance for 180 days), at most ten rules for each payer, notes of at most 64 bytes. Stellar charges for keeping a rule until its last payment, and in advance: an order of three monthly payments cost 0.64 XLM, and running it 0.0012 XLM.
 
@@ -314,6 +315,8 @@ When the connection drops after the transaction was sent, the SDK keeps asking f
 
 A wallet that is new to the test network gets free test money first, from Friendbot. A demo number stays linked for 7 days, a real one for 30.
 
+**To keep a number for longer**, the same wallet links it once more: with a new voucher, or for a real number with a new login and a new proof. The mark and `owner_since` stay, so nothing changes for the people who pay it. Only `verified_at` and `expires_at` are new. In the app this is **Keep it longer** on My number. When Telegram answers with another number, the app stops there and changes nothing. After the end it still works, as long as nobody else has linked the number.
+
 ### Pay
 
 ```mermaid
@@ -394,7 +397,16 @@ sequenceDiagram
   end
 ```
 
-In the app, "Repeat every month" on a receipt sets up five payments, 30 days apart, from the wallet the person made there. While that wallet is open, the app reads its orders once a minute and asks the number service to run the ones that are due (`POST /v1/orders/run`). The service sends the transaction and pays the fee, from an account that is used for nothing else. It cannot change who is paid or how much, and an order pays at most once in each period: the service picks only the moment inside it.
+In the app, "Repeat every month" on a receipt sets up five payments, 30 days apart, from the wallet the person made there.
+
+**Who starts a payment.** Two things do. Neither can change who is paid or how much, and an order pays at most once in each period, so they pick only the moment inside it.
+
+- **The app**, while the payer's wallet is open in it. It reads the orders once a minute and asks the number service to run the ones that are due (`POST /v1/orders/run`). The service sends the transaction and pays the fee, from an account that is used for nothing else.
+- **[A job on GitHub](../.github/workflows/orders.yml)**, once a day, for every order of the public site. It runs `pnpm chain:orders demo` ([chain-orders.mjs](../scripts/chain-orders.mjs)), and anybody else can run that too. It needs no secret: a throwaway account with test money from Friendbot pays the fees.
+
+An order's id is a hash, so the job cannot count the orders up. It finds them in the contract's public events. Stellar's RPC server forgets an event after about seven days, and [stellar.expert](https://stellar.expert) keeps all of them, so the job asks both. It asks the contract about each payment before it sends one. It prints counts, reasons and links to the transactions, never a number or an identifier.
+
+**The number has to be linked on that day.** The link of a real number lasts 30 days and that of a demo number 7. So by the day of the next payment it has ended, unless the person [kept the number for longer](#link-a-number). The app reads the number's record together with the order. When a link ends too early, the receipt and **Activity** say so beforehand. When a payment is due and cannot go out, its row in **Activity** says why: the link has ended, the number is off, or somebody else may have it now.
 
 ### Turn it off
 
@@ -737,6 +749,8 @@ stateDiagram-v2
   recall --> linked: the number typed leads to this wallet
   recall --> setup: I do not remember it
   locked --> start: opened without a number, or started again without it
+  linked --> keeping: Keep it longer
+  keeping --> linked: linked for longer, or not
   linked --> moving: Change wallet
   moving --> linked: moved, or not
   linked --> unlinking: Slide to turn off
@@ -929,6 +943,7 @@ pnpm dev
 | `pnpm chain:verify`                     | Compares the code on Stellar with this checkout                                                         | No                                                   |
 | `pnpm circuit:check`                    | Builds the circuit again and compares it with what the contract checks                                  | No                                                   |
 | `pnpm chain:keepalive`                  | Extends how long the test network stores the contracts. Needs no key of this project                    | Yes, from a throwaway account                        |
+| `pnpm chain:orders`                     | Makes the payments of [standing orders](#a-standing-order) that are due. Needs no key of this project   | Yes, from a throwaway account. None with `--dry`     |
 | `pnpm chain:deploy`                     | Puts new contracts on the test network and rewrites a deployment file                                   | Yes, with throwaway keys                             |
 | `pnpm mainnet`, `pnpm mainnet:rehearse` | [The main-network launch](../scripts/mainnet/README.md), and its rehearsal on the test network          | On the main network only with a person at a terminal |
 
@@ -1069,7 +1084,8 @@ Only made-up numbers are linked there. The public history keeps every link for g
 - **The passkey wallet has one key.** Deleting the passkey deletes the wallet, and there is no second way in.
 - **A smart wallet cannot send anything by itself.** Our test wallet does it and pays the fees. With real money an app needs a service for that.
 - **Notes about the people a person has paid live on one device.** On another one, everybody is "the first time" again.
-- **A standing order waits for somebody to trigger it.** There is no service that watches for due payments.
+- **A standing order waits for somebody to trigger it.** [A job on GitHub](#a-standing-order) looks once a day, so a payment can be a day late. It comes later still when that job, Friendbot or the RPC server is down for a day. Orders in the sandbox have no such job, and a deployment of your own needs one.
+- **A monthly payment needs the other person.** They have to keep their number linked, and nothing reminds them of it. The payer sees in the app that a payment waits, and has to tell them.
 - **Browser wallets were tested with a stand-in**, and passkeys with Chromium's virtual device. Real extensions and phones have to be tried by hand.
 - **Contracts are stored for a limited time.** Somebody has to extend it, which `pnpm chain:keepalive` does. The test network is also reset from time to time. Then everything has to be deployed again, and the examples with other companies have to run again: the landing page links to a payment of theirs ([partners.ts](../apps/web/src/pages/landing/partners.ts)).
 - **The contracts cannot be changed.** A fix means new contracts, new addresses, and linking again. So does [a new key of Telegram's](#when-telegram-changes-its-key-or-we-change-the-circuit), for real numbers.

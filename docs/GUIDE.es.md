@@ -56,7 +56,7 @@ Presiona **Usar mi propio número de teléfono** en la primera pantalla. Necesit
 
 Telegram confirma que el número es tuyo, y Stellar lo comprueba por su cuenta. No tienes que confiar en nuestra palabra, y nuestros servidores no reciben tu número.
 
-El vínculo dura 30 días. Después entras de nuevo, porque los números cambian de dueño.
+El vínculo dura 30 días, porque los números cambian de dueño. Puedes [conservar tu número más tiempo](#conserva-tu-número-más-tiempo).
 
 Conviene saber dos cosas. Telegram podría descubrir cuál es tu billetera, y nosotros también, probando todos los números posibles. Y nuestra página tiene que ser honesta en el momento en que vinculas el número, porque es ella la que le pregunta a Telegram.
 
@@ -80,14 +80,22 @@ Nadie elige las imágenes, ni siquiera nosotros. Salen al azar, y cambian cuando
 
 Presiona **Cambiar de billetera** y elige la nueva. Dices que sí en las dos. Tu número y tus imágenes se quedan. El dinero nuevo va a la billetera nueva. Lo que hay en la billetera anterior se queda ahí: sigue siendo tuyo.
 
+## Conserva tu número más tiempo
+
+Un número inventado queda vinculado 7 días, y el tuyo 30. **Mi número** dice hasta cuándo. Presiona ahí **Conservarlo más tiempo** y el plazo empieza de nuevo. Si es tu propio número, Telegram te pregunta una vez más. Tus tres imágenes siguen siendo las mismas.
+
+Si el vínculo ya terminó, el botón dice **Vincularlo de nuevo**. Funciona mientras nadie más haya tomado el número.
+
 ## El mismo monto cada mes
 
 Cuando pagas desde la billetera que creaste aquí, el recibo tiene un botón: **Repetir cada mes**. Mergen envía entonces el mismo monto cinco veces más, una vez al mes.
 
-- El dinero se queda en tu propia billetera hasta cada pago.
-- Si la persona cambia de billetera, el pago va a la nueva. Si desactiva su número, el pago se detiene.
+- El dinero se queda en tu propia billetera hasta cada pago. Tiene que estar ahí ese día.
+- Cada pago sale solo, a más tardar un día después de su fecha. No tienes que abrir Mergen para eso.
+- Si la persona cambia de billetera, el pago va a la nueva. Si desactiva su número, o el número pasa a otra persona, los pagos se detienen.
+- Su número tiene que estar vinculado ese día. Si el vínculo termina antes, el recibo y **Actividad** te avisan. La persona puede [conservar su número más tiempo](#conserva-tu-número-más-tiempo).
+- Si el vínculo ya terminó, el pago espera hasta un mes a que la persona vincule el número de nuevo. Después, ese pago se salta.
 - Puedes detenerlo en **Actividad** cuando quieras.
-- En esta demo, un pago sale cuando tu billetera está abierta en Mergen, ese día o después.
 
 ## Desactívalo
 

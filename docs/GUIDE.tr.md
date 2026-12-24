@@ -56,7 +56,7 @@ Kimseyi beklemeden görmek istersen **Test cüzdanımızdan $1 al** düğmesine 
 
 Numaranın senin olduğunu Telegram onaylar, Stellar da bunu kendisi kontrol eder. Bizim sözümüze güvenmen gerekmez, numaran da sunucularımıza gelmez.
 
-Bağlantı 30 gün sürer. Sonra yeniden giriş yaparsın, çünkü numaralar el değiştirir.
+Bağlantı 30 gün sürer, çünkü numaralar el değiştirir. Dilersen [süresini uzatabilirsin](#numaranın-süresini-uzat).
 
 İki şeyi bilmende fayda var. Telegram hangi cüzdanın senin olduğunu bulabilir. Biz de olası bütün numaraları deneyerek bunu bulabiliriz. Numaranı bağladığın anda da sayfamızın dürüst olması gerekir, çünkü Telegram'a soran odur.
 
@@ -80,14 +80,22 @@ Resimleri kimse seçmez, biz de seçemeyiz. Kurayla belirlenirler ve numara baş
 
 **Cüzdan değiştir** düğmesine bas, yenisini seç. İki cüzdanda da onay verirsin. Numaran ve resimlerin aynı kalır, yeni gelen para yeni cüzdana gider. Eski cüzdandaki para orada durur ve senindir.
 
+## Numaranın süresini uzat
+
+Uydurma bir numara 7 gün, kendi numaran 30 gün bağlı kalır. Ne zamana kadar bağlı olduğunu **Numaram** sekmesinde görürsün. Oradaki **Süresini uzat** düğmesine basınca süre baştan başlar. Kendi numaransa Telegram sana bir kez daha sorar. Üç resmin aynı kalır.
+
+Süre çoktan dolduysa düğmede **Tekrar bağla** yazar. Numarayı bu arada başkası almadıysa işe yarar.
+
 ## Her ay aynı tutar
 
 Burada oluşturduğun cüzdandan para gönderince makbuzda bir düğme çıkar: **Her ay tekrarla**. Mergen aynı tutarı birer ay arayla beş kez daha gönderir.
 
-- Para, her gönderime kadar kendi cüzdanında kalır.
-- Kişi cüzdan değiştirirse para yenisine gider. Numarasını kapatırsa durur.
+- Para, her gönderime kadar kendi cüzdanında kalır. O gün orada olması gerekir.
+- Her gönderim, günü gelince en geç bir gün içinde kendiliğinden yapılır. Bunun için Mergen'i açman gerekmez.
+- Kişi cüzdan değiştirirse para yenisine gider. Numarasını kapatırsa ya da numara başkasına geçerse gönderimler durur.
+- Numaranın o gün bağlı olması gerekir. Süresi daha önce doluyorsa bunu makbuzda ve **Hareketler** sekmesinde görürsün. Sahibi [numaranın süresini uzatabilir](#numaranın-süresini-uzat).
+- Süre dolmuşsa gönderim, numara tekrar bağlanana kadar en fazla bir ay bekler. Sonra o gönderim atlanır.
 - İstediğin an **Hareketler** sekmesinden durdurabilirsin.
-- Bu denemede gönderim, günü geldiğinde ya da sonrasında, cüzdanın Mergen'de açıkken yapılır.
 
 ## Numarayı kapat
 

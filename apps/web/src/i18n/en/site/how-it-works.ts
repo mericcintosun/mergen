@@ -32,7 +32,7 @@ export const howItWorks = {
       id: "number",
       title: "Get a number",
       body: "Link a phone number to your wallet. Take a made-up one, or use your own.",
-      note: "A made-up number stays linked for 7 days. Your own stays for 30, once Telegram confirms that it is yours.",
+      note: "A made-up number stays linked for 7 days. Your own stays for 30, once Telegram confirms that it is yours. You can keep it for longer.",
     },
     {
       id: "paid",
@@ -88,7 +88,7 @@ export const howItWorks = {
     },
     {
       q: "Can I use my real number?",
-      a: "Yes, as a trial on the test network. You log in with Telegram, which confirms that the number is yours. Your device then shows Stellar that this is true, without showing the number. The link lasts 30 days. Then you log in again, because numbers change hands.",
+      a: "Yes, as a trial on the test network. You log in with Telegram, which confirms that the number is yours. Your device then shows Stellar that this is true, without showing the number. The link lasts 30 days, because numbers change hands. To keep your number for longer, you log in again.",
     },
     {
       q: "Do I have to trust Mergen?",
