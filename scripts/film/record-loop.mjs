@@ -21,6 +21,13 @@ const owner = await openPhone({ site, dir, name: "owner", locale });
 const payer = await openPhone({ site, dir, name: "payer", locale });
 const button = (phone, name) => phone.page.getByRole("button", { name, exact: true });
 
+/** The keys are folded away while somebody has the number that is written there. */
+async function clear() {
+  const change = button(payer, t("pay.changeNumber"));
+  if (await change.isVisible()) await payer.tap(change);
+  await payer.tap(button(payer, t("pay.keypad.clearShort")));
+}
+
 /* ------------------------------------------------------- before the camera runs */
 
 await owner.page.goto("/app");
@@ -37,7 +44,7 @@ const sample = payer.page.getByText(t("pay.prefilled.sample"), { exact: true });
 await sample.waitFor({ timeout: 20_000 }).catch(() => undefined);
 for (let tries = 0; await sample.isVisible(); tries++) {
   if (tries === 10) throw new Error("The sample number stays in the field.");
-  await payer.tap(button(payer, t("pay.keypad.clearShort")));
+  await clear();
   await new Promise((done) => setTimeout(done, 600));
 }
 const amount = payer.page.getByRole("spinbutton");
@@ -100,7 +107,7 @@ await owner.hears(t("move.done"));
 owner.mark("moved");
 await rest(2_600);
 
-await payer.tap(button(payer, t("pay.keypad.clearShort")));
+await clear();
 await rest(500);
 await pay(2);
 await rest(1_500);
