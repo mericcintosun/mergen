@@ -87,7 +87,7 @@ export const ownNumber = {
   body: "So you do not have to take our word for it.",
   note: "New, and a trial on the test network. You still trust Telegram, and our page while you link. No outside expert has checked it yet.",
   figure: {
-    title: "Who gets your number?",
+    title: "Who gets your number when you link it?",
     yours: "Your number",
     parties: {
       telegram: {

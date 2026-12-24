@@ -79,7 +79,7 @@ export const ownNumber: Landing["ownNumber"] = {
   body: "Yani bizim sözümüze güvenmen gerekmez.",
   note: "Yeni bir özellik ve test ağında bir deneme. Telegram’a, bağlarken de bizim sayfamıza güvenirsin. Dışarıdan hiçbir uzman henüz incelemedi.",
   figure: {
-    title: "Numaran kime gider?",
+    title: "Bağlarken numaran kime gider?",
     yours: "Senin numaran",
     parties: {
       telegram: {

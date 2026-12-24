@@ -10,7 +10,7 @@ Thanks for looking. Mergen is a small project, and the bar for a change is simpl
 
 ## Set up
 
-You need Node 24 and pnpm 10. Rust and the Stellar CLI are needed only for the contracts.
+You need Node 24 or newer and pnpm. The hosts and CI run on Node 24, so a newer one brings a warning with every command. Rust and the Stellar CLI are needed only for the contracts.
 
 ```sh
 pnpm install
@@ -52,7 +52,7 @@ What CI runs, for every pull request:
 pnpm exec prettier --check .
 pnpm lint
 pnpm typecheck
-pnpm test                             # every workspace, without the network
+pnpm test                             # every workspace; the first run fetches 17 MB for the prover
 pnpm circuit:check                    # the circuit is the one that the prover runs and the contract checks
 pnpm build
 node examples/run.mjs --check         # packs the packages and installs them into each example

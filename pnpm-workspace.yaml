@@ -6,6 +6,10 @@ packages:
 # What .npmrc said before. npm warns about that file; pnpm reads the setting here.
 autoInstallPeers: true
 
+# Runs the scripts of every package.json in pnpm's own shell. So `NAME=value command` and single
+# quotes work on Windows as well.
+shellEmulator: true
+
 # No dependency needs to run an install script here. Naming them keeps `pnpm install` quiet.
 ignoredBuiltDependencies:
   - bufferutil

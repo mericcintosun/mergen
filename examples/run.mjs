@@ -44,8 +44,11 @@ if (name !== "--check" && name !== "--lint" && !EXAMPLES.includes(name)) {
   process.exit(2);
 }
 
+/** On Windows pnpm, npm and npx are command files, which only a shell can start. */
+const shell = process.platform === "win32";
+
 function run(command, commandArgs, options) {
-  const done = spawnSync(command, commandArgs, { stdio: "inherit", ...options });
+  const done = spawnSync(command, commandArgs, { stdio: "inherit", shell, ...options });
   if (done.status !== 0) {
     throw new Error(`${command} ${commandArgs.join(" ")} ended with ${done.status}`);
   }
@@ -121,6 +124,7 @@ try {
     const done = spawnSync("npm", ["start", "--silent", "--", ...args], {
       cwd: folder,
       stdio: "inherit",
+      shell,
     });
     process.exitCode = done.status ?? 1;
   }

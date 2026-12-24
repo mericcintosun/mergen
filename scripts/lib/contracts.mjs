@@ -3,6 +3,7 @@
 // (packages/sdk); this is the maintainer's side: deploying, checking, keeping alive.
 
 import { spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -50,11 +51,21 @@ export async function readDeployment(name) {
 export const writeDeployment = (name, contents) =>
   writeFile(deploymentFile(name), JSON.stringify(contents, null, 2) + "\n", "utf8");
 
-/** Loads a package of this repository as it was built, or throws with what to do about it. */
-export const builtPackage = (name) =>
-  import(pathToFileURL(at("packages", name, "dist/index.js")).href).catch(() => {
-    throw new Error(`packages/${name} is not built yet. Run \`pnpm build\` once, then try again.`);
+/** Loads a package of this repository. In a fresh clone none is built yet, so that comes first. */
+export async function builtPackage(name) {
+  const entry = at("packages", name, "dist/index.js");
+  if (!existsSync(entry)) {
+    console.log("Building the packages, once…");
+    spawnSync("pnpm", ["build:packages"], {
+      cwd: root,
+      stdio: "ignore",
+      shell: process.platform === "win32",
+    });
+  }
+  return import(pathToFileURL(entry).href).catch(() => {
+    throw new Error(`packages/${name} is not built. Run \`pnpm build:packages\` and see why.`);
   });
+}
 
 /**
  * Builds every contract from this checkout. Returns null, or what went wrong. "missing" means
