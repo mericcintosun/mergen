@@ -132,6 +132,8 @@ What happened:
 
 To build, sign and send in steps of your own, use `resolvePhone`, `prepareCheckedPayment` and `submitSigned`: see [the SDK](../packages/sdk/README.md).
 
+**Does a payment of yours wait for a second signature?** It can wait for days, with `validForSeconds`, and Stellar still looks the number up when the money moves. [examples/two-approvals](../examples/two-approvals) does that with an account that needs two signatures, and lists what can spoil a payment while it waits.
+
 ## A web page, with any wallet
 
 `payPhoneNumber` takes the `signTransaction` that Stellar wallets have in common (SEP-43). With [Stellar Wallets Kit](https://stellarwalletskit.dev/), which talks to most of them:

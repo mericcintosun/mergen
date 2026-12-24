@@ -8,6 +8,7 @@ Small programs that use Mergen the way an app of yours would: from the published
 | [web-vanilla](web-vanilla)       | One page that pays a phone number from any Stellar wallet in the browser                                  | A wallet set to the test network |
 | [node-payout](node-payout)       | Pays a list of numbers from a file, and notices when somebody else has one of them                        | Nothing                          |
 | [standing-order](standing-order) | The same amount to the same person every week, which follows them to another wallet                       | Nothing                          |
+| [two-approvals](two-approvals)   | A company payment that waits for a second signature, while the supplier's number moves to a new wallet    | Nothing                          |
 | [own-numbers](own-numbers)       | An app that links its own users' numbers, with its own key                                                | Nothing                          |
 | [contract-claim](contract-claim) | Another contract that uses the directory: one gift for each phone number                                  | Nothing                          |
 | [real-number](real-number)       | Somebody links their own number, and a contract checks it. The login is a pretend one                     | This repository                  |
