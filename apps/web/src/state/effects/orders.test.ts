@@ -14,6 +14,7 @@ import {
   addressOf,
   config,
   deferred,
+  endedFor,
   foundInfo,
   hashOf,
   iso,
@@ -300,6 +301,35 @@ describe("the orders on Stellar", () => {
     expect(app.sdk.askToRunOrder).toHaveBeenCalledTimes(1);
   });
 
+  it("look into the wallet as well while one is due, and again when it was paid", async () => {
+    let now = NOW;
+    let paid = false;
+    const app = reading([], {
+      now: () => now,
+      sdk: {
+        readOrders: async () => [order({ nextAt: NOW / 1000 + (paid ? MONTH : 0) })],
+        readBalances: async () => ({ XLM: "3", USDC: "4.5" }),
+        askToRunOrder: async () => false,
+      },
+    });
+    const reads = () => vi.mocked(app.sdk.readBalances).mock.calls.length;
+    await app.effects.readOrders();
+    expect(reads()).toBe(1);
+    await vi.waitFor(() => expect(app.state().balance).toEqual({ XLM: 3, USDC: 4.5 }));
+
+    // A minute later there is enough, and it goes out.
+    now += 60_000;
+    vi.mocked(app.sdk.askToRunOrder).mockImplementation(async () => (paid = true));
+    await app.effects.readOrders();
+    await vi.waitFor(() => expect(reads()).toBe(3));
+
+    // The next one is a month away. What is in the wallet does not matter to it yet.
+    now += 60_000;
+    await app.effects.readOrders();
+    expect(app.sdk.readOrders).toHaveBeenCalledTimes(4);
+    expect(reads()).toBe(3);
+  });
+
   it("stay as they are when our service could not pay one, or cannot be reached", async () => {
     for (const askToRunOrder of [
       async () => false,
@@ -342,16 +372,20 @@ describe("the orders on Stellar", () => {
 
     it("are looked up, whoever vouches for them", async () => {
       const until = { state: "linked", until: iso(NOW + 30 * DAY) };
-      const ended = { status: "expired", expiredAt: NOW / 1000 } as const;
+      const ended = (over = {}) => endedFor(addressOf("stranger"), over);
       const other = { state: "someone-else" };
       const cases: Array<[ours: DirectoryRead, telegram: DirectoryRead, link: unknown]> = [
         [theirs(), NONE, until],
         [NONE, theirs(), until],
-        [ended, NONE, { state: "ended" }],
-        [NONE, ended, { state: "ended" }],
+        [ended(), NONE, { state: "ended" }],
+        [NONE, ended(), { state: "ended" }],
+        // Older answers do not say who had it.
+        [{ status: "expired", expiredAt: NOW / 1000 }, NONE, { state: "ended" }],
         // Another person has other pictures. The payment is for the one who had these.
         [theirs({ mark: 7 }), NONE, other],
         [NONE, theirs({ mark: 7 }), other],
+        // Also when that one's link has ended meanwhile: linking it again would not help.
+        [ended({ mark: 7 }), NONE, other],
         [NONE, NONE, { state: "off" }],
       ];
       for (const [ours, telegram, link] of cases) {

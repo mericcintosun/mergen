@@ -153,7 +153,8 @@ test("a payment that repeats says beforehand when it will not go out, and why", 
 
     // A made-up number is linked for a week, and the first of these payments is a month away.
     await tray.getByRole("button", { name: "Repeat every month" }).click();
-    const ends = /^The link of this number ends on \w+ \d+, before that day\. They can keep/;
+    const ends =
+      /^The link of this number ends on \w+ \d+, before this payment goes out\. They can/;
     await expect(tray.getByText(/^The next one is due on \w+ \d+\./)).toBeVisible({
       timeout: 60_000,
     });

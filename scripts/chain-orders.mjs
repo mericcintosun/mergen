@@ -7,9 +7,9 @@
 // the project. A throwaway account that Friendbot funds pays the fees.
 //
 // It finds the orders in public history (scripts/lib/orders.mjs), asks the contract about each of
-// them, and runs those that are due, each once. A payment that cannot go out today, for example
+// them, and runs those that are due, each once. A payment that cannot go out now, for example
 // because the number's link has ended, is not lost. It waits, at most until the one after it is
-// due. .github/workflows/orders.yml runs this every day for the public site.
+// due. .github/workflows/orders.yml runs this twice a day for the public site.
 //
 // Run: pnpm chain:orders                 the sandbox: for `pnpm dev`, CI and contributors
 //      pnpm chain:orders demo            what the public site uses
@@ -48,7 +48,7 @@ for (const name of wanted) {
 const ledger = ledgerOf(TESTNET);
 await ledger.checkNetwork().catch((err) => fail(err.message));
 
-/** The throwaway account, made when the first payment is due. Most days there is none. */
+/** The throwaway account, made when the first payment is due. Most of the time there is none. */
 let payer = null;
 async function account() {
   if (payer) return payer;
@@ -141,4 +141,4 @@ for (const name of wanted) {
 if (problems > 0) {
   fail("not everything could be read or paid. What is due stays due, so run it again later.");
 }
-console.log(dry ? "\nNothing was sent." : "\nEverything that could be paid today is paid.");
+console.log(dry ? "\nNothing was sent." : "\nEverything that could be paid is paid.");

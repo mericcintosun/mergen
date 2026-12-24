@@ -4,7 +4,7 @@
  * record again: it follows the person to a new wallet, and stops when they turn the number off
  * or when it has gone to somebody else. While the link has ended it waits.
  *
- * Something has to ask for each payment when it is due. For the public site that happens once a
+ * Something has to ask for each payment when it is due. For the public site a job does that twice a
  * day (scripts/chain-orders.mjs), and this app asks our service for it while it is open. Neither
  * can change the amount, the person or the time.
  *
@@ -27,10 +27,13 @@ const TIMES = 5;
 /** Asked for at most this often, so that an order the network refuses is not asked in a loop. */
 const ASK_EVERY_MS = 60_000;
 
-export function createOrderEffects(
-  shared: Shared,
-  { wallets, holderOf }: { wallets: WalletEffects; holderOf: HolderOf },
-) {
+interface OrderDeps {
+  wallets: WalletEffects;
+  holderOf: HolderOf;
+  readBalance: () => Promise<void>;
+}
+
+export function createOrderEffects(shared: Shared, { wallets, holderOf, readBalance }: OrderDeps) {
   const { dispatch, getState, config, sdk, now, place } = shared;
   const target = { ...place, mandateContractId: config.mandateContractId };
   const askedAt = new Map<string, number>();
@@ -88,14 +91,16 @@ export function createOrderEffects(
     attester: string,
     { identifier, mark }: ReadOrder,
   ): Promise<OrderLink | null> {
-    const read = await sdk.readDirectory(identifier, { ...config.directory, attester });
+    const asked = { ...config.directory, attester, includeEnded: true };
+    const read = await sdk.readDirectory(identifier, asked);
     switch (read.status) {
       case "found":
         return read.record.mark === mark
           ? { state: "linked", until: new Date(read.record.expiresAt * 1000).toISOString() }
           : { state: "someone-else" };
       case "expired":
-        return { state: "ended" };
+        // Whoever had it last can link it again. When that is somebody else, nothing goes on.
+        return read.was && read.was.mark !== mark ? { state: "someone-else" } : { state: "ended" };
       case "none":
         return { state: "off" };
       default:
@@ -178,7 +183,8 @@ export function createOrderEffects(
 
   /**
    * Reads the orders of the wallet opened here, asks for the ones that are due, and then looks
-   * how the numbers behind them stand. The list does not wait for that.
+   * how the numbers behind them stand. The list does not wait for that. While one is due, what
+   * is in the wallet decides whether it can go out, so that is read again as well.
    */
   async function readOrders(): Promise<void> {
     const { passkey } = getState().wallets;
@@ -186,12 +192,12 @@ export function createOrderEffects(
     try {
       const orders = await sdk.readOrders({ ...target, from: passkey.address });
       dispatch({ type: "ORDERS_READ", orders: orders.map((order) => shown(order)) });
-      for (const order of orders) {
-        const due = order.nextAt * 1000 <= now();
-        const asked = askedAt.get(order.id) ?? 0;
-        if (!due || now() - asked < ASK_EVERY_MS) continue;
-        askedAt.set(order.id, now());
-        void askFor(order.id);
+      const due = orders.filter((order) => order.nextAt * 1000 <= now());
+      if (due.length > 0) void readBalance();
+      for (const { id } of due) {
+        if (now() - (askedAt.get(id) ?? 0) < ASK_EVERY_MS) continue;
+        askedAt.set(id, now());
+        void askFor(id);
       }
       const links: Record<string, OrderLink> = {};
       await Promise.all(
@@ -206,10 +212,12 @@ export function createOrderEffects(
     }
   }
 
-  /** Asks our service to make a payment that is due. Once it is made, the list says so. */
+  /** Asks our service to make a payment that is due. Once it is made, the app shows that. */
   async function askFor(id: string): Promise<void> {
-    if (await sdk.askToRunOrder({ attesterUrl: config.attesterUrl, id }).catch(() => false))
-      await readOrders();
+    if (!(await sdk.askToRunOrder({ attesterUrl: config.attesterUrl, id }).catch(() => false)))
+      return;
+    void readBalance();
+    await readOrders();
   }
 
   return { repeat, stopOrder, readOrders };

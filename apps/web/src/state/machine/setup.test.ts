@@ -116,10 +116,11 @@ describe("setting a number up", () => {
       start,
       { type: "SETUP_STARTED", how: "passkey", source: "telegram" },
       { type: "PROOF_ASKED", clientId: "42", nonce: "n" },
-      { type: "SETUP_STAGE", stage: "proof" },
+      { type: "PROOF_STARTED", at: NOW },
     );
     // Telegram has answered, so nothing is asked for any more.
     expect(state.mine).toMatchObject({ stage: "proof", proof: null, number: null });
+    expect(state.mine).toMatchObject({ checkingSince: NOW });
     expect(run(state, { type: "SETUP_NUMBER", number: REAL }).mine).toMatchObject({
       stage: "proof",
       number: REAL,
@@ -263,7 +264,7 @@ describe("when setting up does not work", () => {
       start,
       { type: "SETUP_STARTED", how: "passkey", source: "telegram" },
       { type: "SETUP_WALLET", wallet: PASSKEY },
-      { type: "SETUP_STAGE", stage: "proof" },
+      { type: "PROOF_STARTED", at: NOW },
       { type: "SETUP_NUMBER", number: REAL },
       { type: "SETUP_FAILED", reason: "no_proof", at: NOW },
     );
@@ -368,6 +369,22 @@ describe("coming back to a wallet that was made here", () => {
       passkey: { address: PASSKEY.address },
     });
     expect(state.guide.done.link).toBe(false);
+  });
+
+  it("knows that the number is gone, until the person starts again", () => {
+    const lost = run(
+      locked,
+      { type: "OPEN_REQUESTED" },
+      { type: "OPENED", address: addressOf("passkey"), remembered: true, lost: true },
+    );
+    expect(lost.mine).toEqual({ kind: "start", lost: true });
+    expect(run(lost, { type: "START_OVER" }).mine).toEqual({ kind: "start" });
+    const failed = run(
+      lost,
+      { type: "SETUP_STARTED", how: "test" },
+      { type: "SETUP_FAILED", reason: "taken", at: NOW },
+    );
+    expect(run(failed, { type: "SETUP_LEFT" }).mine).toEqual({ kind: "start" });
   });
 
   it("can be skipped, but not while it opens", () => {

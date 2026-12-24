@@ -56,8 +56,22 @@ describe("keeping the number for longer", () => {
   it("shows what Telegram has to be asked only while it waits for the answer", () => {
     const asked = run(keeping, { type: "PROOF_ASKED", clientId: "42", nonce: "n" });
     expect(asked.mine).toMatchObject({ kind: "keeping", proof: { clientId: "42", nonce: "n" } });
-    const checking = run(asked, { type: "CHANGE_STAGE", stage: "proof", asked: PASSKEY });
+    const checking = run(asked, { type: "PROOF_STARTED", at: NOW });
     expect(checking.mine).toMatchObject({ kind: "keeping", stage: "proof", proof: null });
+  });
+
+  it("knows since when the device checks the answer, also after a look at another tab", () => {
+    const checking = run(
+      keeping,
+      { type: "PROOF_STARTED", at: NOW },
+      { type: "TAB_CHANGED", tab: "pay" },
+      { type: "TAB_CHANGED", tab: "mine" },
+    );
+    expect(checking.mine).toMatchObject({ checkingSince: NOW });
+    // The next try counts from its own beginning.
+    const failed = run(checking, { type: "KEEP_FAILED", reason: "no_proof", at: NOW });
+    expect(run(failed, { type: "KEEP_REQUESTED" }).mine).toEqual(keeping.mine);
+    expect(run(start, { type: "PROOF_STARTED", at: NOW })).toBe(start);
   });
 
   it("goes back without a word when the person did not go through with it", () => {

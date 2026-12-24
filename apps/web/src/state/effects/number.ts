@@ -117,6 +117,16 @@ interface Answer extends LoginAnswer {
   salt: Uint8Array;
 }
 
+/**
+ * What the directory on Stellar says about a number and one wallet. "ended": it led there, and
+ * nobody can pay it until the owner links it again.
+ */
+type Found =
+  | { state: "yes" | "ended"; record: RecordView }
+  | { state: "no" }
+  /** Stellar could not be asked. */
+  | { state: "unknown" };
+
 /** Who links a number, and whether the person is still here. */
 interface Linking {
   holder: Holder;
@@ -166,8 +176,6 @@ export function createNumberEffects(
   let onPress: (() => void) | null = null;
   /** What makes the proof, while somebody links a number of their own. */
   let proving: { make: MakeProof; close: () => void } | null = null;
-  /** A made-up number that used to lead to the wallet opened here. Its link has ended. */
-  let former: { owner: string; number: string } | null = null;
 
   /** Runs one change at a time. `work` gets a way to ask whether the person is still here. */
   async function alone(work: (current: () => boolean) => Promise<void>): Promise<void> {
@@ -252,14 +260,17 @@ export function createNumberEffects(
   async function linkedOnStellar(
     { number, identifier }: { number: string; identifier: string },
     owner: string,
-  ): Promise<{ state: "yes"; record: RecordView } | { state: "no" | "unknown" }> {
+  ): Promise<Found> {
     try {
       const attester = attesterOf(number);
-      const read = await sdk.readDirectory(identifier, { ...config.directory, attester });
+      const asked = { ...config.directory, attester, includeEnded: true };
+      const read = await sdk.readDirectory(identifier, asked);
       if (read.status === "unavailable") return { state: "unknown" };
-      return read.status === "found" && read.record.owner === owner
-        ? { state: "yes", record: toRecordView(identifier, read.record, read.attester) }
-        : { state: "no" };
+      const ended = read.status === "expired";
+      const record = ended ? read.was : read.status === "found" ? read.record : undefined;
+      if (record?.owner !== owner) return { state: "no" };
+      const view = toRecordView(identifier, record, attester);
+      return { state: ended ? "ended" : "yes", record: view };
     } catch {
       return { state: "unknown" };
     }
@@ -340,7 +351,7 @@ export function createNumberEffects(
   ): Promise<Linked> {
     const { holder, current, onStage } = linking;
     let why: ReturnType<typeof noProof> = "no_proof";
-    onStage("proof");
+    if (current()) dispatch({ type: "PROOF_STARTED", at: now() });
     const makeProof: MakeProof = async (request) => {
       // Whoever has left needs no proof, and asking for one would start the prover again.
       if (!current()) throw new Error("left");
@@ -372,23 +383,6 @@ export function createNumberEffects(
     return !result.ok && result.error === "no_proof" && why !== "no_proof"
       ? { ok: false, error: why }
       : result;
-  }
-
-  /**
-   * Links a made-up number. Somebody who comes back after the end of a link gets the same one
-   * again while nobody else has it: payments that repeat wait for that number and no other.
-   */
-  async function linkMadeUp(
-    { address, owner }: Holder,
-    onNumber: (number: string) => void,
-  ): Promise<Linked> {
-    const claim = (number?: string) =>
-      sdk.claimDemoNumber({ ...place, owner, number, onNumber }).catch(noAnswer);
-    if (former?.owner !== address) return claim();
-    const again = await claim(former.number);
-    const taken = !again.ok && again.error === "taken";
-    if (again.ok || taken) former = null;
-    return taken ? claim() : again;
   }
 
   /** Makes or takes a wallet, gets a number and links the two. */
@@ -459,7 +453,8 @@ export function createNumberEffects(
           // Asked for their own number, they took a made-up one after all.
           if (prover) dispatch({ type: "MADE_UP_CHOSEN" });
           prover?.close();
-          result = await linkMadeUp(holder, onNumber);
+          const { owner } = holder;
+          result = await sdk.claimDemoNumber({ ...place, owner, onNumber }).catch(noAnswer);
         }
         if (!result.ok && result.error === "timeout") {
           const { number, identifier, hash } = result;
@@ -534,14 +529,16 @@ export function createNumberEffects(
   /** Seals what the wallet made here should still know the next time it is opened. */
   function remember(): void {
     const { mine, wallets: ours, people } = getState();
-    if (!ours.passkey) return;
-    const claim =
-      mine.kind === "linked" && mine.claim.wallet.kind === "passkey" ? mine.claim : null;
-    const number = claim && {
-      e164: claim.number,
-      identifier: claim.record.identifier,
-      source: claim.source,
-    };
+    // Asked which number is theirs, the person has not said yet. A note would say "none", and
+    // then nothing asks them again.
+    if (!ours.passkey || mine.kind === "recall") return;
+    // People pay from the other tab while their number is being changed. Until that is done it
+    // is the number they have, and it stays in the note.
+    const claim = mine.kind === "unlinked" ? null : claimOf(mine);
+    const number =
+      claim?.wallet.kind === "passkey"
+        ? { e164: claim.number, identifier: claim.record.identifier, source: claim.source }
+        : null;
     // Losing this note costs the person one look-up of their own number, not the wallet.
     void passkeys.remember({ number, people }).catch(() => undefined);
   }
@@ -580,28 +577,30 @@ export function createNumberEffects(
       const answer = await linkedOnStellar({ number: e164, identifier }, address);
       if (!current()) return;
       if (answer.state === "unknown") return dispatch({ type: "OPEN_FAILED", reason: "failed" });
-      // The link has ended or does not count any more, or the number was moved from somewhere
-      // else: the wallet is there, and the person can link a number again.
-      if (answer.state !== "yes") {
-        if (source === "demo") former = { owner: address, number: e164 };
-        return dispatch(nothing);
-      }
+      // It was turned off or moved from somewhere else, somebody else has it by now, or the word
+      // for it does not count any more: the wallet is there, and the person can link a number.
+      if (answer.state === "no") return dispatch({ ...nothing, lost: true });
+      // Also after the end of the link: the number is shown then, with a way to link it again.
       foundAgain(address, { number: e164, source, record: answer.record });
     });
 
   /**
    * The person types the number that leads to the wallet they have opened. It counts only when
-   * the directory on Stellar says that it does.
+   * the directory on Stellar says that it does, or that it did until the link ended.
    */
   const recall = (number: string) =>
     alone(async (current) => {
       const { mine, wallets: ours } = getState();
       if (mine.kind !== "recall" || !ours.passkey) return;
       const { address } = ours.passkey;
-      const answer = await sdk.resolvePhone(number, place).catch(() => null);
+      const answer = await sdk
+        .resolvePhone(number, { ...place, includeEnded: true })
+        .catch(() => null);
       if (!current()) return;
-      if (answer?.status === "found" && answer.record.owner === address) {
-        foundAgain(address, { number, source: sourceOf(number), record: answer.record });
+      const ended = answer?.status === "expired";
+      const record = ended ? answer.was : answer?.status === "found" ? answer.record : undefined;
+      if (record?.owner === address) {
+        foundAgain(address, { number, source: sourceOf(number), record });
         return remember();
       }
       const asked = answer && answer.status !== "unavailable" && answer.status !== "rate_limited";
@@ -795,7 +794,8 @@ export function createNumberEffects(
         if (!result.ok && result.error === "timeout") {
           const { hash } = result;
           const answer = await linkedOnStellar({ number, identifier }, holder.address);
-          if (answer.state !== "no") return fail(answer.state === "unknown" ? "unknown" : "failed");
+          if (answer.state === "unknown") return fail("unknown");
+          if (answer.state === "yes") return fail("failed");
           result = { ok: true, revokedAt: new Date(now()).toISOString(), hash };
         } else if (!result.ok && result.error === "not_found") {
           // Nothing is linked any more: an earlier try went through, or the link had ended.

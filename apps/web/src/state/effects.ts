@@ -66,7 +66,7 @@ export function createEffects(ctx: EffectContext) {
       onPaid,
       readRates: world.readRates,
     }),
-    ...createOrderEffects(shared, { wallets, holderOf }),
+    ...createOrderEffects(shared, { wallets, holderOf, readBalance: number.readBalance }),
     ...createIncomingEffects(shared, smart),
     ...world,
     findWallets: wallets.findWallets,

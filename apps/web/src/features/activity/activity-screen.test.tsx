@@ -14,6 +14,7 @@ import {
   hashOf,
   iso,
   linkedState,
+  linkedTo,
   lookedUp,
   recordInfo,
   refusal,
@@ -176,17 +177,56 @@ describe("payments that repeat", () => {
     const dates = (key: "next" | "due", date: string) =>
       `${words(`orders.${key}`, { date })} · ${words("orders.left", { left: 4 })}`;
 
-    // The link lasts until that day: there is nothing to say but the date.
-    expect(await row({ nextAt, link: linked(11) })).toBe(dates("next", "December 27"));
+    // The link lasts until the payment has gone out: there is nothing to say but the date.
+    expect(await row({ nextAt, link: linked(12) })).toBe(dates("next", "December 27"));
+    // It takes up to a day to go out, and a link that ends on that day may end first.
+    expect(await row({ nextAt, link: linked(10.1) })).toBe(
+      words("orders.outlook.mayEnd", { date: "December 27" }),
+    );
     expect(await row({ nextAt, link: linked(7) })).toBe(
       words("orders.outlook.endsBefore", { date: "December 24" }),
     );
     expect(await row({ nextAt, link: ENDED })).toBe(words("orders.outlook.ended"));
     expect(await row({ nextAt: since, link: linked(7) })).toBe(words("orders.outlook.goes"));
+    expect(await row({ nextAt: since, link: linked(0.1) })).toBe(
+      words("orders.outlook.mayEnd", { date: "December 17" }),
+    );
     expect(await row({ nextAt: since, link: ENDED })).toBe(
       words("orders.outlook.waits", { date: "January 14" }),
     );
     expect(await row({ nextAt: since, link: null })).toBe(dates("due", "December 15"));
+  });
+
+  it("say that the money is missing, for as long as it is", async () => {
+    vi.useFakeTimers({ now: NOW });
+    const due = {
+      id: "7",
+      identifier: recordInfo().identifier,
+      mark: 40_217,
+      assetId: "C-USDC",
+      amount: "5",
+      everySeconds: 30 * 86_400,
+      left: 5,
+      nextAt: NOW / 1000 - 60,
+      note: null,
+    };
+    let USDC = "4.5";
+    const page = await show(<ActivityScreen />, {
+      state: linkedState(PASSKEY),
+      sdk: {
+        readOrders: async () => [due],
+        readDirectory: async () => linkedTo(addressOf("stranger")),
+        readBalances: async () => ({ XLM: "100", USDC }),
+        askToRunOrder: async () => false,
+      },
+    });
+    const missing = () => page.says("orders.outlook.noMoney", { date: "January 16" });
+    expect(missing()).toBe(true);
+    // Whatever way it came: what is in the wallet is read again, as the list is.
+    USDC = "5";
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(missing()).toBe(false);
+    expect(page.says("orders.outlook.goes")).toBe(true);
   });
 
   it("have no next date any more once nothing will go out", async () => {

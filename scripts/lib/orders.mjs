@@ -124,7 +124,7 @@ export function stateOf(order, now) {
   return now < next + every * left ? "due" : "over";
 }
 
-/** Why a payment that is due does not go out today. It is asked for again tomorrow. */
+/** Why a payment that is due does not go out now. The next run asks for it again. */
 const WAITS = {
   100: "the number is not linked to anybody",
   101: "the number's link has ended, until the same wallet links it again",

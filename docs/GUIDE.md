@@ -102,7 +102,7 @@ If the link has ended already, the button says **Link it again**. That works as 
 
 After a payment from the wallet you made here, the receipt has a button: **Repeat every month**. Mergen then sends the same amount five more times, a month apart.
 
-- The money stays in your own wallet until each payment. It has to be there on the day.
+- The money stays in your own wallet until each payment. If there is too little on the day, the payment waits until there is enough, for up to a month.
 - Each payment goes out by itself, within a day of its date. You do not have to open Mergen for it.
 - If the person changes wallets, the payment goes to the new one. If they turn their number off, or somebody else gets it, the payments stop.
 - Their number has to be linked on that day. If the link ends before that, the receipt and **Activity** say so. The person can [keep the number for longer](#keep-your-number-for-longer).

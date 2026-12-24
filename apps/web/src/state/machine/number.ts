@@ -90,6 +90,11 @@ export function numberStep(state: State, event: Event): State {
       const { clientId, nonce, practice = null } = event;
       return { ...state, mine: { ...mine, stage: "number", proof: { clientId, nonce, practice } } };
     }
+    case "PROOF_STARTED": {
+      if (mine.kind !== "setup" && mine.kind !== "keeping") return state;
+      const checking = { stage: "proof" as const, proof: null, checkingSince: event.at };
+      return { ...state, mine: { ...mine, ...checking } };
+    }
     case "MADE_UP_CHOSEN":
       if (mine.kind !== "setup") return state;
       return { ...state, mine: { ...mine, source: "demo", proof: null } };
@@ -138,6 +143,7 @@ export function numberStep(state: State, event: Event): State {
       const wallets = { ...state.wallets, passkey: { address: event.address } };
       const next = { ...state, wallets: { ...wallets, source: "passkey" as const } };
       if (mine.kind !== "locked") return next;
+      if (event.lost) return { ...next, mine: { kind: "start", lost: true } };
       if (event.remembered) return { ...next, mine: { kind: "start" } };
       return { ...next, mine: { kind: "recall", checking: false, error: null } };
     }

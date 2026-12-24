@@ -2,8 +2,8 @@
  * Payments that repeat, with a way to stop each one. The money stays in the person's wallet
  * until each payment is made, so stopping takes effect at once.
  *
- * A payment needs the number to be linked on its day. When that will not be so, or is not so
- * now, the row says it and what helps.
+ * A payment needs the number to be linked on its day, and the money in the wallet. When that
+ * will not be so, or is not so now, the row says it and what helps.
  */
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, m } from "motion/react";
@@ -11,7 +11,7 @@ import { Pictures } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { formatPhone } from "@/lib/format";
 import { listEntry } from "@/lib/motion";
-import { outlookOf, type StandingOrder } from "@/state/machine";
+import { outlookOf, payersBalance, type StandingOrder } from "@/state/machine";
 import { formatMoney } from "@/state/money";
 import { useMergen } from "@/state/store";
 import { dayText, useNow } from "../shared/clock";
@@ -19,9 +19,9 @@ import { outlookText } from "../shared/outlook";
 
 function Row({ order, now }: { order: StandingOrder; now: number }) {
   const { t } = useTranslation();
-  const { actions } = useMergen();
+  const { state, actions } = useMergen();
   const money = formatMoney(order.amount, order.currency);
-  const { at, due, left, note } = outlookOf(order, now);
+  const { at, due, left, note } = outlookOf(order, now, payersBalance(state));
   return (
     <m.li
       layout

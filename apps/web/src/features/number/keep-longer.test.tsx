@@ -221,6 +221,20 @@ describe("a number of the person's own", () => {
     expect(page.says("keep.done", { date: "January 16" })).toBe(false);
   });
 
+  it("goes on counting how long the check takes, also after a look at another tab", async () => {
+    const checking = run(
+      ownLinkedState(PASSKEY, inDays(4)),
+      { type: "KEEP_REQUESTED" },
+      { type: "PROOF_STARTED", at: NOW - 32_000 },
+    );
+    await screen(checking, 30);
+    const soFar = () => document.querySelector('[role="timer"]')?.textContent;
+    const clock = (seconds: string) => words("time.remainingSeconds", { minutes: 0, seconds });
+    expect(soFar()).toBe(clock("32"));
+    await act(async () => vi.advanceTimersByTime(5_000));
+    expect(soFar()).toBe(clock("37"));
+  });
+
   it("shows that this device is checking, and can be stopped", async () => {
     const page = await own({ prover: { prove: () => new Promise(() => undefined) } });
     await page.press("keep.action");
@@ -269,6 +283,10 @@ describe("a practice number", () => {
     const ended = await practised(0);
     expect(ended.says("keep.ended")).toBe(true);
     expect(ended.find("keep.again")).toBeNull();
+    // Nothing here works without the link, so the one thing to do is to get another number.
+    expect(primaries()).toHaveLength(1);
+    await ended.press("off.again");
+    expect(ended.says("setup.leadBack")).toBe(true);
   });
 });
 
@@ -279,16 +297,16 @@ describe("once the link has ended", () => {
     expect(page.says("keep.ended")).toBe(true);
     expect(page.says("number.ready")).toBe(false);
     expect(primaries()).toHaveLength(1);
-    // There is nothing to share, and Stellar moves no number whose link has ended.
-    expect(page.find("number.share")?.disabled).toBe(true);
-    expect(page.find("number.move")?.disabled).toBe(true);
-    expect(page.find("number.off")?.disabled).toBe(false);
+    // There is nothing to share or to turn off, and Stellar moves no number whose link has ended.
+    const others = () =>
+      ["number.share", "number.move", "number.off"].map((key) => page.find(key)?.disabled);
+    expect(others()).toEqual([true, true, true]);
 
     await page.press("keep.again");
     expect(page.says("number.ends.days", { days: 7 })).toBe(true);
     expect(page.says("number.ready")).toBe(true);
     expect(page.find("keep.action")?.dataset.variant).toBe("ghost");
-    expect(page.find("number.share")?.disabled).toBe(false);
+    expect(others()).toEqual([false, false, false]);
   });
 
   it("happens while somebody is looking", async () => {
@@ -316,6 +334,16 @@ describe("once the link has ended", () => {
     });
     await page.press("keep.again");
     expect(alerts()).toEqual([words("keep.errors.taken")]);
+    // Somebody can pay it now: the other person. So the card does not say that nobody can.
+    expect(page.says("keep.nobody")).toBe(false);
+    expect(page.says("number.ready")).toBe(false);
+
+    // To ask again gets the same answer, so that is not what the button offers.
+    expect(page.find("keep.again")).toBeNull();
+    expect(page.says("keep.ended")).toBe(false);
+    expect(primaries()).toHaveLength(1);
+    await page.press("off.again");
+    expect(page.says("setup.leadBack")).toBe(true);
   });
 });
 
@@ -348,7 +376,8 @@ describe("when it did not work", () => {
       );
       const page = await screen(state, 7);
       expect(alerts(), reason).toEqual([words(`keep.errors.${reason}`)]);
-      expect(page.says("number.ready"), reason).toBe(true);
+      // The number is on as before, but not when it leads to somebody else.
+      expect(page.says("number.ready"), reason).toBe(reason !== "taken");
     }
   });
 });

@@ -9,7 +9,7 @@ import {
   newLookupSecret,
   type IdentifierVersion,
 } from "@mergenpay/core";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { allowAssistant } from "./assistant";
 import { revokeNumber } from "./claim";
 import * as callModule from "./contract-call";
@@ -83,25 +83,29 @@ const symbol = (name: string, val: xdr.ScVal) =>
   new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(name), val });
 const u64 = (value: number) => nativeToScVal(BigInt(value), { type: "u64" });
 
-function resolved(attester: string, owner: string): string {
-  return xdr.ScVal.scvMap([
+/** What `get` gives: the record as it is stored. */
+const stored = (owner: string) =>
+  xdr.ScVal.scvMap([
+    symbol("discoverable", xdr.ScVal.scvBool(true)),
+    symbol("expires_at", u64(1_800_000_000)),
+    symbol("key_version", xdr.ScVal.scvU32(1)),
+    symbol("mark", xdr.ScVal.scvU32(77)),
+    symbol("mark_since", u64(1_798_000_000)),
+    symbol("muxed_id", xdr.ScVal.scvVoid()),
+    symbol("owner", new Address(owner).toScVal()),
+    symbol("owner_since", u64(1_798_000_000)),
+    symbol("verified_at", u64(1_798_000_000)),
+  ]);
+
+/** What `resolve` gives while the link lasts. */
+const resolved = (attester: string, owner: string) =>
+  xdr.ScVal.scvMap([
     symbol("attester", new Address(attester).toScVal()),
-    symbol(
-      "record",
-      xdr.ScVal.scvMap([
-        symbol("discoverable", xdr.ScVal.scvBool(true)),
-        symbol("expires_at", u64(1_800_000_000)),
-        symbol("key_version", xdr.ScVal.scvU32(1)),
-        symbol("mark", xdr.ScVal.scvU32(77)),
-        symbol("mark_since", u64(1_798_000_000)),
-        symbol("muxed_id", xdr.ScVal.scvVoid()),
-        symbol("owner", new Address(owner).toScVal()),
-        symbol("owner_since", u64(1_798_000_000)),
-        symbol("verified_at", u64(1_798_000_000)),
-      ]),
-    ),
+    symbol("record", stored(owner)),
   ]).toXdr("base64");
-}
+
+/** Whether every link has ended. */
+let ended = false;
 
 /** The blind lookup service and Stellar. The number service answers nothing here. */
 const network = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -121,18 +125,21 @@ const network = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (operation?.body.type !== "invokeHostFunction") throw new Error("not a call");
   const { hostFunction } = operation.body.invokeHostFunctionOp;
   if (hostFunction.type !== "hostFunctionTypeInvokeContract") throw new Error("not a call");
-  const [identifier, attesters] = hostFunction.invokeContract.args.map(
-    (arg) => scValToNative(arg) as unknown,
-  );
+  const { functionName, args } = hostFunction.invokeContract;
+  const [identifier, attesters] = args.map((arg) => scValToNative(arg) as unknown);
   const record = RECORDS.find(
     (r) =>
       idOf(r.number, r.version) === bytesToHex(identifier as Uint8Array) &&
-      r.attester === (attesters as string[])[0],
+      r.attester === [attesters as string | string[]].flat()[0],
   );
-  const result = record
-    ? { results: [{ xdr: resolved(record.attester, record.owner) }] }
-    : { error: "HostError: Error(Contract, #100)" };
-  return Response.json({ jsonrpc: "2.0", id: 1, result });
+  const refused = (code: number) => ({ error: `HostError: Error(Contract, #${code})` });
+  const value = (val: string) => ({ results: [{ xdr: val }] });
+  const answer = () => {
+    if (!record) return refused(100);
+    if (functionName.toString() === "get") return value(stored(record.owner).toXdr("base64"));
+    return ended ? refused(101) : value(resolved(record.attester, record.owner));
+  };
+  return Response.json({ jsonrpc: "2.0", id: 1, result: answer() });
 }) as typeof fetch;
 
 const telegram = { contractId: TELEGRAM, app: "9999999999", insteadOf: SERVICE };
@@ -187,6 +194,19 @@ describe("finding a number", () => {
         record: { attester: SERVICE },
       });
     }
+  });
+
+  it("says who had it after the end of the link, to an app that asks for that", async () => {
+    ended = true;
+    onTestFinished(() => void (ended = false));
+    const expired = { status: "expired", path: "blind", expiredAt: "2027-01-15T08:00:00.000Z" };
+    // Whoever only looks a number up learns no wallet: nobody may be paid by an ended link.
+    expect(await find(REAL)).toEqual(expired);
+    const asking = { ...places, fetch: network, includeEnded: true };
+    expect(await resolvePhone(REAL, asking)).toMatchObject({
+      ...expired,
+      was: { identifier: idOf(REAL, 2), attester: TELEGRAM, owner: ownerIn(REAL, 2, TELEGRAM) },
+    });
   });
 
   it("can go by the contract alone, which knows no made-up number", async () => {

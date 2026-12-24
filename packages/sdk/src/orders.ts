@@ -82,7 +82,8 @@ export async function createOrder(
 /**
  * Makes the payment of an order that is due. Anybody can: `from` is whoever sends the
  * transaction and pays its fee, not the payer of the order. Throws MergenError: "not_due",
- * "stopped", "person_changed", "not_found" (they unlinked) or "not_enough".
+ * "stopped", "person_changed", "not_found" (they unlinked), "expired" (their link has ended: the
+ * payment can go out once they have linked the number again) or "not_enough".
  */
 export async function runOrder(
   opts: MandatePlaces & { id: string; from: string; signer: Signer },

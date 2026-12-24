@@ -102,7 +102,7 @@ Süre çoktan dolduysa düğmede **Tekrar bağla** yazar. Numarayı bu arada ba�
 
 Burada oluşturduğun cüzdandan para gönderince makbuzda bir düğme çıkar: **Her ay tekrarla**. Mergen aynı tutarı birer ay arayla beş kez daha gönderir.
 
-- Para, her gönderime kadar kendi cüzdanında kalır. O gün orada olması gerekir.
+- Para, her gönderime kadar kendi cüzdanında kalır. O gün yeterli para yoksa gönderim, para gelene kadar en fazla bir ay bekler.
 - Her gönderim, günü gelince en geç bir gün içinde kendiliğinden yapılır. Bunun için Mergen'i açman gerekmez.
 - Kişi cüzdan değiştirirse para yenisine gider. Numarasını kapatırsa ya da numara başkasına geçerse gönderimler durur.
 - Numaranın o gün bağlı olması gerekir. Süresi daha önce doluyorsa bunu makbuzda ve **Hareketler** sekmesinde görürsün. Sahibi [numaranın süresini uzatabilir](#numaranın-süresini-uzat).

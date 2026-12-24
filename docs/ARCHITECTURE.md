@@ -230,7 +230,7 @@ The directory, the tokens (at most four) and the price feed are fixed when the c
 
 **The limit of a budget slides.** The contract keeps the payments of the last window as a list of at most 32, adds them up, and refuses one that would go over the limit. A single number that shrinks with time would be cheaper, and would let almost twice the limit through. There is a limit on the whole as well: the limit times the number of windows until the end, rounded to a whole one.
 
-**Nothing runs by itself.** There is no clock on Stellar, so somebody has to call `run` when a payment is due. Anybody may. [The app does it, and so does a public job once a day](#a-standing-order). A payment that comes late is made once. It can come late until the next one is due. After that it was missed, and it is skipped and not made up for: after a pause, nobody wants three months at once.
+**Nothing runs by itself.** There is no clock on Stellar, so somebody has to call `run` when a payment is due. Anybody may. [The app does it, and so does a public job twice a day](#a-standing-order). A payment that comes late is made once. It can come late until the next one is due. After that it was missed, and it is skipped and not made up for: after a pause, nobody wants three months at once.
 
 **Bounds:** a period of 60 seconds to 160 days, in which an order pays at most once (a payment that was triggered late can be followed directly by the next one), the last payment due at most 160 days ahead (the network keeps an allowance for 180 days), at most ten rules for each payer, notes of at most 64 bytes. Stellar charges for keeping a rule until its last payment, and in advance: an order of three monthly payments cost 0.64 XLM, and running it 0.0012 XLM.
 
@@ -315,7 +315,7 @@ When the connection drops after the transaction was sent, the SDK keeps asking f
 
 A wallet that is new to the test network gets free test money first, from Friendbot. A demo number stays linked for 7 days, a real one for 30.
 
-**To keep a number for longer**, the same wallet links it once more: with a new voucher, or for a real number with a new login and a new proof. The mark and `owner_since` stay, so nothing changes for the people who pay it. Only `verified_at` and `expires_at` are new. In the app this is **Keep it longer** on My number. When Telegram answers with another number, the app stops there and changes nothing. After the end it still works, as long as nobody else has linked the number.
+**To keep a number for longer**, the same wallet links it once more: with a new voucher, or for a real number with a new login and a new proof. The mark and `owner_since` stay, so nothing changes for the people who pay it. Only `verified_at` and `expires_at` are new. In the app this is **Keep it longer** on My number. When Telegram answers with another number, the app stops there and changes nothing. After the end the button says **Link it again**, also to somebody who opens their wallet later or on another device. It works as long as nobody else has linked the number. The mark stays then as well, and `owner_since` starts again.
 
 ### Pay
 
@@ -402,11 +402,11 @@ In the app, "Repeat every month" on a receipt sets up five payments, 30 days apa
 **Who starts a payment.** Two things do. Neither can change who is paid or how much, and an order pays at most once in each period, so they pick only the moment inside it.
 
 - **The app**, while the payer's wallet is open in it. It reads the orders once a minute and asks the number service to run the ones that are due (`POST /v1/orders/run`). The service sends the transaction and pays the fee, from an account that is used for nothing else.
-- **[A job on GitHub](../.github/workflows/orders.yml)**, once a day, for every order of the public site. It runs `pnpm chain:orders demo` ([chain-orders.mjs](../scripts/chain-orders.mjs)), and anybody else can run that too. It needs no secret: a throwaway account with test money from Friendbot pays the fees.
+- **[A job on GitHub](../.github/workflows/orders.yml)**, twice a day, for every order of the public site. So a payment goes out within a day of its date, also when one run is late or fails. The job runs `pnpm chain:orders demo` ([chain-orders.mjs](../scripts/chain-orders.mjs)), and anybody else can run that too. It needs no secret: a throwaway account with test money from Friendbot pays the fees.
 
 An order's id is a hash, so the job cannot count the orders up. It finds them in the contract's public events. Stellar's RPC server forgets an event after about seven days, and [stellar.expert](https://stellar.expert) keeps all of them, so the job asks both. It asks the contract about each payment before it sends one. It prints counts, reasons and links to the transactions, never a number or an identifier.
 
-**The number has to be linked on that day.** The link of a real number lasts 30 days and that of a demo number 7. So by the day of the next payment it has ended, unless the person [kept the number for longer](#link-a-number). The app reads the number's record together with the order. When a link ends too early, the receipt and **Activity** say so beforehand. When a payment is due and cannot go out, its row in **Activity** says why: the link has ended, the number is off, or somebody else may have it now.
+**The number has to be linked on that day.** The link of a real number lasts 30 days and that of a demo number 7. So by the day of the next payment it has ended, unless the person [kept the number for longer](#link-a-number). The app reads the number's record together with the order. When a link ends before the payment goes out, or may end within the day that this takes, the receipt and **Activity** say so beforehand. When a payment is due and cannot go out, its row in **Activity** says why: the link has ended, the number is off, somebody else may have it now, or there is too little money in the wallet that pays.
 
 ### Turn it off
 
@@ -768,9 +768,9 @@ stateDiagram-v2
   start --> locked: I made a wallet here before
   setup --> linked: wallet, number and link are done
   setup --> start: Back, after something failed
-  locked --> linked: opened, and the number is still linked
+  locked --> linked: opened, and the number leads to it, or did until its link ended
   locked --> recall: opened, and this device knows of no number
-  recall --> linked: the number typed leads to this wallet
+  recall --> linked: the number typed leads to this wallet, or did until its link ended
   recall --> setup: I do not remember it
   locked --> start: opened without a number, or started again without it
   linked --> keeping: Keep it longer
@@ -784,6 +784,8 @@ stateDiagram-v2
 ```
 
 `recall` is a wallet that was opened on a device without its note. The person types their number once, and it counts only when the record on Stellar names this wallet.
+
+`linked` holds a number whose link has ended as well, as long as nobody else has it. The screen then has one thing to do: **Link it again**. The three pictures and the payments that repeat are still there after that. A practice number is not linked again, and neither is one that somebody else has by now: there the button is **Get a new number**, for the same wallet. `start` says so when an earlier number does not lead to the wallet any more.
 
 The three steps on the screen while it is set up (wallet, number, link) tick themselves off when a real result comes back, and never on a timer.
 
@@ -1117,7 +1119,8 @@ Only made-up numbers are linked there. The public history keeps every link for g
 - **The passkey wallet has one key.** Deleting the passkey deletes the wallet, and there is no second way in.
 - **A smart wallet cannot send anything by itself.** Our test wallet does it and pays the fees. With real money an app needs a service for that.
 - **Notes about the people a person has paid live on one device.** On another one, everybody is "the first time" again.
-- **A standing order waits for somebody to trigger it.** [A job on GitHub](#a-standing-order) looks once a day, so a payment can be a day late. It comes later still when that job, Friendbot or the RPC server is down for a day. Orders in the sandbox have no such job, and a deployment of your own needs one.
+- **A standing order waits for somebody to trigger it.** [A job on GitHub](#a-standing-order) looks twice a day, so a payment can be about half a day late, and a whole day when one run is left out. It comes later still when that job, Friendbot or the RPC server is down for longer. Orders in the sandbox have no such job, and a deployment of your own needs one.
+- **That job stops when nobody works on this repository.** GitHub switches a schedule off after 60 days without activity. A maintainer has to switch it on again, on the page of the job under Actions. Until then a payment goes out only while its payer has the app open, or when somebody runs `pnpm chain:orders demo`.
 - **A monthly payment needs the other person.** They have to keep their number linked, and nothing reminds them of it. The payer sees in the app that a payment waits, and has to tell them.
 - **Browser wallets were tested with a stand-in**, and passkeys with Chromium's virtual device. Real extensions and phones have to be tried by hand.
 - **Contracts are stored for a limited time.** Somebody has to extend it, which `pnpm chain:keepalive` does. The test network is also reset from time to time. Then everything has to be deployed again, and the examples with other companies have to run again: the landing page links to a payment of theirs ([partners.ts](../apps/web/src/pages/landing/partners.ts)).

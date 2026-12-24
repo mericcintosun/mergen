@@ -102,7 +102,7 @@ Si el vínculo ya terminó, el botón dice **Vincularlo de nuevo**. Funciona mie
 
 Cuando pagas desde la billetera que creaste aquí, el recibo tiene un botón: **Repetir cada mes**. Mergen envía entonces el mismo monto cinco veces más, una vez al mes.
 
-- El dinero se queda en tu propia billetera hasta cada pago. Tiene que estar ahí ese día.
+- El dinero se queda en tu propia billetera hasta cada pago. Si ese día no alcanza, el pago espera hasta un mes a que haya suficiente.
 - Cada pago sale solo, a más tardar un día después de su fecha. No tienes que abrir Mergen para eso.
 - Si la persona cambia de billetera, el pago va a la nueva. Si desactiva su número, o el número pasa a otra persona, los pagos se detienen.
 - Su número tiene que estar vinculado ese día. Si el vínculo termina antes, el recibo y **Actividad** te avisan. La persona puede [conservar su número más tiempo](#conserva-tu-número-más-tiempo).

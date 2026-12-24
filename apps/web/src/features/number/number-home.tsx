@@ -12,9 +12,8 @@ import { NumberCard, Pictures, Spinner } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { textSwap } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { claimOf, loginBehind, type Mine } from "@/state/machine";
+import { claimOf, isOn, loginBehind, type Mine } from "@/state/machine";
 import { useMergen } from "@/state/store";
-import { hasEnded } from "@/state/time";
 import type { Wallet } from "@/state/wallets/types";
 import { GuideCard } from "../guide/guide-card";
 import { useNow } from "../shared/clock";
@@ -40,8 +39,8 @@ export function NumberHome() {
   const [tray, setTray] = useState<OpenTray>(null);
   const { mine } = state;
   const claim = claimOf(mine);
-  const ended = claim !== null && hasEnded(claim.record.expiresAt, now);
-  const line = useStatusLine(ended);
+  const on = isOn(mine, now);
+  const line = useStatusLine(on);
   if (!claim || mine.kind === "unlinked") return null;
 
   const { number, record, wallet } = claim;
@@ -56,7 +55,7 @@ export function NumberHome() {
             e164={number}
             state="owned"
             layoutId="number-card"
-            chips={!ended && login && <LoginLine login={login} />}
+            chips={on && login && <LoginLine login={login} />}
             footer={
               <div className="flex items-center justify-between gap-4">
                 <p className="min-w-0">
@@ -73,7 +72,7 @@ export function NumberHome() {
           >
             <LinkRow
               claimKey={`${record.identifier}:${record.owner}`}
-              off={ended}
+              off={!on}
               wallet={nameOf(wallet)}
             />
           </NumberCard>
@@ -105,19 +104,21 @@ export function NumberHome() {
         </div>
 
         <div className="order-3 grid grid-cols-3 gap-2">
-          {/* A number that nobody can pay is not one to share, and Stellar does not move it. */}
-          <ActionButton icon={Share2} onClick={() => share(claim)} disabled={busy || ended}>
+          {/* A number that does not lead here is not one to share, and Stellar does not move it.
+              To turn it off then would only throw away what waits for the person: their three
+              pictures, and the payments that go on once they link it again. */}
+          <ActionButton icon={Share2} onClick={() => share(claim)} disabled={busy || !on}>
             {t("number.share")}
           </ActionButton>
           <ActionButton
             icon={ArrowLeftRight}
             onClick={() => setTray("move")}
-            disabled={busy || ended}
+            disabled={busy || !on}
             opens
           >
             {t("number.move")}
           </ActionButton>
-          <ActionButton icon={Power} onClick={() => setTray("off")} disabled={busy} opens>
+          <ActionButton icon={Power} onClick={() => setTray("off")} disabled={busy || !on} opens>
             {t("number.off")}
           </ActionButton>
         </div>
@@ -127,7 +128,7 @@ export function NumberHome() {
 
       <Column>
         {/* Nothing in it works without the link. The one thing to do then is to link it again. */}
-        {!ended && (
+        {on && (
           <GuideCard
             className="order-2"
             onMove={() => setTray("move")}
@@ -155,7 +156,7 @@ function walletAsked(mine: Mine): Wallet | null {
  * One line on how the number is doing, or what the last change came to. What comes of keeping it
  * longer is said next to that button (keep-longer.tsx).
  */
-function useStatusLine(ended: boolean): { words: string; problem: boolean; busy: boolean } {
+function useStatusLine(on: boolean): { words: string; problem: boolean; busy: boolean } {
   const { t } = useTranslation();
   const { state } = useMergen();
   const nameOf = useWalletName();
@@ -176,7 +177,9 @@ function useStatusLine(ended: boolean): { words: string; problem: boolean; busy:
     const { what, reason } = mine.problem;
     return line(t(what === "move" ? `move.errors.${reason}` : `off.errors.${reason}`), true);
   }
-  if (ended) return line(t("keep.nobody"));
+  // Somebody else has the number by now, and people can pay them. That is said at the button.
+  if (mine.kind === "linked" && mine.problem?.reason === "taken") return line("");
+  if (!on) return line(t("keep.nobody"));
   // Right after a move the card shows another wallet, and the line says what stayed.
   return line(t(guide.done.move && !guide.done.unlink ? "move.done" : "number.ready"));
 }

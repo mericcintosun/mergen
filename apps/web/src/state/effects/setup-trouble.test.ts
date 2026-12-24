@@ -8,8 +8,8 @@ import {
   PASSKEY,
   REAL,
   THEIRS,
-  config,
   deferred,
+  demoPlace,
   hashOf,
   keys,
   linkedTo,
@@ -179,7 +179,7 @@ describe("a link that was sent and never confirmed", () => {
 
     vi.mocked(app.sdk.readDirectory).mockResolvedValueOnce(linkedTo(address, { mark: 7 }));
     await tryAgain(app);
-    expect(app.sdk.readDirectory).toHaveBeenCalledWith("d".repeat(64), config.directory);
+    expect(app.sdk.readDirectory).toHaveBeenCalledWith("d".repeat(64), demoPlace());
     expect(app.sdk.claimDemoNumber).toHaveBeenCalledTimes(1);
     expect(app.state().mine).toMatchObject({
       kind: "linked",

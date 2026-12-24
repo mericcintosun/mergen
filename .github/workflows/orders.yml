@@ -1,16 +1,20 @@
 name: Monthly payments
 
-# Makes the payments that are due on Stellar's TEST network, once a day, for the public site.
+# Makes the payments that are due on Stellar's TEST network, twice a day, for the public site.
 # Nothing on Stellar starts by itself, so somebody has to call the contract. Anybody may: it pays
 # the person and the amount that the payer approved, once per period. So this needs no key and no
 # secret. A throwaway account with test money pays the fees. See scripts/chain-orders.mjs.
 #
-# GitHub may start a schedule late, and it switches one off when a public repository has had no
-# activity for 60 days. A payment that is missed one day goes out on the next.
+# Twice, because the app says that a payment goes out within a day of its date. GitHub may start
+# a run late or leave it out, and a public server can be down. The next run makes up for that.
+#
+# GitHub switches a schedule off when a public repository has had no activity for 60 days. A
+# maintainer has to switch it on again: Actions, "Monthly payments", "Enable workflow". What is
+# due waits for up to a month.
 
 on:
   schedule:
-    - cron: "23 5 * * *"
+    - cron: "23 5,17 * * *"
   workflow_dispatch:
 
 permissions:

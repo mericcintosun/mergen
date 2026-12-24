@@ -64,6 +64,7 @@ export const app: AppWords = {
     leadBack: "Cüzdanın hazır. Henüz bir numarası yok.",
     leadOwn: "Üç adım. İkincisi Telegram ile.",
     leadPractice: "Üç adım. İkincisi bir prova girişi.",
+    leadLost: "Önceki numaran artık bu cüzdana gitmiyor. Yeni bir numara alabilirsin.",
     steps: {
       wallet: {
         title: "Cüzdanını oluştur",
@@ -277,7 +278,7 @@ export const app: AppWords = {
       wallet_failed: "Cüzdanın onaylayamadı. Hiçbir şey değişmedi.",
       other_number:
         "Telegram başka bir numarayla yanıt verdi. Hiçbir şey değişmedi. Orada bu numaranın hesabıyla giriş yap.",
-      taken: "Bu numara artık başka bir cüzdana gidiyor. Yeni bir numara için baştan başla.",
+      taken: "Bu numara artık başka bir cüzdana gidiyor. Yeni bir numara alabilirsin.",
       not_proven:
         "Telegram numarayı onaylamadı ya da yanıtının süresi doldu. Hiçbir şey değişmedi. Tekrar dene.",
       no_proof:
@@ -535,11 +536,15 @@ export const app: AppWords = {
     outlook: {
       goes: "Cüzdanında yeterli para varsa en geç bir gün içinde gönderilir.",
       endsBefore:
-        "Bu numaranın bağlantısı o günden önce bitiyor: {{date}}. Sahibi Mergen’de süresini uzatabilir.",
+        "Bu numaranın bağlantısı bu gönderimden önce bitiyor: {{date}}. Sahibi Mergen’de süresini gerektikçe uzatabilir.",
+      mayEnd:
+        "Bu numaranın bağlantısı bu gönderimden önce bitebilir: {{date}}. Sahibi Mergen’de süresini uzatabilir.",
       ended:
-        "Bu numaranın bağlantı süresi doldu. Sahibinin o günden önce tekrar bağlaması gerekiyor.",
+        "Bu numaranın bağlantı süresi doldu. Bu gönderim ancak sahibi numarayı tekrar bağlarsa yapılır.",
       waits:
         "Bu numaranın bağlantı süresi doldu. Gönderim, numara tekrar bağlanana kadar bekler, ama en geç {{date}} tarihine kadar.",
+      noMoney:
+        "Cüzdanında bu gönderim için yeterli para yok. Gönderim, para gelene kadar bekler, ama en geç {{date}} tarihine kadar.",
       off: "Bu numara kapalı, o yüzden para gönderilmiyor.",
       someoneElse: "Bu numara artık başka birinin olabilir, o yüzden para gönderilmiyor.",
       over: "Bitti. Artık para gönderilmeyecek.",

@@ -64,6 +64,7 @@ export const app: AppWords = {
     leadBack: "Tu billetera está lista. Todavía no tiene un número.",
     leadOwn: "Tres pasos. El segundo es con Telegram.",
     leadPractice: "Tres pasos. El segundo es un acceso de práctica.",
+    leadLost: "Tu número anterior ya no lleva a esta billetera. Puedes conseguir uno nuevo.",
     steps: {
       wallet: {
         title: "Crea tu billetera",
@@ -279,7 +280,7 @@ export const app: AppWords = {
       wallet_failed: "Tu billetera no pudo aprobarlo. No cambió nada.",
       other_number:
         "Telegram respondió con otro número. No cambió nada. Entra allí con la cuenta de este número.",
-      taken: "Este número ya lleva a otra billetera. Para tener uno nuevo, empieza de nuevo.",
+      taken: "Este número ya lleva a otra billetera. Puedes conseguir uno nuevo.",
       not_proven:
         "Telegram no confirmó el número, o su respuesta ya es demasiado antigua. No cambió nada. Intenta de nuevo.",
       no_proof:
@@ -540,11 +541,15 @@ export const app: AppWords = {
     outlook: {
       goes: "Sale en un día como máximo, si tu billetera tiene suficiente dinero.",
       endsBefore:
-        "El vínculo de este número termina el {{date}}, antes de ese día. La persona puede conservarlo más tiempo en Mergen.",
+        "El vínculo de este número termina el {{date}}, antes de que salga este pago. La persona puede conservarlo más tiempo en Mergen, todas las veces que haga falta.",
+      mayEnd:
+        "El vínculo de este número termina el {{date}}, quizá antes de que salga este pago. La persona puede conservarlo más tiempo en Mergen.",
       ended:
-        "El vínculo de este número terminó. La persona tiene que vincularlo de nuevo antes de ese día.",
+        "El vínculo de este número terminó. Este pago solo sale si la persona lo vincula de nuevo.",
       waits:
         "El vínculo de este número terminó. El pago espera a que la persona lo vincule de nuevo, pero no más allá del {{date}}.",
+      noMoney:
+        "Tu billetera no tiene suficiente dinero para este pago. El pago espera a que lo haya, pero no más allá del {{date}}.",
       off: "Este número está desactivado, así que no sale nada.",
       someoneElse: "Puede que este número ya sea de otra persona, así que no sale nada.",
       over: "Esto terminó. Ya no sale nada más.",

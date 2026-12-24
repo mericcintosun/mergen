@@ -12,12 +12,12 @@ import { useUnlockMethod } from "../wallets/use-names";
 
 /**
  * While this device checks the login's answer. Nobody can tell how far it is, so the screen says
- * how long it takes and how long it has been, and makes up nothing in between.
+ * how long it takes and how long it has been, and makes up nothing in between. `since` comes from
+ * the state: the person may look at another tab and come back.
  */
-export function Checking() {
+export function Checking({ since }: { since: number | undefined }) {
   const { t } = useTranslation();
   const { actions } = useMergen();
-  const [since] = useState(() => Date.now());
   const now = useNow(1000);
   return (
     <div className="flex flex-col gap-1">
@@ -29,7 +29,7 @@ export function Checking() {
             aria-label={t("setup.checking.elapsed")}
             className="font-mono font-medium nums"
           >
-            {clockText(t, now, since)}
+            {clockText(t, now, since ?? now)}
           </span>
         </div>
         <p className="text-pretty text-muted-foreground">{t("setup.checking.keep")}</p>

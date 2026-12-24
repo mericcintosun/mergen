@@ -189,7 +189,8 @@ export interface Reader {
 }
 
 export type Mine =
-  | { kind: "start" }
+  /** lost: the number that this device had noted does not lead to the wallet here any more. */
+  | { kind: "start"; lost?: boolean }
   /**
    * A wallet waits for its passkey. `known`: it was made on this device, so the app knows which
    * passkey that is. Otherwise the person picks it from the browser's own list.
@@ -208,6 +209,8 @@ export type Mine =
       number: string | null;
       /** Set while the app waits for the person to log in and show which number is theirs. */
       proof: ProofRequest | null;
+      /** Since when this device has been checking Telegram's answer. */
+      checkingSince?: number;
       error: SetupError | null;
     }
   /**
@@ -226,8 +229,15 @@ export type Mine =
   /**
    * The number is being linked once more to the same wallet, so that the link lasts longer.
    * proof: set while Telegram is asked whether the number is still the person's.
+   * checkingSince: since when this device has been checking its answer.
    */
-  | { kind: "keeping"; claim: Claim; stage: SetupStage; proof: ProofRequest | null }
+  | {
+      kind: "keeping";
+      claim: Claim;
+      stage: SetupStage;
+      proof: ProofRequest | null;
+      checkingSince?: number;
+    }
   | { kind: "moving"; claim: Claim; to: Wallet | null; stage: SetupStage; asked: Wallet | null }
   | { kind: "unlinking"; claim: Claim; stage: "approve" | "linking" }
   | { kind: "unlinked"; claim: Claim; at: string; readers: Reader[] };
