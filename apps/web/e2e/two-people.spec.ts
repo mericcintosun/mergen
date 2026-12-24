@@ -127,6 +127,8 @@ test("a number moved to a new wallet stops it too, and is still the same person"
 test("a payment that repeats says beforehand when it will not go out, and why", async ({
   browser,
 }, testInfo) => {
+  // It takes two made-up numbers, and the service gives only so many in an hour.
+  test.skip(testInfo.project.name === "reduced-motion", "nothing in it moves on its own");
   await apart(browser, testInfo, async (owner, payer) => {
     const number = await start(owner);
     // Only a wallet that stays can repeat a payment: with it goes the way to stop.

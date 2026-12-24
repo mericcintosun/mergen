@@ -12,7 +12,7 @@
   // result with and without that file.
   "vars": {
     "DEMO_TTL_HOURS": "168",
-    // More than the 30 of a host: one run of the browser tests asks for 33, all from here.
+    // More than the 30 of a host: one run of the browser tests asks for 49, all from here.
     "DEMO_NUMBERS_PER_HOUR": "100",
     "IDENTIFIER_MODE": "bls-test-key",
     "FRIENDBOT_URL": "https://friendbot.stellar.org",
