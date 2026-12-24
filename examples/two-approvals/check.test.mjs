@@ -8,11 +8,13 @@ import {
   Keypair,
   Networks,
   Operation,
+  SorobanDataBuilder,
   TransactionBuilder,
   xdr,
 } from "@stellar/stellar-sdk";
 import { TESTNET_DEPLOYMENT, buildPayOperation } from "@mergenpay/sdk";
 import { checkPayment } from "./check.mjs";
+import { withRoom } from "./company.mjs";
 
 const { pay, directory, attester, assets } = TESTNET_DEPLOYMENT;
 const contractOf = (code) => assets.find((asset) => asset.code === code).contractId;
@@ -33,6 +35,8 @@ const asked = {
   note: "Invoice 014",
   acceptNewOwner: true,
   sender: ana.publicKey(),
+  // Ana's account has sent 41 transactions so far.
+  next: 42n,
 };
 
 /** The approval that a signature of the transaction covers. */
@@ -58,14 +62,16 @@ function payment({
   source = asked.from,
   operations = [Operation.invokeHostFunction({ func, auth, source })],
   sender = asked.sender,
+  after = "41",
   fee = "10000",
+  minTime = 0,
   maxTime = MONDAY / 1000 + 3 * DAY,
   minSequence,
 } = {}) {
-  const builder = new TransactionBuilder(new Account(sender, "41"), {
+  const builder = new TransactionBuilder(new Account(sender, after), {
     fee,
     networkPassphrase: Networks.TESTNET,
-    timebounds: { minTime: 0, maxTime },
+    timebounds: { minTime, maxTime },
   });
   for (const operation of operations) builder.addOperation(operation);
   if (minSequence) builder.setMinAccountSequence(minSequence);
@@ -131,13 +137,36 @@ describe("the payment that came as text", () => {
       source: asked.from,
     });
     assert.deepEqual(problemsOf(payment({ operations: [ordinary] })), no);
-    assert.deepEqual(problemsOf(payment({ operations: [ordinary, ordinary] })), no);
     assert.deepEqual(problemsOf(payment({ operations: [] })), no);
     assert.deepEqual(problemsOf(payment({ func: callWith({ payContractId: directory }) })), no);
 
     const other = callWith({});
     other.invokeContract.functionName = "link";
     assert.deepEqual(problemsOf(payment({ func: other })), no);
+  });
+
+  test("fails when there is more in it than the payment", () => {
+    const no = ["It is not a payment through Mergen's pay contract."];
+    const func = callWith({});
+    const right = Operation.invokeHostFunction({
+      func,
+      auth: [bySignature(func)],
+      source: asked.from,
+    });
+    assert.deepEqual(problemsOf(payment({ operations: [right] })), []);
+    assert.deepEqual(problemsOf(payment({ operations: [right, right] })), no);
+
+    const longer = callWith({});
+    longer.invokeContract.args.push(xdr.ScVal.scvVoid());
+    assert.deepEqual(problemsOf(payment({ func: longer })), no);
+  });
+
+  test("fails when it is not the next one of the account that sends it", () => {
+    const no = ["It is not the next payment of the account that sends it."];
+    // One that is kept back could be paid as well, after another one for the same invoice.
+    assert.deepEqual(problemsOf(payment({ after: "42" })), no);
+    // And when something else was sent in the meantime, this one can never be paid.
+    assert.deepEqual(problemsOf(payment({ after: "40" })), no);
   });
 
   test("fails with another sender, or a fee that nobody would offer", () => {
@@ -154,6 +183,8 @@ describe("the payment that came as text", () => {
     assert.deepEqual(problemsOf(payment({ source: stranger.publicKey() })), no);
     assert.deepEqual(problemsOf(payment({ auth: [] })), no);
     assert.deepEqual(problemsOf(payment({ auth: [...auth, ...auth] })), no);
+    const another = callWith({ amount: "9999", to: stranger.publicKey() });
+    assert.deepEqual(problemsOf(payment({ auth: [bySignature(another)] })), no);
   });
 
   test("passes when the company's own account sends it, if that was agreed", () => {
@@ -173,9 +204,11 @@ describe("the payment that came as text", () => {
     assert.deepEqual(problemsOf(payment({ maxTime: monday + 3 * DAY + 60 }), MONDAY), []);
   });
 
-  test("fails with any other condition", () => {
-    const problems = problemsOf(payment({ minSequence: "0" }));
-    assert.deepEqual(problems, ["It has conditions besides its end."]);
+  test("fails with a condition besides its end", () => {
+    const later = payment({ minTime: WEDNESDAY / 1000 + 60 });
+    assert.deepEqual(problemsOf(later), ["It cannot be sent yet."]);
+    const other = payment({ minSequence: "0" });
+    assert.deepEqual(problemsOf(other), ["It has conditions besides its end."]);
   });
 
   test("fails when it is wrapped, or no transaction at all", () => {
@@ -193,5 +226,24 @@ describe("the payment that came as text", () => {
   test("says everything that is wrong, not only the first thing", () => {
     const func = callWith({ amount: "400", to: stranger.publicKey() });
     assert.equal(problemsOf(payment({ func, maxTime: 0 })).length, 3);
+  });
+});
+
+describe("a payment that waits", () => {
+  test("may use more than Stellar worked out when it was prepared", () => {
+    const onMonday = { instructions: 1_400_000, bytes: 376, stroops: 15_000n };
+    const { instructions, bytes, stroops } = onMonday;
+    const { resources, resourceFee } = withRoom(
+      new SorobanDataBuilder()
+        .setResources(instructions, bytes, bytes)
+        .setResourceFee(stroops)
+        .build(),
+    );
+    // Six more keys, at 44 bytes each, on the account of the company or of the supplier.
+    assert.ok(resources.diskReadBytes >= bytes + 6 * 44);
+    assert.ok(resources.writeBytes >= bytes + 6 * 44);
+    // What a smart wallet costs more after four days: measured on the test network.
+    assert.ok(resourceFee >= stroops + 14_000n);
+    assert.equal(resources.instructions, instructions);
   });
 });
