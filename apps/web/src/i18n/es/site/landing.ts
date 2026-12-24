@@ -79,7 +79,7 @@ export const ownNumber: Landing["ownNumber"] = {
   body: "Así no tienes que creernos a nosotros.",
   note: "Es nuevo, y un ensayo en la red de prueba. Aún confías en Telegram, y en nuestra página mientras vinculas. Ningún experto externo lo ha revisado todavía.",
   figure: {
-    title: "¿Quién recibe tu número?",
+    title: "¿Quién recibe tu número al vincularlo?",
     yours: "Tu número",
     parties: {
       telegram: {

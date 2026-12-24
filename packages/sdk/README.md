@@ -6,6 +6,8 @@ Pay a phone number on Stellar. The number is looked up without telling anybody w
 npm install @mergenpay/sdk @stellar/stellar-sdk
 ```
 
+If npm warns about axios: Stellar's own SDK asks for an older version of it. `"overrides": { "axios": "^1.22.0" }` in your `package.json` brings the corrected one.
+
 ```ts
 import { payPhoneNumber, picturesOf } from "@mergenpay/sdk";
 

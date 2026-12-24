@@ -1,0 +1,40 @@
+name: Public demo
+
+# Uses the public site the way a visitor's app does, every six hours: links a made-up number, pays
+# it, moves it to another wallet, and sees Stellar refuse what was signed before. So the two of us
+# hear about it when the site, one of its services or a contract stops working. It is the script
+# that everybody can run (scripts/chain-proof.mjs). It holds no key and no secret: the accounts
+# are throwaway ones, the money is test money, and at the end the number is turned off again.
+
+on:
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Link, pay, move and turn off
+    # Once is enough, so a fork does not do it as well.
+    if: github.repository == 'mericcintosun/mergen'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      MERGEN_ORIGIN: https://mergen-pi.vercel.app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:packages
+      # Stellar's public servers miss a request now and then: only two misses in a row count.
+      - run: pnpm chain:proof || (sleep 120 && pnpm chain:proof)
