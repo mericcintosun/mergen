@@ -146,6 +146,8 @@ pnpm chain:proof
 | A standing order that is older than the move is due           | Pays the new wallet | [`59063fa0…eb1a`](https://stellar.expert/explorer/testnet/tx/59063fa0b52f863d57a07a6aa3ba5935e5f57d7f5067ef7a423c213ececfeb1a) |
 | A payment signed **before** the number was turned off is sent | **Failed**          | [`46dfeb29…bd94`](https://stellar.expert/explorer/testnet/tx/46dfeb291b39ef9e0fa624c1120a696074a938d39a8e6e53a8c1120a9913bd94) |
 
+**When does a signed payment ever wait?** When a company's account needs two signatures, for example: one person signs on Monday, and the other one on Wednesday. If the supplier changes wallets on Tuesday, an ordinary payment still goes to the old one, and a payment with Mergen stops. [examples/two-approvals](examples/two-approvals) has both in one run. In a recorded one the ordinary payment [went through](https://stellar.expert/explorer/testnet/tx/725c1b09561e0532ac8697da5d061b64556db9fccbb35e34915d36bcae6ccae9), and the other one was [refused](https://stellar.expert/explorer/testnet/tx/84f1b12a4a38ce602d53f7e007f92789e2c32947a1b3a0670e87d6406f34689f). It needs no `pnpm dev`: `node examples/run.mjs two-approvals`.
+
 The same proof runs against the public site: `pnpm build && MERGEN_ORIGIN=https://mergen-pi.vercel.app pnpm chain:proof`.
 
 ### 2. The code on Stellar is this code
@@ -279,7 +281,7 @@ const result = await payPhoneNumber({
 | [`telegram-proof`](packages/telegram-proof) | Makes the proof for a real number. Not on npm                                     |
 | [`mergen-interface`](contracts/interface)   | The types and the client for other contracts, as a Rust crate                     |
 
-[docs/INTEGRATE.md](docs/INTEGRATE.md) starts with a payment in 60 seconds. [Eleven examples](examples) show it in use. Eight run as they are, one of them in Python without any package of ours. One [links a real number](examples/real-number) with a pretend login, and runs in this repository only. Two need a sandbox key of another company.
+[docs/INTEGRATE.md](docs/INTEGRATE.md) starts with a payment in 60 seconds. [Twelve examples](examples) show it in use. Nine run as they are, one of them in Python without any package of ours. One [links a real number](examples/real-number) with a pretend login, and runs in this repository only. Two need a sandbox key of another company.
 
 The five packages on npm are published from this repository by a [workflow](.github/workflows/release.yml), without a stored token, and npm shows on each package's page which commit and which run built it (since 0.2.1). Real numbers need version 0.3.0 or newer.
 
@@ -321,7 +323,7 @@ More in plain words on [the privacy page](https://mergen-pi.vercel.app/privacy),
 | [circuits](circuits)   | What a proof about a real number shows (Noir)                                                              |
 | [packages](packages)   | What other apps use: SDK, core, passkey, command line, assistant. And the prover                           |
 | [services](services)   | The number service, the blind lookup, the address service, and the bundle the site runs                    |
-| [examples](examples)   | Eleven small programs                                                                                      |
+| [examples](examples)   | Twelve small programs                                                                                      |
 | [api](api)             | The one function behind the services on the hosted site                                                    |
 | [scripts](scripts)     | Deploy, verify and prove on the test network, and the launch on the main network                           |
 | [docs](docs)           | The integration guide, the architecture, and a guide without code                                          |
