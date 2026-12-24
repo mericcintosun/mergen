@@ -7,9 +7,9 @@ export const privacy: SiteWords["privacy"] = {
 
   keeps: {
     title: "Mergen neyi saklar",
-    body: "Numaranla cüzdanın arasındaki tek bir bağlantıyı. Numaran saklanmadan önce karıştırılır. Uydurma numara 7 gün bağlı kalır, kendi numaran 30 gün.",
+    body: "Numaranla cüzdanın arasındaki tek bir bağlantıyı. Numaran saklanmadan önce karıştırılır. Uydurma numara 7 gün bağlı kalır, prova girişiyle alınan 1 gün, kendi numaran 30 gün.",
     card: {
-      label: "7 ya da 30 gün sürer",
+      label: "1, 7 ya da 30 gün sürer",
       number: "Numaran, karıştırılmış hâlde",
       wallet: "Hangi cüzdana gittiği",
     },

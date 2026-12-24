@@ -47,6 +47,12 @@ jobs:
         run: pnpm --filter @mergenpay/web exec playwright test pages first-paint --project=desktop --project=phone
         env:
           E2E_TARGET: build
+      # What was built above has the sandbox's contracts. The public site has the demo's, and a
+      # practice login. The build itself looks at what it made (apps/web/vite.complete.ts).
+      - name: Build the public site the way its host does
+        run: pnpm --filter @mergenpay/hosted run build:all
+        env:
+          MERGEN_DEPLOYMENT: demo
 
   packages:
     name: Packages (Node ${{ matrix.node }}), installed as npm would

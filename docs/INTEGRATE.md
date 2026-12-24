@@ -235,7 +235,7 @@ curl -s https://mergen-pi.vercel.app/svc/attester/v1/lookup \
 }
 ```
 
-`status` is `found`, `none`, `expired` or `conflict`; a number that cannot exist gets a 400. `owner` is an account (`G…`) or a contract (`C…`), and the call below pays both. The answer has a few more fields, which you can ignore.
+`status` is `found`, `none`, `expired` or `conflict`; a number that cannot exist gets a 400. `owner` is an account (`G…`) or a contract (`C…`), and the call below pays both. The answer has a few more fields. One is `attester`: [who vouches for the link](#which-attester-counts). You can ignore the others.
 
 **2. Show who it is, and ask.** The three pictures are `mark & 127`, `(mark >> 7) & 127` and `(mark >> 14) & 127` in [this list](../packages/core/pictures.json).
 
@@ -390,10 +390,11 @@ Paying one needs nothing new: `payPhoneNumber` and `resolvePhone` go by the numb
 
 A contract, and a call that you put together yourself, has to name whose word it accepts. A number has two identifiers, and its record stands under the one that belongs to its attester:
 
-| The number                       | Its attester                                                                                                  | Its identifier                        |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| Made up: +44 7700 900 000 to 999 | The demo's number service, which has a key: `GDNNW4FTXVVXTPFDT5JJTPXPCGMP6U6QGOSRQAO3XYCQTZASL6YW4Z25`        | Version 1                             |
-| Real: any other                  | The contract that checks what Telegram has signed: `CANRMO3V424M4JO2TXWJSSIQFP7F2DE6IABME7B6S7HM4LJ4SC3KP73Z` | Version 2, which has the number in it |
+| The number                            | Its attester                                                                                                   | Its identifier                        |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Made up: +44 7700 900 000 to 999      | The demo's number service, which has a key: `GDNNW4FTXVVXTPFDT5JJTPXPCGMP6U6QGOSRQAO3XYCQTZASL6YW4Z25`         | Version 1                             |
+| Real: any other                       | The contract that checks what Telegram has signed: `CANRMO3V424M4JO2TXWJSSIQFP7F2DE6IABME7B6S7HM4LJ4SC3KP73Z`  | Version 2, which has the number in it |
+| For practice: +1 212 555 0100 to 0199 | Do not name it: `CD7MIKHBJF2KURSWNCKZ7A7Z4VNWY5IKUCTJAQWC2VVWN6RK5WKWMJHT` goes by a pretend login (see below) | Version 2                             |
 
 - **Take the identifier that fits.** `resolvePhone` gives it as `record.identifier`, and [the core package](../packages/core/README.md#how-an-identifier-is-derived) says how both are made.
 - **If your contract takes both kinds,** put both attesters into the list that you give to `resolve` or `pay`. A call asks for one identifier, and only one of the two has a record under it. But a contract cannot see which kind of identifier it was given. So with both in the list you also accept our word, because a key can vouch for any identifier.

@@ -154,7 +154,7 @@ export const en = {
         taken:
           "Someone else is practising with that number. Nothing was linked. Try again and pick another one.",
         not_proven:
-          "The answer does not fit here, or it is too old by now. Nothing was linked. Try again.",
+          "The answer does not fit here, or it is too old by now. Nothing was linked. Try again. If it goes on like this, look whether the clock of this device is right.",
       },
     },
     madeUp: "Use a made-up number instead",

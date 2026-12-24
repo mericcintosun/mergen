@@ -66,7 +66,7 @@ You can try all this without your number and without Telegram. Begin in the same
 
 A small window opens. It is a page of ours and not Telegram. A made-up number is filled in, and you can type another one from +1 212 555 0100 to 0199. Nobody has one of these. Nothing you type there is sent to anyone.
 
-What comes after that is real. Your phone or computer does the same work, Stellar makes the same check, and anybody can pay that number. Only the login was a pretend one. So every screen with such a number says: "This is a practice number. The login was a pretend one." Whoever pays it reads that too.
+What comes after that is real. Your phone or computer does the same work, Stellar makes the same check, and anybody can pay that number. Only the login was a pretend one. So the app says to you, and to whoever looks the number up or pays it: "This is a practice number. The login was a pretend one."
 
 The link ends after a day, so that somebody else can have the number.
 

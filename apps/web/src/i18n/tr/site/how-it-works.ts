@@ -16,7 +16,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
       id: "number",
       title: "Bir numara al",
       body: "Cüzdanına bir telefon numarası bağla. Uydurma bir numara al ya da kendininkini kullan.",
-      note: "Uydurma numara 7 gün bağlı kalır. Kendi numaran, Telegram senin olduğunu onaylayınca 30 gün kalır. Bu süreyi uzatabilirsin.",
+      note: "Uydurma numara 7 gün bağlı kalır, prova girişiyle alınan 1 gün. Kendi numaran, Telegram senin olduğunu onaylayınca 30 gün kalır. Bu süreyi uzatabilirsin.",
     },
     {
       id: "paid",
@@ -72,7 +72,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "Gerçek numaramı kullanabilir miyim?",
-      a: "Evet, test ağında ve deneme olarak. Telegram ile giriş yaparsın, numaranın senin olduğunu o onaylar. Sonra cihazın bunun doğru olduğunu Stellar’a kanıtlar, numarayı göstermeden. Bağlantı 30 gün sürer, çünkü numaralar el değiştirir. Süreyi uzatmak için yeniden giriş yaparsın. Yalnızca bakıyor musun? Uygulamada uydurma bir numarayla prova girişi de var.",
+      a: "Evet, test ağında ve deneme olarak. Telegram ile giriş yaparsın, numaranın senin olduğunu o onaylar. Sonra cihazın bunun doğru olduğunu Stellar’a kanıtlar, numarayı göstermeden. Bağlantı 30 gün sürer, çünkü numaralar el değiştirir. Süreyi uzatmak için yeniden giriş yaparsın. Önce denemek ister misin? Uygulamada uydurma bir numarayla prova girişi de var.",
     },
     {
       q: "Mergen’e güvenmem gerekiyor mu?",

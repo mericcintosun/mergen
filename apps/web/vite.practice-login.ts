@@ -5,9 +5,10 @@
  * that contract counts for +1 212 555 0100 to 0199 and for nothing else, in every reader
  * (`vouchingFor` in packages/sdk/src/deployment.ts).
  *
- * The page says that nothing typed there is sent to anybody. Its policy below backs that up: the
- * browser stops every request and every form that its script could try. The host's own policy,
- * for every page, is in vercel.json, and a browser keeps to both.
+ * The page says that nothing typed there is sent to anybody. That rests on its script, which asks
+ * no server for anything. Its policy below backs that up as far as a policy can: the browser stops
+ * fetches, beacons and forms. It would not stop a picture of this site or another address. The
+ * host's own policy, for every page, is in vercel.json, and a browser keeps to both.
  *
  * The sandbox has no such page. Its Telegram is a pretend one already (vite.pretend-telegram.ts).
  * What a finished build has to have, and must not have, is checked in vite.complete.ts.

@@ -119,7 +119,7 @@ export const app: AppWords = {
       refused: "Telegram numaranı paylaşmadı. Tekrar deneyebilirsin.",
     },
     practice: {
-      offer: "Yalnızca bakıyor musun? Prova girişiyle dene",
+      offer: "Önce denemek ister misin? Prova girişini kullan",
       open: "Prova girişini aç",
       link: "Prova girişini yeni sekmede aç",
       errors: {
@@ -129,7 +129,8 @@ export const app: AppWords = {
         refused: "Prova girişinden çıktın. Tekrar deneyebilirsin.",
         taken:
           "Şu an o numarayla başka biri prova yapıyor. Hiçbir şey bağlanmadı. Tekrar dene ve başka bir numara seç.",
-        not_proven: "Yanıt buraya uymadı ya da süresi doldu. Hiçbir şey bağlanmadı. Tekrar dene.",
+        not_proven:
+          "Yanıt buraya uymadı ya da süresi doldu. Hiçbir şey bağlanmadı. Tekrar dene. Yine olmazsa bu cihazın saatine bak.",
       },
     },
     madeUp: "Uydurma bir numara kullan",

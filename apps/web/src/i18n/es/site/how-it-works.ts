@@ -16,7 +16,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
       id: "number",
       title: "Consigue un número",
       body: "Vincula un número de teléfono a tu billetera. Usa uno inventado o el tuyo.",
-      note: "Un número inventado queda vinculado 7 días. El tuyo queda 30, cuando Telegram confirma que es tuyo. Puedes conservarlo más tiempo.",
+      note: "Un número inventado queda vinculado 7 días, y uno del acceso de práctica, 1. El tuyo queda 30, cuando Telegram confirma que es tuyo. Puedes conservarlo más tiempo.",
     },
     {
       id: "paid",

@@ -122,13 +122,14 @@ describe("the practice login", () => {
     expect(targets).toEqual([window.location.origin, window.location.origin]);
   });
 
-  it("says when it answered in a way that a fast clock does not spoil", async () => {
+  it("says when it answered in a way that a clock five minutes fast or slow does not spoil", async () => {
     await open();
     const { iat } = await share(PRACTICE_RANGE.first);
-    // The contract refuses an answer that is more than a minute ahead, or 15 minutes old.
     const age = Date.now() / 1000 - Number(iat);
-    expect(age).toBeGreaterThan(60);
-    expect(age).toBeLessThan(5 * 60);
+    // The contract refuses an answer that is more than a minute ahead, or 15 minutes old.
+    expect(age - 5 * 60).toBeGreaterThan(-60);
+    // Of those 15 minutes, a slow phone may need a few for the proof.
+    expect(age + 5 * 60).toBeLessThan(11 * 60);
   });
 
   it("says no for somebody who cancels", async () => {

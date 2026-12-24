@@ -66,7 +66,7 @@ Puedes probar todo esto sin tu número y sin Telegram. Empieza igual, con **Usar
 
 Se abre una ventana pequeña. Es una página nuestra, no Telegram. Ya trae un número inventado, y puedes escribir otro, del +1 212 555 0100 al 0199. Nadie tiene uno de estos. Nada de lo que escribas ahí se envía a nadie.
 
-Lo que viene después es real. Tu teléfono o tu computadora hace el mismo trabajo, Stellar hace la misma comprobación y cualquiera puede pagarle a ese número. Lo único simulado es el acceso. Por eso, cada pantalla con un número así dice: "Este es un número de práctica. El acceso fue simulado." Quien le paga también lo lee.
+Lo que viene después es real. Tu teléfono o tu computadora hace el mismo trabajo, Stellar hace la misma comprobación y cualquiera puede pagarle a ese número. Lo único simulado es el acceso. Por eso la app te lo dice a ti, y a quien busca ese número o le paga: "Este es un número de práctica. El acceso fue simulado."
 
 El vínculo termina después de un día, para que otra persona pueda usar ese número.
 

@@ -111,6 +111,6 @@ The dev server passes `/svc/attester`, `/svc/pepper` and `/svc/wallets` on to th
 
 ```sh
 E2E_BASE_URL=https://<site> pnpm e2e                             # against a deployment
-E2E_BASE_URL=https://<site> pnpm e2e own-number                  # only: the real Telegram's window, nobody else's word, and the practice login
+E2E_BASE_URL=https://<site> pnpm e2e own-number                  # only: the real Telegram's window, and the practice login
 E2E_TARGET=build pnpm exec playwright test pages                 # against the production build, after `pnpm build`
 ```
