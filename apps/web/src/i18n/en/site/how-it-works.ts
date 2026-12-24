@@ -32,7 +32,7 @@ export const howItWorks = {
       id: "number",
       title: "Get a number",
       body: "Link a phone number to your wallet. Take a made-up one, or use your own.",
-      note: "A made-up number stays linked for 7 days. Your own stays for 30, once Telegram confirms that it is yours. You can keep it for longer.",
+      note: "A made-up number stays linked for 7 days, and one from the practice login for 1. Your own stays for 30, once Telegram confirms that it is yours. You can keep it for longer.",
     },
     {
       id: "paid",

@@ -106,7 +106,7 @@ A `+number*domain` address (`toFederationAddress`) trusts the server of that dom
 
 **This needs a version newer than 0.3.0.**
 
-An app can let people try all this without a number of their own, as the app on [the public site](https://mergen-pi.vercel.app/app) does. The demo has a second contract for that. It has the same code, but it believes a pretend login, whose key everybody knows. So its word counts for the made-up numbers +1 212 555 0100 to 0199 (`PRACTICE_RANGE`) and for nothing else. No function uses it before your deployment names it:
+An app can let people try all this without a number of their own, as the app on [the public site](https://mergen-pi.vercel.app/app) does. The demo has a second contract for that. It has the same code, but it believes a pretend login, whose key everybody knows. So its word counts for the made-up numbers +1 212 555 0100 to 0199 (`PRACTICE_RANGE`) and for nothing else. No function goes by it before your deployment names it:
 
 ```ts
 const deployment = { ...TESTNET_DEPLOYMENT, practice: TESTNET_PRACTICE };
@@ -123,7 +123,7 @@ await claimProvenNumber({ deployment, owner, salt, idToken, makeProof, practice:
 - **`createOrder` and `allowAssistant` answer `unavailable`** to the practice contract as `attester`. An order pays for months, by an identifier that does not say what kind of number it is.
 - **Your app has to say what it is.** `record.attester` is then `deployment.practice.contractId`. The login proves nothing about anybody.
 
-Without `practice`, every function does what it did in 0.3.0, and these numbers are like any other. Never put `TESTNET_PRACTICE` in the place of `telegram`: everybody could link everybody's number in your app then. As long as each contract has its own place, [the public key does no harm](../../docs/ARCHITECTURE.md#the-practice-login).
+Without `practice`, every function does what it did in 0.3.0, and by the rule these numbers are like any other. One way leads around the rule: `resolvePhone` with an `attesterUrl` and no `deployment` takes the word of that service, and ours knows the practice numbers. `isPracticeNumber(number)` says whether a number is one of them. Never put `TESTNET_PRACTICE` in the place of `telegram`: everybody could link everybody's number in your app then. As long as each contract has its own place, [the public key does no harm](../../docs/ARCHITECTURE.md#the-practice-login).
 
 ### Later, and again
 

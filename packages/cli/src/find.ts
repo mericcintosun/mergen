@@ -1,5 +1,11 @@
 /** `mergen find`: who is behind a number. */
-import { picturesInWords, picturesOf, resolvePhone, type ResolveResult } from "@mergenpay/sdk";
+import {
+  isPracticeNumber,
+  picturesInWords,
+  picturesOf,
+  resolvePhone,
+  type ResolveResult,
+} from "@mergenpay/sdk";
 import type { Command } from "./args";
 import type { RunDeps } from "./run";
 
@@ -18,6 +24,10 @@ function describe(result: ResolveResult): string[] {
       const { record } = result;
       return [
         "Linked to a wallet.",
+        // By its own rule the SDK finds none of these. Our number service does, when it is asked.
+        ...(isPracticeNumber(result.e164)
+          ? ["This is a practice number. Its login was a pretend one, and proves nothing."]
+          : []),
         `  Pictures  ${picturesLine(record.mark)}`,
         `  Person    has had this number since ${day(record.markSince)}`,
         `  Wallet    ${result.destination}`,
@@ -63,9 +73,10 @@ export async function find(command: Command, deps: RunDeps): Promise<number> {
   });
   if (command.json) {
     const hidden = (key: string, value: unknown) => (key === "e164" ? undefined : value);
-    const pictures =
-      result.status === "found" ? picturesOf(result.record.mark).map((p) => p.en) : undefined;
-    deps.out(JSON.stringify({ ...result, pictures }, hidden, 2));
+    const found = result.status === "found" ? result : null;
+    const pictures = found ? picturesOf(found.record.mark).map((p) => p.en) : undefined;
+    const practice = found && isPracticeNumber(found.e164) ? true : undefined;
+    deps.out(JSON.stringify({ ...result, pictures, practice }, hidden, 2));
   } else {
     for (const line of describe(result)) deps.out(line);
   }

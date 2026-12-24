@@ -130,7 +130,7 @@ export const app: AppWords = {
         taken:
           "Otra persona está practicando con ese número. No se vinculó nada. Intenta de nuevo y elige otro.",
         not_proven:
-          "La respuesta no sirve aquí, o ya es demasiado antigua. No se vinculó nada. Intenta de nuevo.",
+          "La respuesta no sirve aquí, o ya es demasiado antigua. No se vinculó nada. Intenta de nuevo. Si sigue igual, revisa la hora de este dispositivo.",
       },
     },
     madeUp: "Usar un número inventado",

@@ -7,9 +7,9 @@ export const privacy: SiteWords["privacy"] = {
 
   keeps: {
     title: "Qué guarda Mergen",
-    body: "Un solo vínculo entre tu número y tu billetera. Tu número se vuelve ilegible antes de guardarse. Un número inventado queda vinculado 7 días; el tuyo, 30.",
+    body: "Un solo vínculo entre tu número y tu billetera. Tu número se vuelve ilegible antes de guardarse. Un número inventado queda vinculado 7 días; uno del acceso de práctica, 1; el tuyo, 30.",
     card: {
-      label: "Dura 7 o 30 días",
+      label: "Dura 1, 7 o 30 días",
       number: "Tu número, ilegible",
       wallet: "A qué billetera paga",
     },

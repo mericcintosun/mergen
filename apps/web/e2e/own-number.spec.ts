@@ -18,6 +18,7 @@ import demo from "../../../contracts/deployments/demo.json" with { type: "json" 
 import sandbox from "../../../contracts/deployments/sandbox.json" with { type: "json" };
 import {
   checkScreen,
+  chooseLanguage,
   expectOff,
   expectPlainWords,
   holdToSend,
@@ -337,7 +338,7 @@ test.describe("the practice login of the public site", () => {
     await login.getByRole("button", { name: "Use this number" }).click();
     await expect(login.getByRole("alert")).toHaveText(/^That number does not work here\./);
     expect(sent).toEqual([]);
-    // The page could not send it if it wanted to: the browser would stop it.
+    // Its script asks for nothing. If it did, the page's policy would stop a fetch.
     const tried = await login.evaluate(() =>
       fetch("/robots.txt").then(
         () => "sent",
@@ -428,6 +429,17 @@ test.describe("the practice login of the public site", () => {
     const link = page.getByRole("link", { name: "Open the practice login in a new tab" });
     await expect(link).toBeFocused();
     await checkScreen(page, "the practice login behind a link");
+    // It says a whole sentence, the longest one in Spanish, and has to fit on a narrow phone.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 320, height: size.height });
+    // A line that is on its way out keeps the old width for a moment, so this waits for it.
+    const wider = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    await expect.poll(wider, { message: "in English" }).toBeLessThanOrEqual(0);
+    await chooseLanguage(page, "Español");
+    await expect(page.getByRole("link", { name: /^Abrir el acceso de práctica/ })).toBeVisible();
+    await expect.poll(wider, { message: "in Spanish" }).toBeLessThanOrEqual(0);
+    await chooseLanguage(page, "English");
+    await page.setViewportSize(size);
 
     const follow = async () => (await Promise.all([page.waitForEvent("popup"), link.click()]))[0];
     await (await follow()).getByRole("button", { name: "Cancel" }).click();
@@ -443,7 +455,7 @@ test.describe("the practice login of the public site", () => {
   });
 });
 
-test("the public site asks Telegram itself, and takes nobody else's word", async ({
+test("the public site asks Telegram itself, and links no practice number that comes from there", async ({
   page,
   context,
   baseURL,
@@ -452,7 +464,8 @@ test("the public site asks Telegram itself, and takes nobody else's word", async
   // A window at Telegram's address, with an answer that Telegram has not signed. It names a
   // practice number, because every number in these tests is one that nobody has. The app knows
   // that such a number is not Telegram's to confirm, and refuses it before it asks Stellar, in
-  // the same words. That the contract refuses the signature as well is in its own tests
+  // the same words. So this does not test the signature. That the contract goes by Telegram's key
+  // is what `pnpm chain:verify` looks at, and that it refuses another one is in its own tests
   // (contracts/telegram-attester) and in `pnpm chain:practice`.
   await context.route("https://oauth.telegram.org/**", async (route) => {
     const asked = new URL(route.request().url()).searchParams;

@@ -93,6 +93,21 @@ describe("mergen find", () => {
     expect(text).not.toContain("7700900214");
   });
 
+  it("says of a practice number that its login was a pretend one", async () => {
+    const practice = service({ status: "found", record: RECORD });
+    const { text } = await runWith(["find", "+12125550142", ...at], { fetch: practice.fetchImpl });
+    expect(text).toContain("This is a practice number. Its login was a pretend one");
+    expect(text).not.toContain("2125550142");
+    const json = await runWith(["find", "+12125550142", ...at, "--json"], {
+      fetch: practice.fetchImpl,
+    });
+    expect(JSON.parse(json.text)).toMatchObject({ status: "found", practice: true });
+
+    const madeUp = service({ status: "found", record: RECORD });
+    const other = await runWith(["find", NUMBER, ...at], { fetch: madeUp.fetchImpl });
+    expect(other.text).not.toContain("practice");
+  });
+
   it("finds a real number at a local service, which stores it under an identifier of its own", async () => {
     const { secretKey, keyVersion } = TEST_LOOKUP_KEY;
     const identifier = identifierForNumber(REAL, secretKey, keyVersion, "bls", 2);

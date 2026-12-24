@@ -8,9 +8,9 @@
  * take the word of the practice contract for +1 212 555 0100 to 0199 and for no other number
  * (`vouchingFor` in @mergenpay/sdk).
  *
- * What is typed here stays in the browser. The page asks no server for anything, and its own
- * content security policy would stop it (vite.practice-login.ts). Its answer goes to the page of
- * this site that opened it, and to nobody else.
+ * What is typed here stays in the browser. This script asks no server for anything, and the
+ * page's own content security policy would stop a fetch or a form (vite.practice-login.ts). Its
+ * answer goes to the page of this site that opened it, and to nobody else.
  *
  * Plain DOM, and no module that the app has too. The build would give the two a file in common,
  * and every visitor of the site would fetch that one more.
@@ -33,10 +33,12 @@ const LAST = `${BEGINNING}99`;
 const anyNumber = () => BEGINNING + String(Math.floor(Math.random() * 100)).padStart(2, "0");
 
 /**
- * How long ago the answer was given, in seconds, as far as it says. The contract refuses one from
- * the future, and a device's clock can be a little fast. Telegram has a clock of its own.
+ * How long ago the answer was given, in seconds, as far as it says. Telegram has a clock of its
+ * own. Here it is the device's, which can be wrong. The contract refuses an answer that is more
+ * than a minute ahead or 15 minutes old. Like this a clock may be five minutes fast, and one that
+ * is five minutes slow still leaves five for the proof.
  */
-const EARLIER = 120;
+const EARLIER = 300;
 
 /** The mark of components/brand/logo-mark.tsx. The colours are in the stylesheet. */
 const LOGO = `<svg viewBox="0 0 32 32" aria-hidden="true">

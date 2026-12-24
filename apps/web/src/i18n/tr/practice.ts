@@ -14,6 +14,6 @@ export const practice: PracticeWords = {
   use: "Bu numarayı kullan",
   cancel: "Vazgeç",
   private: "Buraya yazdığın hiçbir şey kimseye gönderilmez.",
-  alone: "Bu sayfa, yalnızca bakmak istediğinde uygulamadan açılır.",
+  alone: "Bu sayfa uygulamadan, önce denemek istediğinde açılır.",
   open: "Uygulamaya git",
 };

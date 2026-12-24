@@ -167,10 +167,12 @@ export function AskLogin({
     const label = t(labelKey(login, inFront, byLink));
     const look = {
       variant: inFront ? ("default" as const) : ("ghost" as const),
-      // The offer is a whole sentence, which needs two lines on a narrow phone.
-      className: inFront
-        ? primaryClass
-        : cn(quietClass, "h-auto min-h-11 py-2 leading-[22px] text-balance whitespace-normal"),
+      // These say a whole sentence, which needs two lines on a narrow phone.
+      className: cn(
+        inFront ? primaryClass : quietClass,
+        "h-auto leading-[22px] text-balance whitespace-normal",
+        inFront ? "min-h-12 py-[13px]" : "min-h-11 py-2",
+      ),
     };
     if (!byLink) {
       return (

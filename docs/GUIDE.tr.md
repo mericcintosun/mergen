@@ -29,7 +29,7 @@ Başlamanın başka yolları da düğmenin altında:
 - Bu tarayıcıda bir Stellar cüzdanı kullanıyorsan **Zaten bir Stellar cüzdanım var**.
 - Yeni bir telefonla geri geldiysen **Daha önce burada cüzdan oluşturdum**.
 - Yalnızca göndereceksen **Yalnızca para göndermek istiyorum**. Bunun için numara gerekmez.
-- Kendi numaranı bağlayacaksan **Kendi numaramı kullan**. Senin olduğunu Telegram onaylar. [Nasıl olduğu](#kendi-numaran) aşağıda. [Numaranı vermeden de deneyebilirsin](#yalnızca-bakıyor-musun).
+- Kendi numaranı bağlayacaksan **Kendi numaramı kullan**. Senin olduğunu Telegram onaylar. [Nasıl olduğu](#kendi-numaran) aşağıda. [Numaranı vermeden de deneyebilirsin](#önce-denemek-ister-misin).
 
 ### 2. Para al
 
@@ -60,13 +60,13 @@ Bağlantı 30 gün sürer, çünkü numaralar el değiştirir. Dilersen [süresi
 
 İki şeyi bilmende fayda var. Telegram hangi cüzdanın senin olduğunu bulabilir. Biz de olası bütün numaraları deneyerek bunu bulabiliriz. Numaranı bağladığın anda da sayfamızın dürüst olması gerekir, çünkü Telegram'a soran odur.
 
-### Yalnızca bakıyor musun?
+### Önce denemek ister misin?
 
-Bunların hepsini numaranı vermeden, Telegram'a girmeden de deneyebilirsin. Yine **Kendi numaramı kullan** ile başla. Cüzdanın hazır olunca, Telegram düğmesinin altındaki **Yalnızca bakıyor musun? Prova girişiyle dene** düğmesine bas.
+Bunların hepsini numaranı vermeden, Telegram'a girmeden de deneyebilirsin. Yine **Kendi numaramı kullan** ile başla. Cüzdanın hazır olunca, Telegram düğmesinin altındaki **Önce denemek ister misin? Prova girişini kullan** düğmesine bas.
 
 Küçük bir pencere açılır. Burası Telegram değil, bizim bir sayfamız. Uydurma bir numara hazır gelir. İstersen +1 212 555 0100 ile 0199 arasından başka bir numara yazabilirsin. Bunlar kimsenin numarası değil. Oraya yazdığın hiçbir şey kimseye gönderilmez.
 
-Bundan sonrası gerçek. Telefonun ya da bilgisayarın aynı işi yapar, Stellar aynı kontrolü yapar ve o numaraya herkes para gönderebilir. Gerçek olmayan tek şey giriştir. Bu yüzden böyle bir numaranın olduğu her ekranda şu yazar: "Bu bir prova numarası. Girişi gerçek değildi." Ona para gönderen de bunu okur.
+Bundan sonrası gerçek. Telefonun ya da bilgisayarın aynı işi yapar, Stellar aynı kontrolü yapar ve o numaraya herkes para gönderebilir. Gerçek olmayan tek şey giriştir. Bu yüzden uygulama bunu sana da, o numarayı arayana ve ona para gönderene de söyler: "Bu bir prova numarası. Girişi gerçek değildi."
 
 Bağlantı bir gün sonra biter, böylece o numarayı başkası da kullanabilir.
 

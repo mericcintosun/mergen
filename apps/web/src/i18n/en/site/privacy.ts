@@ -10,9 +10,9 @@ export const privacy = {
 
   keeps: {
     title: "What Mergen keeps",
-    body: "One link between your number and your wallet. Your number is scrambled before it is saved. A made-up number stays linked for 7 days, your own for 30.",
+    body: "One link between your number and your wallet. Your number is scrambled before it is saved. A made-up number stays linked for 7 days, one from the practice login for 1, your own for 30.",
     card: {
-      label: "Lasts 7 or 30 days",
+      label: "Lasts 1, 7 or 30 days",
       number: "Your number, scrambled",
       wallet: "Which wallet it leads to",
     },

@@ -13,8 +13,8 @@
  * - The sandbox has the pretend Telegram (vite.pretend-telegram.ts). The public site must not
  *   hold it: a page that plays Telegram has no place there.
  * - The public site has the practice login (vite.practice-login.ts), which says in every language
- *   that it is not Telegram. Search engines leave it out, its policy lets its script send
- *   nothing, and the key is in that script and in no part of the app.
+ *   that it is not Telegram. Search engines leave it out, its policy lets no fetch and no form
+ *   through, and the key is in its script and in no part of the app.
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
