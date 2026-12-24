@@ -1,0 +1,17 @@
+{
+  "name": "mergen-example-two-approvals",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "node approve.mjs",
+    "test": "node --test check.test.mjs",
+    "check": "node --check approve.mjs && node --test check.test.mjs"
+  },
+  "dependencies": {
+    "@mergenpay/sdk": "^0.3.0",
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}

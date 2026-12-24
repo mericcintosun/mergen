@@ -61,6 +61,7 @@ console.log(result.status, result.status === "not_paid" ? result.message : resul
 - [A web page with any wallet](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/web-vanilla/main.js)
 - [A list of people](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/node-payout/payout.mjs)
 - [A standing order](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/standing-order/order.mjs)
+- [A payment that waits for a second signature](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/two-approvals/README.md): an account that needs two of them, a number that moves in between, and what can spoil a payment while it waits
 - [Linking your own users' numbers](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/own-numbers/vouch.mjs)
 - [Python, without any package of ours](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/python/pay.py)
 - [Paying numbers from a custody wallet, with Fystack](https://raw.githubusercontent.com/mericcintosun/mergen/main/examples/fystack-payout/README.md): ordinary payments from a wallet in Fystack's sandbox, on the test network. They skip the pay contract, so nothing checks the number inside the payment. XLM only, and accounts (G...) only. Needs a Fystack sandbox key
