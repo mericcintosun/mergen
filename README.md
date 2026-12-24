@@ -10,7 +10,7 @@
 
 ![Two phones on Stellar's test network: one pays the other's phone number; the other moves the number to a new wallet, and the next payment arrives there](docs/media/mergen-loop.webp)
 
-<sub>The app in use, filmed on the public site with test money and a made-up number. The whole story in a [2:38 film](https://youtu.be/zUP_XEoZHAQ).</sub>
+<sub>The app in use, with test money and a made-up number. The whole story in a [2:38 film](https://youtu.be/zUP_XEoZHAQ).</sub>
 
 A wallet address belongs to a wallet. Change wallets, and everybody who saved the old address pays the wrong place. Paying a phone number instead is a known idea. Mergen adds four things. The newest, on the test network: a contract checks that a real number is yours, so a Mergen payment does not rest on our word.
 
