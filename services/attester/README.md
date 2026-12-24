@@ -46,7 +46,7 @@ curl -s http://localhost:8792/health
 }
 ```
 
-`keyVersion` is the version of the key that identifiers are made with; 0 is the published test key. `telegram` is the contract that vouches for real numbers, and is missing where there is none. With the stand-in store, `"store"` is `"stand-in"` and the fields after it are missing. No secret is ever part of an answer.
+`keyVersion` is the version of the key that identifiers are made with; 0 is the published test key. `telegram` is the contract that vouches for real numbers, and is missing where there is none. On the public site there is also `practice`, the one for [practice numbers](#whose-word-counts). With the stand-in store, `"store"` is `"stand-in"` and the fields after it are missing. No secret is ever part of an answer.
 
 ## On the main network
 
@@ -54,7 +54,7 @@ With `MERGEN_NETWORK=mainnet` the service only answers lookups.
 
 - It needs `DIRECTORY_CONTRACT_ID`, `ATTESTER_ADDRESS` and a lookup key of its own (`LOOKUP_SECRET` and `LOOKUP_KEY_VERSION`). While one of them is missing or malformed, `/health` and every lookup answer 503. It never falls back to the test key or to the stand-in store.
 - It never reads `ATTESTER_SECRET`, so a key that was set there by mistake does nothing. Vouchers for this network are signed on a maintainer's machine ([scripts/mainnet](../../scripts/mainnet/README.md)).
-- It never looks at `TELEGRAM_ATTESTER`: the contract that checks Telegram's signature is for the test network only. Here the word of its one attester is for every number.
+- It never looks at `TELEGRAM_ATTESTER` or `PRACTICE_ATTESTER`: the contracts that check a login are for the test network only. Here the word of its one attester is for every number.
 - Everything but lookups answers 404: vouchers, claims, funding, rates and orders.
 
 ## Endpoints
@@ -98,10 +98,13 @@ Anybody can vouch for any number in the directory, and whoever holds our key cou
 | The number                            | Whose record counts           | Its identifier                   |
 | ------------------------------------- | ----------------------------- | -------------------------------- |
 | Made up, +44 7700 900 000 to 999      | This service's attester       | Version 1                        |
+| Practice, +1 212 555 0100 to 0199     | The practice contract alone   | Version 2, with the number in it |
 | Any other, with a `TELEGRAM_ATTESTER` | The contract, and nobody else | Version 2, with the number in it |
 | Any other, without one                | This service's attester       | Version 1                        |
 
-So where there is such a contract, nobody gets our own word for a real number here, neither by the number nor by its identifier. That includes the real numbers that this service vouched for itself, before the contract took its place: their owners have to link them again.
+The row for practice numbers holds where a `PRACTICE_ATTESTER` is set, as on the public site. It is the contract behind [the practice login](../../docs/ARCHITECTURE.md#the-practice-login), and everybody can have it vouch for any number. So this service asks it about those hundred numbers only. An identifier does not say which number it stands for: it is first compared with the hundred. Without this contract they are numbers like any other.
+
+So where there is a contract for real numbers, nobody gets our own word for a real number here, neither by the number nor by its identifier. That includes the real numbers that this service vouched for itself, before the contract took its place: their owners have to link them again.
 
 The contract's word rests on Telegram's, because it is Telegram that says who has which number. It also rests on proofs that nobody outside has checked, on a curve that [has been called insecure](../../SECURITY.md#known-and-not-solved-yet): it is a trial, and not for anything of value. In the sandbox it is worth nothing. The Telegram there is a pretend one whose secret key is published, so anybody can link any number.
 
@@ -159,6 +162,7 @@ A voucher is free: the service gives one to any address that asks, because demo 
 | `AUTH_V2`               | `wrangler.jsonc`                    | `true`                                | Signs vouchers in the address-bound form. `false` selects the older form.                                                                                                                                  |
 | `SEED_OWNER`, `SEED_AT` | `.dev.vars` (written by `pnpm dev`) | empty                                 | The sample payee of the stand-in store, and when its 90 days began                                                                                                                                         |
 | `TELEGRAM_ATTESTER`     | `.dev.vars` (written by `pnpm dev`) | empty                                 | The contract that vouches for real numbers. With it, the attester's own word is for made-up numbers only ([whose word counts](#whose-word-counts)). While it is malformed, no record is read from Stellar. |
+| `PRACTICE_ATTESTER`     | not set                             | empty                                 | The contract behind the practice login, for +1 212 555 0100 to 0199 only. While it is malformed, or the same as the one above, no record is read from Stellar.                                             |
 
 `.dev.vars` is ignored by git. Never commit it, and never put the key on a command line.
 
@@ -185,8 +189,8 @@ When there is a second RPC, the first one has 2.5 seconds for a question. If it 
 ## Test
 
 ```sh
-pnpm --filter @mergenpay/attester test       # 86 tests
+pnpm --filter @mergenpay/attester test       # 92 tests
 pnpm --filter @mergenpay/attester typecheck
 ```
 
-The tests run in the Workers runtime with a fake Soroban RPC. They cover the three modes: vouchers (free, taken and expired numbers, one asked for by name, an exhausted pool, an unreachable network), lookups, the signed requests of the stand-in store, expiry, and the headers. They cover that nothing gets a voucher for a real number out of this service: no request, no old address and no mistake in its own code. They cover whose word counts for which number, by number and by identifier. They also cover the rates (both feeds, their age, a feed that is away), standing orders, the main network (nothing is signed, handed out or read from the wrong key), a lookup key of the host's own and the second RPC.
+The tests run in the Workers runtime with a fake Soroban RPC. They cover the three modes: vouchers (free, taken and expired numbers, one asked for by name, an exhausted pool, an unreachable network), lookups, the signed requests of the stand-in store, expiry, and the headers. They cover that nothing gets a voucher for a real number out of this service: no request, no old address and no mistake in its own code. They cover whose word counts for which number, by number and by identifier, and that a record of the practice contract never counts for a real one. They also cover the rates (both feeds, their age, a feed that is away), standing orders, the main network (nothing is signed, handed out or read from the wrong key), a lookup key of the host's own and the second RPC.

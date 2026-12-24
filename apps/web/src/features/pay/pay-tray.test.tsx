@@ -11,6 +11,7 @@ import {
   OPTION,
   OWN_TYPED,
   PASSKEY,
+  PRACTICE,
   TELEGRAM,
   THEIRS,
   addressOf,
@@ -21,6 +22,7 @@ import {
   linkedState,
   lookedUp,
   payingFromTheirs,
+  practising,
   recordInfo,
   refusal,
   run,
@@ -89,6 +91,13 @@ describe("the last look before money moves", () => {
     const state = reviewed(linkedState(), friend({ attester: TELEGRAM }));
     const page = await show(<PayTray />, { state });
     expect(page.says("number.confirmed")).toBe(true);
+  });
+
+  it("says of a practice number that it is one, before the payer agrees", async () => {
+    const state = reviewed(linkedState(), friend({ attester: PRACTICE }));
+    const page = await show(<PayTray />, { state, config: practising });
+    expect(page.says("number.practice")).toBe(true);
+    expect(page.says("number.confirmed")).toBe(false);
   });
 
   it("says how much, to which number, from which wallet, and shows who has it", async () => {
@@ -223,6 +232,7 @@ describe("after it was sent", () => {
     expect(page.find("tray.receipt.view")?.getAttribute("href")).toBe(txHref(hashOf("a")));
     // Our test wallet is gone with the page, and so would be the way to stop the payments.
     expect(page.find("tray.receipt.repeat")).toBeNull();
+    expect(page.says("tray.receipt.repeatFrom")).toBe(true);
     await page.press("tray.receipt.done");
     // It went to somebody else: the person stays where they pay.
     expect(page.state()).toMatchObject({ tab: "pay", pay: { tray: { kind: "closed" } } });
@@ -236,6 +246,44 @@ describe("after it was sent", () => {
     await page.press("tray.receipt.repeat");
     expect(page.says("tray.receipt.repeats", { times: 5 })).toBe(true);
     expect(page.find("tray.receipt.repeat")).toBeNull();
+  });
+
+  it("says when the next one is due, and that the link ends before", async () => {
+    vi.useFakeTimers({ now: NOW });
+    const receipt = async (days: number) => {
+      const until = friend({ expiresAt: iso(NOW + days * DAY) });
+      const page = await show(<PayTray />, { state: sent(reviewed(fromPasskey, until)) });
+      await page.press("tray.receipt.repeat");
+      return page;
+    };
+    const said = () =>
+      [...document.querySelectorAll('[role="status"] p')].map((line) => plain(line.textContent));
+    const both = [
+      words("tray.receipt.repeats", { times: 5 }),
+      words("tray.receipt.repeatsNext", { date: "January 16" }),
+    ];
+    // A made-up number is linked for a week, and the first payment is due in thirty days.
+    const week = await receipt(7);
+    const before = words("orders.outlook.endsBefore", { date: "December 24" });
+    expect(said()).toEqual([...both, before]);
+    // It says what was made, also when the list is read again and Stellar is a moment behind.
+    await act(async () => vi.advanceTimersByTimeAsync(60_000));
+    expect(week.state().orders).toEqual([]);
+    expect(said()).toEqual([...both, before]);
+
+    await receipt(31);
+    expect(said()).toEqual(both);
+  });
+
+  it("does not offer to repeat it to a practice number, which is linked for a day", async () => {
+    const at = async (attester: string) => {
+      const state = sent(reviewed(fromPasskey, friend({ attester })));
+      const page = await show(<PayTray />, { state, config: practising });
+      expect(page.says("tray.receipt.sent", { money: "$5", number })).toBe(true);
+      return page.find("tray.receipt.repeat") !== null;
+    };
+    expect(await at(PRACTICE)).toBe(false);
+    expect(await at(TELEGRAM)).toBe(true);
   });
 });
 

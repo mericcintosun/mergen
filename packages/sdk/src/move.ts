@@ -7,7 +7,7 @@ import { isIdentifier, type RecordView } from "@mergenpay/core";
 import { Address, Operation, xdr } from "@stellar/stellar-sdk";
 import { invocationOf } from "./checked-payment";
 import { addressScVal, approvedBySource, identifierScVal, send } from "./contract-call";
-import { settlePlaces, withAttester, type PayTarget, type Places } from "./deployment";
+import { settlePlaces, withOwnAttester, type PayTarget, type Places } from "./deployment";
 import { latestLedger, readDirectory, toRecordView, type DirectoryTarget } from "./directory";
 import { asMergenError } from "./errors";
 import { readBack } from "./link";
@@ -101,7 +101,7 @@ export async function moveNumber(
   },
 ): Promise<MoveResult> {
   const { directory: named, pay } = settlePlaces(opts);
-  const directory = named && withAttester(named, opts.attester);
+  const directory = named && withOwnAttester(named, opts.attester);
   if (!directory || !isIdentifier(opts.identifier)) return { ok: false, error: "unavailable" };
   const { identifier, from, to } = opts;
   const oldWallet = addressOf(from);

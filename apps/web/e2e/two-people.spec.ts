@@ -5,11 +5,14 @@
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
 import {
   appStarted,
+  checkScreen,
   expectOff,
+  expectPlainWords,
   holdToSend,
   keyboardOff,
   picturesOn,
   start,
+  tab,
   withFingerprint,
 } from "./kit";
 
@@ -31,16 +34,23 @@ async function apart(
   }
 }
 
+/**
+ * Types a number on Pay, and waits until it was found. One is there already, so the keys are
+ * away. They come back with "Change".
+ */
+async function enter(payer: Page, number: string): Promise<void> {
+  await payer.getByRole("button", { name: "Change the number" }).click();
+  await payer.getByRole("button", { name: "Clear" }).click();
+  await payer.keyboard.type(number.slice(3));
+  await expect(payer.locator('main [data-slot="pictures"]')).toBeVisible({ timeout: 30_000 });
+}
+
 /** Types a number on Pay and stops at the confirm step. */
 async function review(payer: Page, number: string): Promise<void> {
   await payer.goto("/app/pay");
   // The digits are typed for the app: the page that the HTML holds does not hear them.
   await appStarted(payer);
-  // The sample number is there already, so the keys are away. They come back with "Change".
-  await payer.getByRole("button", { name: "Change the number" }).click();
-  await payer.getByRole("button", { name: "Clear" }).click();
-  await payer.keyboard.type(number.slice(3));
-  await expect(payer.locator('main [data-slot="pictures"]')).toBeVisible({ timeout: 30_000 });
+  await enter(payer, number);
   await payer.getByRole("button", { name: "Continue" }).click();
   await expect(
     payer.getByRole("dialog").getByRole("button", { name: /Hold to send/ }),
@@ -118,5 +128,51 @@ test("a number moved to a new wallet stops it too, and is still the same person"
     ).toBeVisible({
       timeout: 60_000,
     });
+  });
+});
+
+test("a payment that repeats says beforehand when it will not go out, and why", async ({
+  browser,
+}, testInfo) => {
+  // It takes two made-up numbers, and the service gives only so many in an hour.
+  test.skip(testInfo.project.name === "reduced-motion", "nothing in it moves on its own");
+  await apart(browser, testInfo, async (owner, payer) => {
+    const number = await start(owner);
+    // Only a wallet that stays can repeat a payment: with it goes the way to stop.
+    await withFingerprint(payer);
+    await start(payer);
+    await tab(payer, "Pay").click();
+    await enter(payer, number);
+    await payer.getByRole("button", { name: "Change to XLM" }).click();
+    await payer.getByRole("button", { name: "Continue" }).click();
+    const tray = payer.getByRole("dialog");
+    await tray.getByRole("button", { name: /^Send with/ }).click();
+    await expect(tray.getByRole("heading", { name: "Sent", exact: true })).toBeVisible({
+      timeout: 90_000,
+    });
+
+    // A made-up number is linked for a week, and the first of these payments is a month away.
+    await tray.getByRole("button", { name: "Repeat every month" }).click();
+    const ends = /^The link of this number ends on \w+ \d+, before that day\. They can keep/;
+    await expect(tray.getByText(/^The next one is due on \w+ \d+\./)).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(tray.getByText(ends)).toBeVisible();
+    await checkScreen(payer, "a payment that repeats");
+    await tray.getByRole("button", { name: "Done" }).click();
+    await tab(payer, "Activity").click();
+    const orders = payer.getByRole("region", { name: "Every month" });
+    await expect(orders.getByText(ends)).toBeVisible();
+
+    // The app looks again every minute.
+    await keyboardOff(owner);
+    await expectOff(owner);
+    await expect(orders.getByText("This number is off, so nothing goes out.")).toBeVisible({
+      timeout: 90_000,
+    });
+    await expect(orders.getByText(/^Next: /)).toHaveCount(0);
+    await expectPlainWords(payer, "a payment that will not go out");
+    await orders.getByRole("button", { name: "Stop" }).click();
+    await expect(orders).toHaveCount(0, { timeout: 60_000 });
   });
 });

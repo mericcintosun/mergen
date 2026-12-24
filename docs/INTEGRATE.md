@@ -72,6 +72,8 @@ mkdir pay-a-number && cd pay-a-number
 npm install @mergenpay/sdk @stellar/stellar-sdk
 ```
 
+npm may warn about axios. Stellar's own SDK asks for an older version of it, and this in your `package.json`, before you install, brings the corrected one: `"overrides": { "axios": "^1.22.0" }`.
+
 Save this as `pay.mjs`:
 
 <!-- from: examples/quickstart/pay.mjs -->
@@ -132,7 +134,7 @@ What happened:
 
 To build, sign and send in steps of your own, use `resolvePhone`, `prepareCheckedPayment` and `submitSigned`: see [the SDK](../packages/sdk/README.md).
 
-**Does a payment of yours wait for a second signature?** It can wait for days, with `validForSeconds`, and Stellar still looks the number up when the money moves. [examples/two-approvals](../examples/two-approvals) does that with an account that needs two signatures, and lists what can spoil a payment while it waits.
+**Does a payment of yours wait for a second signature?** It can wait for days, with `validForSeconds` in `prepareCheckedPayment`, and Stellar still looks the number up when the money moves. [examples/two-approvals](../examples/two-approvals) does that with an account that needs two signatures, and lists what can spoil a payment while it waits.
 
 ## A web page, with any wallet
 
@@ -188,6 +190,8 @@ There is nothing to build. Mergen answers Stellar's standard address lookup (SEP
 ```text
 +447700900100*mergen-pi.vercel.app
 ```
+
+By their own code, which we read on 24 December 2026, these take such an address when somebody sends, also on the test network: [Varial](https://github.com/stellar/freighter/blob/bad38ffc05714e10d5ea2298c2cec180337e25f2/extension/src/helpers/stellar.ts#L361-L376) (formerly Freighter), [StellarTerm](https://github.com/stellarterm/stellarterm/blob/9b9f840a61345db4ff0cc6a099b439fc301b0704/src/lib/helpers/Validate.js#L94) and Stellar's [Account Viewer](https://github.com/stellar/account-viewer-v2/blob/a8941157f5128723bd3482a2d90ac885c041d3bb/src/components/SendTransaction/CreateTransaction.tsx#L175-L179). Not every wallet does. [Albedo](https://github.com/stellar-expert/albedo/blob/0abb1b84ac127a06426cad972f080d0e1c96f0f9/frontend/src/ui/wallet/transfer/transfer-destination-view.js#L27) takes no domain with a hyphen in it, so it refuses this one, and [xBull](https://github.com/Creit-Tech/xBull-Wallet/blob/8308875557be12f25aac9b984152c822d2ff1989/src/app/shared/forms-validators/valid-recipient.validator.ts#L8-L26) takes no such address at all.
 
 What the wallet asks behind it:
 
@@ -370,7 +374,9 @@ const { id } = await createOrder({
 });
 ```
 
-The money stays in the payer's wallet. When a payment is due, anybody can trigger it (`runOrder`, or `askToRunOrder` to have the number service do it), and it can go to nobody else. If somebody else gets the number, the order pays nobody. The last payment has to be within 160 days. The whole program is [examples/standing-order](../examples/standing-order).
+The money stays in the payer's wallet. When a payment is due, anybody can trigger it (`runOrder`, or `askToRunOrder` to have the number service do it), and it can go to nobody else. Nothing on Stellar starts by itself, so somebody has to look every day. In the public demo [a job of ours](ARCHITECTURE.md#a-standing-order) does that, for every order. With contracts of your own, you need a job of your own. If somebody else gets the number, the order pays nobody. The last payment has to be within 160 days. The whole program is [examples/standing-order](../examples/standing-order).
+
+**The number has to be linked on that day.** The link of a real number ends after 30 days and that of a made-up one after a week, unless its owner renews it. Then `runOrder` throws `expired`, and `askToRunOrder` says `false`. Nothing is lost: the payment waits until the next one is due, and it goes out once the same wallet has linked the number again. So an app that shows an order should look the number up as well, and say when its link ends before the next payment.
 
 ## Real phone numbers
 
@@ -392,6 +398,7 @@ A contract, and a call that you put together yourself, has to name whose word it
 - **Take the identifier that fits.** `resolvePhone` gives it as `record.identifier`, and [the core package](../packages/core/README.md#how-an-identifier-is-derived) says how both are made.
 - **If your contract takes both kinds,** put both attesters into the list that you give to `resolve` or `pay`. A call asks for one identifier, and only one of the two has a record under it. But a contract cannot see which kind of identifier it was given. So with both in the list you also accept our word, because a key can vouch for any identifier.
 - **To accept only what Telegram has signed,** name the contract and nobody else. In the SDK that is a `deployment` with `attester: TESTNET_DEPLOYMENT.telegram.contractId`. Made-up numbers are not found then.
+- **Never put the practice contract into a list of attesters.** On our site people can try all this with [a practice login](ARCHITECTURE.md#the-practice-login) and one of the numbers +1 212 555 0100 to 0199. The contract behind it, `CD7MIKHBJF2KURSWNCKZ7A7Z4VNWY5IKUCTJAQWC2VVWN6RK5WKWMJHT`, believes a key that everybody knows, so everybody can have it vouch for any number. Your contract does not see which number an identifier stands for, so it could not tell. The packages take its word for those hundred numbers only, and only in [an app that names it](../packages/sdk/README.md#the-practice-login).
 
 ### Let people link theirs in your app
 
@@ -426,6 +433,7 @@ const linked = await claimProvenNumber({
 | `error`       | What happened                                                                                     | What helps the person                           |
 | ------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | `not_proven`  | The answer names no number, is for another wallet or older than 15 minutes, or Stellar refused it | Log in again                                    |
+| `not_a_phone` | The number works in Telegram only (+888…), so nobody could pay it                                 | An account there with a phone number            |
 | `no_proof`    | This device could not make the proof                                                              | Another device, or a browser that is up to date |
 | `taken`       | The number leads to another wallet                                                                | Unlink it or move it there, or wait for its end |
 | `unavailable` | A service or the network could not be asked, or your `deployment` names no such contract          | Try again in a moment                           |
@@ -439,7 +447,7 @@ It can also end like any other link: `declined`, `low_reserve` (the 0.5 XLM for 
 - **It still rests on Telegram.** Telegram says who has which number: we took our own word out, and not theirs. It can also find out which wallet its user linked, because it knows the answer that it signed.
 - **It does not help against a dishonest page.** While somebody links their number, the page could ask Telegram for an answer for a wallet of its own.
 - **It is not for "one gift for each number".** The proof does not show that a number has only one identifier. With a wrong secret, a person gets another one for their own number. Nobody ever looks for that one, so no payment goes wrong. But a contract that gives something once for each number must not take this contract's word: the same person could come again and again. [Ours](#a-contract) stays with an attester that has a key.
-- **It does not last.** Numbers change hands, so a link ends after 30 days and the person logs in again. In the same wallet they stay the same person, with the same pictures. Until it ends, only that wallet can unlink the number or move it, and somebody who has lost the wallet has to wait.
+- **It does not last.** Numbers change hands, so a link ends after 30 days and the person logs in again, before the end or after it. In the same wallet they stay the same person, with the same pictures. Until it ends, only that wallet can unlink the number or move it, and somebody who has lost the wallet has to wait.
 - **It does not outlive Telegram's key.** When Telegram signs with a new one, a new contract is needed, and people link their numbers again.
 - **It is a trial, and not for real money.** Nobody from outside has checked our contract, the circuit, which says what a proof has to show, or the parts of the proof checker that our proofs go through: OpenZeppelin's audit of that checker covers an earlier version. The curve under the proofs has been called insecure. So somebody who breaks one of these parts may get a false proof past the contract and link a number that is not theirs. [What is known, and what it takes](../SECURITY.md#known-and-not-solved-yet). Real numbers are on the test network only, for trying out.
 

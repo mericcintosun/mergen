@@ -40,6 +40,7 @@ describe("the demo", () => {
     expect(health).toMatchObject({
       contractId: DEMO.directory,
       telegram: DEMO.telegram.contractId,
+      practice: DEMO.practice.contractId,
       keyVersion: 1,
     });
     const key = await (await get(demo, "/svc/pepper/v1/key")).json();
@@ -103,23 +104,29 @@ describe("a deployment that is not there", () => {
       directory: DEMO.directory,
       mandate: DEMO.mandate,
       telegram: DEMO.telegram.contractId,
+      practice: DEMO.practice.contractId,
       lookupKeyVersion: 1,
       lookupPublicKey: DEMO.lookupPublicKey,
     });
     for (const part of Object.keys(deploymentFrom(DEMO)!)) {
-      if (part === "telegram") continue;
+      if (part === "telegram" || part === "practice") continue;
       expect(deploymentFrom({ ...DEMO, [part]: undefined }), part).toBeNull();
     }
     expect(deploymentFrom({ ...DEMO, network: "mainnet" })).toBeNull();
   });
 
-  it("may be without a contract for real numbers, and a malformed one is a mistake", () => {
+  it.each(["telegram", "practice"])("may be without the %s contract, but not wrong", (name) => {
     for (const none of [undefined, null]) {
-      expect(deploymentFrom({ ...DEMO, telegram: none })).toMatchObject({ telegram: null });
+      expect(deploymentFrom({ ...DEMO, [name]: none })).toMatchObject({ [name]: null });
     }
     for (const wrong of [{}, { app: "1234567890" }, { contractId: "" }, [], "C", "", 1, false]) {
       const what = JSON.stringify(wrong);
-      expect(deploymentFrom({ ...DEMO, telegram: wrong }), what).toBeNull();
+      expect(deploymentFrom({ ...DEMO, [name]: wrong }), what).toBeNull();
     }
+  });
+
+  it("does not take the practice contract for the one that vouches for real numbers", async () => {
+    // Everybody knows its key, so everybody could vouch for anybody's number on such a host.
+    await expectClosed(demo, { ...deploymentFiles, demo: { ...DEMO, telegram: DEMO.practice } });
   });
 });

@@ -1,0 +1,267 @@
+/*
+ * The look of the practice login (practice-login.ts), a small page beside the app. It has the
+ * colours, the type and the shapes of index.css without the rest of it, so that the window opens
+ * at once. vite.own-page.test.ts compares every value below with the one there.
+ */
+@import "@fontsource-variable/schibsted-grotesk";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+:root {
+  color-scheme: light;
+  --background: #f5f3ee;
+  --foreground: #17181a;
+  --card: #fdfcf9;
+  --primary: #17181a;
+  --primary-foreground: #f5f3ee;
+  --muted: #ece9e2;
+  --muted-foreground: #5e5b55;
+  --destructive: #b42318;
+  --input: #8a8478;
+  --ring: #1e5a47;
+  --number-ink: #8a3a1c;
+  --elevation-card:
+    0 0 0 1px rgb(23 24 26 / 0.06), 0 1px 2px rgb(23 24 26 / 0.04),
+    0 4px 12px -4px rgb(23 24 26 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.7);
+  --logo-tile: #17181a;
+  --logo-ink: #f5f3ee;
+  --logo-number: #e59a74;
+  --logo-wallet: #7fc4a8;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #121314;
+  --foreground: #ece9e3;
+  --card: #1c1d1f;
+  --primary: #ece9e3;
+  --primary-foreground: #17181a;
+  --muted: #232427;
+  --muted-foreground: #a19d95;
+  --destructive: #f2877b;
+  --input: #6e6c68;
+  --ring: #7fc4a8;
+  --number-ink: #e59a74;
+  --elevation-card:
+    0 0 0 1px rgb(0 0 0 / 0.4), 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 12px -4px rgb(0 0 0 / 0.4),
+    inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --logo-tile: #ece9e3;
+  --logo-ink: #17181a;
+  --logo-number: #a94a26;
+  --logo-wallet: #1e5a47;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font:
+    16px/24px "Schibsted Grotesk Variable",
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+main {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px 20px max(24px, env(safe-area-inset-bottom));
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.brand svg {
+  width: 32px;
+  height: 32px;
+}
+.tile {
+  fill: var(--logo-tile);
+}
+.keys {
+  fill: var(--logo-ink);
+  opacity: 0.2;
+}
+.arc {
+  fill: none;
+  stroke: var(--logo-ink);
+  stroke-width: 2.25;
+  stroke-linecap: round;
+}
+.number {
+  fill: var(--logo-number);
+}
+.wallet {
+  fill: var(--logo-wallet);
+}
+
+h1 {
+  margin-top: 28px;
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+}
+
+.lead {
+  margin-top: 8px;
+  font-size: 17px;
+  line-height: 24px;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+.lead strong {
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+/* The number card of the app: card stock with the country's code on a tab. */
+.card {
+  position: relative;
+  margin: 46px 0 24px;
+  padding: 16px 20px 18px;
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--elevation-card);
+}
+.tab {
+  position: absolute;
+  top: -22px;
+  left: 24px;
+  height: 22px;
+  padding: 3px 12px;
+  border-radius: 10px 10px 0 0;
+  background: var(--card);
+  box-shadow: var(--elevation-card);
+  clip-path: inset(-6px -6px 0 -6px);
+  color: var(--number-ink);
+  font:
+    500 12px/16px "IBM Plex Mono",
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+label {
+  display: block;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+input {
+  width: 100%;
+  height: 48px;
+  margin-top: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--input);
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font:
+    500 22px/28px "IBM Plex Mono",
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+input[aria-invalid="true"] {
+  border-color: var(--destructive);
+}
+.line {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+.line[hidden],
+.problem:empty {
+  display: none;
+}
+.problem {
+  color: var(--destructive);
+}
+
+.primary,
+.quiet {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 150ms;
+}
+.primary {
+  height: 48px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font: inherit;
+  font-weight: 600;
+}
+.quiet {
+  height: 44px;
+  margin-top: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+}
+.primary:active,
+.quiet:active {
+  transform: scale(0.97);
+}
+.primary:disabled {
+  opacity: 0.4;
+}
+a.primary {
+  margin-top: 28px;
+}
+@media (hover: hover) {
+  .quiet:hover {
+    background: var(--muted);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .primary,
+  .quiet {
+    transition: none;
+  }
+}
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.note {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  color: var(--muted-foreground);
+}
+
+/* A link opens it as a tab of its own, which has more room than the small window. */
+@media (min-width: 720px) {
+  main {
+    padding-top: 56px;
+  }
+}

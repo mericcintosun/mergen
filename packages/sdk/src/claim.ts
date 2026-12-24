@@ -9,7 +9,7 @@ import {
   type RecordView,
 } from "@mergenpay/core";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
-import { settlePlaces, withAttester, type Places, type SettledPlaces } from "./deployment";
+import { settlePlaces, withOwnAttester, type Places, type SettledPlaces } from "./deployment";
 import { buildRevokeOperation } from "./directory";
 import { asMergenError } from "./errors";
 import { errorCodeOf, getFetch, isObject, joinUrl, requestJson, retryAfterOf } from "./http";
@@ -175,7 +175,7 @@ export async function revokeNumber(
   if (!isIdentifier(opts.identifier)) return { ok: false, error: "not_found" };
   const { directory, attesterUrl } = settlePlaces(opts);
   if (!directory) return revokeInStandIn(attesterUrl, opts.owner, opts.identifier, opts.fetch);
-  const record = withAttester(directory, opts.attester);
+  const record = withOwnAttester(directory, opts.attester);
   if (!record) return { ok: false, error: "unavailable" };
 
   try {

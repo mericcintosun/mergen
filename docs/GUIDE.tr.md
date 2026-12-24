@@ -29,7 +29,7 @@ Başlamanın başka yolları da düğmenin altında:
 - Bu tarayıcıda bir Stellar cüzdanı kullanıyorsan **Zaten bir Stellar cüzdanım var**.
 - Yeni bir telefonla geri geldiysen **Daha önce burada cüzdan oluşturdum**.
 - Yalnızca göndereceksen **Yalnızca para göndermek istiyorum**. Bunun için numara gerekmez.
-- Kendi numaranı bağlayacaksan **Kendi numaramı kullan**. Senin olduğunu Telegram onaylar. [Nasıl olduğu](#kendi-numaran) aşağıda.
+- Kendi numaranı bağlayacaksan **Kendi numaramı kullan**. Senin olduğunu Telegram onaylar. [Nasıl olduğu](#kendi-numaran) aşağıda. [Numaranı vermeden de deneyebilirsin](#yalnızca-bakıyor-musun).
 
 ### 2. Para al
 
@@ -56,9 +56,19 @@ Kimseyi beklemeden görmek istersen **Test cüzdanımızdan $1 al** düğmesine 
 
 Numaranın senin olduğunu Telegram onaylar, Stellar da bunu kendisi kontrol eder. Bizim sözümüze güvenmen gerekmez, numaran da sunucularımıza gelmez.
 
-Bağlantı 30 gün sürer. Sonra yeniden giriş yaparsın, çünkü numaralar el değiştirir.
+Bağlantı 30 gün sürer, çünkü numaralar el değiştirir. Dilersen [süresini uzatabilirsin](#numaranın-süresini-uzat).
 
 İki şeyi bilmende fayda var. Telegram hangi cüzdanın senin olduğunu bulabilir. Biz de olası bütün numaraları deneyerek bunu bulabiliriz. Numaranı bağladığın anda da sayfamızın dürüst olması gerekir, çünkü Telegram'a soran odur.
+
+### Yalnızca bakıyor musun?
+
+Bunların hepsini numaranı vermeden, Telegram'a girmeden de deneyebilirsin. Yine **Kendi numaramı kullan** ile başla. Cüzdanın hazır olunca, Telegram düğmesinin altındaki **Yalnızca bakıyor musun? Prova girişiyle dene** düğmesine bas.
+
+Küçük bir pencere açılır. Burası Telegram değil, bizim bir sayfamız. Uydurma bir numara hazır gelir. İstersen +1 212 555 0100 ile 0199 arasından başka bir numara yazabilirsin. Bunlar kimsenin numarası değil. Oraya yazdığın hiçbir şey kimseye gönderilmez.
+
+Bundan sonrası gerçek. Telefonun ya da bilgisayarın aynı işi yapar, Stellar aynı kontrolü yapar ve o numaraya herkes para gönderebilir. Gerçek olmayan tek şey giriştir. Bu yüzden böyle bir numaranın olduğu her ekranda şu yazar: "Bu bir prova numarası. Girişi gerçek değildi." Ona para gönderen de bunu okur.
+
+Bağlantı bir gün sonra biter, böylece o numarayı başkası da kullanabilir.
 
 ## Üç resim
 
@@ -82,14 +92,22 @@ Resimleri kimse seçmez, biz de seçemeyiz. Kurayla belirlenirler ve numara baş
 
 **Peki birinin eski cüzdanın için önceden onayladığı bir ödeme varsa?** Mergen ile ödüyorsa o ödeme durdurulur, para onda kalır. Uygulama bunu sana gösterir. Sen cüzdan değiştirmeden önce test cüzdanımız eski cüzdanın için bir dolar onaylar. Değiştirdikten sonra **İki ödemeyi de gönder** düğmesine bas: o bir dolar durdurulur, sonraki ödeme yeni cüzdanına ulaşır.
 
+## Numaranın süresini uzat
+
+Uydurma bir numara 7 gün, kendi numaran 30 gün bağlı kalır. Ne zamana kadar bağlı olduğunu **Numaram** sekmesinde görürsün. Oradaki **Süresini uzat** düğmesine basınca süre baştan başlar. Kendi numaransa Telegram sana bir kez daha sorar. Üç resmin aynı kalır.
+
+Süre çoktan dolduysa düğmede **Tekrar bağla** yazar. Numarayı bu arada başkası almadıysa işe yarar.
+
 ## Her ay aynı tutar
 
 Burada oluşturduğun cüzdandan para gönderince makbuzda bir düğme çıkar: **Her ay tekrarla**. Mergen aynı tutarı birer ay arayla beş kez daha gönderir.
 
-- Para, her gönderime kadar kendi cüzdanında kalır.
-- Kişi cüzdan değiştirirse para yenisine gider. Numarasını kapatırsa durur.
+- Para, her gönderime kadar kendi cüzdanında kalır. O gün orada olması gerekir.
+- Her gönderim, günü gelince en geç bir gün içinde kendiliğinden yapılır. Bunun için Mergen'i açman gerekmez.
+- Kişi cüzdan değiştirirse para yenisine gider. Numarasını kapatırsa ya da numara başkasına geçerse gönderimler durur.
+- Numaranın o gün bağlı olması gerekir. Süresi daha önce doluyorsa bunu makbuzda ve **Hareketler** sekmesinde görürsün. Sahibi [numaranın süresini uzatabilir](#numaranın-süresini-uzat).
+- Süre dolmuşsa gönderim, numara tekrar bağlanana kadar en fazla bir ay bekler. Sonra o gönderim atlanır.
 - İstediğin an **Hareketler** sekmesinden durdurabilirsin.
-- Bu denemede gönderim, günü geldiğinde ya da sonrasında, cüzdanın Mergen'de açıkken yapılır.
 
 ## Numarayı kapat
 
@@ -119,6 +137,9 @@ Stellar herkese açıktır. Hangi cüzdanın hangisine, ne kadar ve hangi notla 
 
 **Numaramı başkası alabilir mi?**
 Cüzdanına gittiği sürece hayır. Bağlantı bitince numara başkasına geçebilir. O kişinin resimleri farklı olur, sana daha önce Mergen ile para gönderenler uyarılır.
+
+**Biri prova girişiyle benim numaramı bağlayabilir mi?**
+Hayır. O giriş yalnızca yüz uydurma numara için geçerlidir. Senin numaranda ise yalnızca Telegram'ın onayı geçer.
 
 **Mergen'i bilmeyen biri bana gönderebilir mi?**
 Evet, birçok Stellar cüzdanından. Ne yazacağını **Paylaş** düğmesinin verdiği metin anlatır. O kişi resimleri ve uyarıları görmez. Bazı telefon ve bilgisayarlarda oluşan cüzdana yalnızca Mergen kullananlar gönderebilir. O zaman metinde yalnızca numaran olur.

@@ -10,6 +10,7 @@ import {
   hashOf,
   iso,
   linkedState,
+  mineOf,
   setup,
   txHref,
   type World,
@@ -29,7 +30,8 @@ const payment = (over: Partial<IncomingPaymentSummary> = {}): IncomingPaymentSum
 
 /** The app with a number linked a day ago, and one look at what arrived since. */
 function linked(world: World = {}) {
-  const app = setup({ ...world, state: linkedState(PASSKEY, { claimedAt: SINCE }) });
+  const record = { claimedAt: SINCE, ownerSince: SINCE };
+  const app = setup({ ...world, state: linkedState(PASSKEY, record) });
   const items = () => app.state().incoming.items;
   const poll = () => app.effects.pollOnce(PASSKEY.address, SINCE);
   return { app, items, poll };
@@ -59,6 +61,16 @@ describe("asking what arrived", () => {
     ]);
     expect(items()[0]?.href).toBe(txHref(hashOf("a")));
     expect(app.state().incoming.watcher).toBe("polling");
+  });
+
+  it("goes on where it was when the number is kept for longer", async () => {
+    // The payment came while the link was being renewed, and was not listed yet.
+    const { app, items, poll } = linked({ sdk: listing(payment({ at: iso(NOW - 5_000) })) });
+    const { record } = mineOf(app.state(), "linked").claim;
+    app.dispatch({ type: "KEEP_REQUESTED" });
+    app.dispatch({ type: "KEEP_DONE", record: { ...record, claimedAt: iso(NOW) }, at: NOW });
+    await poll();
+    expect(items()).toHaveLength(1);
   });
 
   it("does not call money the wallet changed for itself a payment", async () => {

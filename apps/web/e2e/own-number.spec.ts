@@ -5,6 +5,10 @@
  * In the sandbox the window is a pretend Telegram, which is a page of the app itself, and the
  * sandbox's contract takes what it signs. Everything else is real: the page makes the proof
  * itself, Stellar checks it, and another wallet pays the number afterwards.
+ *
+ * The public site goes by the real Telegram, so nobody can link a number there in a test. It has
+ * a practice login beside it, for those same made-up numbers. The tests at the end are about
+ * that, and run against a deployment only (E2E_BASE_URL).
  */
 import { lookupPublicKeyFromHex } from "@mergenpay/core";
 import { resolvePhone } from "@mergenpay/sdk";
@@ -22,6 +26,7 @@ import {
   numberOn,
   picturesOn,
   stored,
+  tab,
   withFingerprint,
 } from "./kit";
 
@@ -30,19 +35,30 @@ const isPublic = Boolean(process.env.E2E_BASE_URL);
 
 const OWN = /^\+121255501\d\d$/;
 const CONFIRMED = "Telegram has confirmed this number.";
+/** The quiet line under the button for Telegram, and what a number says that came from it. */
+const OFFER = "Just looking? Practise with a pretend login";
+const PRACTISED = "This is a practice number. The login was a pretend one.";
 /** The large files of the prover, by their names in development and in the finished site. */
 const PROVER_FILES = /\/(barretenberg\.wasm|acvm_js_bg\.wasm|bn254_g1)[^/]*$/;
 
-/** One that nobody has linked. A test that was stopped half way keeps its number for 30 days. */
+/** One that nobody has linked. A test that was stopped half way keeps its number for a while. */
 async function freeNumber(baseURL: string): Promise<string> {
-  const { rpcUrl, directory: contractId, attester, telegram } = sandbox;
+  const file = isPublic ? demo : sandbox;
+  const { rpcUrl, directory: contractId, attester, telegram } = file;
+  const practice = isPublic ? { ...demo.practice, insteadOf: attester } : null;
   for (let attempt = 0; attempt < 20; attempt++) {
     const number = `+121255501${String(Math.floor(Math.random() * 100)).padStart(2, "0")}`;
     const { status } = await resolvePhone(number, {
-      directory: { rpcUrl, contractId, attester, telegram: { ...telegram, insteadOf: attester } },
+      directory: {
+        rpcUrl,
+        contractId,
+        attester,
+        telegram: { ...telegram, insteadOf: attester },
+        practice,
+      },
       attesterUrl: `${baseURL}/svc/attester`,
       pepperUrl: `${baseURL}/svc/pepper`,
-      lookupKey: lookupPublicKeyFromHex(sandbox.lookupPublicKey, sandbox.lookupKeyVersion),
+      lookupKey: lookupPublicKeyFromHex(file.lookupPublicKey, file.lookupKeyVersion),
     });
     if (status === "none" || status === "expired") return number;
   }
@@ -82,7 +98,7 @@ function saidBy(url: string, body: Buffer | null): string {
 test.describe("a number of one's own", () => {
   test.skip(isPublic, "The public site takes no answers of a pretend Telegram.");
 
-  test("is linked with Telegram, is paid, and is there again on the next visit", async ({
+  test("is linked with Telegram, is paid, is there again on the next visit, and is kept", async ({
     page,
     context,
     baseURL,
@@ -100,6 +116,8 @@ test.describe("a number of one's own", () => {
     await withFingerprint(page);
     await chooseOwn(page);
     await checkScreen(page, "before Telegram");
+    // There is nothing to practise here: this Telegram is a pretend one already.
+    await expect(page.getByRole("button", { name: OFFER })).toHaveCount(0);
     const answer = page.evaluate(
       () =>
         new Promise<string>((resolve) =>
@@ -116,7 +134,10 @@ test.describe("a number of one's own", () => {
     // 3. The number is linked for a month, and the card says whose word that is.
     expect(await numberOn(page, OWN)).toBe(number);
     await expect(main.getByText(CONFIRMED)).toBeVisible();
-    await expect(main.getByText(/^Ends in (29|30) days\. After that, log in/)).toBeVisible();
+    const ends = main.getByText(
+      /^Ends in (29|30) days\. To keep it longer, say yes in Telegram again\.$/,
+    );
+    await expect(ends).toBeVisible();
     await expect(page.getByText("In your wallet")).toBeVisible({ timeout: 30_000 });
     await checkScreen(page, "the own number at work");
     const pictures = await picturesOn(main);
@@ -150,16 +171,40 @@ test.describe("a number of one's own", () => {
     await expect(main.getByText(CONFIRMED)).toBeVisible();
     expect(await picturesOn(main)).toBe(pictures);
 
-    // 6. Turned off, it is off for everybody.
+    // 6. Kept for longer: Telegram opens straight from the press again. The answer has to be
+    // about this number, so one about another number changes nothing.
+    const other = `${number.slice(0, -2)}${String((Number(number.slice(-2)) + 1) % 100).padStart(2, "0")}`;
+    const keep = page.getByRole("button", { name: "Keep it longer" });
+    const askAgain = async () => (await Promise.all([page.waitForEvent("popup"), keep.click()]))[0];
+    await (await askAgain()).close();
+    await expect(keep).toBeEnabled();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    await share(await askAgain(), other);
+    await expect(page.getByRole("alert")).toHaveText(
+      /^Telegram answered with a different number\./,
+    );
+    await checkScreen(page, "another number at Telegram");
+    await share(await askAgain(), number);
+    await expect(page.getByText("Your device is checking Telegram’s answer…")).toBeVisible();
+    await expect(page.getByText(/^Done\. Your number stays linked until \w+ \d+\.$/)).toBeVisible({
+      timeout: 120_000,
+    });
+    await expect(ends).toBeVisible();
+    expect(await numberOn(page, OWN)).toBe(number);
+    expect(await picturesOn(main)).toBe(pictures);
+    await checkScreen(page, "the own number, kept for longer");
+
+    // 7. Turned off, it is off for everybody.
     await keyboardOff(page);
     await expectOff(page);
     await expect(page.getByTestId("off-check")).toHaveText("Checked just now", { timeout: 30_000 });
 
-    // 7. Neither the number nor Telegram's answer has gone anywhere, or was kept.
+    // 8. Neither the numbers nor Telegram's answer have gone anywhere, or were kept.
     expect(claims.length).toBeGreaterThan(100);
     expect(sent.length).toBeGreaterThan(20);
     for (const text of [...sent, said.join("\n"), kept, await stored(page), page.url()]) {
       expect(mentions(text, number), "the number").toBe(false);
+      expect(mentions(text, other), "the other number").toBe(false);
       expect(text.includes(claims), "Telegram's answer").toBe(false);
     }
   });
@@ -262,13 +307,153 @@ test.describe("a number of one's own", () => {
   });
 });
 
+test.describe("the practice login of the public site", () => {
+  test.skip(!isPublic, "The sandbox has none: its Telegram is a pretend one already.");
+
+  test("says that it is not Telegram, and keeps what is typed to itself", async ({
+    page,
+    context,
+  }) => {
+    await page.goto("/privacy");
+    const open = async (language: string) => {
+      const [popup] = await Promise.all([
+        page.waitForEvent("popup"),
+        page.evaluate((lang) => {
+          window.open(`/practice-login?nonce=1&lang=${lang}`);
+        }, language),
+      ]);
+      return popup;
+    };
+    const login = await open("en");
+    await expect(login.getByRole("heading", { name: "Practice login" })).toBeVisible();
+    await expect(login.getByText("This is not Telegram.")).toBeVisible();
+    await expect(login.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex");
+    await expectPlainWords(login, "the practice login");
+
+    // A number that could be somebody's is refused in the window itself.
+    const sent: string[] = [];
+    context.on("request", (r) => sent.push(r.url()));
+    await login.getByRole("textbox", { name: "A made-up number" }).fill("+44 7700 900123");
+    await login.getByRole("button", { name: "Use this number" }).click();
+    await expect(login.getByRole("alert")).toHaveText(/^That number does not work here\./);
+    expect(sent).toEqual([]);
+    // The page could not send it if it wanted to: the browser would stop it.
+    const tried = await login.evaluate(() =>
+      fetch("/robots.txt").then(
+        () => "sent",
+        () => "stopped",
+      ),
+    );
+    expect(tried).toBe("stopped");
+
+    for (const [language, words] of [
+      ["es", "Esto no es Telegram."],
+      ["tr", "Burası Telegram değil."],
+    ] as const) {
+      const local = await open(language);
+      await expect(local.getByText(words)).toBeVisible();
+      await expectPlainWords(local, `the practice login in ${language}`);
+    }
+  });
+
+  test("links a made-up number like one's own, and says to everybody what it is", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    const number = await freeNumber(baseURL!);
+    const sent: string[] = [];
+    context.on("request", (r) => sent.push(saidBy(r.url(), r.postDataBuffer())));
+    const main = page.locator("main");
+    const dialog = page.getByRole("dialog");
+
+    // 1. Telegram stays the one thing to press. The practice login is a quiet line under it.
+    await withFingerprint(page);
+    await chooseOwn(page);
+    await checkScreen(page, "the choice between the two logins");
+    const offer = page.getByRole("button", { name: OFFER });
+    const [login] = await Promise.all([page.waitForEvent("popup"), offer.click()]);
+    await expect(login.getByText("This is not Telegram.")).toBeVisible();
+    await login.getByRole("textbox", { name: "A made-up number" }).fill(number);
+    await login.getByRole("button", { name: "Use this number" }).click();
+
+    // 2. The rest is the real thing: this device makes the proof, and Stellar checks it.
+    await expect(page.getByText("Your device is checking the answer…")).toBeVisible();
+    await expectPlainWords(page, "while the device checks a practice login");
+    expect(await numberOn(page, OWN)).toBe(number);
+    await expect(main.getByText(PRACTISED)).toBeVisible();
+    await expect(page.getByText(CONFIRMED)).toHaveCount(0);
+    await expect(main.getByText(/^Ends in (1 day|2\d hours)$/)).toBeVisible();
+    await expect(page.getByText("In your wallet")).toBeVisible({ timeout: 30_000 });
+    await checkScreen(page, "a practice number at work");
+    const pictures = await picturesOn(main);
+
+    // 3. Whoever pays it is told the same, before and while they decide.
+    await page.getByRole("button", { name: "Receive $1 from our test wallet" }).click();
+    await expect(main.getByText("Your three pictures")).toBeVisible({ timeout: 30_000 });
+    expect(await picturesOn(main)).toBe(pictures);
+    await expect(main.getByText(PRACTISED)).toBeVisible();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(dialog.getByText(PRACTISED)).toBeVisible();
+    await expect(page.getByText(CONFIRMED)).toHaveCount(0);
+    await checkScreen(page, "confirm a payment to a practice number");
+    await holdToSend(page);
+    await expect(dialog.getByRole("heading", { name: "Sent", exact: true })).toBeVisible({
+      timeout: 90_000,
+    });
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await tab(page, "My number").click();
+    await expect(main.getByText(/^\+\$1$/)).toBeVisible({ timeout: 90_000 });
+
+    // 4. Turned off, so the next person can have it. The number was in nothing that was sent.
+    await keyboardOff(page);
+    await expectOff(page);
+    expect(sent.length).toBeGreaterThan(20);
+    for (const text of sent) expect(mentions(text, number), "the number").toBe(false);
+  });
+
+  test("opens in a new tab where the browser opens no window for the page", async ({
+    page,
+    baseURL,
+  }) => {
+    const number = await freeNumber(baseURL!);
+    await page.addInitScript(() => {
+      window.open = () => null;
+    });
+    await withFingerprint(page);
+    await chooseOwn(page);
+    await page.getByRole("button", { name: OFFER }).click();
+    await expect(page.getByRole("alert")).toHaveText(/^Your browser did not open the window\./);
+    // The person has chosen this login, so its link is the one to press now.
+    const link = page.getByRole("link", { name: "Open the practice login in a new tab" });
+    await expect(link).toBeFocused();
+    await checkScreen(page, "the practice login behind a link");
+
+    const follow = async () => (await Promise.all([page.waitForEvent("popup"), link.click()]))[0];
+    await (await follow()).getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("alert")).toHaveText(/^You left the practice login\./);
+
+    const login = await follow();
+    await login.getByRole("textbox", { name: "A made-up number" }).fill(number);
+    await login.getByRole("button", { name: "Use this number" }).click();
+    await expect(page.getByText("Your device is checking the answer…")).toBeVisible();
+    // From here on nothing is different from the test above, so it stops before the link.
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(page.getByText("You stopped. Nothing was linked.")).toBeVisible();
+  });
+});
+
 test("the public site asks Telegram itself, and takes nobody else's word", async ({
   page,
   context,
   baseURL,
 }) => {
   test.skip(!isPublic, "The sandbox has a pretend Telegram of its own.");
-  // A window at Telegram's address, with an answer that Telegram has not signed.
+  // A window at Telegram's address, with an answer that Telegram has not signed. It names a
+  // practice number, because every number in these tests is one that nobody has. The app knows
+  // that such a number is not Telegram's to confirm, and refuses it before it asks Stellar, in
+  // the same words. That the contract refuses the signature as well is in its own tests
+  // (contracts/telegram-attester) and in `pnpm chain:practice`.
   await context.route("https://oauth.telegram.org/**", async (route) => {
     const asked = new URL(route.request().url()).searchParams;
     expect(Object.fromEntries(asked)).toEqual({

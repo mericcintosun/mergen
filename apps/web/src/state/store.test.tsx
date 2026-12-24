@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Config } from "@/lib/config";
 import type { MergenActions } from "./actions";
 import { createEffects } from "./effects";
 import type { State } from "./machine";
@@ -13,8 +14,12 @@ import {
   useMergen,
 } from "./store";
 import {
+  DAY,
   FRIEND,
+  NOW,
+  OWN,
   PASSKEY,
+  PRACTICE,
   TEST,
   addressOf,
   config,
@@ -22,7 +27,9 @@ import {
   fakeSdk,
   fakeWallets,
   hashOf,
+  iso,
   linkedState,
+  practising,
   recordView,
 } from "./test-kit";
 
@@ -39,14 +46,14 @@ function Screen() {
 }
 
 /** A page with the provider on it, as main.tsx makes it, and nothing of the real world. */
-async function open(initialState?: State) {
+async function open(initialState?: State, over: Partial<Config> = {}) {
   sdk = fakeSdk();
   const page = createRoot(document.createElement("div"));
   root = page;
   await act(async () => {
     page.render(
       <MergenProvider
-        config={config}
+        config={{ ...config, ...over }}
         sdk={sdk}
         initialState={initialState}
         passkeys={fakePasskeys()}
@@ -131,6 +138,19 @@ describe("watching the wallet behind the number", () => {
     expect(accounts).toEqual([PASSKEY.address, addressOf("owner")]);
   });
 
+  it("goes on without a pause when the number is kept for longer", async () => {
+    await open(linkedState(PASSKEY));
+    const longer = { owner: PASSKEY.address, claimedAt: iso(NOW), expiresAt: iso(NOW + 99 * DAY) };
+    const record = recordView(longer);
+    vi.mocked(sdk.claimDemoNumber).mockResolvedValue({ ok: true, number: OWN, record });
+    await act(async () => now.actions.keepNumber());
+    await pass(0);
+    expect(now.state.mine).toMatchObject({ kept: true, claim: { record: longer } });
+    expect(sdk.watchPayments).toHaveBeenCalledTimes(1);
+    // It cost a fee, so what is in the wallet is read again.
+    expect(sdk.readBalances).toHaveBeenCalledTimes(2);
+  });
+
   it("reads the balance at the start and after every payment that arrives", async () => {
     await open(linkedState(PASSKEY));
     expect(sdk.readBalances).toHaveBeenCalledTimes(1);
@@ -176,6 +196,10 @@ describe("what the whole app needs", () => {
   it("knows from its settings whether people can use a number of their own", async () => {
     await open();
     expect(now.state.telegram).toBe("C-TELEGRAM");
+    // The sandbox has no practice login, and the public site has one.
+    expect(now.state.practice).toBeNull();
+    await open(undefined, practising);
+    expect(now.state).toMatchObject({ telegram: "C-TELEGRAM", practice: PRACTICE });
   });
 
   it("reads the payments that repeat each minute while the wallet made here is open", async () => {

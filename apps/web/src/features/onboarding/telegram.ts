@@ -12,7 +12,9 @@
  * The answer names the person's number, so it goes to nobody: this device checks it and makes a
  * proof of it, and only that proof is sent, to Stellar (state/effects/number.ts).
  *
- * In the sandbox the window is a pretend Telegram on this site, which speaks the same protocol.
+ * Two pages of this site speak the same protocol, for people who do not log in to Telegram: the
+ * pretend Telegram of the sandbox, and the practice login of the public site. The caller says
+ * which page is asked (`login`).
  *
  * There are two ways to that window. The app opens it itself, with `window.open` (askTelegram).
  * Where that gives nothing, the person opens it, with a link (telegramLink and hearTelegram).
@@ -161,8 +163,8 @@ export function hearTelegram(
   const telegram = new URL(login, window.location.origin).origin;
   const listen = (event: MessageEvent<unknown>) => {
     const { source } = event;
-    // In the sandbox Telegram is a page of this site, so this page has the right origin as well.
-    // It is never the one that was asked.
+    // A login that is a page of this site has the same origin as this page. This page is never
+    // the one that was asked.
     if (event.origin !== telegram || source === window) return;
     const reply = replyIn(event.data);
     if (!reply) return;

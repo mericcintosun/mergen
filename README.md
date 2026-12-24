@@ -21,7 +21,8 @@ A wallet address belongs to a wallet. Change wallets, and everybody who saved th
 
 Other Stellar wallets can pay the number too, with a plain payment: that one goes by our address service, and has [no second check and no pictures](docs/ARCHITECTURE.md#a-wallet-that-has-never-heard-of-mergen).
 
-- **Try it:** [mergen-pi.vercel.app/app](https://mergen-pi.vercel.app/app). One press, a fingerprint, free test money, no sign-up. In English, Spanish and Turkish.
+- **Try it:** [mergen-pi.vercel.app/app](https://mergen-pi.vercel.app/app). One press, a fingerprint, free test money, no sign-up. A card then leads you from a first payment to one that Stellar stops. In English, Spanish and Turkish.
+- **See the newest part:** press **Use my own phone number** there (on a phone, scroll down to it). If you would rather not use your own, take the practice login: a made-up number goes the same way.
 - **Build with it:** [docs/INTEGRATE.md](docs/INTEGRATE.md). One function call for an app, one line for a contract, one settings entry for an AI assistant.
 - **Run it:** `pnpm install && pnpm dev`, in [How to run](#how-to-run).
 - **Check it:** two commands, in [Verify it](#verify-it). Each claim has a file, a test or a transaction next to it.
@@ -69,6 +70,8 @@ One recorded run of `pnpm chain:telegram`, with an earlier contract: a number is
 
 Those runs have a pretend Telegram. Before this went public, one of us went the whole way with the real one, on 23 December 2026: Telegram's own answer, a proof made on a laptop, and a link that the contract of the public site took. The wallet was a new one for this trial, and the link was turned off right after.
 
+**See it without your own number.** On [the public site](https://mergen-pi.vercel.app/app), press **Use my own phone number** and make a wallet. Under the button for Telegram there is then a practice login: a page of ours, which says that it is not Telegram and takes the made-up numbers +1 212 555 0100 to 0199 only. All that comes after it is real: the proof on your device, the check on Stellar, the link and the payments. That page signs with a key that everybody knows, for a second contract with the same code. So every reader of ours takes the word of that contract for those hundred numbers and for no other ([why that does no harm](docs/ARCHITECTURE.md#the-practice-login)). One recorded run of `pnpm chain:practice` on the contracts of the public site: a practice number is [linked](https://stellar.expert/explorer/testnet/tx/dc84e674e04e2f8cef70deddef41d29488c5804cdb602500170ac4a1592d5f3f) and [paid](https://stellar.expert/explorer/testnet/tx/b56130e9a2cc0d0cddf67e3520dab79bbb3aa55829c1e55e970f145eeda1b8a7), and the contract for real numbers [refuses the same login](https://stellar.expert/explorer/testnet/tx/43aa4e300fc2ce5224634296e44e6ef31aea5c8a8f581dcb8667d420d1d413d9).
+
 **What is left to trust, and what to know:**
 
 - **Telegram** says who has which number. We took our own word out, not Telegram's. It can also find out which wallet its user linked. Nobody else can, except with our lookup key and by trying every number.
@@ -108,12 +111,12 @@ It builds on earlier work: Stellar's standard for `name*domain` addresses ([SEP-
 | Passkeys                                                       | A wallet that opens with a fingerprint and is a classic account, so that every other wallet can pay it                                                                  | [passkey](packages/passkey)                                                       |
 | [Smart wallets](https://github.com/stellar/smart-account-kit)  | The same wallet where a passkey gives no secret: OpenZeppelin's smart account, a contract that checks the passkey's signature                                           | [passkey/smart](packages/passkey/README.md#a-smart-wallet-for-the-other-passkeys) |
 | [Stellar Wallets Kit](https://stellarwalletskit.dev)           | Link, pay, move and turn off with the wallet somebody already has                                                                                                       | [kit.ts](apps/web/src/state/wallets/kit.ts)                                       |
-| Federation (SEP-0002)                                          | A wallet that takes `name*domain` pays a number today, without a change                                                                                                 | [bridge](services/bridge)                                                         |
+| Federation (SEP-0002)                                          | A wallet that sends to `name*domain` pays a number as it is. By its code, [Varial](docs/INTEGRATE.md#a-wallet-that-takes-namedomain), once Freighter, does              | [bridge](services/bridge)                                                         |
 | BLS12-381                                                      | The blind lookup: the service that helps to find a record does not learn the number                                                                                     | [core](packages/core)                                                             |
 
 ## How to run
 
-You need Node 24 and pnpm 10, and nothing else: no account, no key, no money of yours, and no environment variable.
+You need Node 24 or newer and pnpm, and nothing else: no account, no key, no money of yours, and no environment variable.
 
 ```sh
 git clone https://github.com/mericcintosun/mergen && cd mergen
@@ -123,7 +126,7 @@ pnpm dev
 
 Open http://localhost:5173/app and press **Start**. The first run prepares this machine on Stellar's test network and takes a little longer. A card in the app then offers six things to try, and ticks each one only when a real result came back: link a number, get paid, change wallets, get paid in the new wallet while Stellar stops a payment that was approved for the old one, turn the number off, and try to pay it after that. **Use my own phone number** works there without an account: a page stands in for Telegram and takes made-up numbers only.
 
-Without installing anything, the same app runs at [mergen-pi.vercel.app/app](https://mergen-pi.vercel.app/app). Every other command is in [AGENTS.md](AGENTS.md#commands).
+Without installing anything, the same app runs at [mergen-pi.vercel.app/app](https://mergen-pi.vercel.app/app). There, your own number goes through the real Telegram, and a practice login is under that button for those who only want to look. Every other command is in [AGENTS.md](AGENTS.md#commands).
 
 ## Verify it
 
@@ -148,7 +151,7 @@ pnpm chain:proof
 
 The same proof runs against the public site: `MERGEN_ORIGIN=https://mergen-pi.vercel.app pnpm chain:proof`.
 
-**When does a signed payment ever wait?** When a company's account needs two signatures, for example: one person signs on Monday, and the other one on Wednesday. If the supplier changes wallets on Tuesday, an ordinary payment still goes to the old one, and a payment with Mergen stops. [examples/two-approvals](examples/two-approvals) has both in one run. In a recorded one the ordinary payment [went through](https://stellar.expert/explorer/testnet/tx/725c1b09561e0532ac8697da5d061b64556db9fccbb35e34915d36bcae6ccae9), and the other one was [refused](https://stellar.expert/explorer/testnet/tx/84f1b12a4a38ce602d53f7e007f92789e2c32947a1b3a0670e87d6406f34689f). It needs no `pnpm dev`: `node examples/run.mjs two-approvals`.
+**When does a signed payment ever wait?** When a company's account needs two signatures, for example: one person signs on Monday, and the other one on Wednesday. If the supplier moves the number to a new wallet on Tuesday, an ordinary payment still goes to the old one, and a payment with Mergen stops. [examples/two-approvals](examples/two-approvals) has both in one run. In a recorded one the ordinary payment [went through](https://stellar.expert/explorer/testnet/tx/4cc1bfe13cf1bf29e5e56194bd82a1823d0823c33584fa131dba71ac5545509d), and the other one was [refused](https://stellar.expert/explorer/testnet/tx/f2b92d9c5760c91c9334b2b191508ecf481e3de7f8e312f944535c0fdaeb4cc4). It needs no `pnpm dev`: `node examples/run.mjs two-approvals`.
 
 ### 2. The code on Stellar is this code
 
@@ -168,8 +171,9 @@ Stop `pnpm dev` first. Some of these build the packages again, and the app that 
 | The app, the services and the packages pass their tests                                                                  | `pnpm test`                                                                                                                      |
 | In a browser on the test network: the whole journey, a wallet that survives closing the page, and no number or key leaks | `pnpm --filter @mergenpay/web exec playwright install chromium` once, then `pnpm --filter @mergenpay/web e2e` (about 20 minutes) |
 | The examples in the integration guide run as printed                                                                     | `node examples/run.mjs quickstart`                                                                                               |
+| The practice login has a key that everybody knows. It counts for its hundred made-up numbers and for no other            | `pnpm chain:practice` (about a minute, with the contracts of the public site)                                                    |
 | A wallet can look a number up in the standard way                                                                        | `curl -s 'https://mergen-pi.vercel.app/address?q=%2B447700900100*mergen-pi.vercel.app&type=name'`                                |
-| Types, lint and formatting are clean, and no dependency has a known vulnerability                                        | `pnpm typecheck && pnpm lint && pnpm exec prettier --check . && pnpm audit`                                                      |
+| Types, lint and formatting are clean, and on 24 December no dependency had a known vulnerability                         | `pnpm typecheck && pnpm lint && pnpm exec prettier --check . && pnpm audit`                                                      |
 
 ## On Stellar's test network
 
@@ -181,9 +185,10 @@ The same code is there twice ([contracts/deployments](contracts/deployments)). T
 | `pay`               | [`CC5SE2YC…G6SJA`](https://stellar.expert/explorer/testnet/contract/CC5SE2YCUM22JPMCK6Q26RYWRGCDRXTWGZOUEE2GOIIQFYDYCPMG6SJA) | [`CCCYDQJA…76ZSX`](https://stellar.expert/explorer/testnet/contract/CCCYDQJAD2ASYR5LDYQJWHFNWIIWAMBNXJCMNBUYUJCTKA2Q73D76ZSX) |
 | `mandate`           | [`CBW7KNQK…XRAD6`](https://stellar.expert/explorer/testnet/contract/CBW7KNQKOINWN42LY53T7Z3ZQF5ARDYPMMOFXCP7LSSXHSZJ55OXRAD6) | [`CB5EKXQS…NYJUM`](https://stellar.expert/explorer/testnet/contract/CB5EKXQSJCD2F3CLCQDZKLVWERCUV2AFY6CFDXMQKDSE2OLGYOPNYJUM) |
 | `telegram-attester` | [`CANRMO3V…KP73Z`](https://stellar.expert/explorer/testnet/contract/CANRMO3V424M4JO2TXWJSSIQFP7F2DE6IABME7B6S7HM4LJ4SC3KP73Z) | [`CBMBFHZ2…6NPVO`](https://stellar.expert/explorer/testnet/contract/CBMBFHZ23LKCG2OVP4G4DHXOWQ3MYXDJS5ANADNCVX3ITKWOK6G6NPVO) |
+| the practice login  | [`CD7MIKHB…WMJHT`](https://stellar.expert/explorer/testnet/contract/CD7MIKHBJF2KURSWNCKZ7A7Z4VNWY5IKUCTJAQWC2VVWN6RK5WKWMJHT) | None. A pretend Telegram stands in for every number there                                                                     |
 | `one-per-number`    | [`CCFAR7KD…VFZVY`](https://stellar.expert/explorer/testnet/contract/CCFAR7KDAY6UNHH6QMPK6GTOYW3EOX6LU24P6Z6PUGZ66ZQFJ36VFZVY) | [`CDTOVZJZ…VQXB5`](https://stellar.expert/explorer/testnet/contract/CDTOVZJZLIRZIQLHX63PVWTHWSXY3ELNCDC7EHME3COHL3MOVUUVQXB5) |
 
-`one-per-number` is an example of another contract that uses the directory. None of them has an admin, so nobody can replace their code. The sample number **+44 7700 900 100** is always linked: there is always somebody to pay.
+The practice login has the code of `telegram-attester` once more, with [a key that everybody knows](docs/ARCHITECTURE.md#the-practice-login). `one-per-number` is an example of another contract that uses the directory. None of them has an admin, so nobody can replace their code. The sample number **+44 7700 900 100** is always linked: there is always somebody to pay.
 
 ## On Stellar's main network
 
@@ -295,10 +300,11 @@ The five packages on npm are published from this repository by a [workflow](.git
 | Money                                                          | **Test money**: the test network's XLM and Circle's test dollar. It has no value                                                                                                                                                                                                                                     |
 | Phone numbers                                                  | **Made up**, from +44 7700 900 000 to 999, a range reserved for fiction. Or a person's **own**, which they prove with Telegram, on the test network only                                                                                                                                                             |
 | Who vouches for a number                                       | For a real one **a contract,** by Telegram's signature and a proof from the person's device. Our tests of that use a **pretend Telegram** and made-up numbers; with the real one, one of us tried it before it went public. For a made-up number **our service,** with its key. Every reader chooses whom to believe |
+| The practice login on the public site                          | **Simulated:** a page of ours stands in for Telegram, for the made-up numbers +1 212 555 0100 to 0199 only. All that comes after it is **real:** the proof, the check, the link and the payments. Such a link proves nothing about anybody, and the app says so to its owner and to whoever pays it                  |
 | Exchange rates                                                 | **Real**, from Reflector's feeds on Stellar                                                                                                                                                                                                                                                                          |
 | Wallets that open with a fingerprint                           | **Real**, and new: nobody outside has audited them. A deleted passkey is a lost wallet                                                                                                                                                                                                                               |
 | Hiding the number                                              | **Real** on the public site, with a secret lookup key. We hold it, so we could work out which numbers are linked. The sandbox uses a published test key, which hides nothing                                                                                                                                         |
-| Starting a payment that is due                                 | The app asks for it while it is open, and our service does on request. Anybody may: the contract decides whether it is due                                                                                                                                                                                           |
+| Starting a payment that is due                                 | A [job](.github/workflows/orders.yml) that needs no secret does it once a day, for everybody. The app also does it for the wallet that is open in it. Anybody may: the contract decides whether it is due                                                                                                            |
 | Limits on how often somebody may ask                           | **Simple**: counted in memory, for each running copy of a service                                                                                                                                                                                                                                                    |
 | Security review                                                | **None** from outside for anything that we wrote. The checker of the proofs is audited in an earlier version only, without the parts that our proofs go through ([details](SECURITY.md#what-is-audited-and-what-is-not))                                                                                             |
 | Stellar's main network                                         | **Live** since 19 December 2026, with `directory`, `pay` and one made-up number ([details](#on-stellars-main-network)). The site, the app, `mandate` and real numbers stay on the test network                                                                                                                       |
@@ -349,6 +355,7 @@ Dates are in UTC, and each row can be checked in the git history. [CHANGELOG.md]
 | 22 and 23 December | Version 0.2.3, the rest of that fix, and two examples with other companies on the test network, Fystack and Gaian                                                                                                       | [`v0.2.2...v0.2.3`](https://github.com/mericcintosun/mergen/compare/v0.2.2...v0.2.3)                                                  |
 | 23 December        | The example with Gaian ran in Gaian's sandbox: dollars that came to a phone number paid a PIX code in Brazil. The shop's money and the identity check are simulated                                                     | [the payment on Stellar](https://stellar.expert/explorer/testnet/tx/77cab984363b3534a7506dc375cd5e9b5053af15b2c125b3cdbb8c010585e7f5) |
 | 23 December        | A real number without our word: a circuit, a contract that checks Telegram's signature and the proof, and a prover for the person's own device                                                                          | [`v0.2.3...v0.3.0`](https://github.com/mericcintosun/mergen/compare/v0.2.3...v0.3.0)                                                  |
+| 24 December        | What five outsiders tripped over: the app shows a payment being stopped, a number can be kept for longer, monthly payments go out by themselves, a practice login, and an example with two signatures                   | [`v0.3.0...main`](https://github.com/mericcintosun/mergen/compare/v0.3.0...main)                                                      |
 
 ## Licence
 

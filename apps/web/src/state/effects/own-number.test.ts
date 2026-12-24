@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   OWN,
   PASSKEY,
+  PRACTICE,
+  PRACTICE_SALT,
+  PRACTISED,
   PROOF_REQUEST,
   REAL,
   SMART,
@@ -13,6 +16,7 @@ import {
   linkedTo,
   mineOf,
   ownPlace,
+  practising,
   setup,
   setupAt,
   start,
@@ -83,6 +87,21 @@ describe("a phone number of the person's own", () => {
     ]);
   });
 
+  it("is linked for a day only to a wallet that is gone with the page", async () => {
+    const days = async (how: "passkey" | "test") => {
+      const app = setup();
+      const done = start(app, how, "telegram");
+      await vi.waitFor(() => expect(mineOf(app.state(), "setup").proof).not.toBeNull());
+      app.effects.answerProof("token");
+      await done;
+      expect(app.state().mine).toMatchObject({ kind: "linked", claim: { wallet: { kind: how } } });
+      return vi.mocked(app.sdk.claimProvenNumber).mock.calls[0]![0].days;
+    };
+    // Nobody could turn it off afterwards, and the person could not link it anew.
+    expect(await days("test")).toBe(1);
+    expect(await days("passkey")).toBeUndefined();
+  });
+
   it("asks nobody whether that is possible here, and sends the number to nobody", async () => {
     const { app, done } = await answered();
     await done;
@@ -150,6 +169,131 @@ describe("a phone number of the person's own", () => {
   });
 });
 
+/**
+ * The way for somebody who only wants to see it: a login that signs with a key everybody knows,
+ * for the practice numbers alone. Everything after the login is the real thing.
+ */
+describe("the practice login", () => {
+  /** The app with a practice login, after the person has used it. */
+  async function practised(world: World = {}) {
+    const { app, stages, done } = await asking({ config: practising, ...world });
+    app.effects.answerProof("pretend-token", "practice");
+    return { app, stages, done };
+  }
+
+  it("has a question of its own, ready before anybody presses", async () => {
+    // A window opens only inside the press, so nothing can be prepared at that moment.
+    const { app } = await asking({ config: practising });
+    expect(app.state().mine).toMatchObject({
+      source: "telegram",
+      proof: {
+        clientId: "42",
+        nonce: "nonce-1",
+        practice: { clientId: "43", nonce: "nonce-2" },
+      },
+    });
+    const { directory } = practising;
+    const asked = vi.mocked(app.sdk.startNumberProof).mock.calls.map(([question]) => question);
+    // Both for this wallet: an answer is worth nothing to any other one.
+    for (const one of asked) expect(one).toMatchObject({ directory, owner: PASSKEY.address });
+    expect(asked.map(({ practice = false }) => practice)).toEqual([false, true]);
+  });
+
+  it("is not there where no practice contract is named", async () => {
+    const { app } = await asking();
+    expect(mineOf(app.state(), "setup").proof?.practice).toBeNull();
+    // An answer of it, wherever it comes from, links nothing.
+    app.effects.answerProof("pretend-token", "practice");
+    await vi.waitFor(() => expect(setupAt(app.state())).toBe("unavailable"));
+    expect(app.sdk.claimProvenNumber).not.toHaveBeenCalled();
+    expect(app.sdk.claimDemoNumber).not.toHaveBeenCalled();
+  });
+
+  it("goes the whole way of a real number, through the contract for practice numbers", async () => {
+    const { app, stages, done } = await practised();
+    await done;
+    expect(app.sdk.claimProvenNumber).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        practice: true,
+        idToken: "pretend-token",
+        salt: PRACTICE_SALT,
+        makeProof: expect.any(Function),
+      }),
+    );
+    expect(app.prover.prove).toHaveBeenCalledTimes(1);
+    expect(app.state().mine).toMatchObject({
+      kind: "linked",
+      claim: { number: PRACTISED, source: "practice", record: { attester: PRACTICE } },
+    });
+    expect(stages).toEqual([
+      "wallet",
+      "money",
+      "number",
+      "proof",
+      "linking",
+      "approve",
+      "linking",
+      "linked",
+    ]);
+    // Like a real one, it is told to no service of ours.
+    expect(app.request).not.toHaveBeenCalled();
+  });
+
+  it("leaves Telegram's own way as it is", async () => {
+    const { app, done } = await answered({ config: practising });
+    await done;
+    expect(app.sdk.claimProvenNumber).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ practice: false, idToken: "token", salt: PROOF_REQUEST.salt }),
+    );
+    expect(app.state().mine).toMatchObject({
+      claim: { source: "telegram", record: { attester: TELEGRAM } },
+    });
+  });
+
+  it("keeps what could give the number away out of the state", async () => {
+    const { app, done } = await asking({ config: practising });
+    const seen = watch(app.store, (state) => JSON.stringify(state));
+    app.effects.answerProof("pretend-token", "practice");
+    await done;
+    for (const state of [...seen, JSON.stringify(app.state())]) {
+      expect(state).not.toContain("pretend-token");
+      expect(state).not.toContain("salt");
+    }
+  });
+
+  it("is still the one that is meant when the person tries again", async () => {
+    const { app, done } = await practised();
+    vi.mocked(app.prover.prove).mockRejectedValueOnce(new Error("too little memory"));
+    await done;
+    expect(app.state().mine).toMatchObject({ source: "practice", error: { reason: "no_proof" } });
+    app.dispatch({ type: "SETUP_RETRY" });
+    const again = app.effects.setUp();
+    await vi.waitFor(() => expect(mineOf(app.state(), "setup").proof).not.toBeNull());
+    expect(mineOf(app.state(), "setup").source).toBe("practice");
+    // What makes the proof is fetched for it as well.
+    expect(app.loadProver).toHaveBeenCalledTimes(2);
+    app.effects.answerProof("another token", "practice");
+    await again;
+    expect(app.state().mine).toMatchObject({ claim: { number: PRACTISED, source: "practice" } });
+  });
+
+  it("can be turned off, and only the app's own look-up is asked afterwards", async () => {
+    const { app, done } = await practised({
+      sdk: { resolvePhone: async () => ({ status: "none", path: "blind" }) },
+    });
+    await done;
+    app.dispatch({ type: "UNLINK_REQUESTED" });
+    await app.effects.unlink();
+    expect(app.sdk.revokeDemoNumber).toHaveBeenCalledWith(
+      expect.objectContaining({ attester: PRACTICE }),
+    );
+    expect(mineOf(app.state(), "unlinked").readers).toEqual([
+      { id: "thisApp", status: "not-found" },
+    ]);
+    expect(app.request).not.toHaveBeenCalled();
+  });
+});
+
 describe("what makes the proof", () => {
   it("is fetched as soon as the person has chosen their own number, and let go at the end", async () => {
     const { app, done } = await asking();
@@ -185,7 +329,9 @@ describe("what makes the proof", () => {
     await vi.waitFor(() => expect(app.prover.close).toHaveBeenCalled());
 
     await tryAgain(app);
-    expect(app.sdk.startNumberProof).toHaveBeenCalledTimes(2);
+    // A second question for Telegram: the first one was used up.
+    const asked = vi.mocked(app.sdk.startNumberProof).mock.calls.map(([question]) => question);
+    expect(asked.filter(({ practice }) => !practice)).toHaveLength(2);
     expect(app.state().mine).toMatchObject({ kind: "linked", claim: { number: REAL } });
   });
 

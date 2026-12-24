@@ -35,6 +35,7 @@ export {
 // ---- Where everything is.
 export {
   TESTNET_DEPLOYMENT,
+  TESTNET_PRACTICE,
   directoryOf,
   settlePlaces,
   vouchingFor,
@@ -166,9 +167,11 @@ export {
 export {
   DEMO_RANGE,
   PICTURES,
+  PRACTICE_RANGE,
   SAMPLE_NUMBER,
   formatGrouped,
   isDemoNumber,
+  isPracticeNumber,
   picturesInWords,
   picturesOf,
   toE164,

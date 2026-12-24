@@ -21,7 +21,7 @@ node scripts/film/readme-loop.mjs         # the README's moving picture, from th
 node scripts/film/record-demo.mjs           # films: about ten minutes
 node scripts/film/record-own.mjs            # films a number of one's own: about a minute and a half
 node scripts/film/demo.mjs --look
-node scripts/film/demo.mjs ~/Desktop        # the film and its subtitles
+node scripts/film/demo.mjs ~/Desktop        # the film, its subtitles and its chapters
 ```
 
 The same with `tr` for the Turkish loop, and with `es` for the Spanish one. The site shows the English film for a language until its files are in `apps/web/public/video`. One take links one number, and the long one three. `record-own.mjs` needs the sandbox (`pnpm dev`), because the public site asks the real Telegram. It turns its number off again at the end. The number service gives one address 30 an hour.

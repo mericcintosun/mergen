@@ -112,14 +112,20 @@ test("a person links the wallet they already have, is paid in it and turns it of
   await page.getByRole("link", { name: "My number" }).click();
   await expect(page.getByText(/^\+[\d.]+\sXLM$/)).toBeVisible({ timeout: 60_000 });
 
+  // The link lasts longer once the wallet has said yes again.
+  await page.getByRole("button", { name: "Keep it longer" }).click();
+  await expect(page.getByText(/^Done\. Your number stays linked until/)).toBeVisible({
+    timeout: 90_000,
+  });
+
   // The same wallet takes the number off the network.
   await keyboardOff(page);
   await expectOff(page);
   await expect.poll(async () => (await found()).status, { timeout: 30_000 }).toBe("none");
 
-  // Asked three times: a link refused, a link approved, a number turned off. Never for
-  // another network.
-  expect(wallet.asked).toEqual(["testnet", "testnet", "testnet"]);
+  // Asked four times: a link refused, a link approved, a longer one, a number turned off. Never
+  // for another network.
+  expect(wallet.asked).toEqual(["testnet", "testnet", "testnet", "testnet"]);
   // Its address was used, and never shown.
   expect(await page.locator("body").innerText()).not.toContain(wallet.address.slice(0, 8));
 });

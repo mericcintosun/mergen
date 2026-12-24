@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import * as en from "./en";
+import { practice as practiceEn } from "./en/practice";
 import * as es from "./es";
+import { practice as practiceEs } from "./es/practice";
 import { LANGUAGES, type Language } from "./languages";
 import { seo as seoEn } from "./seo/en";
 import { seo as seoEs } from "./seo/es";
 import { seo as seoTr } from "./seo/tr";
 import * as tr from "./tr";
+import { practice as practiceTr } from "./tr/practice";
 
 /**
  * The word test. Every string a visitor can read is in src/i18n, once per language, and every
@@ -25,15 +28,19 @@ function entries(node: unknown, prefix = ""): [string, string][] {
 
 /** Modules are not plain objects to Object.entries in every runtime, so they are spread. */
 const WORDS: Record<Language, { app: [string, string][]; all: [string, string][] }> = {
-  en: gather({ ...en }, seoEn),
-  es: gather({ ...es }, seoEs),
-  tr: gather({ ...tr }, seoTr),
+  en: gather({ ...en }, seoEn, practiceEn),
+  es: gather({ ...es }, seoEs, practiceEs),
+  tr: gather({ ...tr }, seoTr, practiceTr),
 };
 
-function gather(words: { app: unknown; site: object }, seo: unknown) {
+/** The practice login is a page of its own, with words that the app never loads. */
+function gather(words: { app: unknown; site: object }, seo: unknown, practice: unknown) {
   const app = entries(words.app);
   const site = entries({ ...words.site }, "site");
-  return { app, all: [...app, ...site, ...entries(seo, "seo")] };
+  return {
+    app,
+    all: [...app, ...site, ...entries(seo, "seo"), ...entries(practice, "practiceLogin")],
+  };
 }
 
 type WordList = readonly (readonly [string, RegExp])[];
@@ -206,6 +213,7 @@ it("finds the words of the app and of the site", () => {
     expect(WORDS[language].app.length).toBeGreaterThan(50);
     expect(WORDS[language].all.some(([key]) => key.startsWith("site.landing."))).toBe(true);
     expect(WORDS[language].all.some(([key]) => key.startsWith("seo.pages."))).toBe(true);
+    expect(WORDS[language].all.some(([key]) => key.startsWith("practiceLogin."))).toBe(true);
   }
 });
 
@@ -243,7 +251,8 @@ describe.each(LANGUAGES)("the copy in %s", (language) => {
   });
 
   it("interpolates with {{name}} placeholders only", () => {
-    expect(app.filter(([, v]) => /\{[^{}]*\}/.test(v.replace(/\{\{\w+\}\}/g, "")))).toEqual([]);
+    const filled = [...app, ...all.filter(([key]) => key.startsWith("practiceLogin."))];
+    expect(filled.filter(([, v]) => /\{[^{}]*\}/.test(v.replace(/\{\{\w+\}\}/g, "")))).toEqual([]);
   });
 });
 

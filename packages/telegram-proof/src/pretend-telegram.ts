@@ -1,10 +1,17 @@
 /**
- * A pretend Telegram, for tests and for the sandbox. It signs answers of the same shape as the
- * real one, with a key of its own. Every person in them is made up.
+ * A pretend Telegram, for tests, for the sandbox and for the practice login of the public site.
+ * It signs answers of the same shape as the real one, with a key of its own. Every person in
+ * them is made up.
  *
- * THE KEY IS PUBLIC ON PURPOSE. Anybody can sign any number with it, so the sandbox proves
- * nothing about anybody. The contract of the public demo holds the key of the real Telegram,
- * and answers from here are worth nothing there.
+ * THE KEY IS PUBLIC ON PURPOSE. Anybody can sign any number with it, so an answer from here
+ * proves nothing about anybody. This is what each contract makes of one:
+ *
+ * - The one for real numbers in the public demo holds the key of the real Telegram. An answer
+ *   from here is worth nothing there.
+ * - The practice contract of the demo holds this key. Its word counts for +1 212 555 0100 to
+ *   0199 and for no other number, whatever is written with it (`vouchingFor` in
+ *   packages/sdk/src/deployment.ts).
+ * - The one of the sandbox holds this key too, for every number. The sandbox proves nothing.
  */
 
 /** The two primes of the key. Everything else follows from them. */
@@ -46,7 +53,7 @@ function inverse(a: bigint, m: bigint): bigint {
   return ((s0 % m) + m) % m;
 }
 
-/** The public half: the 256 bytes that the sandbox's contract holds as Telegram's key. */
+/** The public half: the 256 bytes that such a contract holds in the place of Telegram's key. */
 export const PRETEND_KEY = bytesOf(P * Q, 256);
 
 function privateKey(): Promise<CryptoKey> {

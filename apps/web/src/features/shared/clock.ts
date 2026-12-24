@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import type { TFunction } from "i18next";
+import { formatLocale } from "@/i18n/locale";
 import { isJustNow, relativeAgo, remaining } from "@/state/time";
 
 /** The current time, refreshed every `intervalMs` so relative times stay true. */
@@ -19,6 +20,12 @@ export function useNow(intervalMs = 30_000): number {
 /** "just now" or "3 minutes ago". */
 export function agoText(t: TFunction, iso: string, now: number): string {
   return isJustNow(iso, now) ? t("time.justNow") : relativeAgo(iso, now);
+}
+
+/** "January 23", in the order that the language has. */
+export function dayText(at: string | number): string {
+  const day = new Intl.DateTimeFormat(formatLocale(), { day: "numeric", month: "long" });
+  return day.format(new Date(at));
 }
 
 /** "12:40" for a short countdown. */

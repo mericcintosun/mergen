@@ -23,13 +23,20 @@ export function worldStep(state: State, event: Event): State {
     /* ----- payments that repeat */
     case "ORDERS_READ": {
       // The ledger has no phone numbers: the ones made in this visit keep theirs.
+      // What was known about a number stays until it has been read again, a moment later.
       // One that is being stopped is still being stopped, whatever was read meanwhile.
       const known = new Map(state.orders.map((order) => [order.id, order]));
       const orders = event.orders.map((order) => ({
         ...order,
         number: order.number ?? known.get(order.id)?.number ?? null,
+        link: order.link ?? known.get(order.id)?.link ?? null,
         stopping: known.get(order.id)?.stopping ?? order.stopping,
       }));
+      return { ...state, orders };
+    }
+    case "ORDER_LINKS_READ": {
+      const { links } = event;
+      const orders = state.orders.map((o) => (links[o.id] ? { ...o, link: links[o.id]! } : o));
       return { ...state, orders };
     }
     case "ORDER_STOP_REQUESTED":

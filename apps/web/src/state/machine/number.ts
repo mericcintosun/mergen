@@ -1,5 +1,6 @@
 /**
- * The person's number: set it up, open it again, move it to another wallet, turn it off.
+ * The person's number: set it up, open it again, keep it for longer, move it to another wallet,
+ * turn it off.
  *
  * Steps advance only on real results from the effects. An error keeps what was already done:
  * a wallet that was made stays made, and the next try goes on from there.
@@ -7,8 +8,8 @@
 import type { Wallet, WalletKind } from "../wallets/types";
 import type { Event } from "./events";
 import { SAMPLE_E164, freshGuide, freshPay, nothingReceived } from "./initial";
-import { NOT_SENT, claimOf, isChanging, isSending, record, tick } from "./shared";
-import type { AfterMove, Claim, Mine, NumberSource, State } from "./types";
+import { NOT_SENT, isChanging, isSending, record, tick } from "./shared";
+import type { AfterMove, ChangeFailure, Claim, Mine, NumberSource, State } from "./types";
 
 type Setup = Extract<Mine, { kind: "setup" }>;
 
@@ -67,7 +68,7 @@ export function numberStep(state: State, event: Event): State {
       return { ...state, mine: { kind: "start" } };
     case "SETUP_STAGE":
       if (mine.kind !== "setup" || mine.error || mine.stage === event.stage) return state;
-      // Telegram has been asked only while the app waits for its answer.
+      // The person can log in only while the app waits for an answer.
       return { ...state, mine: { ...mine, stage: event.stage, proof: null } };
     case "SETUP_WALLET": {
       const { wallet } = event;
@@ -85,13 +86,17 @@ export function numberStep(state: State, event: Event): State {
       return { ...state, mine: { ...mine, number: event.number, proof: null, stage } };
     }
     case "PROOF_ASKED": {
-      if (mine.kind !== "setup") return state;
-      const { clientId, nonce } = event;
-      return { ...state, mine: { ...mine, stage: "number", proof: { clientId, nonce } } };
+      if (mine.kind !== "setup" && mine.kind !== "keeping") return state;
+      const { clientId, nonce, practice = null } = event;
+      return { ...state, mine: { ...mine, stage: "number", proof: { clientId, nonce, practice } } };
     }
     case "MADE_UP_CHOSEN":
       if (mine.kind !== "setup") return state;
       return { ...state, mine: { ...mine, source: "demo", proof: null } };
+    case "LOGIN_CHOSEN":
+      // From here on the screen speaks of this login, also on the next try.
+      if (mine.kind !== "setup" || mine.source === event.login) return state;
+      return { ...state, mine: { ...mine, source: event.login } };
     case "SETUP_DONE": {
       if (mine.kind !== "setup" && mine.kind !== "locked" && mine.kind !== "recall") return state;
       const { number, source, record: info, wallet } = event;
@@ -145,6 +150,30 @@ export function numberStep(state: State, event: Event): State {
       if (mine.kind !== "recall") return state;
       return { ...state, mine: { kind: "recall", checking: false, error: event.reason } };
 
+    /* ----- keep it for longer, in the same wallet */
+    case "KEEP_REQUESTED":
+      if (mine.kind !== "linked" || mine.claim.source === "practice") return state;
+      return {
+        ...state,
+        mine: { kind: "keeping", claim: mine.claim, stage: "linking", proof: null },
+      };
+    case "KEEP_LEFT":
+      return mine.kind === "keeping" ? linked(state, mine.claim) : state;
+    case "KEEP_DONE": {
+      if (mine.kind !== "keeping") return state;
+      const claim = { ...mine.claim, record: event.record };
+      const next: State = { ...state, mine: { kind: "linked", claim, problem: null, kept: true } };
+      const { number } = claim;
+      return record(next, event.at, { kind: "kept", number, href: event.href ?? null });
+    }
+    case "KEEP_FAILED": {
+      if (mine.kind !== "keeping") return state;
+      const { reason } = event;
+      const retryUntil = event.retryAfter != null ? event.at + event.retryAfter * 1000 : null;
+      const problem = { what: "keep" as const, reason, retryUntil };
+      return { ...state, mine: { kind: "linked", claim: mine.claim, problem } };
+    }
+
     /* ----- move it to another wallet */
     case "MOVE_REQUESTED":
       if (mine.kind !== "linked") return state;
@@ -182,8 +211,11 @@ export function numberStep(state: State, event: Event): State {
       return record(next, event.at, { kind: "unlinked", number, href: event.href ?? null });
     }
 
-    /* ----- either change */
+    /* ----- any of these changes */
     case "CHANGE_STAGE":
+      // Telegram has been asked only while the app waits for its answer.
+      if (mine.kind === "keeping")
+        return { ...state, mine: { ...mine, stage: event.stage, proof: null } };
       if (mine.kind === "moving")
         return { ...state, mine: { ...mine, stage: event.stage, asked: event.asked } };
       if (mine.kind === "unlinking" && (event.stage === "approve" || event.stage === "linking"))
@@ -264,14 +296,20 @@ function trialsFor({ guide }: State, kept = false): AfterMove | null {
   return { old: kept ? NOT_SENT : null, fresh: NOT_SENT };
 }
 
-/** A move or an unlink that did not happen: the number is as it was, and the screen says why. */
-function changeFailed(
-  state: State,
-  reason: NonNullable<Extract<Mine, { kind: "linked" }>["problem"]>["reason"],
-): State {
+/** A change that did not happen: the number is as it was, and the screen says why. */
+function changeFailed(state: State, reason: ChangeFailure): State {
   const { mine } = state;
-  const claim = claimOf(mine);
-  if (!claim || (mine.kind !== "moving" && mine.kind !== "unlinking")) return state;
-  const what = mine.kind === "moving" ? "move" : "unlink";
-  return { ...state, mine: { kind: "linked", claim, problem: { what, reason } } };
+  switch (mine.kind) {
+    case "keeping": {
+      const problem = { what: "keep" as const, reason, retryUntil: null };
+      return { ...state, mine: { kind: "linked", claim: mine.claim, problem } };
+    }
+    case "moving":
+    case "unlinking": {
+      const what = mine.kind === "moving" ? "move" : "unlink";
+      return { ...state, mine: { kind: "linked", claim: mine.claim, problem: { what, reason } } };
+    }
+    default:
+      return state;
+  }
 }

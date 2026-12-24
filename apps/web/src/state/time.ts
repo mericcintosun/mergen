@@ -14,6 +14,9 @@ export function isNewNumber(ownerSince: string, now: number): boolean {
   return now - since < NEW_NUMBER_WINDOW_MS;
 }
 
+/** True once a link has ended: from that second on nobody can pay the number. */
+export const hasEnded = (until: string, now: number): boolean => Date.parse(until) <= now;
+
 /** True when the time is under a minute old (use the "just now" copy). */
 export function isJustNow(iso: string, now: number): boolean {
   const at = Date.parse(iso);

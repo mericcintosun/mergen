@@ -1,4 +1,4 @@
-import { bytesToHex, identifierForNumber } from "@mergenpay/core";
+import { PRACTICE_RANGE, bytesToHex, identifierForNumber } from "@mergenpay/core";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeRpcs, found, NOT_FOUND } from "../../attester/src/fake-rpc";
@@ -6,17 +6,21 @@ import { createGateway, type HostedVars } from "./gateway";
 import { DEMO, DEMO_KEY, DEMO_LOOKUP_SECRET, deploymentFiles } from "./test-deployments";
 
 // Whose word counts for a number on a host: its own key's for a made-up one, and for a real one
-// that of the contract in the deployment's file. The number service's own tests have the rule in
-// every detail. These have the host around it: where the contract comes from, and that a wallet
-// which has never heard of Mergen gets the same answer as an app.
-// The "real" number is made up too: +1 212 555 01xx is kept for fiction, like our demo range.
+// that of the contract in the deployment's file. A practice number has a contract of its own. The
+// number service's own tests have the rule in every detail. These have the host around it: where
+// the contracts come from, and that a wallet which has never heard of Mergen gets the same answer
+// as an app.
+// +1 212 555 0100 to 0199 are the practice numbers, which are made up. The number just after them
+// stands in for a real one. It is worked out here, because it is not kept for fiction.
 
 const ORIGIN = "https://mergen.test";
 const DOMAIN = "mergen.test";
 const RPC_URL = "https://rpc.test";
 const MADE_UP = "+447700900214";
-const REAL = "+12125550123";
+const PRACTICE_NUMBER = PRACTICE_RANGE.last;
+const REAL = `+${Number(PRACTICE_RANGE.last) + 1}`;
 const TELEGRAM = DEMO.telegram.contractId;
+const PRACTICE = DEMO.practice.contractId;
 const signer = Keypair.random();
 const OURS = signer.publicKey();
 const owner = Keypair.random().publicKey();
@@ -88,6 +92,26 @@ describe("on the public site", () => {
     expect((await wallet(REAL)).status).toBe(404);
   });
 
+  it("a practice number is found by the practice contract's word, and no other number is", async () => {
+    const identifier = identifierOf(PRACTICE_NUMBER, 2);
+    const asked = directory(PRACTICE, identifier);
+    expect(await (await app(PRACTICE_NUMBER)).json()).toMatchObject({
+      record: { owner, attester: PRACTICE, identifier },
+    });
+    expect(await (await wallet(PRACTICE_NUMBER)).json()).toMatchObject({ account_id: owner });
+    expect(asked).toEqual(Array(2).fill([DEMO.directory, PRACTICE, identifier]));
+
+    // Everybody can have that contract vouch for a real number as well. Nobody is told.
+    const claimed = identifierOf(REAL, 2);
+    const about = directory(PRACTICE, claimed);
+    expect(await (await app(REAL)).json()).toEqual({ status: "none" });
+    expect((await wallet(REAL)).status).toBe(404);
+    const url = `${ORIGIN}/svc/attester/v1/records/${claimed}`;
+    const byIdentifier = await createGateway(demo, deploymentFiles)(new Request(url));
+    expect(await byIdentifier.json()).toEqual({ status: "none" });
+    expect(about.map(([, by]) => by)).not.toContain(PRACTICE);
+  });
+
   it("a made-up one is found by our own", async () => {
     const identifier = identifierOf(MADE_UP, 1);
     const asked = directory(OURS, identifier);
@@ -115,19 +139,30 @@ describe("a host that is not like it", () => {
     const own = { ...demo, DIRECTORY_CONTRACT_ID: contract(50) };
     const asked = directory(OURS, identifierOf(REAL, 1));
     expect(await (await app(REAL, own)).json()).toMatchObject({ record: { attester: OURS } });
-    const named = { ...own, TELEGRAM_ATTESTER: contract(51) };
-    expect(await (await app(REAL, named)).json()).toEqual({ status: "none" });
+    const named = { ...own, TELEGRAM_ATTESTER: contract(51), PRACTICE_ATTESTER: contract(52) };
+    for (const number of [REAL, PRACTICE_NUMBER]) {
+      expect(await (await app(number, named)).json()).toEqual({ status: "none" });
+    }
+    // Without a practice contract those are numbers like any other.
+    expect(await (await app(PRACTICE_NUMBER, own)).json()).toEqual({ status: "none" });
     expect(asked).toEqual([
       [contract(50), OURS, identifierOf(REAL, 1)],
       [contract(50), contract(51), identifierOf(REAL, 2)],
+      [contract(50), contract(52), identifierOf(PRACTICE_NUMBER, 2)],
+      [contract(50), OURS, identifierOf(PRACTICE_NUMBER, 1)],
     ]);
   });
 
   it("answers 503 when the contract that it names is none", async () => {
     const asked = directory(OURS, identifierOf(MADE_UP, 1));
-    const wrong = { ...demo, TELEGRAM_ATTESTER: OURS };
-    expect((await app(MADE_UP, wrong)).status).toBe(503);
-    expect((await wallet(MADE_UP, wrong)).status).toBe(503);
+    for (const wrong of [
+      { ...demo, TELEGRAM_ATTESTER: OURS },
+      { ...demo, PRACTICE_ATTESTER: OURS },
+      { ...demo, TELEGRAM_ATTESTER: PRACTICE },
+    ]) {
+      expect((await app(MADE_UP, wrong)).status).toBe(503);
+      expect((await wallet(MADE_UP, wrong)).status).toBe(503);
+    }
     expect(asked).toHaveLength(0);
   });
 });

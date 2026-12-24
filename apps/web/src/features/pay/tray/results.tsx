@@ -5,9 +5,17 @@ import { Button } from "@/components/ui/button";
 import { DrawnCheck, Spinner } from "@/components/brand";
 import { config } from "@/lib/config";
 import { formatPhone } from "@/lib/format";
-import { afterFailure, type OutcomeKind, type Tray } from "@/state/machine";
+import {
+  afterFailure,
+  loginBehind,
+  outlookOf,
+  type OutcomeKind,
+  type StandingOrder,
+  type Tray,
+} from "@/state/machine";
 import { useMergen } from "@/state/store";
-import { clockText, useNow } from "../../shared/clock";
+import { clockText, dayText, useNow } from "../../shared/clock";
+import { outlookText } from "../../shared/outlook";
 import { ViewOnStellar, primaryClass, quietClass } from "../../shared/parts";
 import { useUnlockMethod } from "../../wallets/use-names";
 import { Buttons, Sentence, TrayNote, typed } from "./parts";
@@ -45,16 +53,18 @@ export function SendingBody({ tray }: { tray: TrayOf<"sending"> }) {
 function RepeatOffer({ tray }: { tray: TrayOf<"receipt"> }) {
   const { t } = useTranslation();
   const { state, actions } = useMergen();
+  // A practice number is linked for a day only, and the SDK makes no order that goes by one.
+  if (loginBehind(state, tray.recipient.record) === "practice") return null;
   // Our test wallet is gone when the page closes, and with it the way to stop the payments.
-  if (tray.from.kind !== "passkey") return null;
-  if (tray.repeat === "done") {
-    const times = state.orders[0]?.left ?? 0;
+  if (tray.from.kind === "test") {
     return (
-      <p role="status" className="text-center text-[14px] leading-5 text-muted-foreground">
-        {t("tray.receipt.repeats", { times })}
+      <p className="text-center text-[14px] leading-5 text-pretty text-muted-foreground">
+        {t("tray.receipt.repeatFrom")}
       </p>
     );
   }
+  if (tray.from.kind !== "passkey") return null;
+  if (tray.order) return <Repeats order={tray.order} />;
   const asking = tray.repeat === "asking";
   return (
     <>
@@ -73,6 +83,25 @@ function RepeatOffer({ tray }: { tray: TrayOf<"receipt"> }) {
         {t(asking ? "tray.receipt.repeating" : "tray.receipt.repeat")}
       </Button>
     </>
+  );
+}
+
+/**
+ * What was set up: how often, when the next one is due and what it takes. A link that ends
+ * before that day is the usual case for a new number, so the receipt says it right away.
+ */
+function Repeats({ order }: { order: StandingOrder }) {
+  const { t } = useTranslation();
+  const { left, at, note } = outlookOf(order, useNow());
+  return (
+    <div
+      role="status"
+      className="flex flex-col gap-2 px-1 pt-1 text-center text-[14px] leading-5 text-pretty text-muted-foreground"
+    >
+      <p>{t("tray.receipt.repeats", { times: left })}</p>
+      <p>{t("tray.receipt.repeatsNext", { date: dayText(at) })}</p>
+      {note && <p className="text-foreground">{outlookText(t, note)}</p>}
+    </div>
   );
 }
 

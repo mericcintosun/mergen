@@ -23,6 +23,9 @@ export const en = {
     about: {
       title: "About this demo",
       body: "This is a demo on the Stellar test network. The money is test money, not real money. Your link is saved there and ends by itself after {{days}} days.",
+      /** The same for a practice number, which is linked for a day. */
+      bodyDay:
+        "This is a demo on the Stellar test network. The money is test money, not real money. Your link is saved there and ends by itself after 1 day.",
       /** Where real numbers can be linked. What is known and not solved is in SECURITY.md. */
       real: "Real phone numbers work too, as a trial. How they are checked is new, and no outside expert has looked at it. Use them to try things out, never for real money.",
       close: "Got it",
@@ -70,6 +73,7 @@ export const en = {
     leadOwn: "Three steps. The second is with Telegram.",
     /** Somebody came back to their wallet, and it has no number. */
     leadBack: "Your wallet is ready. It has no number yet.",
+    leadPractice: "Three steps. The second is a practice login.",
     steps: {
       wallet: {
         title: "Make your wallet",
@@ -86,11 +90,15 @@ export const en = {
       number: {
         title: "Get a number",
         titleOwn: "Use your own number",
+        titlePractice: "Use a practice number",
         idle: "A made-up phone number for this demo.",
         idleOwn: "Telegram confirms that it is yours.",
+        idlePractice: "A made-up one, from a pretend login.",
         finding: "Finding a free number…",
         prove: "Press the button below, then say yes in Telegram. We do not get your number.",
+        provePractice: "Press the button below. It opens a page of ours, not Telegram.",
         checking: "Your device is checking Telegram’s answer…",
+        checkingPractice: "Your device is checking the answer…",
         done: "Ready.",
       },
       link: {
@@ -111,6 +119,11 @@ export const en = {
     telegram: "Continue with Telegram",
     /** In place of the button, once the browser has opened no window for it. */
     telegramLink: "Open Telegram in a new tab",
+    /** Over the buttons, for as long as that window is there. It can be behind this page. */
+    open: {
+      telegram: "Telegram’s window is open. Say yes there.",
+      practice: "The practice window is open. Go on there.",
+    },
     telegramErrors: {
       blocked: "Your browser did not open Telegram’s window. Open it in a new tab instead.",
       /**
@@ -121,6 +134,28 @@ export const en = {
         "Telegram has not answered yet. Say yes there, or open it again. If nothing comes back, allow windows for this page, then reload it.",
       inside_telegram: "Open this page in a browser outside Telegram, then try again.",
       refused: "Telegram did not share your number. You can try again.",
+    },
+    /**
+     * For somebody who only wants to see how a number of one's own works. The login is a page of
+     * ours (practice.ts), and everything after it is the real thing.
+     */
+    practice: {
+      /** Under the button for Telegram. */
+      offer: "Just looking? Practise with a pretend login",
+      /** The button itself, once the person has chosen it. */
+      open: "Open the practice login",
+      /** In place of either, once the browser has opened no window for it. */
+      link: "Open the practice login in a new tab",
+      errors: {
+        blocked: "Your browser did not open the window. Open it in a new tab instead.",
+        no_answer:
+          "Nothing has come back yet. Go on in the other tab, or open it again. If nothing comes back, allow windows for this page, then reload it.",
+        refused: "You left the practice login. You can try again.",
+        taken:
+          "Someone else is practising with that number. Nothing was linked. Try again and pick another one.",
+        not_proven:
+          "The answer does not fit here, or it is too old by now. Nothing was linked. Try again.",
+      },
     },
     madeUp: "Use a made-up number instead",
     /**
@@ -151,6 +186,8 @@ export const en = {
         "This number already leads to another wallet. Turn it off there first, or wait until that link ends.",
       not_proven:
         "Telegram did not confirm the number, or its answer is too old by now. Nothing was linked. Try again.",
+      not_a_phone:
+        "Telegram named a number that works only in Telegram. Nobody could pay it, so nothing was linked. Log in there with an account that has a phone number.",
       no_proof:
         "This device could not finish the check. Nothing was linked. Try again. A computer may manage where a phone cannot.",
       no_prover:
@@ -231,9 +268,10 @@ export const en = {
       hours: "Ends in {{hours}} hours",
       soon: "Ends in less than an hour",
     },
-    /** Under a person's own number: one line about whose word it is, and one about the end. */
+    /** On a person's own number: whose word it is. */
     confirmed: "Telegram has confirmed this number.",
-    renew: "{{ends}}. After that, log in with Telegram again.",
+    /** In its place under a practice number. Whoever looks the number up reads the same. */
+    practice: "This is a practice number. The login was a pretend one.",
     share: "Share",
     /** The link leads to Pay. It never carries the number: that stands in the words. */
     shareText:
@@ -242,6 +280,50 @@ export const en = {
     shared: "Copied. Send it to whoever pays you.",
     move: "Change wallet",
     off: "Turn off",
+  },
+
+  /** When the link ends, and making it last longer. All of it stands under the three buttons. */
+  keep: {
+    action: "Keep it longer",
+    /** The same button, once the link has ended. */
+    again: "Link it again",
+    /** For a person's own number: what the button is about to ask of them. */
+    renew: "{{ends}}. To keep it longer, say yes in Telegram again.",
+    /** For a person's own number that leads to the test wallet. */
+    passing:
+      "{{ends}}. This test wallet is gone when you close the page. Turn your number off before that, or wait for the end to link it again.",
+    ended: "The link has ended.",
+    endedOwn: "The link has ended. To link the number again, say yes in Telegram.",
+    /** Up at the card, in place of "Anyone can now pay this number." */
+    nobody: "Nobody can pay this number right now.",
+    working: "Linking it again…",
+    done: "Done. Your number stays linked until {{date}}.",
+    errors: {
+      failed: "That did not work. Nothing was changed. Try again.",
+      unknown: "The connection dropped. It may have worked. Try again to be sure.",
+      no_money: "The test money did not arrive. Nothing was changed. Try again.",
+      low_funds: "Your wallet does not have enough test money. Nothing was changed.",
+      stopped: "You stopped. Nothing was changed.",
+      cancelled: "It was not approved. Nothing was changed.",
+      no_answer: "Your wallet did not answer. Open it, then try again. Nothing was changed.",
+      wrong_network:
+        "Your wallet is on a different network. Switch it to the test network, then try again.",
+      other_account: "Your wallet answered with a different account. Switch back, then try again.",
+      changed: "Your wallet sent back something else. Nothing was changed.",
+      wallet_failed: "Your wallet could not approve it. Nothing was changed.",
+      other_number:
+        "Telegram answered with a different number. Nothing was changed. Log in there with the account of this number.",
+      taken: "This number leads to another wallet now. To get a new one, start over.",
+      not_proven:
+        "Telegram did not confirm the number, or its answer is too old by now. Nothing was changed. Try again.",
+      no_proof:
+        "This device could not finish the check. Nothing was changed. Try again. A computer may manage where a phone cannot.",
+      no_prover:
+        "The connection dropped before this device had all it needs for the check. Nothing was changed. Try again.",
+      name_too_long:
+        "Your name on Telegram is too long for this check. Nothing was changed. Shorten it there, then try again.",
+      rate_limited: "Too many tries from here. Wait {{remaining}}.",
+    },
   },
 
   move: {
@@ -465,6 +547,7 @@ export const en = {
     sent: "Sent {{money}} to {{number}}",
     unconfirmed: "Could not confirm {{money}} to {{number}}",
     linked: "Linked {{number}}",
+    kept: "Linked {{number}} for longer",
     moved: "Moved {{number}} to another wallet",
     unlinked: "Turned off {{number}}",
     viewLabel: "View on Stellar: {{what}}, {{when}}",
@@ -482,10 +565,23 @@ export const en = {
     to: "{{money}} to {{number}}",
     toSomeone: "{{money}} to a number you paid",
     next: "Next: {{date}}",
+    due: "Due since {{date}}",
     left: "{{left}} to go",
     stop: "Stop",
     stopping: "Stopping…",
-    note: "It follows them when they change wallets. It ends when they turn their number off.",
+    note: "Each goes out within a day of its date, if the number is linked. It follows the person to a new wallet.",
+    /** What stands in the way of the next one, or will. Said on the receipt and in the list. */
+    outlook: {
+      goes: "It goes out within a day, if your wallet has enough money.",
+      endsBefore:
+        "The link of this number ends on {{date}}, before that day. They can keep it longer in Mergen.",
+      ended: "The link of this number has ended. They have to link it again before that day.",
+      waits:
+        "The link of this number has ended. The payment waits until they link it again, but not past {{date}}.",
+      off: "This number is off, so nothing goes out.",
+      someoneElse: "This number may be somebody else’s now, so nothing goes out.",
+      over: "This has ended. Nothing more goes out.",
+    },
   },
 
   tray: {
@@ -525,8 +621,12 @@ export const en = {
       view: "View on Stellar",
       done: "Done",
       repeat: "Repeat every month",
+      /** For somebody who pays from the test wallet. */
+      repeatFrom: "From the wallet that you make in My number, this can repeat every month.",
       repeating: "Setting it up…",
       repeats: "It repeats every month, {{times}} times. You can stop it in Activity.",
+      repeatsNext:
+        "The next one is due on {{date}}. It goes out within a day, if the number is linked then.",
       repeatFailed: "That did not work. Nothing was set up.",
     },
     failed: {

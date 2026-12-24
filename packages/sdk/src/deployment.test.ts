@@ -1,9 +1,13 @@
+import { PRACTICE_RANGE } from "@mergenpay/core";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { describe, expect, it } from "vitest";
+import { PRETEND_APP } from "../../telegram-proof/src/pretend-telegram";
 import {
   TESTNET_DEPLOYMENT,
+  TESTNET_PRACTICE,
   directoryOf,
   mandateOf,
+  practiceOf,
   settlePlaces,
   telegramOf,
   vouchingFor,
@@ -76,6 +80,109 @@ describe("whose word counts for a number", () => {
     const only = { attester: telegram!.contractId, telegram };
     expect(vouchingFor(REAL, only)).toEqual(byContract);
     expect(vouchingFor(DEMO, only)).toEqual(byContract);
+  });
+});
+
+describe("the word of the practice contract", () => {
+  // Everybody knows the key it goes by, so everybody can have it vouch for any number they like.
+  // What keeps that harmless is the rule here, and nothing on Stellar.
+  const { attester, telegram } = directoryOf(TESTNET_DEPLOYMENT);
+  const practice = TESTNET_PRACTICE;
+  const named = { attester, telegram, practice };
+  const byPractice = { attester: practice.contractId, version: 2 };
+  const first = Number(PRACTICE_RANGE.first);
+  const numbers = Array.from({ length: PRACTICE_RANGE.size }, (_, n) => `+${first + n}`);
+  const OTHERS = [
+    // The number before the range and the one after it. For this package they are real numbers,
+    // so they are worked out here and not written down.
+    `+${first - 1}`,
+    `+${first + PRACTICE_RANGE.size}`,
+    // Made-up ones that our own service vouches for.
+    "+447700900000",
+    "+447700900214",
+    "+447700900999",
+    // Not phone numbers at all, however much they look like one of the hundred.
+    "+1212555010",
+    "+121255501000",
+    "12125550100",
+    "+1 212 555 0100",
+    "+12125550100 ",
+    "+12125550100\n",
+    "+4412125550100",
+    "",
+  ];
+
+  it("counts for the hundred practice numbers, where the contract is named", () => {
+    expect(numbers.at(-1)).toBe(PRACTICE_RANGE.last);
+    for (const number of numbers) expect(vouchingFor(number, named), number).toEqual(byPractice);
+    // Telegram's contract does not count for them then, whatever record it has.
+    expect(practiceOf(named)).toBe(practice);
+    expect(vouchingFor(numbers[0]!, { ...named, telegram: null })).toEqual(byPractice);
+  });
+
+  it("counts for nothing else: every other number is as it was without the contract", () => {
+    for (const other of OTHERS) {
+      const vouching = vouchingFor(other, named);
+      expect(vouching, JSON.stringify(other)).toEqual(vouchingFor(other, { attester, telegram }));
+      expect(vouching.attester).not.toBe(practice.contractId);
+      // Nor where our own service is all that there is.
+      expect(vouchingFor(other, { ...named, telegram: null })).toEqual({ attester, version: 1 });
+    }
+  });
+
+  it("counts for nobody who has not named it, and the ready-made demo does not", () => {
+    expect(TESTNET_DEPLOYMENT.practice).toBeUndefined();
+    expect(directoryOf(TESTNET_DEPLOYMENT).practice).toBeUndefined();
+    for (const none of [null, undefined]) {
+      expect(practiceOf({ attester, practice: none })).toBeNull();
+      for (const number of numbers) {
+        expect(vouchingFor(number, { attester, telegram, practice: none })).toEqual({
+          attester: telegram!.contractId,
+          version: 2,
+        });
+      }
+    }
+    // The documented way to switch it on.
+    const deployment = { ...TESTNET_DEPLOYMENT, practice };
+    expect(vouchingFor(numbers[7]!, directoryOf(deployment))).toEqual(byPractice);
+  });
+
+  it("counts for nobody who goes by an attester of their own", () => {
+    const own = Keypair.random().publicKey();
+    expect(practiceOf({ attester: own, practice })).toBeNull();
+    for (const number of [...numbers, ...OTHERS]) {
+      expect(vouchingFor(number, { ...named, attester: own })).toEqual({
+        attester: own,
+        version: 1,
+      });
+    }
+  });
+
+  it("counts for nobody who takes only what Telegram has signed", () => {
+    const strict = { ...named, attester: telegram!.contractId };
+    expect(practiceOf(strict)).toBeNull();
+    for (const number of [...numbers, ...OTHERS]) {
+      expect(vouchingFor(number, strict)).toEqual({ attester: telegram!.contractId, version: 2 });
+    }
+  });
+
+  it("is worth nothing where somebody names the contract as the attester of all numbers", () => {
+    // Its circuit makes identifiers of the second version only. So there is no record of its
+    // under one of the first, and nobody is found.
+    const all = { ...named, attester: practice.contractId };
+    expect(practiceOf(all)).toBeNull();
+    for (const number of [...numbers, ...OTHERS]) {
+      expect(vouchingFor(number, all).version, JSON.stringify(number)).toBe(1);
+    }
+  });
+
+  it("belongs to another contract than the one for real numbers", () => {
+    expect(StrKey.isValidContract(practice.contractId)).toBe(true);
+    expect(practice.contractId).not.toBe(telegram!.contractId);
+    expect(practice.insteadOf).toBe(attester);
+    // The pretend Telegram signs for this app, and the real one never does.
+    expect(practice.app).toBe(PRETEND_APP);
+    expect(telegram!.app).not.toBe(PRETEND_APP);
   });
 });
 

@@ -4,7 +4,7 @@
  * alone, and it is asked of the contracts (smart.ts).
  */
 import type { IncomingPaymentSummary } from "@mergenpay/sdk";
-import { claimOf } from "../machine";
+import { claimOf, linkedSince } from "../machine";
 import type { Currency } from "../money";
 import { isSmartAddress } from "../wallets/types";
 import type { Shared } from "./context";
@@ -97,8 +97,9 @@ export function createIncomingEffects(shared: Shared, smart: SmartEffects) {
             noteMisses.delete(p.id);
           }
         }
-        // The link may have ended while the note was being read.
-        if (claimOf(getState().mine)?.record.claimedAt !== sinceIso) return;
+        // The number may be off, or lead elsewhere, by the time that the note was read.
+        const record = claimOf(getState().mine)?.record;
+        if (!record || linkedSince(record) !== sinceIso) return;
         arrived(account, p, memo, "poll");
       }
       if (getState().incoming.watcher !== "live")

@@ -94,11 +94,34 @@ const linked = await claimProvenNumber({
 
 `makeProof` comes from [packages/telegram-proof](../telegram-proof), which is not on npm yet. A proof took 5 to 6 seconds in Chromium, 6 to 7 in WebKit and 2 to 2.5 in Node with four threads, measured on one new laptop with an M4 chip. No phone has been measured. `claimProvenNumber` looks at everything that can be wrong before it asks for a proof. The errors of its own are `not_proven`, when the answer is not Telegram's, is for another wallet, is older than 15 minutes or was refused by the contract, and `no_proof`, when this device could not make the proof. A link lasts 30 days, and the same call makes it longer: the person keeps their mark.
 
-**Whose word counts** depends on the number, and this package works it out on the device: no answer of a server says it. `vouchingFor(number, deployment)` has the rule: the contract (`deployment.telegram`) for real numbers, and `deployment.attester` for the demo's made-up ones. `resolvePhone` reads by it, `payPhoneNumber` pays by it, and `record.attester` of a found record is what the rule said. `moveNumber`, `revokeNumber`, `createOrder` and `allowAssistant` take it as `attester`, and answer `unavailable` to one that your deployment does not name. `prepareCheckedPayment` and `readDirectory` go by the attester that you give them, so give them the rule's; `readDirectory` is `unavailable` when the answer names another one. With an `attester` of your own, your word counts for every number.
+**Whose word counts** depends on the number, and this package works it out on the device: no answer of a server says it. `vouchingFor(number, deployment)` has the rule: the contract (`deployment.telegram`) for real numbers, and `deployment.attester` for the demo's made-up ones. A deployment can also name a contract for [practice numbers](#the-practice-login), and it counts for those alone. `resolvePhone` reads by it, `payPhoneNumber` pays by it, and `record.attester` of a found record is what the rule said. `moveNumber`, `revokeNumber`, `createOrder` and `allowAssistant` take it as `attester`, and answer `unavailable` to one that your deployment does not name. `prepareCheckedPayment` and `readDirectory` go by the attester that you give them, so give them the rule's; `readDirectory` is `unavailable` when the answer names another one. With an `attester` of your own, your word counts for every number.
 
 A `+number*domain` address (`toFederationAddress`) trusts the server of that domain: a wallet that pays one takes that server's word for the wallet behind the number, and no contract looks the number up again, for a real number either.
 
 **Only for trying out, on the test network.** Nobody outside has checked the contract, the circuit or the checker as it is used here, and the curve under the proofs [has been called insecure](../../SECURITY.md#known-and-not-solved-yet). [The integration guide](../../docs/INTEGRATE.md#real-phone-numbers) has the login window, what a contract has to name, and what all this does not promise. [examples/real-number](../../examples/real-number) does it with a pretend login.
+
+### The practice login
+
+**This needs a version newer than 0.3.0.**
+
+An app can let people try all this without a number of their own, as the app on [the public site](https://mergen-pi.vercel.app/app) does. The demo has a second contract for that. It has the same code, but it believes a pretend login, whose key everybody knows. So its word counts for the made-up numbers +1 212 555 0100 to 0199 (`PRACTICE_RANGE`) and for nothing else. No function uses it before your deployment names it:
+
+```ts
+const deployment = { ...TESTNET_DEPLOYMENT, practice: TESTNET_PRACTICE };
+
+const started = startNumberProof({ deployment, owner: address, practice: true });
+const idToken = await yourPracticeLogin(started.clientId, started.nonce);
+const { salt } = started;
+await claimProvenNumber({ deployment, owner, salt, idToken, makeProof, practice: true });
+```
+
+`yourPracticeLogin` answers like Telegram and signs with [the pretend key](../telegram-proof/src/pretend-telegram.ts), which is in this repository and not on npm. [Our page](../../apps/web/src/practice-login.ts) shows how. With the same `deployment`, a practice number is then found, paid, moved and unlinked like a real one. Three things are different:
+
+- **A link lasts one day,** and not 30: there are a hundred of these numbers, for everybody.
+- **`createOrder` and `allowAssistant` answer `unavailable`** to the practice contract as `attester`. An order pays for months, by an identifier that does not say what kind of number it is.
+- **Your app has to say what it is.** `record.attester` is then `deployment.practice.contractId`. The login proves nothing about anybody.
+
+Without `practice`, every function does what it did in 0.3.0, and these numbers are like any other. Never put `TESTNET_PRACTICE` in the place of `telegram`: everybody could link everybody's number in your app then. As long as each contract has its own place, [the public key does no harm](../../docs/ARCHITECTURE.md#the-practice-login).
 
 ### Later, and again
 
@@ -162,4 +185,4 @@ pnpm --filter @mergenpay/sdk test
 pnpm --filter @mergenpay/sdk typecheck
 ```
 
-The unit tests stand in for the network. The calls run for real on the test network in [examples](../../examples), a link of a real number with a pretend login among them, and in the repository's `pnpm chain:proof`.
+The unit tests stand in for the network. The calls run for real on the test network in [examples](../../examples), a link of a real number with a pretend login among them, and in the repository's `pnpm chain:proof` and `pnpm chain:practice`.

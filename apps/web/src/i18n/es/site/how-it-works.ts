@@ -16,7 +16,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
       id: "number",
       title: "Consigue un número",
       body: "Vincula un número de teléfono a tu billetera. Usa uno inventado o el tuyo.",
-      note: "Un número inventado queda vinculado 7 días. El tuyo queda 30, cuando Telegram confirma que es tuyo.",
+      note: "Un número inventado queda vinculado 7 días. El tuyo queda 30, cuando Telegram confirma que es tuyo. Puedes conservarlo más tiempo.",
     },
     {
       id: "paid",
@@ -72,7 +72,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "¿Puedo usar mi número real?",
-      a: "Sí, como ensayo en la red de prueba. Entras con Telegram, que confirma que el número es tuyo. Luego tu dispositivo le demuestra a Stellar que es cierto, sin mostrar el número. El vínculo dura 30 días. Después entras de nuevo, porque los números cambian de dueño.",
+      a: "Sí, como ensayo en la red de prueba. Entras con Telegram, que confirma que el número es tuyo. Luego tu dispositivo le demuestra a Stellar que es cierto, sin mostrar el número. El vínculo dura 30 días, porque los números cambian de dueño. Para conservar tu número más tiempo, entras de nuevo. ¿Solo estás mirando? La app tiene un acceso de práctica, con un número inventado.",
     },
     {
       q: "¿Tengo que confiar en Mergen?",

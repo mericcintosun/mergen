@@ -13,9 +13,13 @@ import type {
   AfterMove,
   Balance,
   ChangeFailure,
+  KeepFailure,
   Known,
+  Login,
+  LoginQuestion,
   LookupResult,
   NumberSource,
+  OrderLink,
   PasskeyFailure,
   Rates,
   ReaderId,
@@ -48,6 +52,8 @@ type Action =
   | { type: "TAB_CHANGED"; tab: Tab }
   /** Start: a wallet, a number and the link between them. */
   | { type: "SETUP_STARTED"; how: WalletKind; source?: NumberSource; wallet?: Wallet }
+  /** With which login the person goes on, when there are two. */
+  | { type: "LOGIN_CHOSEN"; login: Login }
   | { type: "SETUP_RETRY" }
   /** Back to the first screen after setting up did not work. */
   | { type: "SETUP_LEFT" }
@@ -56,6 +62,8 @@ type Action =
   | { type: "RECALL_REQUESTED" }
   /** "Start without it" on the screen that asks for the passkey. */
   | { type: "OPEN_SKIPPED" }
+  /** "Keep it longer": the same number and the same wallet, linked once more. */
+  | { type: "KEEP_REQUESTED" }
   | { type: "MOVE_REQUESTED"; to: Wallet | null }
   | { type: "UNLINK_REQUESTED" }
   | { type: "PAY_OWN" }
@@ -106,7 +114,8 @@ type Report =
   | { type: "SETUP_STAGE"; stage: SetupStage }
   | { type: "SETUP_WALLET"; wallet: Wallet }
   | { type: "SETUP_NUMBER"; number: string }
-  | { type: "PROOF_ASKED"; clientId: string; nonce: string }
+  /** The person can log in now. `practice`: also with the practice login, where there is one. */
+  | { type: "PROOF_ASKED"; clientId: string; nonce: string; practice?: LoginQuestion | null }
   /** Asked for their own number, the person took a made-up one instead. */
   | { type: "MADE_UP_CHOSEN" }
   /** What an earlier visit remembered about the numbers this wallet has paid. */
@@ -126,6 +135,10 @@ type Report =
   /** `asked` is the wallet that has to approve now, while the stage is "approve". */
   | { type: "CHANGE_STAGE"; stage: SetupStage; asked: Wallet | null }
   | { type: "CHANGE_STOPPED" }
+  /** The person left Telegram without an answer. Nothing was changed, and they know it. */
+  | { type: "KEEP_LEFT" }
+  | { type: "KEEP_DONE"; record: RecordInfo; href?: string; at: number }
+  | { type: "KEEP_FAILED"; reason: KeepFailure; retryAfter?: number | null; at: number }
   /** kept: our test wallet has a payment that it approved for the wallet before this one. */
   | {
       type: "MOVE_DONE";
@@ -162,6 +175,8 @@ type Report =
   | { type: "BALANCE_READ"; balance: Balance | null }
   | { type: "RATES_READ"; rates: Rates }
   | { type: "ORDERS_READ"; orders: StandingOrder[] }
+  /** How the number of each order stands, by the order's id. Read a moment after the orders. */
+  | { type: "ORDER_LINKS_READ"; links: Readonly<Record<string, OrderLink>> }
   | { type: "ORDER_MADE"; order: StandingOrder }
   | { type: "ORDER_FAILED" }
   | { type: "ORDER_STOPPED"; id: string }

@@ -79,6 +79,7 @@ export function createInitialState(): State {
     balance: null,
     rates: null,
     telegram: null,
+    practice: null,
     people: {},
     orders: [],
     guide: freshGuide(),

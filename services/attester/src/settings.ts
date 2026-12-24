@@ -31,6 +31,11 @@ export type Settings = Env & {
    * host's own attester counts for made-up numbers and for nothing else.
    */
   TELEGRAM_ATTESTER?: string;
+  /**
+   * The practice contract (C...), on the test network only. It believes a key that everybody
+   * knows, and counts for +1 212 555 0100 to 0199 and for nothing else.
+   */
+  PRACTICE_ATTESTER?: string;
 };
 
 export type Network = "testnet" | "mainnet";

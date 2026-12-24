@@ -6,7 +6,7 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { claimOf } from "@/state/machine";
+import { claimOf, linkedSince } from "@/state/machine";
 import { formatMoney } from "@/state/money";
 import { useMergen } from "@/state/store";
 
@@ -20,7 +20,7 @@ export function useArrivalToast() {
   // When this page first had the link, with the wallet it leads to. The first read after that
   // finds what the wallet received earlier: a reload forgets that it was announced already.
   const record = claimOf(state.mine)?.record;
-  const link = record ? `${record.owner}:${record.claimedAt}` : null;
+  const link = record ? `${record.owner}:${linkedSince(record)}` : null;
   const since = useRef(0);
 
   useEffect(() => {

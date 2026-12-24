@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { telegramLogin } from "@/lib/deployment";
 import { phoneForSpeech } from "@/lib/format";
 import { createInitialState } from "@/state/machine";
 import {
@@ -105,7 +106,11 @@ describe("the first screen", () => {
     const directory = { ...config.directory, telegram: null };
     const without = await show(<SetupScreen />, { config: { directory } });
     expect(without.find("setup.ownNumber")).toBeNull();
-    expect((await show(<SetupScreen />)).find("setup.ownNumber")).not.toBeNull();
+    const page = await show(<SetupScreen />);
+    expect(page.find("setup.ownNumber")).not.toBeNull();
+    // Right under "Start": it is what somebody who likes this wants to do next.
+    const labels = [...document.querySelectorAll('[data-slot="button"]')].map((b) => b.textContent);
+    expect(labels.slice(0, 2)).toEqual([words("setup.start"), words("setup.ownNumber")]);
   });
 });
 
@@ -127,11 +132,10 @@ describe("a number of the person's own", () => {
     // Nothing runs while the app waits for them, so nothing turns.
     expect(document.querySelector("li [class*=spin]")).toBeNull();
     await page.press("setup.telegram");
-    expect(askTelegram).toHaveBeenCalledExactlyOnceWith({
-      clientId: "42",
-      nonce: "nonce-1",
-      language: "en",
-    });
+    expect(askTelegram).toHaveBeenCalledExactlyOnceWith(
+      { clientId: "42", nonce: "nonce-1", language: "en" },
+      telegramLogin,
+    );
     expect(page.state().mine).toMatchObject({ claim: { number: REAL, source: "telegram" } });
   });
 

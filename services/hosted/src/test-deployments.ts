@@ -25,6 +25,12 @@ export const SANDBOX = {
 /** The secret of the demo's lookup key. A real host has it in its secret settings. */
 export const DEMO_LOOKUP_SECRET = newLookupSecret();
 export const DEMO_KEY = lookupKeyFromHex(DEMO_LOOKUP_SECRET, 1);
-export const DEMO = { ...file(30), lookupKeyVersion: 1, lookupPublicKey: publicKeyHex(DEMO_KEY) };
+export const DEMO = {
+  ...file(30),
+  // Only the demo has one. The sandbox believes the pretend Telegram for every real number.
+  practice: { contractId: contract(34), app: "1234567890" },
+  lookupKeyVersion: 1,
+  lookupPublicKey: publicKeyHex(DEMO_KEY),
+};
 
 export const deploymentFiles = { demo: DEMO, sandbox: SANDBOX };

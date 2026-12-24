@@ -20,8 +20,9 @@ export type LookupPath = "blind" | "server";
 export interface RecordInfo {
   identifier: string;
   /**
-   * Who vouched for the number: our number service, or for a real one the contract that checks
-   * what Telegram has signed. Everything that is done with the record later has to name it.
+   * Who vouched for the number: our number service, for a real one the contract that checks
+   * what Telegram has signed, or for a practice number the contract of the practice login.
+   * Everything that is done with the record later has to name it.
    */
   attester?: string;
   /** The wallet the number leads to. */
@@ -95,10 +96,22 @@ export type SetupStage =
   | "approve"
   | "linking";
 
-/** What Telegram needs to know to say that a number is the person's. */
-export interface ProofRequest {
+/** Where the person can log in to say that a number is theirs. */
+export type Login = "telegram" | "practice";
+
+/** What a login needs to know to say so. */
+export interface LoginQuestion {
   clientId: string;
   nonce: string;
+}
+
+/**
+ * The questions the person can answer now: Telegram's, and the practice login's where there is
+ * one. An answer fits only the question it was given to, so each login has its own. Both are
+ * ready before the press, because a browser opens a window only inside one.
+ */
+export interface ProofRequest extends LoginQuestion {
+  practice: LoginQuestion | null;
 }
 
 export type SetupFailure =
@@ -108,6 +121,8 @@ export type SetupFailure =
   | "bad_signature"
   | "taken"
   | "not_proven"
+  /** A number that Telegram has given out itself. It works there only, so nobody could pay it. */
+  | "not_a_phone"
   /** This device could not make the proof. No service of ours can make it instead. */
   | "no_proof"
   /** What makes the proof did not reach this device: the connection dropped, or a file is gone. */
@@ -131,8 +146,13 @@ export interface SetupError {
   retryUntil: number | null;
 }
 
-/** Where a number comes from: a made-up one, or the person's own, shown by Telegram to be theirs. */
-export type NumberSource = "demo" | "telegram";
+/**
+ * Where a number comes from:
+ * - "demo": a made-up one that our number service gives out;
+ * - "telegram": the person's own, shown by Telegram to be theirs;
+ * - "practice": a made-up one from the practice login, which is linked the way a real one is.
+ */
+export type NumberSource = "demo" | Login;
 
 /** A number that leads to one of the person's wallets. */
 export interface Claim {
@@ -150,6 +170,16 @@ export type ChangeFailure =
   | "low_funds"
   | "stopped"
   | WalletRefusal;
+
+/** Why a link was not made to last longer. */
+export type KeepFailure =
+  | ChangeFailure
+  /** Telegram named another number than the one that is linked. */
+  | "other_number"
+  | Extract<
+      SetupFailure,
+      "taken" | "not_proven" | "no_proof" | "no_prover" | "name_too_long" | "rate_limited"
+    >;
 
 export type ReaderId = "thisApp" | "walletLookup";
 export type ReaderStatus = "checking" | "found" | "not-found" | "error";
@@ -176,16 +206,28 @@ export type Mine =
       stage: SetupStage;
       /** Shown as soon as it is known, while Stellar is still linking it. */
       number: string | null;
-      /** Set while the app waits for the person to prove a number of their own. */
+      /** Set while the app waits for the person to log in and show which number is theirs. */
       proof: ProofRequest | null;
       error: SetupError | null;
     }
-  /** problem: why the last change (a move or an unlink) did not work. */
+  /**
+   * problem: why the last change did not work.
+   * kept: the last change was that the link lasts longer, and it worked.
+   */
   | {
       kind: "linked";
       claim: Claim;
-      problem: { what: "move" | "unlink"; reason: ChangeFailure } | null;
+      problem:
+        | { what: "move" | "unlink"; reason: ChangeFailure }
+        | { what: "keep"; reason: KeepFailure; retryUntil: number | null }
+        | null;
+      kept?: boolean;
     }
+  /**
+   * The number is being linked once more to the same wallet, so that the link lasts longer.
+   * proof: set while Telegram is asked whether the number is still the person's.
+   */
+  | { kind: "keeping"; claim: Claim; stage: SetupStage; proof: ProofRequest | null }
   | { kind: "moving"; claim: Claim; to: Wallet | null; stage: SetupStage; asked: Wallet | null }
   | { kind: "unlinking"; claim: Claim; stage: "approve" | "linking" }
   | { kind: "unlinked"; claim: Claim; at: string; readers: Reader[] };
@@ -296,7 +338,14 @@ export type Tray =
   /** sure: the person said it is the right one, after the number had gone to somebody else. */
   | ({ kind: "confirm"; sure: boolean } & Payment)
   | ({ kind: "sending"; stage: SendStage } & Payment)
-  | ({ kind: "receipt"; hash: string; href: string; repeat: Repeat } & Payment)
+  /** order: what repeats this payment, as it was made. The list is read again meanwhile. */
+  | ({
+      kind: "receipt";
+      hash: string;
+      href: string;
+      repeat: Repeat;
+      order?: StandingOrder;
+    } & Payment)
   /**
    * unknown: the submit result is not known, so the copy must not say "Nothing was sent".
    * href: the payment's page on the explorer when one was submitted, else null.
@@ -403,6 +452,8 @@ export type ActivityItem = { id: number; at: number } & (
   /** Submitted, but the answer never came back: it may or may not have gone through. */
   | { kind: "unconfirmed"; money: Money; number: string; note: string | null; href: string | null }
   | { kind: "linked"; number: string; href: string | null }
+  /** Linked once more to the same wallet, so that the link lasts longer. */
+  | { kind: "kept"; number: string; href: string | null }
   | { kind: "moved"; number: string; href: string | null }
   | { kind: "unlinked"; number: string; href: string | null }
 );
@@ -412,6 +463,20 @@ export type NewActivity = ActivityItem extends infer Item
     ? Omit<Item, "id" | "at">
     : never
   : never;
+
+/**
+ * How the number that a repeating payment goes to stands right now. Every payment reads the
+ * number's record again, so this decides whether the next one can go out.
+ */
+export type OrderLink =
+  /** Linked by the person that is meant, until then. */
+  | { state: "linked"; until: string }
+  /** The link has ended. It goes on once they link the number again, with the same wallet. */
+  | { state: "ended" }
+  /** The number leads to nobody. Its owner turned it off. */
+  | { state: "off" }
+  /** Linked by somebody else, or by the same person as if they were new. */
+  | { state: "someone-else" };
 
 /** A payment that repeats until the person stops it. */
 export interface StandingOrder {
@@ -426,6 +491,8 @@ export interface StandingOrder {
   everySeconds: number;
   left: number;
   nextAt: string;
+  /** Null while nobody could tell. */
+  link: OrderLink | null;
   stopping: boolean;
 }
 
@@ -476,6 +543,8 @@ export interface State {
    * only made-up numbers can be had. It is a setting, and nothing changes it.
    */
   telegram: string | null;
+  /** The same for the numbers of the practice login. Null where there is no such login. */
+  practice: string | null;
   people: Readonly<Record<string, Known>>;
   orders: readonly StandingOrder[];
   guide: Guide;
