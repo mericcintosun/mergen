@@ -31,7 +31,17 @@ export type ResolveResult =
       destination: string;
     }
   | { status: "none" | "conflict" | "invalid"; path: LookupPath }
-  | { status: "expired"; path: LookupPath; expiredAt: string }
+  | {
+      status: "expired";
+      path: LookupPath;
+      expiredAt: string;
+      /**
+       * The record as it was while the link lasted, for a caller that asked with `includeEnded`.
+       * Only on the blind path, where this device reads the directory itself. Nobody may be paid
+       * by it.
+       */
+      was?: RecordView;
+    }
   | { status: "rate_limited"; retryAfter: number }
   | { status: "unavailable" };
 
@@ -42,6 +52,11 @@ export type ResolveOptions = Pick<
 > & {
   /** The country of a number that is typed without its calling code, for example "GB". */
   defaultCountry?: CountryCode;
+  /**
+   * Hand out the record of a link that has ended too (`was`), for an app that lets the person
+   * who had the number link it again.
+   */
+  includeEnded?: boolean;
   fetch?: typeof fetch;
 };
 
@@ -68,7 +83,7 @@ export async function resolvePhone(
     return { status: "invalid", path };
   }
   return path === "blind"
-    ? resolveBlind(e164, places, opts.fetch)
+    ? resolveBlind(e164, places, opts)
     : resolveServer(e164, places, opts.fetch);
 }
 
@@ -97,7 +112,7 @@ async function resolveServer(
 async function resolveBlind(
   e164: string,
   { attesterUrl, pepperUrl = "", lookupKey, directory }: SettledPlaces,
-  fetchImpl?: typeof fetch,
+  { fetch: fetchImpl, includeEnded }: ResolveOptions,
 ): Promise<ResolveResult> {
   const found = await blindPepper(e164, { pepperUrl, lookupKey, fetch: fetchImpl });
   if (found.status !== "ok") return found;
@@ -105,7 +120,8 @@ async function resolveBlind(
   if (directory) {
     const { attester, version } = vouchingFor(e164, directory);
     const identifier = identifierOf(e164, found, version);
-    const read = await readDirectory(identifier, { ...directory, attester, fetch: fetchImpl });
+    const place = { ...directory, attester, fetch: fetchImpl };
+    const read = await readDirectory(identifier, { ...place, includeEnded });
     return fromDirectory(read, e164, identifier, attester);
   }
   // Without a directory only the service knows who vouches for real numbers, so it is asked for
@@ -142,6 +158,7 @@ function fromDirectory(
         status: "expired",
         path: "blind",
         expiredAt: new Date(read.expiredAt * 1000).toISOString(),
+        ...(read.was ? { was: toRecordView(identifier, read.was, attester) } : {}),
       };
     default:
       return { status: "unavailable" };

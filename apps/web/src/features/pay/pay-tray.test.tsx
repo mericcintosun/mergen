@@ -248,7 +248,7 @@ describe("after it was sent", () => {
     expect(page.find("tray.receipt.repeat")).toBeNull();
   });
 
-  it("says when the next one is due, and that the link ends before", async () => {
+  it("says when the next one is due, and that the link ends before it, or may", async () => {
     vi.useFakeTimers({ now: NOW });
     const receipt = async (days: number) => {
       const until = friend({ expiresAt: iso(NOW + days * DAY) });
@@ -271,7 +271,14 @@ describe("after it was sent", () => {
     expect(week.state().orders).toEqual([]);
     expect(said()).toEqual([...both, before]);
 
-    await receipt(31);
+    // A person's own number is linked for thirty days as well, so both can fall on one day. The
+    // sentence has to be true then too: the payment goes out at some time within a day.
+    await receipt(30);
+    expect(said()).toEqual([...both, words("orders.outlook.endsBefore", { date: "January 16" })]);
+    await receipt(30.1);
+    expect(said()).toEqual([...both, words("orders.outlook.mayEnd", { date: "January 16" })]);
+
+    await receipt(32);
     expect(said()).toEqual(both);
   });
 

@@ -24,9 +24,11 @@ import {
   guideNext,
   incomingTotals,
   isChanging,
+  isOn,
   linkedSince,
   loginBehind,
   outlookOf,
+  payersBalance,
   setupSteps,
   walletBefore,
   type GuideStep,
@@ -120,6 +122,36 @@ describe("the number the person has", () => {
   });
 });
 
+describe("a number that leads to the wallet", () => {
+  const linked = linkedState(PASSKEY);
+  const end = Date.parse(claimOf(linked.mine)!.record.expiresAt);
+
+  it("does so until its link ends, also while it is being changed", () => {
+    for (const { mine } of [
+      linked,
+      run(linked, { type: "KEEP_REQUESTED" }),
+      run(linked, { type: "MOVE_REQUESTED", to: null }),
+      run(linked, { type: "UNLINK_REQUESTED" }),
+    ]) {
+      expect(isOn(mine, end - 1), mine.kind).toBe(true);
+      expect(isOn(mine, end), mine.kind).toBe(false);
+    }
+  });
+
+  it("does so after a try that changed nothing, but not when somebody else has it now", () => {
+    const after = (reason: "cancelled" | "taken") =>
+      run(linked, { type: "KEEP_REQUESTED" }, { type: "KEEP_FAILED", reason, at: NOW }).mine;
+    expect(isOn(after("cancelled"), NOW)).toBe(true);
+    expect(isOn(after("taken"), NOW)).toBe(false);
+  });
+
+  it("is none before one was linked, and after it was turned off", () => {
+    expect(isOn(start.mine, NOW)).toBe(false);
+    expect(isOn(run(start, { type: "SETUP_STARTED", how: "test" }).mine, NOW)).toBe(false);
+    expect(isOn(unlinkedState(PASSKEY).mine, NOW)).toBe(false);
+  });
+});
+
 describe("what will become of a payment that repeats", () => {
   const MONTH = 30 * DAY;
   const until = (at: number): OrderLink => ({ state: "linked", until: iso(at) });
@@ -128,11 +160,26 @@ describe("what will become of a payment that repeats", () => {
   const outlook = (dueIn: number, link: OrderLink | null, left = 5) =>
     outlookOf(standingOrder({ nextAt: iso(NOW + dueIn), left, link }), NOW);
 
-  it("is nothing to speak of while the link lasts until that day", () => {
+  it("is nothing to speak of while the link lasts until it has gone out", () => {
     const at = NOW + 10 * DAY;
-    expect(outlook(10 * DAY, until(at + 1))).toEqual({ at, due: false, left: 5, note: null });
+    const fine = { at, due: false, left: 5, note: null };
+    expect(outlook(10 * DAY, until(at + DAY + 1))).toEqual(fine);
     // Nobody has looked yet. The date is known all the same.
-    expect(outlook(10 * DAY, null)).toEqual({ at, due: false, left: 5, note: null });
+    expect(outlook(10 * DAY, null)).toEqual(fine);
+  });
+
+  it("says when the link may end first, because a payment takes up to a day to go out", () => {
+    const at = NOW + 10 * DAY;
+    for (const end of [at + 1, at + DAY]) {
+      expect(outlook(10 * DAY, until(end)).note).toEqual({ what: "mayEnd", day: end });
+    }
+    // Due, and nobody has made it yet. From now on it is a day again.
+    for (const dueFor of [0, 3 * DAY]) {
+      for (const end of [NOW + 1, NOW + DAY]) {
+        const note = { what: "mayEnd", day: end };
+        expect(outlook(-dueFor, until(end))).toMatchObject({ due: true, note });
+      }
+    }
   });
 
   it("says when the link ends before that day", () => {
@@ -153,13 +200,39 @@ describe("what will become of a payment that repeats", () => {
   });
 
   it("says that one is on its way when nothing about the number stops it", () => {
-    expect(outlook(0, until(NOW + 1))).toEqual({
-      at: NOW,
-      due: true,
-      left: 5,
-      note: { what: "goes" },
-    });
+    const goes = { due: true, left: 5, note: { what: "goes" } };
+    expect(outlook(0, until(NOW + DAY + 1))).toEqual({ at: NOW, ...goes });
+    expect(outlook(-3 * DAY, until(NOW + DAY + 1))).toEqual({ at: NOW - 3 * DAY, ...goes });
     expect(outlook(-DAY, null)).toMatchObject({ due: true, note: null });
+  });
+
+  it("says that the wallet is short of money, once a payment is due", () => {
+    const linked = until(NOW + 20 * DAY);
+    const holding = (USDC: number, dueIn = -DAY, link = linked) =>
+      outlookOf(standingOrder({ nextAt: iso(NOW + dueIn), link }), NOW, { USDC, XLM: 1_000 }).note;
+    const noMoney = { what: "noMoney", day: NOW - DAY + MONTH };
+    expect(holding(4.99)).toEqual(noMoney);
+    expect(holding(5)).toEqual({ what: "goes" });
+    // The person can help this one themselves, whatever the link does.
+    expect(holding(0, -DAY, until(NOW + 1))).toEqual(noMoney);
+    // With the money there it could not go out either.
+    expect(holding(0, -DAY, ENDED)).toMatchObject({ what: "waits" });
+    // There is time until its day.
+    expect(holding(0, DAY)).toBeNull();
+    // Nobody has read what is in the wallet.
+    expect(outlook(-DAY, linked).note).toEqual({ what: "goes" });
+  });
+
+  it("goes by the wallet that pays, and not by the one behind the number", () => {
+    const balance = { USDC: 0, XLM: 3 };
+    const having = (state: State): State => ({ ...state, balance });
+    const opened = { type: "OPENED", address: PASSKEY.address, remembered: true } as const;
+    expect(payersBalance(having(run(start, opened)))).toBe(balance);
+    expect(payersBalance(having(linkedState(PASSKEY)))).toBe(balance);
+    expect(payersBalance(having(unlinkedState(PASSKEY)))).toBe(balance);
+    // The number leads to another wallet of theirs, and that is the balance on the screen.
+    const elsewhere = run(having(linkedState(THEIRS)), opened);
+    expect(payersBalance(elsewhere)).toBeNull();
   });
 
   it("does not make up for a month that was missed, as on Stellar", () => {

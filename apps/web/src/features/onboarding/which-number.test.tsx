@@ -3,7 +3,19 @@ import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { formatPhone } from "@/lib/format";
 import { createInitialState } from "@/state/machine";
-import { FRIEND, OWN, PASSKEY, addressOf, config, deferred, found, run } from "@/state/test-kit";
+import {
+  DAY,
+  FRIEND,
+  NOW,
+  OWN,
+  PASSKEY,
+  addressOf,
+  config,
+  deferred,
+  found,
+  iso,
+  run,
+} from "@/state/test-kit";
 import { leave, plain, show } from "../test-screen";
 import NumberScreen from "../number/number-screen";
 
@@ -35,6 +47,22 @@ describe("saying which number is yours", () => {
     await act(async () => answer.resolve(found({ owner: PASSKEY.address }, FRIEND)));
     expect(page.state().mine).toMatchObject({ kind: "linked", claim: { number: FRIEND } });
     expect(page.says("number.ready")).toBe(true);
+  });
+
+  it("shows it after the end of its link too, with a way to link it again", async () => {
+    const expiredAt = iso(NOW - DAY);
+    const { record: was } = found({ owner: PASSKEY.address, expiresAt: expiredAt }, FRIEND);
+    const page = await show(<NumberScreen />, {
+      state,
+      sdk: {
+        resolvePhone: async () => ({ status: "expired", path: "blind", expiredAt, was }),
+      },
+    });
+    await page.type(FRIEND);
+    await page.press("recall.action");
+    expect(page.says("recall.errors.elsewhere")).toBe(false);
+    expect(page.state().mine).toMatchObject({ kind: "linked", claim: { number: FRIEND } });
+    expect(page.find("keep.again")?.disabled).toBe(false);
   });
 
   it("says what is wrong with it, until something else is typed", async () => {

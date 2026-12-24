@@ -13,6 +13,7 @@ import {
   claimBy,
   config,
   deferred,
+  demoPlace,
   hashOf,
   keys,
   linkedState,
@@ -346,7 +347,7 @@ describe("a move that nobody could say the end of", () => {
       sdk: { moveNumber: async () => lost, readDirectory: async () => linkedTo(PASSKEY.address) },
     });
     await worked.move("passkey");
-    expect(worked.app.sdk.readDirectory).toHaveBeenCalledWith(IDENTIFIER, config.directory);
+    expect(worked.app.sdk.readDirectory).toHaveBeenCalledWith(IDENTIFIER, demoPlace());
     expect(worked.app.state().mine).toMatchObject({
       kind: "linked",
       claim: { number: OWN, wallet: PASSKEY, record: { owner: PASSKEY.address } },

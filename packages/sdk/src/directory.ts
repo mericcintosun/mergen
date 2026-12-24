@@ -92,7 +92,12 @@ export type DirectoryRead =
   | { status: "found"; attester: string; record: DirectoryRecord }
   | { status: "none" | "conflict" }
   /** The record is still stored but stopped resolving at `expiredAt` (unix seconds). */
-  | { status: "expired"; expiredAt: number }
+  | {
+      status: "expired";
+      expiredAt: number;
+      /** That record, for a caller that asked with `includeEnded`. Nobody may be paid by it. */
+      was?: DirectoryRecord;
+    }
   | { status: "unavailable" };
 
 /**
@@ -312,10 +317,13 @@ function canBePaid(record: DirectoryRecord): boolean {
  *
  * The record is that of `cfg.attester` and of nobody else. An answer that names another one is
  * "unavailable": anybody may be an attester, so a server could name one of its own.
+ *
+ * With `includeEnded` the answer "expired" has the record too (`was`). Whoever had the number
+ * can be shown it then, and link it again. A payment has no use for it.
  */
 export async function readDirectory(
   identifier: string,
-  cfg: DirectoryConfig,
+  cfg: DirectoryConfig & { includeEnded?: boolean },
 ): Promise<DirectoryRead> {
   if (!isIdentifier(identifier)) return { status: "none" };
   const answer = await simulate(cfg, "resolve", [
@@ -338,9 +346,9 @@ export async function readDirectory(
           addressScVal(cfg.attester),
         ]);
         const record = stored.kind === "value" ? parseRecord(stored.value) : null;
-        return record
-          ? { status: "expired", expiredAt: record.expiresAt }
-          : { status: "unavailable" };
+        if (!record) return { status: "unavailable" };
+        const ended = { status: "expired" as const, expiredAt: record.expiresAt };
+        return cfg.includeEnded && canBePaid(record) ? { ...ended, was: record } : ended;
       }
       default:
         return { status: "unavailable" };

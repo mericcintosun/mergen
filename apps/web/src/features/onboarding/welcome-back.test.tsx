@@ -1,8 +1,18 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { phoneForSpeech } from "@/lib/format";
 import { createInitialState } from "@/state/machine";
-import { FRIEND, PASSKEY, deferred, linkedTo, run, type World } from "@/state/test-kit";
+import {
+  FRIEND,
+  PASSKEY,
+  REAL,
+  deferred,
+  endedFor,
+  linkedTo,
+  run,
+  type World,
+} from "@/state/test-kit";
 import { leave, plain, show, words } from "../test-screen";
 import NumberScreen from "../number/number-screen";
 
@@ -64,6 +74,45 @@ describe("coming back", () => {
     elsewhere.focus();
     await again.press("open.action");
     expect(place()).toBe("Elsewhere");
+  });
+
+  it("shows the number after the end of its link as well, with a way to link it again", async () => {
+    for (const { e164, source, ended } of [
+      { e164: FRIEND, source: "demo", ended: "keep.ended" },
+      { e164: REAL, source: "telegram", ended: "keep.endedOwn" },
+    ] as const) {
+      const number = { e164, identifier: IDENTIFIER, source };
+      const page = await show(<NumberScreen />, {
+        state: locked,
+        passkeys: {
+          open: async () => ({
+            ok: true,
+            value: { address: PASSKEY.address, note: { number, people: {} } },
+          }),
+        },
+        sdk: { readDirectory: async () => endedFor(PASSKEY.address) },
+      });
+      await page.press("open.action");
+      expect(page.text(), source).toContain(phoneForSpeech(e164));
+      expect(page.says("keep.nobody"), source).toBe(true);
+      expect(page.says(ended), source).toBe(true);
+      expect(page.find("keep.again")?.disabled, source).toBe(false);
+      // Not the first screen, where one press would give them another number.
+      expect(page.find("setup.start"), source).toBeNull();
+    }
+  });
+
+  it("says that the earlier number is gone when it was turned off meanwhile", async () => {
+    const page = await show(<NumberScreen />, {
+      state: locked,
+      passkeys: { open: async () => remembered },
+      sdk: { readDirectory: async () => ({ status: "none" }) },
+    });
+    await page.press("open.action");
+    expect(page.says("setup.leadLost")).toBe(true);
+    // The three steps are explained as usual once they begin.
+    await page.press("setup.start");
+    expect(page.says("setup.leadLost")).toBe(false);
   });
 
   it("says why it did not open, and can be tried again", async () => {

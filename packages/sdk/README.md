@@ -60,6 +60,8 @@ Remember `{ mark, owner }` of everybody you pay. `payPhoneNumber` takes it as `k
 
 A payment in dollars can be made in XLM: give `dollars: "5", asset: "XLM"`. The amount is worked out from a price feed on Stellar, and the pay contract reads the same feed again inside the payment. If the rate has moved by more than 1% (`maxOffPercent`), nothing is sent.
 
+A link ends when its owner does not renew it, and `resolvePhone` answers `expired`. With `includeEnded: true` the answer also says who had the number (`was`), so that your app can offer them to link it again. That needs a blind lookup service, which the demo has. Nobody may be paid by that record.
+
 ### Link, move, unlink
 
 | Function                                | What it does                                                                                  |

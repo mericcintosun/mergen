@@ -119,13 +119,18 @@ export function recordView(over: Partial<RecordInfo> = {}): RecordView {
 
 /** Whose word counts for a person's own number. */
 export const TELEGRAM = "C-TELEGRAM";
-/** Where a record of one is read. */
-export const ownPlace = (): Config["directory"] => ({ ...config.directory, attester: TELEGRAM });
+/** Where the record of a made-up number is read, also after the end of its link. */
+export const demoPlace = () => ({ ...config.directory, includeEnded: true });
+/** The same for a person's own number. */
+export const ownPlace = () => ({ ...demoPlace(), attester: TELEGRAM });
 /** Whose word counts for a practice number, in an app with a practice login (`practising`). */
 export const PRACTICE = "C-PRACTICE";
 
 /** What the directory on Stellar answers when a number leads to `owner`. */
-export function linkedTo(owner: string, over: Partial<DirectoryRecord> = {}): DirectoryRead {
+export function linkedTo(
+  owner: string,
+  over: Partial<DirectoryRecord> = {},
+): Extract<DirectoryRead, { status: "found" }> {
   const since = (NOW - DAY) / 1000;
   const record: DirectoryRecord = {
     owner,
@@ -140,6 +145,15 @@ export function linkedTo(owner: string, over: Partial<DirectoryRecord> = {}): Di
     ...over,
   };
   return { status: "found", attester: config.directory.attester, record };
+}
+
+/** What it answers when the number led to `owner` until a minute ago. */
+export function endedFor(
+  owner: string,
+  over: Partial<DirectoryRecord> = {},
+): Extract<DirectoryRead, { status: "expired" }> {
+  const { record } = linkedTo(owner, { expiresAt: NOW / 1000 - 60, ...over });
+  return { status: "expired", expiredAt: record.expiresAt, was: record };
 }
 
 /** A payment that repeats: five more, a month apart, the next one a month from now. */

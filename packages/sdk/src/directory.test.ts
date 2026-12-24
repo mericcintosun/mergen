@@ -185,6 +185,27 @@ describe("readDirectory", () => {
     });
   });
 
+  it("hands out the record of a link that has ended to a caller that asks for it", async () => {
+    const ended = (over: Parameters<typeof recordVal>[2] = {}) => {
+      const val = recordVal(owner.publicKey(), 1_700_000_123, over);
+      const stored = { results: [{ xdr: val.toXdr("base64") }] };
+      const { fetchImpl } = fakeRpc({ error: "HostError: Error(Contract, #101)" }, 200, [stored]);
+      return readDirectory(IDENTIFIER, { ...cfg(fetchImpl), includeEnded: true });
+    };
+    expect(await ended()).toMatchObject({
+      status: "expired",
+      expiredAt: 1_700_000_123,
+      was: { owner: owner.publicKey(), mark: 4_000_000_000, expiresAt: 1_700_000_123 },
+    });
+    // What may not be shown while the link lasts may not be shown afterwards either.
+    for (const over of [{ discoverable: false }, { muxedId: 42 }]) {
+      expect(await ended(over), JSON.stringify(over)).toEqual({
+        status: "expired",
+        expiredAt: 1_700_000_123,
+      });
+    }
+  });
+
   it("says unavailable, never none, when the answer cannot be trusted", async () => {
     const unknown = fakeRpc({ error: "HostError: Error(Budget, ExceededLimit)" });
     expect(await readDirectory(IDENTIFIER, cfg(unknown.fetchImpl))).toEqual({

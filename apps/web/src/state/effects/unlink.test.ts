@@ -11,6 +11,8 @@ import {
   claimBy,
   config,
   deferred,
+  demoPlace,
+  endedFor,
   hashOf,
   iso,
   keys,
@@ -121,9 +123,14 @@ describe("when nobody could say how it ended", () => {
 
   it("believes the directory: the record is gone, so it worked", async () => {
     const app = await after(lost);
-    expect(app.sdk.readDirectory).toHaveBeenCalledWith(IDENTIFIER, config.directory);
+    expect(app.sdk.readDirectory).toHaveBeenCalledWith(IDENTIFIER, demoPlace());
     expect(app.state().mine).toMatchObject({ kind: "unlinked", at: iso(NOW) });
     expect(app.state().activity[0]).toMatchObject({ href: txHref(hashOf("e")) });
+  });
+
+  it("is off as well when the link ended before the answer came", async () => {
+    const app = await after(lost, { readDirectory: async () => endedFor(addressOf("owner")) });
+    expect(app.state().mine.kind).toBe("unlinked");
   });
 
   it("believes the directory: the record is there, so it did not work", async () => {

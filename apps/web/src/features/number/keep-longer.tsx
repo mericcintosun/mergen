@@ -9,7 +9,7 @@
  * Once the link has ended nobody can pay the number. The same button then links it again, as the
  * one thing to do on this screen.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { m } from "motion/react";
 import { Spinner } from "@/components/brand";
@@ -56,12 +56,18 @@ export function KeepLonger({ className }: { className?: string }) {
   const waiting = problem?.retryUntil != null && problem.retryUntil > now;
   /** A number of the person's own that leads to a wallet which is gone with this page. */
   const passing = own && claim.wallet.kind === "test";
-  // A practice number is there for a day, to look around with. Nobody keeps it for longer.
+  /** Somebody else has the number by now, and to ask once more gets the same answer. */
+  const gone = problem?.reason === "taken";
+  // A practice number is there for a day, to look around with. Nobody keeps it for longer, so
+  // the way on after that day is another number.
   if (login === "practice") {
     return (
-      <p className={cn("text-center text-[13px] leading-[18px] text-muted-foreground", className)}>
-        {ended ? t("keep.ended") : ends}
-      </p>
+      <div className={cn("flex flex-col gap-3 text-center", className)}>
+        <p className="text-[13px] leading-[18px] text-muted-foreground">
+          {ended ? t("keep.ended") : ends}
+        </p>
+        {ended && <NewNumber />}
+      </div>
     );
   }
 
@@ -85,11 +91,13 @@ export function KeepLonger({ className }: { className?: string }) {
 
   return (
     <div className={cn("flex flex-col gap-1 text-center", className)}>
-      <p className="pb-1 text-[13px] leading-[18px] text-pretty text-muted-foreground">
-        {ended && t(telegramNext ? "keep.endedOwn" : "keep.ended")}
-        {!ended && passing && t("keep.passing", { ends })}
-        {!ended && !passing && (telegramNext ? t("keep.renew", { ends }) : ends)}
-      </p>
+      {!gone && (
+        <p className="pb-1 text-[13px] leading-[18px] text-pretty text-muted-foreground">
+          {ended && t(telegramNext ? "keep.endedOwn" : "keep.ended")}
+          {!ended && passing && t("keep.passing", { ends })}
+          {!ended && !passing && (telegramNext ? t("keep.renew", { ends }) : ends)}
+        </p>
+      )}
       {wrong && (
         <p role="alert" className="pb-1 text-[15px] leading-[22px] text-pretty text-destructive">
           {wrong}
@@ -104,7 +112,8 @@ export function KeepLonger({ className }: { className?: string }) {
         )}
       </div>
       {keeping && <Steps asking={asking} />}
-      {!keeping && (ended || !passing) && (
+      {gone && <NewNumber ref={button} />}
+      {!keeping && !gone && (ended || !passing) && (
         <Button
           ref={button}
           variant={ended ? "default" : "ghost"}
@@ -116,6 +125,17 @@ export function KeepLonger({ className }: { className?: string }) {
         </Button>
       )}
     </div>
+  );
+}
+
+/** The way on when this number does not come back to the person. The wallet stays. */
+function NewNumber({ ref }: { ref?: Ref<HTMLButtonElement> }) {
+  const { t } = useTranslation();
+  const { actions } = useMergen();
+  return (
+    <Button ref={ref} className={primaryClass} onClick={actions.startOver}>
+      {t("off.again")}
+    </Button>
   );
 }
 
@@ -162,7 +182,7 @@ function Steps({ asking }: { asking: Asking }) {
       </m.div>
     );
   }
-  if (mine.stage === "proof") return <Checking />;
+  if (mine.stage === "proof") return <Checking since={mine.checkingSince} />;
   if (mine.stage === "confirm") return <Confirm />;
   // Nothing happens until the wallet answers. A passkey's own window has its way out.
   if (mine.stage !== "approve" || mine.claim.wallet.kind !== "own") return null;

@@ -5,6 +5,7 @@ import { createActions } from "../actions";
 import type { State } from "../machine";
 import {
   DAY,
+  FRIEND,
   NOW,
   OWN,
   PASSKEY,
@@ -17,6 +18,8 @@ import {
   addressOf,
   config,
   deferred,
+  demoPlace,
+  foundInfo,
   hashOf,
   iso,
   keys,
@@ -25,10 +28,12 @@ import {
   mineOf,
   ownLinkedState,
   recordView,
+  run,
   setup,
   signedBy,
   txHref,
   watch,
+  type App,
   type World,
 } from "../test-kit";
 import { setGuestKeys } from "../wallets/key-vault";
@@ -194,7 +199,7 @@ describe("when nobody could say how it ended", () => {
   it("believes the directory: the link lasts longer, so it worked", async () => {
     const expiresAt = Date.parse(LONGER) / 1000;
     const { app, until } = await after(async () => linkedTo(PASSKEY.address, { expiresAt }));
-    expect(app.sdk.readDirectory).toHaveBeenCalledWith(IDENTIFIER, config.directory);
+    expect(app.sdk.readDirectory).toHaveBeenCalledWith(IDENTIFIER, demoPlace());
     expect(until()).toBe(LONGER);
     expect(app.state().mine).toMatchObject({ kept: true });
     expect(app.state().activity[0]).toMatchObject({ kind: "kept", href: txHref(hashOf("e")) });
@@ -345,6 +350,18 @@ describe("keeping a number of the person's own for longer", () => {
     expect(app.passkeys.sign).not.toHaveBeenCalled();
   });
 
+  it("says since when the device has been checking, for a clock that goes on", async () => {
+    let now = NOW;
+    const proof = deferred<Uint8Array>();
+    const { app, done } = asking({ prover: { prove: () => proof.promise }, now: () => now });
+    now += 5_000; // that long the person was at Telegram
+    app.effects.answerProof("token");
+    await vi.waitFor(() => expect(app.prover.prove).toHaveBeenCalled());
+    expect(app.state().mine).toMatchObject({ stage: "proof", checkingSince: NOW + 5_000 });
+    proof.resolve(new Uint8Array(4));
+    await done;
+  });
+
   it("says when this device cannot do it, and when no device can", async () => {
     const weak = asking({
       prover: { prove: () => Promise.reject(new Error("too little memory")) },
@@ -374,6 +391,49 @@ describe("keeping a number of the person's own for longer", () => {
     for (const state of [...seen, JSON.stringify(app.state())]) {
       expect(state).not.toContain("the-token");
       expect(state).not.toContain("salt");
+    }
+  });
+});
+
+describe("the note on this device, while the number is being changed", () => {
+  const number = { e164: OWN, identifier: IDENTIFIER, source: "demo" };
+
+  /** They go to Pay meanwhile, and pay a friend from the same wallet. */
+  async function payFriend(app: App) {
+    const friend = foundInfo({ owner: addressOf("stranger"), identifier: "f".repeat(64) }, FRIEND);
+    app.dispatch({ type: "TAB_CHANGED", tab: "pay" });
+    app.dispatch({ type: "ENTRY_PASTED", country: "GB", national: FRIEND.slice(3) });
+    app.dispatch({ type: "LOOKUP_RESULT", seq: app.state().pay.seq, result: friend, at: NOW });
+    app.dispatch({ type: "REVIEW", now: NOW });
+    app.dispatch({ type: "SEND_CONFIRMED" });
+    await app.effects.send();
+    expect(app.state().pay.tray.kind).toBe("receipt");
+  }
+
+  it("still has it after a payment, so that the next visit finds it", async () => {
+    const answer = deferred<ClaimResult>();
+    const { app, keep } = madeUp({ sdk: { claimDemoNumber: () => answer.promise } });
+    const done = keep();
+    await payFriend(app);
+    expect(app.state().mine.kind).toBe("keeping");
+    // Who was paid is remembered as well: that is why a payment writes the note.
+    expect(app.passkeys.remember).toHaveBeenCalledExactlyOnceWith({
+      number,
+      people: { ["f".repeat(64)]: { mark: 40_217, owner: addressOf("stranger") } },
+    });
+    answer.resolve({ ok: false, error: "unavailable" });
+    await done;
+  });
+
+  it("has it until the change is done, whatever is being changed", () => {
+    for (const change of [
+      { type: "KEEP_REQUESTED" },
+      { type: "MOVE_REQUESTED", to: TEST },
+      { type: "UNLINK_REQUESTED" },
+    ] as const) {
+      const app = setup({ state: run(linkedState(PASSKEY), change) });
+      app.effects.remember();
+      expect(app.passkeys.remember, change.type).toHaveBeenCalledWith({ number, people: {} });
     }
   });
 });

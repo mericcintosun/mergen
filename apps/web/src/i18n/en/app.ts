@@ -74,6 +74,8 @@ export const en = {
     /** Somebody came back to their wallet, and it has no number. */
     leadBack: "Your wallet is ready. It has no number yet.",
     leadPractice: "Three steps. The second is a practice login.",
+    /** For somebody who comes back, when their number was turned off or went to somebody else. */
+    leadLost: "Your earlier number does not lead to this wallet any more. You can get a new one.",
     steps: {
       wallet: {
         title: "Make your wallet",
@@ -313,7 +315,7 @@ export const en = {
       wallet_failed: "Your wallet could not approve it. Nothing was changed.",
       other_number:
         "Telegram answered with a different number. Nothing was changed. Log in there with the account of this number.",
-      taken: "This number leads to another wallet now. To get a new one, start over.",
+      taken: "This number leads to another wallet now. You can get a new one.",
       not_proven:
         "Telegram did not confirm the number, or its answer is too old by now. Nothing was changed. Try again.",
       no_proof:
@@ -574,10 +576,15 @@ export const en = {
     outlook: {
       goes: "It goes out within a day, if your wallet has enough money.",
       endsBefore:
-        "The link of this number ends on {{date}}, before that day. They can keep it longer in Mergen.",
-      ended: "The link of this number has ended. They have to link it again before that day.",
+        "The link of this number ends on {{date}}, before this payment goes out. They can keep it longer in Mergen, as often as they need.",
+      /** It ends within the day that a payment may take to go out. */
+      mayEnd:
+        "The link of this number ends on {{date}}, maybe before this payment goes out. They can keep it longer in Mergen.",
+      ended: "The link of this number has ended. This payment goes out only if they link it again.",
       waits:
         "The link of this number has ended. The payment waits until they link it again, but not past {{date}}.",
+      noMoney:
+        "Your wallet does not have enough money for this payment. It waits until there is enough, but not past {{date}}.",
       off: "This number is off, so nothing goes out.",
       someoneElse: "This number may be somebody else’s now, so nothing goes out.",
       over: "This has ended. Nothing more goes out.",

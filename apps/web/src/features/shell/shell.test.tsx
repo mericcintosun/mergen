@@ -14,8 +14,10 @@ import {
   iso,
   linkedState,
   practising,
+  recordView,
   run,
 } from "@/state/test-kit";
+import NumberScreen from "../number/number-screen";
 import { leave, show, words } from "../test-screen";
 import { AppMenu } from "./app-menu";
 import { StartOverConfirm } from "./start-over-confirm";
@@ -23,6 +25,10 @@ import { useArrivalToast } from "./use-arrival-toast";
 import { useWarmUp } from "./use-warm-up";
 
 vi.mock("sonner", () => ({ toast: vi.fn() }));
+vi.mock("@mergenpay/passkey/support", () => ({
+  passkeySupport: async () => "yes",
+  unlockMethod: () => "touch-id",
+}));
 
 afterEach(async () => {
   await leave();
@@ -85,6 +91,34 @@ describe("a short word when money arrives", () => {
     expect(page.state().incoming.items).toHaveLength(2);
     expect(toast).toHaveBeenCalledTimes(1);
     expect(vi.mocked(toast).mock.calls[0]?.[0]).toContain("$5");
+  });
+
+  it("comes as well for what arrived while the number was being kept for longer", async () => {
+    vi.useFakeTimers({ now: NOW });
+    const ownerSince = iso(NOW - 6 * DAY);
+    const record = recordView({
+      owner: addressOf("owner"),
+      ownerSince,
+      claimedAt: iso(NOW + 5_000),
+    });
+    const page = await show(
+      <>
+        <Toasts />
+        <NumberScreen />
+      </>,
+      {
+        state: linkedState(undefined, { ownerSince, claimedAt: ownerSince }),
+        sdk: { claimDemoNumber: async ({ number }) => ({ ok: true, number: number!, record }) },
+      },
+    );
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    // It came a second before the new link did, and is read a moment after it.
+    vi.mocked(page.sdk.recentIncomingPayments).mockResolvedValue([payment("1", NOW + 4_000)]);
+    await page.press("keep.action");
+    expect(page.state().mine).toMatchObject({ kind: "linked", kept: true });
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
+    expect(page.state().incoming.items).toHaveLength(1);
+    expect(toast).toHaveBeenCalledTimes(1);
   });
 });
 

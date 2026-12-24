@@ -107,8 +107,11 @@ type Report =
   | { type: "GUEST_FAILED"; at: number }
   /** A wallet made on this device earlier is waiting for its passkey. */
   | { type: "SAVED_WALLET_FOUND" }
-  /** remembered: this device had a note that says which number it has, or that it has none. */
-  | { type: "OPENED"; address: string; remembered: boolean }
+  /**
+   * remembered: this device had a note that says which number it has, or that it has none.
+   * lost: the number in that note does not lead to this wallet any more.
+   */
+  | { type: "OPENED"; address: string; remembered: boolean; lost?: boolean }
   | { type: "OPEN_FAILED"; reason: PasskeyFailure }
   | { type: "RECALL_FAILED"; reason: RecallFailure }
   | { type: "SETUP_STAGE"; stage: SetupStage }
@@ -116,6 +119,8 @@ type Report =
   | { type: "SETUP_NUMBER"; number: string }
   /** The person can log in now. `practice`: also with the practice login, where there is one. */
   | { type: "PROOF_ASKED"; clientId: string; nonce: string; practice?: LoginQuestion | null }
+  /** Telegram has answered, and this device begins to check that. It can take minutes. */
+  | { type: "PROOF_STARTED"; at: number }
   /** Asked for their own number, the person took a made-up one instead. */
   | { type: "MADE_UP_CHOSEN" }
   /** What an earlier visit remembered about the numbers this wallet has paid. */

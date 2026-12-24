@@ -18,6 +18,7 @@ import {
   type NumberSource,
   type ProofRequest,
   type SetupFailure,
+  type State,
 } from "@/state/machine";
 import { useMergen } from "@/state/store";
 import type { WalletKind } from "@/state/wallets/types";
@@ -56,6 +57,14 @@ const LEAD = {
   practice: "setup.leadPractice",
 } as const satisfies Record<NumberSource, string>;
 
+/** The line above the steps: what is left to do, or why somebody who comes back is here. */
+function leadOf(state: State) {
+  const { mine } = state;
+  if (mine.kind === "setup") return LEAD[mine.source];
+  if (mine.kind === "start" && mine.lost) return "setup.leadLost";
+  return walletBefore(state) ? "setup.leadBack" : LEAD.demo;
+}
+
 export function SetupScreen() {
   const { t } = useTranslation();
   const { state, actions } = useMergen();
@@ -64,7 +73,6 @@ export function SetupScreen() {
   const { mine } = state;
   const before = walletBefore(state);
   const how = mine.kind === "setup" ? mine.how : usual;
-  const source = mine.kind === "setup" ? mine.source : "demo";
   // The person's wallet agreed and linking has started: the steps take over from the tray.
   if (choosing && mine.kind === "setup") setChoosing(false);
 
@@ -79,7 +87,7 @@ export function SetupScreen() {
             {t("setup.title")}
           </h1>
           <p className="text-[17px] leading-6 text-pretty text-muted-foreground lg:text-[19px] lg:leading-7">
-            {t(before && source === "demo" ? "setup.leadBack" : LEAD[source])}
+            {t(leadOf(state))}
           </p>
         </div>
         <SetupSteps mine={mine} how={how} before={before} />
@@ -170,7 +178,7 @@ function Working() {
       <OwnNumber proof={mine.proof} front={mine.source === "practice" ? "practice" : "telegram"} />
     );
   }
-  if (mine.stage === "proof") return <Checking />;
+  if (mine.stage === "proof") return <Checking since={mine.checkingSince} />;
   if (mine.stage === "confirm") return <Confirm />;
   if (mine.stage === "approve" && mine.wallet?.kind === "own") {
     return (

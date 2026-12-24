@@ -6,6 +6,7 @@ import { currenciesNow } from "./pay";
 import { claimOf } from "./shared";
 import {
   GUIDE_STEPS,
+  type Balance,
   type GuideStep,
   type Login,
   type Mine,
@@ -84,6 +85,16 @@ export function linkedSince({ claimedAt, ownerSince }: RecordInfo): string {
   return Date.parse(ownerSince) < Date.parse(claimedAt) ? ownerSince : claimedAt;
 }
 
+/**
+ * Whether the number leads to the person's wallet right now, as far as this page can tell. Not
+ * once its link has ended, and not after a try to link it again found somebody else at it.
+ */
+export function isOn(mine: Mine, now: number): boolean {
+  const claim = mine.kind === "unlinked" ? null : claimOf(mine);
+  if (!claim || hasEnded(claim.record.expiresAt, now)) return false;
+  return mine.kind !== "linked" || mine.problem?.reason !== "taken";
+}
+
 /** Review is enabled only once a lookup has finished with a reviewable result. */
 export function canReview(state: State): boolean {
   const { lookup, tray } = state.pay;
@@ -101,23 +112,41 @@ export interface Outlook {
    * What the person should know about it, or null when it is on its way as planned:
    * - "goes": it is due, and nothing about the number is in its way;
    * - "endsBefore": the link ends before the payment is due;
+   * - "mayEnd": the link ends within the day that the payment may take to go out;
    * - "ended": the link has ended, and the payment is not due yet;
    * - "waits": it is due and cannot go out, because the link has ended;
+   * - "noMoney": it is due and cannot go out, because the wallet that pays has too little;
    * - "off" and "someoneElse": nothing goes out any more;
    * - "over": the last payment has waited too long as well.
    * `day` is the end of the link, or the last moment that the payment can wait for.
    */
   note:
     | { what: "goes" | "ended" | "off" | "someoneElse" | "over" }
-    | { what: "endsBefore" | "waits"; day: number }
+    | { what: "endsBefore" | "mayEnd" | "waits" | "noMoney"; day: number }
     | null;
 }
 
 /**
- * The same sums as the contract's own (contracts/mandate, `run`): a payment can be made until the
- * one after it is due. Then it is skipped, and not made up for.
+ * A payment that is due goes out within a day, and not in the same moment: a job looks twice a day
+ * (scripts/chain-orders.mjs).
  */
-export function outlookOf(order: StandingOrder, now: number): Outlook {
+const GOES_OUT_WITHIN_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * What is in the wallet made here, which is the one that pays every order. Null while nobody
+ * knows: this page reads the balance of the wallet behind the number, and that can be another.
+ */
+export function payersBalance({ mine, wallets, balance }: State): Balance | null {
+  const behind = claimOf(mine)?.record.owner;
+  return !behind || behind === wallets.passkey?.address ? balance : null;
+}
+
+/**
+ * The same sums as the contract's own (contracts/mandate, `run`): a payment can be made until the
+ * one after it is due. Then it is skipped, and not made up for. `held` is what the wallet that
+ * pays has, as far as that is known.
+ */
+export function outlookOf(order: StandingOrder, now: number, held: Balance | null = null): Outlook {
   const every = order.everySeconds * 1000;
   const planned = Date.parse(order.nextAt);
   const skipped = Math.max(0, Math.floor((now - planned) / every));
@@ -134,8 +163,14 @@ export function outlookOf(order: StandingOrder, now: number): Outlook {
     if (!link) return null;
     if (link.state === "ended" || hasEnded(link.until, now))
       return due ? { what: "waits", day: at + every } : { what: "ended" };
-    if (due) return { what: "goes" };
-    return hasEnded(link.until, at) ? { what: "endsBefore", day: Date.parse(link.until) } : null;
+    const day = Date.parse(link.until);
+    if (hasEnded(link.until, at)) return { what: "endsBefore", day };
+    // Only too little is certain. A wallet has to keep some XLM, so just enough may not do.
+    if (due && held && held[order.currency] < Number(order.amount))
+      return { what: "noMoney", day: at + every };
+    if (hasEnded(link.until, Math.max(at, now) + GOES_OUT_WITHIN_MS))
+      return { what: "mayEnd", day };
+    return due ? { what: "goes" } : null;
   };
   return { at, due, left, note: note() };
 }
