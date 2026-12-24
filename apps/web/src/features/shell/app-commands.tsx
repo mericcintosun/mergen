@@ -9,8 +9,9 @@ import { useTheme } from "next-themes";
 import { CommandMenu } from "@/components/brand";
 import { useLanguage } from "@/i18n";
 import { localPath } from "@/i18n/languages";
-import { claimOf } from "@/state/machine";
+import { isOn } from "@/state/machine";
 import { useMergen } from "@/state/store";
+import { useNow } from "../shared/clock";
 
 export interface AppCommandsProps {
   open: boolean;
@@ -28,7 +29,7 @@ export function AppCommands({ open, onOpenChange, onStartOver, canStartOver }: A
   const language = useLanguage();
   const { setTheme } = useTheme();
   const { state, actions } = useMergen();
-  const claim = claimOf(state.mine);
+  const now = useNow();
   const trayBusy = state.pay.tray.kind === "sending";
 
   const items: Item[] = [];
@@ -46,7 +47,7 @@ export function AppCommands({ open, onOpenChange, onStartOver, canStartOver }: A
       onSelect: actions.paySample,
     });
   }
-  if (claim && state.mine.kind === "linked" && !trayBusy) {
+  if (state.mine.kind === "linked" && isOn(state.mine, now) && !trayBusy) {
     items.push({
       id: "pay-mine",
       label: t("command.actions.payMine"),

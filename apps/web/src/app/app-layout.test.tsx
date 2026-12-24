@@ -92,6 +92,20 @@ describe("starting over", () => {
   });
 });
 
+describe("the command menu", () => {
+  it("offers to pay the person's own number only while it can be paid", async () => {
+    const offered = async (state: State) => {
+      const page = await open(state);
+      const shortcut = new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true });
+      await act(async () => document.dispatchEvent(shortcut));
+      expect(page.says("command.actions.paySample")).toBe(true);
+      return page.says("command.actions.payMine");
+    };
+    expect(await offered(linkedState(PASSKEY))).toBe(true);
+    expect(await offered(linkedState(PASSKEY, { expiresAt: iso(NOW) }))).toBe(false);
+  });
+});
+
 describe("paying somebody while a number of one's own is kept for longer", () => {
   it("disturbs nothing: not the check, not its clock, and not the note on this device", async () => {
     const proof = deferred<Uint8Array>();
