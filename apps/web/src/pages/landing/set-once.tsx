@@ -107,7 +107,7 @@ export function SetOnce() {
   return (
     <Section aria-labelledby={TITLE_ID}>
       <Container className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-6">
-        <div className="lg:order-2 lg:col-span-5 lg:col-start-8">
+        <div className="lg:col-span-4">
           <SectionHeading id={TITLE_ID} title={copy.title} lead={copy.lead} />
           <p className="mt-4 max-w-[42ch] text-lg leading-7 text-pretty text-muted-foreground">
             {copy.body}
@@ -116,7 +116,7 @@ export function SetOnce() {
             {copy.note}
           </p>
         </div>
-        <div className="lg:order-1 lg:col-span-6">
+        <div className="lg:col-span-6 lg:col-start-7">
           <MonthlyFigure />
         </div>
       </Container>

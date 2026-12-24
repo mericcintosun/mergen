@@ -13,6 +13,7 @@ import { passkeySupport } from "@mergenpay/passkey/support";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/i18n";
 import { enter } from "@/lib/motion";
+import { cn } from "@/lib/utils";
 import { useMergen } from "@/state/store";
 import type { WalletKind } from "@/state/wallets/types";
 import { clockText, useNow } from "../shared/clock";
@@ -21,7 +22,7 @@ import { OwnWalletTray } from "../wallets/own-wallet-tray";
 import { useUnlockMethod } from "../wallets/use-names";
 import { askTelegram, hearTelegram, telegramLink } from "./telegram";
 import { SetupPicture } from "./setup-picture";
-import { SetupSteps } from "./setup-steps";
+import { SetupSteps, waitsForPress } from "./setup-steps";
 
 const fade = {
   initial: { opacity: 0, y: 6 },
@@ -70,7 +71,15 @@ export function SetupScreen() {
         </div>
         <SetupSteps mine={mine} how={how} />
         {mine.kind === "setup" ? (
-          <m.div key="working" {...fade} className="lg:max-w-[420px]">
+          // Where the next thing is a press, it stays in view on a small window, like "Start".
+          <m.div
+            key="working"
+            {...fade}
+            className={cn(
+              "lg:max-w-[420px]",
+              waitsForPress(mine) && "setup-action z-10 max-lg:sticky",
+            )}
+          >
             <Working />
           </m.div>
         ) : (

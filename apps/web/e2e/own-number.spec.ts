@@ -164,6 +164,17 @@ test.describe("a number of one's own", () => {
     }
   });
 
+  test("keeps the next press in view on a small window, and says to press it", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 600 });
+    await withFingerprint(page);
+    await chooseOwn(page);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(askTelegram(page)).toBeInViewport({ ratio: 1 });
+    await expect(
+      page.getByText(/^Press the button below, then say yes in Telegram\./),
+    ).toBeVisible();
+  });
+
   test("needs one more press where the wallet asks every time", async ({ page, baseURL }) => {
     const number = await freeNumber(baseURL!);
     await withFingerprint(page, { secret: false });

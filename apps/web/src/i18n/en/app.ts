@@ -85,7 +85,7 @@ export const en = {
         idle: "A made-up phone number for this demo.",
         idleOwn: "Telegram confirms that it is yours.",
         finding: "Finding a free number…",
-        prove: "Telegram confirms that it is yours. We do not get your number.",
+        prove: "Press the button below, then say yes in Telegram. We do not get your number.",
         checking: "Your device is checking Telegram’s answer…",
         done: "Ready.",
       },

@@ -3,8 +3,8 @@
  * phones (stage.js) and follow the same rule: everything is worked out from the time, so any
  * moment can be drawn on its own.
  *
- * `cut.scenes` says when each one is there: { problem, code, find, stellar, last }, each with
- * `from`, `to` and what it shows.
+ * `cut.scenes` says when each one is there: { problem, refused, proof, code, stellar, last }, each
+ * with `from`, `to` and what it shows.
  */
 
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -148,14 +148,15 @@ const inked = (line) =>
       (m) => `<span class="wallet">${m}</span>`,
     );
 
-function buildTerminal(root, { lines, command, output }, place) {
-  const card = el(`<div class="code" style="${place}"></div>`, root);
-  for (const line of lines ?? []) el(`<div class="row">${inked(line) || "&nbsp;"}</div>`, card);
-  if (lines) el(`<div class="rule"></div>`, card);
-  const typed = el(
-    `<div class="row ${lines ? "" : "command"}"><span class="quiet">$ </span><span></span></div>`,
-    card,
+function buildCode(root) {
+  const { lines, command, output } = cut.scenes.code;
+  const card = el(
+    `<div class="code" style="left:850px;top:112px;width:1010px;font-size:20.5px;line-height:33px"></div>`,
+    root,
   );
+  for (const line of lines) el(`<div class="row">${inked(line) || "&nbsp;"}</div>`, card);
+  el(`<div class="rule"></div>`, card);
+  const typed = el(`<div class="row"><span class="quiet">$ </span><span></span></div>`, card);
   const rows = output.map((line) => el(`<div class="row">${inked(line) || "&nbsp;"}</div>`, card));
   return (s, { types, answers }) => {
     card.style.opacity = String(since(s, 0.35));
@@ -166,25 +167,87 @@ function buildTerminal(root, { lines, command, output }, place) {
   };
 }
 
+/* ------------------------------------------------- refused on the main network */
+
+function buildRefused(root) {
+  const { day, hash } = cut.scenes.refused;
+  const card = el(
+    `<div class="card record" style="left:960px;top:264px;width:840px;padding:46px 50px 42px">
+      <h3>Stellar’s main network</h3><p>${day}</p>
+      <div class="line"><span>A payment to the number is signed</span></div>
+      <div class="line"><span>The number moves to a new wallet</span><b class="good">Successful</b></div>
+      <div class="line"><span>The signed payment is sent</span><b class="bad">Failed</b></div>
+      <p class="mono hash">stellar.expert &nbsp;${hash.slice(0, 12)}…${hash.slice(-6)}</p></div>`,
+    root,
+  );
+  const lines = [...card.querySelectorAll(".line")];
+  const answers = lines.map((line) => line.querySelector("b"));
+  const last = card.querySelector(".hash");
+  return (s) => {
+    card.style.opacity = String(since(s, 0.35));
+    card.style.transform = `translateY(${(1 - since(s, 0.35)) * 18}px)`;
+    lines.forEach((line, i) => (line.style.opacity = String(since(s, 1.1 + i * 1.7))));
+    answers.forEach((answer, i) => {
+      if (answer) answer.style.opacity = String(since(s, 1.9 + i * 1.7, 0.3));
+    });
+    last.style.opacity = String(since(s, 6.2));
+  };
+}
+
+/* ------------------------------------------------- whose word a real number is */
+
+function buildProof(root) {
+  const cards = [
+    ["Telegram", "Signs an answer: this number belongs to this person, for this wallet."],
+    [
+      "The person’s own device",
+      "Makes a zero-knowledge proof of that answer. The number stays on it.",
+    ],
+    ["A contract on Stellar", "Checks Telegram’s signature and the proof. Nobody can change it."],
+  ].map(([title, text], i) =>
+    el(
+      `<div class="card" style="left:${120 + i * 570}px;top:470px;width:540px;height:250px;padding:42px 44px">
+        <h3>${title}</h3><p style="margin-top:18px">${text}</p></div>`,
+      root,
+    ),
+  );
+  const threads = [thread(root), thread(root)];
+  const rows = el(
+    `<div class="rows" style="left:124px;top:784px;width:1680px">
+      <div><b>The number</b> goes neither to that contract nor to us.</div>
+      <div><b>What is left to trust:</b> Telegram, and our page while you link. Nobody outside has audited it yet.</div>
+    </div>`,
+    root,
+  );
+  return (s, { heard }) => {
+    cards.forEach((card, i) => {
+      const p = since(s, 0.35 + i * 0.12);
+      const said = i === 0 ? 1 : since(s, heard[i], 0.4);
+      card.style.opacity = String(p * mix(0.42, 1, said));
+      card.style.transform = `translateY(${(1 - p) * 18}px)`;
+    });
+    // From one card to the next, just before the voice gets there. The line stays.
+    threads.forEach((draw, i) => {
+      const x = 120 + i * 570;
+      draw([x + 400, 464], [x + 700, 464], 404, s - (heard[i + 1] - 0.9));
+    });
+    [...rows.children].forEach((row, i) => {
+      row.style.opacity = String(since(s, heard[3] + i * 0.5));
+    });
+  };
+}
+
 /* ---------------------------------------------------------- how it is built */
 
 function buildStellar(root) {
   const cards = [
-    [
-      "Directory contract",
-      "Says which wallet a number leads to. It holds a mark for the person, and no phone number.",
-    ],
-    [
-      "Pay contract",
-      "Asks the directory again and checks Reflector’s live price, all inside the payment.",
-    ],
-    [
-      "Mandate contract",
-      "Payments every month, and AI assistants with a limit. They follow the person.",
-    ],
+    ["Directory", "Says which wallet a number leads to. It holds no phone number."],
+    ["Pay", "Asks the directory again and checks Reflector’s live price, inside the payment."],
+    ["Mandate", "Payments every month, and AI assistants with a limit. They follow the person."],
+    ["Telegram attester", "Checks Telegram’s signature and the proof, for a real number."],
   ].map(([title, text], i) =>
     el(
-      `<div class="card" style="left:${120 + i * 570}px;top:452px;width:540px;height:268px;padding:42px 44px">
+      `<div class="card" style="left:${120 + i * 426}px;top:452px;width:402px;height:284px;padding:40px 38px">
         <h3>${title}</h3><p style="margin-top:18px">${text}</p></div>`,
       root,
     ),
@@ -201,13 +264,13 @@ function buildStellar(root) {
   return (s, { heard }) => {
     cards.forEach((card, i) => {
       const p = since(s, 0.35 + i * 0.12);
-      const done = since(s, heard[3], 0.6);
+      const done = since(s, heard[4], 0.6);
       const now = Math.min(i === 0 ? 1 : since(s, heard[i], 0.4), 1 - since(s, heard[i + 1], 0.4));
       card.style.opacity = String(p * mix(0.42, 1, Math.max(now, done)));
       card.style.transform = `translateY(${(1 - p) * 18}px)`;
     });
     [...rows.children].forEach((row, i) => {
-      row.style.opacity = String(since(s, heard[3] + i * 0.3));
+      row.style.opacity = String(since(s, heard[4] + i * 0.3));
     });
   };
 }
@@ -215,14 +278,15 @@ function buildStellar(root) {
 function buildLast(root) {
   root.classList.add("last");
   el(`<div class="mark">${MARK}<span>Mergen</span></div>`, root);
-  el(`<h2>Pay a phone number from the Stellar wallet you already have.</h2>`, root);
+  el(`<h2>Change wallets. Keep your phone number.</h2>`, root);
   el(
     `<div class="links"><span>mergen-pi.vercel.app</span><span>github.com/mericcintosun/mergen</span></div>`,
     root,
   );
   el(
-    `<p class="honest">Every payment made in the app is a real transaction on Stellar’s test network.
-      Only the waiting was cut. Dani is made up, and so are the phone numbers.</p>`,
+    `<p class="honest">Every payment made in the app is a real transaction on Stellar’s test network,
+      and the refused one is on the main network. Only the waiting was cut. Dani and the phone
+      numbers are made up, and a page of ours stands in for Telegram’s.</p>`,
     root,
   );
   return (s) => {
@@ -245,22 +309,10 @@ window.setup = async (next) => {
     stage.prepend(root);
     scenes[name] = { root, draw: build(root) };
   };
-  const { code, find } = cut.scenes;
   add("problem", buildProblem);
-  add("code", (root) =>
-    buildTerminal(
-      root,
-      code,
-      "left:850px;top:112px;width:1010px;font-size:20.5px;line-height:33px",
-    ),
-  );
-  add("find", (root) =>
-    buildTerminal(
-      root,
-      find,
-      "left:850px;top:374px;width:1010px;font-size:21.5px;line-height:38px",
-    ),
-  );
+  add("refused", buildRefused);
+  add("proof", buildProof);
+  add("code", buildCode);
   add("stellar", buildStellar);
   add("last", buildLast);
 };

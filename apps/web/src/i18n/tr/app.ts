@@ -77,7 +77,7 @@ export const app: AppWords = {
         idle: "Bu deneme için uydurma bir telefon numarası.",
         idleOwn: "Senin olduğunu Telegram onaylar.",
         finding: "Boş bir numara aranıyor…",
-        prove: "Senin olduğunu Telegram onaylar. Numaran bize gelmez.",
+        prove: "Aşağıdaki düğmeye bas, sonra Telegram’da onayla. Numaran bize gelmez.",
         checking: "Telegram’ın yanıtını cihazın kontrol ediyor…",
         done: "Hazır.",
       },

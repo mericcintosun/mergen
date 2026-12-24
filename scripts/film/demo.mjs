@@ -1,5 +1,6 @@
-// Cuts the long film (about two and a half minutes) from the take of record-demo.mjs, with the
-// drawn scenes of stage/demo.js in between, and writes it with its subtitles.
+// Cuts the long film (a little under three minutes) from the takes of record-demo.mjs and
+// record-own.mjs, with the drawn scenes of stage/demo.js in between, and writes it with its
+// subtitles.
 //
 //   node scripts/film/demo.mjs <folder for the result>     the film, its subtitles, its picture
 //   node scripts/film/demo.mjs --look                      only pictures of it, to look at
@@ -17,9 +18,18 @@ const { work } = settings();
 const source = join(work, "demo");
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const takeOf = async (name) => JSON.parse(await readFile(join(source, name, "take.json"), "utf8"));
-const take = { dani: await takeOf("dani"), client: await takeOf("client") };
+const take = {
+  dani: await takeOf("dani"),
+  client: await takeOf("client"),
+  own: await takeOf("own"),
+};
 const d = take.dani.marks;
 const c = take.client.marks;
+const o = take.own.marks;
+/** What happened on the main network, as it is kept with the contracts. */
+const mainnet = JSON.parse(
+  await readFile(join(root, "contracts/deployments/mainnet.json"), "utf8"),
+);
 
 /* ------------------------------------------------------------------ the cut */
 
@@ -32,8 +42,12 @@ const seen = (1080 - BOX.y) / zoom;
 const TOP = 62;
 const BOTTOM = screenHeight - seen;
 
-const clips = { dani: [], client: [] };
-const pan = { dani: [{ at: 0, y: TOP }], client: [{ at: 0, y: TOP }] };
+const clips = { dani: [], client: [], own: [] };
+const pan = {
+  dani: [{ at: 0, y: TOP }],
+  client: [{ at: 0, y: TOP }],
+  own: [{ at: 0, y: BOTTOM }],
+};
 const focus = [{ at: 0, who: "nobody" }];
 const captions = [];
 const spoken = [];
@@ -100,7 +114,7 @@ t += 0.1;
 look("dani", BOTTOM);
 show("dani", d.start - 0.5, d.start - 0.05, { stay: 1.5 });
 show("dani", d.start - 0.05, d.start + 0.3, { speed: 0.7 });
-tell("One press and one fingerprint make a wallet, find a free number, and link the two.", -0.4);
+tell("One press and one fingerprint, and the number is linked to a new wallet.", -0.4);
 /** From the card at the top of the first screen to the last of its three steps. */
 move("dani", 114, { after: -0.1 });
 show("dani", d.start + 0.3, d.hasWallet + 0.05, { speed: 0.5 });
@@ -167,27 +181,7 @@ look("dani", TOP);
 show("dani", d.arrived2 - 0.25, d.arrived2 + 2.2);
 hear();
 
-// 5. Every month.
-say(
-  "Make it monthly, with one press.",
-  "The money stays in the payer’s wallet until each payment.",
-  0.1,
-);
-tell(
-  "The client can make it monthly. The money stays in their own wallet until each payment.",
-  0.3,
-);
-look("client", BOTTOM);
-show("client", c.repeat - 0.6, c.repeat + 0.8, { speed: 0.6 });
-show("client", c.repeats - 0.15, c.repeats + 1.6);
-hear(0.2);
-say("It follows the person.", "It pays the wallet Dani has that day, and it can be stopped.", 0.15);
-tell("It follows Dani to any wallet, and it can be stopped at any time.", 0.3);
-later("client", TOP);
-show("client", c.activity + 0.45, c.activity + 2.2);
-hear(0.6);
-
-// 6. Dani turns the number off while a payment is waiting.
+// 5. Dani turns the number off while a payment is waiting.
 say("Dani can turn the number off.", "Here a payment is already waiting.", 0.1);
 tell("Dani can turn the number off at any time. Here, a payment is already waiting.", 0.3);
 later("client", BOTTOM);
@@ -204,6 +198,26 @@ show("client", c.send3 - 0.5, c.send3 + 0.35, { speed: 0.8 });
 show("client", c.nothing - 0.2, c.nothing + 1.8);
 hear(0.5);
 
+// 6. The same with real money.
+say(
+  "Stellar’s main network refused one, too.",
+  "The number had moved after the payment was signed. The payer kept the money.",
+  0.1,
+);
+tell(
+  "On Stellar’s main network, with real money, a payment signed before a move was refused.",
+  0.3,
+);
+look("nobody");
+const refused = t;
+hear(0.9);
+scenes.refused = {
+  from: refused,
+  to: t,
+  day: "19 December 2026, with real XLM",
+  hash: mainnet.proof.refusedAfterMove,
+};
+
 // 7. Somebody else gets the number.
 say("Later, somebody else gets the number.", "The pictures change.", 0.1);
 tell("Later, somebody else may get that number. Then the pictures change.", 0.2);
@@ -216,7 +230,60 @@ tell("The app stops, and asks before any money moves.", 0.3);
 show("client", c.review4 - 0.05, c.stopped + 2.2, { speed: 0.9 });
 hear(0.7);
 
-// 8. For somebody who builds an app. The call is read from the example, as it runs there.
+// 8. A number of one's own, and whose word that is.
+say("It can be your own number.", "Telegram says that it is yours.", 0.1);
+tell("It can be your own number, too. Telegram confirms it.", 0.3);
+look("own", BOTTOM);
+show("own", o.asks - 0.1, o.press - 0.05, { stay: 0.9 });
+show("own", o.press - 0.05, o.press + 0.4, { speed: 0.7 });
+hear(0.3);
+look("nobody");
+const proof = t;
+captions.push({
+  at: t + 0.1,
+  text: "You do not have to take our word for it.",
+  more: "This is new, and on the test network only.",
+  place: { x: 120, y: 138, width: 1680, anchor: "top" },
+});
+/** When the voice gets to each card, and to the lines under them. */
+const told = [0];
+const card = () => told.push(spoken.at(-1).to + 0.2 - proof);
+tell("Telegram signs an answer.", 0.5);
+card();
+tell("Your own device makes a zero-knowledge proof of it.");
+card();
+tell("And a contract that nobody can change checks both.");
+card();
+tell("The number goes neither to that contract nor to us.");
+hear(0.9);
+scenes.proof = { from: proof, to: t, heard: told };
+say(
+  "Now anybody can pay it.",
+  "Filmed with a made-up number. A page of ours stands in for Telegram’s.",
+  0.1,
+);
+tell("Then the number is linked, and anybody can pay it.", 0.3);
+look("own", BOTTOM);
+show("own", o.checks + 0.15, o.checks + 0.95, { speed: 0.8 });
+move("own", TOP, { after: -0.1 });
+show("own", o.linked - 0.15, o.linked + 2.6, { speed: 0.9, stay: 0.6 });
+hear(0.5);
+
+// 9. Every month.
+say(
+  "Make it monthly, with one press.",
+  "It pays the wallet Dani has that day, and it can be stopped.",
+  0.1,
+);
+tell("The client can make it monthly. It follows Dani to any wallet, and can be stopped.", 0.3);
+look("client", BOTTOM);
+show("client", c.repeat - 0.4, c.repeat + 0.7, { speed: 0.7 });
+show("client", c.repeats - 0.15, c.repeats + 1.1);
+later("client", TOP);
+show("client", c.activity + 0.45, c.activity + 2);
+hear(0.6);
+
+// 10. For somebody who builds an app. The call is read from the example, as it runs there.
 /** The name of the packages on npm. */
 const SCOPE = "@mergenpay";
 const pay = await readFile(join(root, "examples/quickstart/pay.mjs"), "utf8");
@@ -245,57 +312,35 @@ scenes.code = {
     "paid https://stellar.expert/explorer/testnet/tx/693ed22900fd011952706bc18647831c9189b2c5ec0c996f7572bbf6900906a0",
   ],
 };
-say(
-  "Or look a number up in a terminal.",
-  "Nobody is told which number you asked for.",
-  0.1,
-  beside,
-);
-tell("And one command shows who is behind a number.", 0.3);
-const find = t + 0.2;
-t += 6.6;
-scenes.find = {
-  from: find,
-  to: t,
-  types: 0.5,
-  answers: 2.1,
-  command: `npx ${SCOPE}/cli find +447700900100`,
-  output: [
-    "Linked to a wallet.",
-    "  Pictures  🐢 🎈 🍀  turtle, balloon, clover",
-    "  Person    has had this number since 18 December 2026",
-    "  Wallet    GCJDXJQD6QJZWE2HU65BKW7GA45W35FZUQX27VZIH3AAJP63MD4H2DU6",
-    "            behind this number since 18 December 2026",
-    "  Ends      18 March 2027, unless its owner renews it",
-  ],
-};
 
-// 9. How it is built.
+// 11. How it is built.
 const stellar = t;
 captions.push({
   at: t + 0.1,
   text: "Built on Stellar.",
-  more: "Three contracts on the test network. None of them holds the money.",
+  more: "Four contracts on the test network, two of them on the main network too. None of them holds the money.",
   place: { x: 120, y: 138, width: 1680, anchor: "top" },
 });
-tell("It runs on Stellar’s test network. One contract says which wallet a number leads to.", 0.3);
 /** When the voice gets to each of the cards, and to the two lines under them. */
 const heard = [0];
 const next = () => heard.push(spoken.at(-1).to + 0.2 - stellar);
+tell("Four contracts carry it. One links a number to a wallet.", 0.3);
 next();
-tell("One pays, and checks the number and the price inside the payment.");
+tell("One pays, and checks the number and the price.");
 next();
-tell("One makes the monthly payments.");
+tell("One pays every month.");
 next();
-tell("And a wallet that takes standard Stellar addresses can pay a number as it is.");
+tell("And one checks real numbers.");
+next();
+tell("Any wallet that takes standard Stellar addresses can pay a number as it is.");
 hear(0.7);
 scenes.stellar = { from: stellar, to: t, heard };
 
-// 10. The last card.
+// 12. The last card.
 captions.push({ at: t, text: "" });
-tell("Mergen. Pay a phone number from the Stellar wallet you already have.", 0.7);
+tell("Mergen. Change wallets, keep your phone number.", 0.7);
 scenes.last = { from: t, to: t + 60, stays: true };
-hear(2.4);
+hear(2.8);
 const length = Math.ceil(t * 60) / 60;
 
 /* --------------------------------------------------------------- the stage */
@@ -317,6 +362,7 @@ const cut = {
   phones: {
     dani: phone("dani", "Dani’s phone"),
     client: phone("client", "The client’s phone"),
+    own: phone("own", "A phone with its own number"),
   },
   focus,
   captions: captions.sort((a, b) => a.at - b.at),
@@ -337,8 +383,8 @@ const thumbnail = {
     },
   },
   focus: [{ at: 0, who: "dani" }],
-  captions: [{ at: 0, text: "Pay a phone number, not an address." }],
-  caption: { ...cut.caption, size: 112, line: 122, width: 900 },
+  captions: [{ at: 0, text: "Change wallets. Keep your phone number." }],
+  caption: { ...cut.caption, size: 104, line: 114, width: 900 },
   scenes: Object.fromEntries(Object.entries(scenes).map(([k, v]) => [k, { ...v, from: 9e9 }])),
 };
 

@@ -73,6 +73,39 @@ export const pictures: Landing["pictures"] = {
   },
 };
 
+export const ownNumber: Landing["ownNumber"] = {
+  title: "Kendi numaranı kullan.",
+  lead: "Senin olduğunu Telegram söyler. Bunu Stellar’da, kimsenin değiştiremediği bir program kontrol eder.",
+  body: "Yani bizim sözümüze güvenmen gerekmez.",
+  note: "Yeni bir özellik ve test ağında bir deneme. Telegram’a, bağlarken de bizim sayfamıza güvenirsin. Dışarıdan hiçbir uzman henüz incelemedi.",
+  figure: {
+    title: "Numaran kime gider?",
+    yours: "Senin numaran",
+    parties: {
+      telegram: {
+        name: "Telegram",
+        does: "Numaranın senin olduğunu söyler.",
+        number: "Zaten biliyor",
+      },
+      device: {
+        name: "Cihazın",
+        does: "Bunun doğru olduğunu Stellar’a gösterir.",
+        number: "Onda kalır",
+      },
+      stellar: {
+        name: "Stellar",
+        does: "Kontrol eder ve numarayı cüzdanına bağlar.",
+        number: "Numara gitmez",
+      },
+      mergen: {
+        name: "Mergen",
+        does: "Numaranın kime ait olduğu ona sorulmaz.",
+        number: "Numara gitmez",
+      },
+    },
+  },
+};
+
 export const monthly: Landing["monthly"] = {
   title: "Bir kez ayarla.",
   lead: "Her ay aynı tutarı gönder. Kişi cüzdan değiştirirse para onu takip eder.",

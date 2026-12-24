@@ -20,7 +20,7 @@ const isSmartWallet = (wallet: Wallet) =>
 const usesOwnNumber = (mine: Mine) => mine.kind === "setup" && mine.source === "telegram";
 
 /** Nothing runs right now: the next thing is the person's press. */
-const waitsForPress = (mine: Mine) =>
+export const waitsForPress = (mine: Mine) =>
   mine.kind === "setup" && (mine.proof !== null || mine.stage === "confirm");
 
 /** The line under each step's title, for where things are. */

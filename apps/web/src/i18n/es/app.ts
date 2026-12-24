@@ -77,7 +77,7 @@ export const app: AppWords = {
         idle: "Un número de teléfono inventado para esta demo.",
         idleOwn: "Telegram confirma que es tuyo.",
         finding: "Buscando un número libre…",
-        prove: "Telegram confirma que es tuyo. Tu número no nos llega.",
+        prove: "Presiona el botón de abajo y acepta en Telegram. Tu número no nos llega.",
         checking: "Tu dispositivo comprueba la respuesta de Telegram…",
         done: "Listo.",
       },

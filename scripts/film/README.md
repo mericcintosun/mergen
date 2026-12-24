@@ -3,9 +3,9 @@
 Two films are made by the scripts in this folder, from the running app:
 
 - **The loop** on the landing page: about 20 seconds, no sound, in English, Spanish and Turkish, with two phones side by side for a large screen and one at a time for a phone. It goes to [apps/web/public/video](../../apps/web/public/video), and the wide English one, smaller, to [docs/media/mergen-loop.webp](../../docs/media/mergen-loop.webp) for the README.
-- **The long film**: about two and a half minutes, in English, with subtitles. It goes to a folder you name.
+- **The long film**: a little under three minutes, in English, with subtitles. It goes to a folder you name.
 
-Every payment in them is a real one on Stellar's test network, made by pressing the real buttons. Nothing of the app is drawn, changed or sped up in a way that hides something: waiting is cut out, and typing runs a little faster. The long film has a few drawn scenes in between (the problem, the code, the contracts, the last card).
+Every payment in them is a real one on Stellar's test network, made by pressing the real buttons. Nothing of the app is drawn, changed or sped up in a way that hides something: waiting is cut out, and typing runs a little faster. The long film has a few drawn scenes in between (the problem, the payment that the main network refused, what happens to a real number, the code, the contracts, the last card). In its scene with a number of one's own, a page of the app stands in for Telegram's window, because a film cannot show a real person's number. The film says so on the picture.
 
 ## Make them again
 
@@ -19,11 +19,12 @@ node scripts/film/loop.mjs en tall
 node scripts/film/readme-loop.mjs         # the README's moving picture, from the wide English film
 
 node scripts/film/record-demo.mjs           # films: about ten minutes
+node scripts/film/record-own.mjs            # films a number of one's own: about a minute and a half
 node scripts/film/demo.mjs --look
 node scripts/film/demo.mjs ~/Desktop        # the film and its subtitles
 ```
 
-The same with `tr` for the Turkish loop, and with `es` for the Spanish one. The site shows the English film for a language until its files are in `apps/web/public/video`. One take links one number, and the long one three. The number service gives one address 30 an hour.
+The same with `tr` for the Turkish loop, and with `es` for the Spanish one. The site shows the English film for a language until its files are in `apps/web/public/video`. One take links one number, and the long one three. `record-own.mjs` needs the sandbox (`pnpm dev`), because the public site asks the real Telegram. It turns its number off again at the end. The number service gives one address 30 an hour.
 
 | Setting     | Default                  | What it is                                                         |
 | ----------- | ------------------------ | ------------------------------------------------------------------ |

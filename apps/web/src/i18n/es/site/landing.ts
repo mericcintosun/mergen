@@ -73,6 +73,39 @@ export const pictures: Landing["pictures"] = {
   },
 };
 
+export const ownNumber: Landing["ownNumber"] = {
+  title: "Usa tu propio número.",
+  lead: "Telegram dice que es tuyo. Lo comprueba un programa en Stellar que nadie puede cambiar.",
+  body: "Así no tienes que creernos a nosotros.",
+  note: "Es nuevo, y un ensayo en la red de prueba. Aún confías en Telegram, y en nuestra página mientras vinculas. Ningún experto externo lo ha revisado todavía.",
+  figure: {
+    title: "¿Quién recibe tu número?",
+    yours: "Tu número",
+    parties: {
+      telegram: {
+        name: "Telegram",
+        does: "Dice que el número es tuyo.",
+        number: "Ya lo tiene",
+      },
+      device: {
+        name: "Tu dispositivo",
+        does: "Le muestra a Stellar que es cierto.",
+        number: "Lo guarda",
+      },
+      stellar: {
+        name: "Stellar",
+        does: "Lo comprueba y vincula el número a tu billetera.",
+        number: "No lo recibe",
+      },
+      mergen: {
+        name: "Mergen",
+        does: "Nadie le pregunta de quién es el número.",
+        number: "No lo recibe",
+      },
+    },
+  },
+};
+
 export const monthly: Landing["monthly"] = {
   title: "Prográmalo una vez.",
   lead: "Envía el mismo monto cada mes. El pago sigue a la persona a su billetera nueva.",

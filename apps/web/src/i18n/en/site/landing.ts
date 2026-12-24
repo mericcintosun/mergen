@@ -76,6 +76,44 @@ export const pictures = {
   },
 } as const;
 
+/**
+ * A number of one's own. The person logs in with Telegram, the device shows a program on Stellar
+ * that Telegram's answer is real, and our servers are not asked. The note says what is left to
+ * trust: the same as "Do I have to trust Mergen?" on the How it works page, in one line.
+ */
+export const ownNumber = {
+  title: "Use your own number.",
+  lead: "Telegram says that it is yours. A program on Stellar that nobody can change checks that.",
+  body: "So you do not have to take our word for it.",
+  note: "New, and a trial on the test network. You still trust Telegram, and our page while you link. No outside expert has checked it yet.",
+  figure: {
+    title: "Who gets your number?",
+    yours: "Your number",
+    parties: {
+      telegram: {
+        name: "Telegram",
+        does: "Says that the number is yours.",
+        number: "Has it already",
+      },
+      device: {
+        name: "Your device",
+        does: "Shows Stellar that this is true.",
+        number: "Keeps it",
+      },
+      stellar: {
+        name: "Stellar",
+        does: "Checks that, and links the number to your wallet.",
+        number: "Does not get it",
+      },
+      mergen: {
+        name: "Mergen",
+        does: "Is not asked whose number it is.",
+        number: "Does not get it",
+      },
+    },
+  },
+} as const;
+
 export const monthly = {
   title: "Set it once.",
   lead: "Send the same amount every month. It follows the person to their new wallet.",
