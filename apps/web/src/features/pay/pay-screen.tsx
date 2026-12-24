@@ -3,7 +3,7 @@
  * button is the tray's shared element: on wide screens the confirm tray grows
  * out of it and shrinks back into it.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { m } from "motion/react";
 import { Button } from "@/components/ui/button";
@@ -20,10 +20,25 @@ import { PaymentDetails } from "./payment-details";
 
 export const TRAY_LAYOUT_ID = "pay-tray";
 
+/**
+ * Whether the keys are on the screen. With a number that was filled in, or one that somebody has,
+ * there is nothing left to type: the keys go, and the amount and "Continue" come into view. The
+ * person can have them back for the number as it stands. A real keyboard works either way.
+ */
+function useKeys(): [shown: boolean, show: () => void] {
+  const { pay } = useMergen().state;
+  const { lookup } = pay;
+  const entry = `${pay.country} ${pay.national}`;
+  const [asked, setAsked] = useState<string | null>(null);
+  const found = lookup.status === "done" && lookup.result.status === "found";
+  return [!(pay.prefill || found) || asked === entry, () => setAsked(entry)];
+}
+
 export default function PayScreen() {
   const { t } = useTranslation();
   const { state, actions } = useMergen();
   const isDesktop = useIsDesktop();
+  const [keys, showKeys] = useKeys();
   const { pay } = state;
   const trayOpen = pay.tray.kind !== "closed";
   const reviewRef = useRef<HTMLButtonElement>(null);
@@ -57,12 +72,20 @@ export default function PayScreen() {
       <h1 className="sr-only">{t("pay.title")}</h1>
 
       <section className="flex flex-col gap-3 rounded-[20px] bg-card px-5 pt-4 pb-3 shadow-card">
-        <div className="flex items-baseline justify-between gap-3">
+        <div className="flex items-baseline gap-3">
           <Label>{t("pay.to")}</Label>
-          {pay.prefill === "sample" && (
-            <span className="truncate text-[13px] leading-[18px] text-muted-foreground">
-              {t("pay.prefilled")}
-            </span>
+          <span className="min-w-0 flex-1 truncate text-[13px] leading-[18px] text-muted-foreground">
+            {pay.prefill && t(`pay.prefilled.${pay.prefill}`)}
+          </span>
+          {!keys && (
+            <Button
+              variant="ghost"
+              aria-label={t("pay.changeNumber")}
+              onClick={showKeys}
+              className="-my-3 -mr-3 h-11 rounded-xl px-3 text-[14px] leading-5"
+            >
+              {t("pay.change")}
+            </Button>
           )}
         </div>
         <NumberDisplay
@@ -104,19 +127,24 @@ export default function PayScreen() {
         </div>
       </section>
 
-      <Keypad
-        onDigit={actions.keypadDigit}
-        onBackspace={actions.backspace}
-        onClear={actions.clear}
-        onPaste={actions.paste}
-        onPlus={() => actions.keypadDigit("+")}
-        disabled={trayOpen}
-        labels={{
-          backspace: t("pay.keypad.backspace"),
-          clear: t("pay.keypad.clearShort"),
-          group: t("pay.keypad.group"),
-        }}
-      />
+      {/* It stays on the page while it is folded: it is also what listens to a real keyboard. */}
+      <div data-slot="keys" data-shown={keys} inert={!keys} className="pay-keys">
+        <div>
+          <Keypad
+            onDigit={actions.keypadDigit}
+            onBackspace={actions.backspace}
+            onClear={actions.clear}
+            onPaste={actions.paste}
+            onPlus={() => actions.keypadDigit("+")}
+            disabled={trayOpen}
+            labels={{
+              backspace: t("pay.keypad.backspace"),
+              clear: t("pay.keypad.clearShort"),
+              group: t("pay.keypad.group"),
+            }}
+          />
+        </div>
+      </div>
 
       <PaymentDetails />
 

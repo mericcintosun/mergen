@@ -73,7 +73,7 @@ describe("making one and linking a number to it", () => {
     const app = setup({ passkeys: device() });
     const stages = watch(app.store, ({ mine }) => (mine.kind === "setup" ? mine.stage : mine.kind));
     await start(app, "passkey");
-    expect(stages.slice(0, 2)).toEqual(["wallet", "money"]);
+    expect(stages.slice(0, 2)).toEqual(["wallet", "making"]);
     expect(stages.slice(-3)).toEqual(["approve", "linking", "linked"]);
   });
 

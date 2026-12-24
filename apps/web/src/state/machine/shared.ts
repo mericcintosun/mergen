@@ -1,5 +1,14 @@
 /** Small steps that more than one part of the reducer takes. */
-import type { ActivityItem, Claim, GuideStep, Mine, NewActivity, State, Tray } from "./types";
+import type {
+  ActivityItem,
+  Claim,
+  GuideStep,
+  Mine,
+  NewActivity,
+  State,
+  Tray,
+  Trial,
+} from "./types";
 
 const ACTIVITY_LIMIT = 50;
 
@@ -25,6 +34,13 @@ export function setTray(state: State, tray: Tray): State {
 
 /** A payment on its way cannot be left, changed or covered by something else. */
 export const isSending = (state: State): boolean => state.pay.tray.kind === "sending";
+
+/** One of the two payments after a change of wallets, before anybody asked for it. */
+export const NOT_SENT: Trial = { status: "waiting", href: null };
+
+/** One of the two payments after a change of wallets is on its way. */
+export const isTrying = ({ guide }: State): boolean =>
+  guide.afterMove?.old?.status === "sending" || guide.afterMove?.fresh.status === "sending";
 
 /** The number the person has, or just turned off, with its wallet. */
 export function claimOf(mine: Mine): Claim | null {

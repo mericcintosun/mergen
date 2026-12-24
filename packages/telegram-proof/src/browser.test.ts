@@ -36,8 +36,8 @@ class FakeWorker {
     const values = publicValues(this.asked.at(-1)!);
     this.onmessage!({ data: { output: Uint8Array.from([...values, ...proof]) } });
   }
-  fail(error: string) {
-    this.onmessage!({ data: { error } });
+  fail(error: string, missing = false) {
+    this.onmessage!({ data: { error, missing } });
   }
   /** A piece of a file has arrived. */
   arriving() {
@@ -149,9 +149,29 @@ describe("a device that cannot make the proof", () => {
 
 describe("after an error", () => {
   it.each<[name: string, why: string, happens: (worker: FakeWorker) => void]>([
-    ["a file does not arrive", "404", (worker) => worker.fail("A file did not arrive: 404.")],
-    ["the memory runs out", "memory", (worker) => worker.fail("Out of memory")],
-    ["the worker cannot be loaded", "could not be loaded", (worker) => worker.onerror!({})],
+    [
+      "a file does not arrive",
+      "The prover did not arrive. A file: 404.",
+      (worker) => worker.fail("A file: 404.", true),
+    ],
+    [
+      "the memory runs out",
+      "The proof could not be made. Out of memory",
+      (worker) => worker.fail("Out of memory"),
+    ],
+    [
+      "the worker cannot be loaded",
+      "The prover did not arrive. Its worker could not be loaded.",
+      (worker) => worker.onerror!({}),
+    ],
+    [
+      "the worker breaks down once it has everything",
+      "The prover stopped.",
+      (worker) => {
+        worker.ready();
+        worker.onerror!({});
+      },
+    ],
     [
       "it gives another proof",
       "something else",
@@ -180,7 +200,7 @@ describe("after an error", () => {
 
   it("that came while nobody waited, a proof starts afresh as well", async () => {
     prover.prepare();
-    workers[0]!.fail("A file did not arrive: 503.");
+    workers[0]!.fail("A file did not arrive: 503.", true);
     expect(workers[0]!.ended).toBe(true);
     const proof = prover.prove(requestFor());
     await asked(1, 1);
@@ -276,7 +296,9 @@ describe("files that arrive slowly", () => {
   it("are given up when nothing has arrived for three minutes", async () => {
     vi.useFakeTimers();
     const proof = prover.prove(requestFor());
-    const outcome = expect(proof).rejects.toThrow("Nothing of the prover arrived for 3 minutes.");
+    const outcome = expect(proof).rejects.toThrow(
+      "The prover did not arrive. Nothing came for 3 minutes.",
+    );
     await asked(1);
     await vi.advanceTimersByTimeAsync(2 * MINUTE);
     workers[0]!.arriving();

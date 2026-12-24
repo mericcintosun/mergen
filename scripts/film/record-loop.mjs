@@ -33,7 +33,7 @@ await owner.tap(button(owner, t("guide.hide")));
 await payer.page.goto("/app/pay");
 // The page opens with a sample number in the field, and a press made before the page has woken
 // up is lost: clear it until it is gone, so the film starts from an empty field.
-const sample = payer.page.getByText(t("pay.prefilled"), { exact: true });
+const sample = payer.page.getByText(t("pay.prefilled.sample"), { exact: true });
 await sample.waitFor({ timeout: 20_000 }).catch(() => undefined);
 for (let tries = 0; await sample.isVisible(); tries++) {
   if (tries === 10) throw new Error("The sample number stays in the field.");

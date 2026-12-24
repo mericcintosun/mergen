@@ -84,7 +84,7 @@ export const howItWorks = {
     },
     {
       q: "What happens if I lose my phone or delete the wallet?",
-      a: "Your device keeps the wallet as a passkey. Many devices copy passkeys to your next phone by themselves. If you delete the passkey, the wallet is gone. No one can bring it back. The link to your number then ends by itself. That takes up to 7 days, or 30 for your own number.",
+      a: "Your device keeps the wallet as a passkey. Many devices copy passkeys to your next phone by themselves. If you delete the passkey, the wallet is gone. No one can bring it back. The link to your number then ends by itself. That takes up to 7 days, or 30 for your own number. Until then, money sent to your number still goes to the lost wallet.",
     },
     {
       q: "Can I use my real number?",

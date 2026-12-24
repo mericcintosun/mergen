@@ -1,6 +1,6 @@
 /** How a file of the prover is fetched, with a pretend server. */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetched } from "./fetched.ts";
+import { NotArrived, fetched } from "./fetched.ts";
 
 /** A server that sends these pieces, one at a time. */
 function serve(pieces: number[][], status = 200) {
@@ -53,6 +53,22 @@ describe("a file of the prover", () => {
     const arrived = vi.fn();
     await expect(fetched("/files/empty", arrived)).resolves.toHaveLength(0);
     expect(arrived).not.toHaveBeenCalled();
+  });
+
+  it("that does not come, or breaks off, is the connection's fault and says so", async () => {
+    vi.stubGlobal("fetch", async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    await expect(fetched("/files/points.dat", vi.fn())).rejects.toBeInstanceOf(NotArrived);
+
+    const broken = new ReadableStream<Uint8Array>({
+      start(to) {
+        to.enqueue(Uint8Array.from([1]));
+        to.error(new TypeError("network error"));
+      },
+    });
+    vi.stubGlobal("fetch", async () => new Response(broken));
+    await expect(fetched("/files/points.dat", vi.fn())).rejects.toBeInstanceOf(NotArrived);
   });
 
   it("that the server does not have is an error with the status, and no address", async () => {

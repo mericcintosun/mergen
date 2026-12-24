@@ -5,7 +5,7 @@ type Landing = SiteWords["landing"];
 
 export const hero: Landing["hero"] = {
   title: "Cobra con tu número de teléfono, aunque cambies de billetera.",
-  lead: "Dale a la gente tu número, no una dirección. Ningún pago con Mergen llega a tu billetera anterior.",
+  lead: "Dale a la gente tu número, no una dirección. Cuando lo mueves, ningún pago con Mergen puede llegar a tu billetera anterior.",
   primary: "Probar la demo",
   secondary: "Cómo funciona",
   note: "Una demo gratis con dinero de prueba. Sin registrarte.",

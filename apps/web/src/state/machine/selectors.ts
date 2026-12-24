@@ -1,6 +1,8 @@
 /** Questions the screens ask about the state. */
 import { CURRENCIES, fromUnits, type Currency } from "../money";
+import type { Wallet } from "../wallets/types";
 import { currenciesNow } from "./pay";
+import { claimOf } from "./shared";
 import {
   GUIDE_STEPS,
   type GuideStep,
@@ -16,6 +18,7 @@ export type StepState = "waiting" | "active" | "done" | "error";
 const STEP_OF: Record<Extract<Mine, { kind: "setup" }>["stage"], SetupStep> = {
   wallet: "wallet",
   money: "wallet",
+  making: "wallet",
   number: "number",
   proof: "number",
   confirm: "link",
@@ -24,10 +27,13 @@ const STEP_OF: Record<Extract<Mine, { kind: "setup" }>["stage"], SetupStep> = {
 };
 const ORDER: readonly SetupStep[] = ["wallet", "number", "link"];
 
-/** The three steps of setting up, as they stand. */
-export function setupSteps(mine: Mine): Record<SetupStep, StepState> {
+/**
+ * The three steps of setting up, as they stand. `wallet` is the one the person has before they
+ * start: they came back to it, and it had no number yet.
+ */
+export function setupSteps(mine: Mine, wallet: Wallet | null = null): Record<SetupStep, StepState> {
   const steps: Record<SetupStep, StepState> = {
-    wallet: "waiting",
+    wallet: wallet ? "done" : "waiting",
     number: "waiting",
     link: "waiting",
   };
@@ -38,6 +44,11 @@ export function setupSteps(mine: Mine): Record<SetupStep, StepState> {
     else if (i === current) steps[step] = mine.error ? "error" : "active";
   });
   return steps;
+}
+
+/** The wallet that "Start" goes on with, on the first screen. */
+export function walletBefore({ mine, wallets }: State): Wallet | null {
+  return mine.kind === "start" && wallets.passkey ? { kind: "passkey", ...wallets.passkey } : null;
 }
 
 /** The next thing in the guide worth trying, or null when all of it was. */
@@ -51,6 +62,11 @@ export function guideNext(state: State): GuideStep | null {
  */
 export function confirmedByTelegram({ telegram }: State, { attester }: RecordInfo): boolean {
   return telegram !== null && attester === telegram;
+}
+
+/** Whether a record is the one of the person's own number. */
+export function isMine({ mine }: State, { identifier }: RecordInfo): boolean {
+  return claimOf(mine)?.record.identifier === identifier;
 }
 
 /** Review is enabled only once a lookup has finished with a reviewable result. */

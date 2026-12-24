@@ -3,8 +3,8 @@ import { toUnits } from "../money";
 import { receivedNote } from "../note";
 import type { Event } from "./events";
 import { freshGuide } from "./initial";
-import { claimOf, isChanging, isSending, record, tick } from "./shared";
-import type { IncomingItem, State } from "./types";
+import { NOT_SENT, claimOf, isChanging, isSending, isTrying, record, tick } from "./shared";
+import type { AfterMove, IncomingItem, State, Trial } from "./types";
 
 const INCOMING_LIMIT = 50;
 
@@ -42,12 +42,29 @@ export function worldStep(state: State, event: Event): State {
       return { ...state, orders: state.orders.filter((order) => order.id !== event.id) };
 
     /* ----- the guide */
+    case "AFTER_MOVE_REQUESTED": {
+      if (state.mine.kind !== "linked" || isTrying(state)) return state;
+      // One that has its answer keeps it: only what did not work is tried again.
+      const afterMove = state.guide.afterMove ?? { old: null, fresh: NOT_SENT };
+      const { old, fresh } = afterMove;
+      const which = old && old.status !== "stopped" ? "old" : "fresh";
+      if (which === "fresh" && fresh.status === "arrived") return state;
+      const next = { ...state, guide: { ...state.guide, afterMove } };
+      return withTrial(next, which, { status: "sending", href: null });
+    }
+    case "AFTER_MOVE_RESULT": {
+      const next = withTrial(state, event.which, event.trial);
+      const trials = next.guide.afterMove;
+      const seen =
+        trials?.fresh.status === "arrived" && (!trials.old || trials.old.status === "stopped");
+      return seen ? tick(next, "again") : next;
+    }
     case "GUIDE_HIDDEN":
       return { ...state, guide: { ...state.guide, hidden: true } };
     case "GUIDE_SHOWN":
       return { ...state, guide: { ...state.guide, hidden: false } };
     case "GUIDE_RESTARTED": {
-      if (isSending(state) || isChanging(state.mine)) return state;
+      if (isSending(state) || isChanging(state.mine) || isTrying(state)) return state;
       const fresh = freshGuide();
       const link = state.mine.kind === "linked";
       return { ...state, guide: { ...fresh, done: { ...fresh.done, link } } };
@@ -55,6 +72,12 @@ export function worldStep(state: State, event: Event): State {
     default:
       return state;
   }
+}
+
+function withTrial(state: State, which: keyof AfterMove, trial: Trial): State {
+  const { guide } = state;
+  if (!guide.afterMove) return state;
+  return { ...state, guide: { ...guide, afterMove: { ...guide.afterMove, [which]: trial } } };
 }
 
 function arrived(state: State, event: Extract<Event, { type: "PAYMENT_ARRIVED" }>): State {

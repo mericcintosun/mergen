@@ -72,7 +72,7 @@ pnpm --filter @mergenpay/web e2e         # the app in a real browser: desktop, p
 pnpm chain:proof                      # link, pay, move, standing order and unlink, with a link to every transaction
 pnpm chain:telegram                   # a number of one's own, with a pretend Telegram; after `pnpm build:packages`, without `pnpm dev`
 pnpm --filter @mergenpay/passkey e2e     # passkeys in Chromium's virtual device
-node examples/run.mjs quickstart      # one example against the packages as they are here
+node examples/run.mjs quickstart      # one example against the packages as they are here; it builds them, so without `pnpm dev`
 ```
 
 The first browser test needs Chromium once: `pnpm --filter @mergenpay/web exec playwright install chromium`.

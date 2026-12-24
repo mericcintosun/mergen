@@ -9,7 +9,7 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { HoldToConfirm, Pictures } from "@/components/brand";
-import { confirmedByTelegram, type Tray } from "@/state/machine";
+import { confirmedByTelegram, isMine, type Tray } from "@/state/machine";
 import { formatMoney } from "@/state/money";
 import { useMergen } from "@/state/store";
 import { agoText, useNow } from "../../shared/clock";
@@ -25,8 +25,10 @@ function Person({ tray }: { tray: ConfirmTray }) {
   const now = useNow(1000);
   const { record } = tray.recipient;
   const ago = agoText(t, record.ownerSince, now);
-  const hint =
-    tray.familiar === "moved"
+  const mine = isMine(state, record);
+  const hint = mine
+    ? t("tray.confirm.mine")
+    : tray.familiar === "moved"
       ? t("tray.confirm.moved", { ago })
       : tray.familiar === "first" && !tray.isNew
         ? t("tray.confirm.first")
@@ -36,7 +38,9 @@ function Person({ tray }: { tray: ConfirmTray }) {
   return (
     <div className="flex items-center justify-between gap-4 rounded-2xl bg-muted/60 px-4 py-3.5">
       <p className="min-w-0">
-        <span className="block text-[15px] leading-5 font-medium">{t("pictures.theirs")}</span>
+        <span className="block text-[15px] leading-5 font-medium">
+          {t(mine ? "pictures.mine" : "pictures.theirs")}
+        </span>
         <span className="mt-0.5 block text-[13px] leading-[18px] text-pretty text-muted-foreground">
           {hint}
         </span>
@@ -49,7 +53,7 @@ function Person({ tray }: { tray: ConfirmTray }) {
 
 export function ConfirmBody({ tray }: { tray: ConfirmTray }) {
   const { t } = useTranslation();
-  const { actions } = useMergen();
+  const { state, actions } = useMergen();
   const now = useNow(1000);
   const method = useUnlockMethod();
   const money = typed(tray.money);
@@ -78,7 +82,7 @@ export function ConfirmBody({ tray }: { tray: ConfirmTray }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {tray.isNew && tray.familiar === "first" && (
+      {tray.isNew && tray.familiar === "first" && !isMine(state, tray.recipient.record) && (
         <Caution>
           {t("tray.confirm.isNew", { ago: agoText(t, tray.recipient.record.ownerSince, now) })}
         </Caution>

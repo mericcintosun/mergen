@@ -22,7 +22,6 @@ import {
   numberOn,
   picturesOn,
   stored,
-  tab,
   withFingerprint,
 } from "./kit";
 
@@ -124,7 +123,9 @@ test.describe("a number of one's own", () => {
 
     // 4. Our test wallet pays it, by the number alone.
     await page.getByRole("button", { name: "Receive $1 from our test wallet" }).click();
-    await expect(main.getByText("Their three pictures")).toBeVisible({ timeout: 30_000 });
+    await expect(main.getByText("Whoever pays you sees the same three here.")).toBeVisible({
+      timeout: 30_000,
+    });
     expect(await picturesOn(main)).toBe(pictures);
     await expect(main.getByText(CONFIRMED)).toBeVisible();
     await page.getByRole("button", { name: "Continue" }).click();
@@ -135,7 +136,6 @@ test.describe("a number of one's own", () => {
       timeout: 90_000,
     });
     await dialog.getByRole("button", { name: "Done" }).click();
-    await tab(page, "My number").click();
     await expect(main.getByText(/^\+\$1$/)).toBeVisible({ timeout: 90_000 });
     // Kept in the browser: a sealed note, and nothing that somebody can read.
     await expect.poll(async () => (await stored(page)).includes("sealed")).toBe(true);
@@ -242,7 +242,7 @@ test.describe("a number of one's own", () => {
     await expectOff(page);
   });
 
-  test("is not linked by a device that cannot finish the check, which says what helps", async ({
+  test("is not linked when the connection drops during the check, and says what helps", async ({
     page,
     context,
     baseURL,
@@ -252,7 +252,7 @@ test.describe("a number of one's own", () => {
     await withFingerprint(page);
     await chooseOwn(page);
     await share(await openTelegram(page), number);
-    await expect(page.getByRole("alert")).toHaveText(/^This device could not finish the check\./, {
+    await expect(page.getByRole("alert")).toHaveText(/^The connection dropped before this device/, {
       timeout: 60_000,
     });
     await checkScreen(page, "the check did not work");

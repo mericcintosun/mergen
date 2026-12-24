@@ -10,6 +10,7 @@ import type {
   WalletPurpose,
 } from "../wallets/types";
 import type {
+  AfterMove,
   Balance,
   ChangeFailure,
   Known,
@@ -27,6 +28,7 @@ import type {
   SetupStage,
   StandingOrder,
   Tab,
+  Trial,
   WatcherStatus,
 } from "./types";
 
@@ -83,6 +85,8 @@ type Action =
   | { type: "WALLET_ASK_LEFT" }
   | { type: "REPEAT_REQUESTED" }
   | { type: "ORDER_STOP_REQUESTED"; id: string }
+  /** "Send both", after a change of wallets. */
+  | { type: "AFTER_MOVE_REQUESTED" }
   | { type: "GUIDE_HIDDEN" }
   | { type: "GUIDE_SHOWN" }
   | { type: "GUIDE_RESTARTED" }
@@ -122,7 +126,16 @@ type Report =
   /** `asked` is the wallet that has to approve now, while the stage is "approve". */
   | { type: "CHANGE_STAGE"; stage: SetupStage; asked: Wallet | null }
   | { type: "CHANGE_STOPPED" }
-  | { type: "MOVE_DONE"; wallet: Wallet; record: RecordInfo; href?: string; at: number }
+  /** kept: our test wallet has a payment that it approved for the wallet before this one. */
+  | {
+      type: "MOVE_DONE";
+      wallet: Wallet;
+      record: RecordInfo;
+      href?: string;
+      kept?: boolean;
+      at: number;
+    }
+  | { type: "AFTER_MOVE_RESULT"; which: keyof AfterMove; trial: Trial }
   | { type: "UNLINK_DONE"; unlinkedAt: string; href?: string; at: number }
   | { type: "CHANGE_FAILED"; reason: ChangeFailure }
   | { type: "READER_STARTED"; id: ReaderId }

@@ -21,22 +21,23 @@ const usesOwnNumber = (mine: Mine) => mine.kind === "setup" && mine.source === "
 
 /** Nothing runs right now: the next thing is the person's press. */
 export const waitsForPress = (mine: Mine) =>
-  mine.kind === "setup" && (mine.proof !== null || mine.stage === "confirm");
+  mine.kind === "setup" && (mine.error !== null || mine.proof !== null || mine.stage === "confirm");
 
 /** The line under each step's title, for where things are. */
-function useLines(mine: Mine, how: WalletKind): Record<SetupStep, string> {
+function useLines(mine: Mine, how: WalletKind, before: Wallet | null): Record<SetupStep, string> {
   const { t } = useTranslation();
   const method = useUnlockMethod();
   const nameOf = useWalletName();
   const setup = mine.kind === "setup" ? mine : null;
   const own = usesOwnNumber(mine);
-  const steps = setupSteps(mine);
+  const steps = setupSteps(mine, before);
   const wallet = setup?.wallet ? nameOf(setup.wallet) : "";
 
   const walletLine = () => {
     if (steps.wallet === "done") return t("setup.steps.wallet.done");
     if (steps.wallet === "active") {
       if (setup?.stage === "money") return t("setup.steps.wallet.money");
+      if (setup?.stage === "making") return t("setup.steps.wallet.makingSmart");
       return how === "passkey"
         ? t("setup.steps.wallet.making", { method })
         : t("setup.steps.wallet.makingTest");
@@ -91,10 +92,19 @@ function Marker({ n, state, waits }: { n: number; state: StepState; waits: boole
   );
 }
 
-export function SetupSteps({ mine, how }: { mine: Mine; how: WalletKind }) {
+/** `before` is a wallet that was there already: somebody came back to it without a number. */
+export function SetupSteps({
+  mine,
+  how,
+  before = null,
+}: {
+  mine: Mine;
+  how: WalletKind;
+  before?: Wallet | null;
+}) {
   const { t } = useTranslation();
-  const states = setupSteps(mine);
-  const lines = useLines(mine, how);
+  const states = setupSteps(mine, before);
+  const lines = useLines(mine, how, before);
   const started = mine.kind === "setup";
   return (
     <ol className="flex flex-col" aria-live={started ? "polite" : undefined}>

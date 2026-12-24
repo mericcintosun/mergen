@@ -1,7 +1,8 @@
 /**
  * The whole journey of one person on Stellar's test network: make a wallet with a fingerprint,
- * get a number, be paid by it, move it to another wallet, turn it off, and see that it cannot
- * be paid any more. Every wallet here is a throwaway one made by the page.
+ * get a number, be paid by it, move it to another wallet, see Stellar stop a payment that was
+ * approved before that and let a new one through, turn the number off, and see that it cannot be
+ * paid any more. Every wallet here is a throwaway one made by the page.
  *
  * Along the way it checks that the number and the wallet's secret never reach the address bar,
  * the title, the console or anything the browser keeps; that a screen with something to do has
@@ -27,6 +28,8 @@ import {
 const EXPLORER_TX = /^https:\/\/stellar\.expert\/explorer\/testnet\/tx\/[0-9a-f]{64}$/;
 /** It has a digit in it: typed into the note, it must not also land in the phone number. */
 const NOTE = "Invoice 014 for 2 days, thanks";
+/** Pay says this under the pictures of the person's own number. */
+const OWN_PICTURES = "Whoever pays you sees the same three here.";
 
 test("a number from the first press to the last, with nothing leaking", async ({
   page,
@@ -70,7 +73,8 @@ test("a number from the first press to the last, with nothing leaking", async ({
   // 2. Be paid, from our test wallet, with a note. The payer sees the same three pictures.
   await button("Receive $1 from our test wallet").click();
   await expect(page).toHaveURL(/\/app\/pay$/);
-  await expect(main.getByText("Their three pictures")).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByText("Your own number", { exact: true })).toBeVisible();
+  await expect(main.getByText(OWN_PICTURES)).toBeVisible({ timeout: 30_000 });
   expect(await picturesOn(main)).toBe(pictures);
   await expect(page.getByRole("spinbutton")).toHaveAttribute("aria-valuetext", "$1");
   await button("Add a note").click();
@@ -82,7 +86,7 @@ test("a number from the first press to the last, with nothing leaking", async ({
   await expect(
     dialog.getByRole("heading", { name: new RegExp(`^Send \\$1 to ${shown}$`) }),
   ).toBeVisible();
-  await expect(dialog.getByText(/^This number was linked .*Compare the pictures/)).toBeVisible();
+  await expect(dialog.getByText(/^Your own number\. Another payer is asked to/)).toBeVisible();
   expect(await picturesOn(dialog)).toBe(pictures);
   await checkScreen(page, "confirm");
   await holdToSend(page);
@@ -96,7 +100,8 @@ test("a number from the first press to the last, with nothing leaking", async ({
   await checkScreen(page, "sent");
   await dialog.getByRole("button", { name: "Done" }).click();
 
-  await tab(page, "My number").click();
+  // The next thing to see is the money, and the app goes there by itself.
+  await expect(page).toHaveURL(/\/app$/);
   await expect(main.getByText(/^\+\$1$/)).toBeVisible({ timeout: 90_000 });
   await expect(main.getByText(NOTE, { exact: true })).toBeVisible();
   await checkScreen(page, "paid");
@@ -113,14 +118,32 @@ test("a number from the first press to the last, with nothing leaking", async ({
   expect(await numberShown(page)).toBe(number);
   expect(await picturesOn(main)).toBe(pictures);
 
-  // 4. Turn it off: by keyboard where motion is reduced, by a slide everywhere else.
+  // 4. Two payments to the same number. Our test wallet approved the first one for the old
+  //    wallet, before the change: Stellar stops it, in public. The second one arrives.
+  const lead = page.getByText(/^Before the change, our test wallet approved \$1/);
+  await expect(lead.filter({ visible: true })).toBeVisible();
+  await button("Send both payments").click();
+  const ended = (which: string) => page.locator(`[data-payment="${which}"]:visible`);
+  await expect(ended("old")).toContainText("Stopped by Stellar. No money moved.", {
+    timeout: 60_000,
+  });
+  await expect(ended("fresh")).toContainText("It is in your new wallet.", { timeout: 60_000 });
+  for (const which of ["old", "fresh"]) {
+    const link = await ended(which).getByRole("link").getAttribute("href");
+    expect(link).toMatch(EXPLORER_TX);
+    testInfo.annotations.push({ type: `testnet tx (${which})`, description: link! });
+  }
+  await expect(main.getByText(/^\+\$1$/)).toHaveCount(2, { timeout: 90_000 });
+  await checkScreen(page, "after the change of wallets");
+
+  // 5. Turn it off: by keyboard where motion is reduced, by a slide everywhere else.
   await (testInfo.project.name === "reduced-motion" ? keyboardOff(page) : slideOff(page));
   await expectOff(page);
   // This line appears only when every real look-up afterwards found nothing.
   await expect(page.getByTestId("off-check")).toHaveText("Checked just now", { timeout: 30_000 });
   await checkScreen(page, "off");
 
-  // 5. It cannot be paid any more.
+  // 6. It cannot be paid any more.
   await button("Try to pay it").click();
   await expect(main.getByText("Nobody has linked this number.")).toBeVisible({ timeout: 30_000 });
   await button("Continue").click();
@@ -128,15 +151,16 @@ test("a number from the first press to the last, with nothing leaking", async ({
   await checkScreen(page, "nothing was sent");
   await dialog.getByRole("button", { name: "Done" }).click();
 
-  // 6. Activity lists what really happened, newest first.
+  // 7. Activity lists what really happened, newest first.
   await tab(page, "Activity").click();
   const rows = page.getByRole("list", { name: "Activity" }).getByRole("listitem");
-  await expect(rows).toHaveCount(5);
+  await expect(rows).toHaveCount(6);
   await expect(rows.nth(0)).toContainText(new RegExp(`Turned off ${shown}`));
-  await expect(rows.nth(1)).toContainText(new RegExp(`Moved ${shown} to another wallet`));
-  await expect(rows.nth(4)).toContainText(new RegExp(`Linked ${shown}`));
+  await expect(rows.nth(1)).toContainText("Received $1");
+  await expect(rows.nth(2)).toContainText(new RegExp(`Moved ${shown} to another wallet`));
+  await expect(rows.nth(5)).toContainText(new RegExp(`Linked ${shown}`));
   for (const what of [new RegExp(`Sent \\$1 to ${shown}`), /Received \$1/]) {
-    const row = rows.filter({ hasText: what });
+    const row = rows.filter({ hasText: what }).filter({ hasText: NOTE });
     await expect(row).toHaveCount(1);
     await expect(row.getByText(NOTE, { exact: true })).toBeVisible();
     await expect(row.getByRole("link", { name: /^View on Stellar/ })).toHaveAttribute(
@@ -146,7 +170,7 @@ test("a number from the first press to the last, with nothing leaking", async ({
   }
   await expectPlainWords(page, "activity");
 
-  // 7. The number and the secrets stayed where they belong.
+  // 8. The number and the secrets stayed where they belong.
   expect(mentions(page.url(), number), "the number in the address").toBe(false);
   expect(await page.title()).toBe("Mergen");
   const kept = await stored(page);

@@ -16,7 +16,7 @@ import {
   run,
   type World,
 } from "@/state/test-kit";
-import { leave, show } from "../test-screen";
+import { leave, show, words } from "../test-screen";
 import { SetupScreen } from "./setup-screen";
 import { askTelegram } from "./telegram";
 
@@ -511,8 +511,16 @@ describe("when it does not work", () => {
   it("goes back to the first screen", async () => {
     const page = await show(<SetupScreen />, { state: failed("taken", true) });
     await page.press("setup.back");
-    expect(steps()).toEqual(["waiting", "waiting", "waiting"]);
+    // The wallet that was made is still there, and "Start" goes on with it.
+    expect(steps()).toEqual(["done", "waiting", "waiting"]);
     expect(page.find("setup.start")).not.toBeNull();
+  });
+
+  it("keeps what to press in view while it waits for it", async () => {
+    const stays = () => document.querySelector(".setup-action")?.textContent ?? "";
+    await show(<SetupScreen />, { state: failed("taken", true) });
+    expect(stays()).toContain(words("setup.errors.taken"));
+    expect(stays()).toContain(words("setup.retry"));
   });
 
   it("makes the person wait after too many tries, and counts down", async () => {

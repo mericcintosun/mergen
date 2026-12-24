@@ -154,7 +154,7 @@ function useStatusLine(): { words: string; problem: boolean } {
   if (asked?.kind === "passkey") return line(t("tray.sending.approvePasskey", { method }));
   if (asked) return line(t("move.approve", { wallet: nameOf(asked) }));
   if (mine.kind === "moving") {
-    const preparing = mine.stage === "money" || mine.stage === "wallet";
+    const preparing = ["wallet", "money", "making"].includes(mine.stage);
     return line(t(preparing ? "move.money" : "move.moving"));
   }
   if (mine.kind === "unlinking") return line(t("off.working"));

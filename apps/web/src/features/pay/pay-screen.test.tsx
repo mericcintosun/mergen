@@ -86,9 +86,53 @@ describe("typing a number", () => {
 
   it("says that the number it starts with is only a sample", async () => {
     const page = await show(<PayScreen />, { state: pay });
-    expect(page.says("pay.prefilled")).toBe(true);
+    expect(page.says("pay.prefilled.sample")).toBe(true);
     await type("7");
-    expect(page.says("pay.prefilled")).toBe(false);
+    expect(page.says("pay.prefilled.sample")).toBe(false);
+  });
+});
+
+describe("the keys", () => {
+  const keys = () => document.querySelector('[data-slot="keys"]')!;
+  const shown = () => keys().getAttribute("data-shown") === "true" && !keys().hasAttribute("inert");
+  const erase = () =>
+    act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace" }));
+    });
+
+  it("are out of the way for a number that is there already, and come back when asked", async () => {
+    const page = await show(<PayScreen />, { state: run(linkedState(), { type: "PAY_OWN" }) });
+    expect(page.says("pay.prefilled.own")).toBe(true);
+    expect(shown()).toBe(false);
+    await page.press("pay.changeNumber");
+    expect(shown()).toBe(true);
+    expect(page.find("pay.changeNumber")).toBeNull();
+    // The first key makes it another number.
+    await type("7");
+    expect(page.state().pay).toMatchObject({ national: "7", prefill: null });
+    expect(shown()).toBe(true);
+  });
+
+  it("go once somebody has the number, and stay when nobody does", async () => {
+    await show(<PayScreen />, { state: run(pay, { type: "KEYPAD_CLEAR" }) });
+    expect(shown()).toBe(true);
+    await show(<PayScreen />, { state: lookedUp(pay, { status: "none", path: "blind" }) });
+    expect(shown()).toBe(true);
+    const page = await show(<PayScreen />, { state: lookedUp(pay) });
+    expect(shown()).toBe(false);
+    // Another number brings them back, and one that is found sends them away again.
+    await page.press("pay.changeNumber");
+    expect(shown()).toBe(true);
+    await erase();
+    expect(shown()).toBe(true);
+  });
+
+  it("listen to a real keyboard all the same", async () => {
+    const page = await show(<PayScreen />, { state: lookedUp(pay) });
+    expect(shown()).toBe(false);
+    await erase();
+    expect(page.state().pay.national).toBe(OWN_TYPED.slice(0, -1));
+    expect(shown()).toBe(true);
   });
 });
 
@@ -113,6 +157,20 @@ describe("the line under the number", () => {
     expect(await shown(lookedUp(paid(11, "wallet"), now))).toContain(
       words("pay.familiar.someone-else"),
     );
+  });
+
+  it("knows the person's own number", async () => {
+    const own = await shown(lookedUp(linkedState()));
+    expect(own).toContain(words("pictures.mine"));
+    expect(own).not.toContain(words("pictures.theirs"));
+    const other = foundInfo({ identifier: "d".repeat(64) });
+    expect(await shown(lookedUp(linkedState(), other))).toContain(words("pictures.theirs"));
+  });
+
+  it("asks again when it had no answer, with one press", async () => {
+    const page = await show(<PayScreen />, { state: lookedUp(pay, { status: "unavailable" }) });
+    await page.press("tray.failed.retry");
+    expect(page.state().pay.lookup.status).toBe("looking");
   });
 
   it("says why nobody can be paid", async () => {

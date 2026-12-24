@@ -6,7 +6,7 @@
 
 export const hero = {
   title: "Get paid by phone number, even after you change wallets.",
-  lead: "Give people your number, not an address. Payments with Mergen never go to your old wallet.",
+  lead: "Give people your number, not an address. Once you move it, payments with Mergen cannot go to your old wallet.",
   primary: "Try the demo",
   secondary: "How it works",
   note: "A free demo with test money. No sign-up.",

@@ -121,6 +121,11 @@ export function createActions({ dispatch, getState }: MergenStore, effects: Effe
     /** After dollars could not be sent: the same payment in XLM. */
     payInXlm: () => dispatch({ type: "SEND_IN_XLM" }),
     closeTray: () => dispatch({ type: "TRAY_CLOSED" }),
+    /** "Done". Somebody who paid their own number goes on where the money arrives. */
+    finishPayment: () => {
+      dispatch({ type: "TRAY_CLOSED" });
+      if (getState().pay.prefill === "own") dispatch({ type: "TAB_CHANGED", tab: "mine" });
+    },
     payDifferentNumber: () => dispatch({ type: "DIFFERENT_NUMBER" }),
     retryLookup: () => dispatch({ type: "LOOKUP_RETRY" }),
 
@@ -135,6 +140,11 @@ export function createActions({ dispatch, getState }: MergenStore, effects: Effe
     },
 
     /* ----- the guide */
+    /** The two payments after a change of wallets. */
+    sendAfterMove: () => {
+      dispatch({ type: "AFTER_MOVE_REQUESTED" });
+      void effects.sendAfterMove();
+    },
     hideGuide: () => dispatch({ type: "GUIDE_HIDDEN" }),
     showGuide: () => dispatch({ type: "GUIDE_SHOWN" }),
     restartGuide: () => dispatch({ type: "GUIDE_RESTARTED" }),

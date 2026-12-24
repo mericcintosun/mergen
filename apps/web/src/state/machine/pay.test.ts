@@ -44,6 +44,36 @@ const fromPasskey = run(
   CONFIRM,
 );
 
+describe("the wallet that a payment comes from", () => {
+  it("is ours for the person's own number, and their own again for the next one", () => {
+    const own = run(linkedState(PASSKEY), { type: "PAY_OWN" });
+    expect(own.wallets.source).toBe("test");
+    for (const next of [
+      { type: "KEYPAD_DIGIT", digit: "7" },
+      { type: "KEYPAD_CLEAR" },
+      { type: "ENTRY_PASTED", country: "GB", national: "7700900777" },
+    ] satisfies Event[]) {
+      expect(run(own, next).wallets.source).toBe("passkey");
+    }
+    // Looking once more is still about the same number.
+    expect(run(own, { type: "LOOKUP_RETRY" }).wallets.source).toBe("test");
+  });
+
+  it("stays the one that the person chose", () => {
+    const chosen = run(
+      linkedState(PASSKEY),
+      { type: "TAB_CHANGED", tab: "pay" },
+      { type: "KEYPAD_CLEAR" },
+      { type: "SOURCE_CHOSEN", source: "test" },
+      { type: "KEYPAD_DIGIT", digit: "7" },
+    );
+    expect(chosen.wallets.source).toBe("test");
+    // Somebody without a wallet of their own goes on with ours.
+    const none = run(linkedState(), { type: "PAY_OWN" }, { type: "KEYPAD_DIGIT", digit: "7" });
+    expect(none.wallets.source).toBe("test");
+  });
+});
+
 describe("sending", () => {
   it("waits for our test wallet when it is still being made", () => {
     const early = run(lookedUp(createInitialState()), REVIEW, CONFIRM);

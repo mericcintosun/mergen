@@ -68,7 +68,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "¿Qué pasa si pierdo mi teléfono o borro la billetera?",
-      a: "Tu dispositivo guarda la billetera. Muchos dispositivos la copian solos a tu próximo teléfono. Si la borras del dispositivo, la billetera desaparece. Nadie puede recuperarla. Después, el vínculo con tu número termina por sí solo. Tarda hasta 7 días, o 30 si es tu propio número.",
+      a: "Tu dispositivo guarda la billetera. Muchos dispositivos la copian solos a tu próximo teléfono. Si la borras del dispositivo, la billetera desaparece. Nadie puede recuperarla. Después, el vínculo con tu número termina por sí solo. Tarda hasta 7 días, o 30 si es tu propio número. Hasta entonces, el dinero enviado a tu número sigue llegando a la billetera perdida.",
     },
     {
       q: "¿Puedo usar mi número real?",

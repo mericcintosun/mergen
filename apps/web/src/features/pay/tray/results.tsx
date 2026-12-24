@@ -90,7 +90,7 @@ export function ReceiptBody({ tray }: { tray: TrayOf<"receipt"> }) {
       </div>
       {tray.note && <TrayNote note={tray.note} />}
       <Buttons>
-        <Button className={primaryClass} onClick={actions.closeTray}>
+        <Button className={primaryClass} onClick={actions.finishPayment}>
           {t("tray.receipt.done")}
         </Button>
         <RepeatOffer tray={tray} />
@@ -203,7 +203,7 @@ export function OutcomeBody({ tray }: { tray: TrayOf<"outcome"> }) {
           {t(afterUnlink ? "tray.outcome.none.afterOff" : "tray.outcome.none.body")}
         </Sentence>
         <Buttons>
-          <Button className={primaryClass} onClick={actions.closeTray}>
+          <Button className={primaryClass} onClick={actions.finishPayment}>
             {t("tray.outcome.none.action")}
           </Button>
         </Buttons>

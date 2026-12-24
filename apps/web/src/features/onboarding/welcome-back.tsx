@@ -25,8 +25,9 @@ export function WelcomeBack() {
           {mine.known ? t("open.body", { method }) : t("open.pick")}
         </p>
       </div>
-      {/* The number is sealed until the wallet is open, so the card shows none. */}
-      <NumberCard state="placeholder" layoutId="number-card">
+      {/* The number is sealed until the wallet is open, so the card shows none, and nothing that
+          it could begin with. */}
+      <NumberCard state="placeholder" own layoutId="number-card">
         <div className="flex items-center justify-between gap-4 pt-5">
           <PhoneDot muted />
           <WalletChip label={t("wallet.passkey")} muted />

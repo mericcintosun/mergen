@@ -59,6 +59,7 @@ export const app: AppWords = {
   setup: {
     title: "Cobra con tu número de teléfono",
     lead: "Tres pasos. Tú solo haces el primero.",
+    leadBack: "Tu billetera está lista. Todavía no tiene un número.",
     leadOwn: "Tres pasos. El segundo es con Telegram.",
     steps: {
       wallet: {
@@ -69,6 +70,7 @@ export const app: AppWords = {
         making: "Confirma con {{method}}. Puede que te lo pida dos veces.",
         makingTest: "Creando una billetera de prueba…",
         money: "Agregando dinero de prueba gratis…",
+        makingSmart: "Preparando tu billetera. Tarda unos 20 segundos.",
         done: "Listo.",
       },
       number: {
@@ -132,6 +134,8 @@ export const app: AppWords = {
         "Telegram no confirmó el número, o su respuesta ya es demasiado antigua. No se vinculó nada. Intenta de nuevo.",
       no_proof:
         "Este dispositivo no pudo terminar la comprobación. No se vinculó nada. Intenta de nuevo. Una computadora puede lograrlo donde un teléfono no.",
+      no_prover:
+        "Se cortó la conexión antes de que este dispositivo tuviera lo que necesita. No se vinculó nada. Intenta de nuevo.",
       name_too_long:
         "Tu nombre en Telegram es demasiado largo y no cabe en esta comprobación. No se vinculó nada. Acórtalo allí e intenta de nuevo.",
       bad_signature: "Algo salió mal. No se vinculó nada.",
@@ -185,6 +189,8 @@ export const app: AppWords = {
   pictures: {
     mine: "Tus tres imágenes",
     mineHint: "Quien te paga ve las mismas tres. Así sabe que eres tú.",
+    /** The person looks at their own number, as somebody who pays it sees it. */
+    mineSeen: "Quien te paga ve aquí las mismas tres.",
     theirs: "Sus tres imágenes",
     theirsHint: "Esa persona ve las mismas tres en su pantalla.",
   },
@@ -210,8 +216,8 @@ export const app: AppWords = {
     renew: "{{ends}}. Después, entra otra vez con Telegram.",
     share: "Compartir",
     shareText:
-      "Puedes pagarme con mi número de teléfono: {{number}}. Desde cualquier billetera Stellar, envía a {{address}}",
-    shareNumber: "Puedes pagarme con mi número de teléfono, con Mergen: {{number}}",
+      "Puedes pagarme con mi número de teléfono: {{number}}. Abre {{page}} o envía a {{address}} desde cualquier billetera Stellar.",
+    shareNumber: "Puedes pagarme con mi número de teléfono: {{number}}. Abre {{page}}",
     shared: "Copiado. Envíaselo a quien te paga.",
     move: "Cambiar de billetera",
     off: "Desactivar",
@@ -219,7 +225,7 @@ export const app: AppWords = {
 
   move: {
     title: "Billetera nueva, mismo número",
-    lead: "Tu número y tus tres imágenes se quedan. El dinero nuevo va a la billetera nueva.",
+    lead: "Tu número y tus tres imágenes se quedan. El dinero nuevo va a la billetera nueva. El de la anterior se queda ahí.",
     to: {
       passkey: "Una billetera nueva aquí",
       passkeyBack: "Tu billetera de Mergen",
@@ -227,7 +233,8 @@ export const app: AppWords = {
       own: "Una billetera que ya tengo",
       ownHint: "Una billetera Stellar en este navegador.",
       test: "Una segunda billetera de prueba",
-      testHint: "Solo para verlo funcionar. Desaparece al cerrar esta página.",
+      testHint:
+        "Solo para verlo funcionar. Antes de cerrar esta página, recupera tu número o desactívalo.",
     },
     moving: "Moviendo tu número…",
     approve: "Apruébalo en {{wallet}}…",
@@ -290,14 +297,30 @@ export const app: AppWords = {
       link: "Vincula un número a una billetera",
       receive: "Recibe un pago",
       move: "Cambia de billetera y conserva el número",
+      again: "Recibe un pago en la billetera nueva",
       unlink: "Desactiva el número",
       blocked: "Después, intenta pagarle",
     },
     actions: {
       receive: "Recibe {{money}} de nuestra billetera",
       move: "Cambia de billetera",
+      again: "Enviar los dos pagos",
       unlink: "Desactívalo",
       blocked: "Intenta pagarle",
+    },
+    /** Two payments after a change of wallets. The first one was approved before it. */
+    afterMove: {
+      lead: "Antes del cambio, nuestra billetera de prueba aprobó {{money}} para tu billetera anterior. Ahora envía ese pago y después uno nuevo.",
+      onlyNew:
+        "Nuestra billetera de prueba paga otra vez a tu número. No hace falta avisarle a nadie del cambio.",
+      sendNew: "Recibe {{money}} en la billetera nueva",
+      old: "{{money}}, aprobado antes del cambio",
+      fresh: "{{money}}, aprobado después",
+      waiting: { old: "Para tu billetera anterior", fresh: "Para tu número" },
+      sending: "Enviando…",
+      stopped: "Stellar lo detuvo. No se movió dinero.",
+      arrived: "Ya está en tu billetera nueva.",
+      failed: "No funcionó. Intenta de nuevo.",
     },
     done: "Ya lo viste todo.",
     again: "Empezar otra vez",
@@ -308,7 +331,9 @@ export const app: AppWords = {
     title: "Pagar",
     to: "Para",
     placeholder: "Teléfono",
-    prefilled: "Un número de ejemplo para probar",
+    prefilled: { sample: "Un número de ejemplo para probar", own: "Tu propio número" },
+    change: "Cambiar",
+    changeNumber: "Cambiar el número",
     looking: "Comprobando…",
     invalid: "Esto no parece un número de teléfono.",
     check: {
@@ -322,7 +347,7 @@ export const app: AppWords = {
       expired: "El vínculo de este número terminó.",
       conflict: "No se puede pagar a este número ahora.",
       rateLimited: "Demasiados intentos. Intenta de nuevo en {{remaining}}.",
-      unavailable: "No se pudo comprobar este número. Intenta de nuevo.",
+      unavailable: "No se pudo comprobar este número.",
     },
     familiar: {
       same: "La misma persona que la última vez.",
@@ -373,7 +398,7 @@ export const app: AppWords = {
   source: {
     from: "Desde:",
     title: "Pagar desde",
-    test: "Nuestra billetera",
+    test: "Billetera de prueba",
     testHint: "Dinero de prueba gratis. Nada que configurar.",
     passkeyHint: "La billetera que creaste aquí.",
     own: "Una billetera que ya tengo",
@@ -449,6 +474,7 @@ export const app: AppWords = {
       title: "Enviar {{money}} a {{number}}",
       first: "¿Primera vez? Pídele sus tres imágenes.",
       isNew: "Este número se vinculó {{ago}}. Compara las imágenes con esa persona.",
+      mine: "Tu propio número. A otra persona se le pide compararlas contigo.",
       moved: "Movió su número a una billetera nueva {{ago}}. Sigue siendo la misma persona.",
       changedTitle: "Este número cambió de dueño",
       changed: "La última vez era de otra persona. Pídele sus imágenes a quien quieres pagar.",
@@ -522,8 +548,8 @@ export const app: AppWords = {
         action: "Pagar a otro número",
       },
       moved: {
-        title: "El número cambió",
-        body: "Este número cambió desde que lo comprobaste. No se envió nada.",
+        title: "Billetera nueva",
+        body: "La billetera de este número cambió desde que lo comprobaste. No se envió nada.",
         action: "Comprobarlo de nuevo",
       },
       conflict: {
