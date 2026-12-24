@@ -146,9 +146,9 @@ pnpm chain:proof
 | A standing order that is older than the move is due           | Pays the new wallet | [`59063fa0…eb1a`](https://stellar.expert/explorer/testnet/tx/59063fa0b52f863d57a07a6aa3ba5935e5f57d7f5067ef7a423c213ececfeb1a) |
 | A payment signed **before** the number was turned off is sent | **Failed**          | [`46dfeb29…bd94`](https://stellar.expert/explorer/testnet/tx/46dfeb291b39ef9e0fa624c1120a696074a938d39a8e6e53a8c1120a9913bd94) |
 
-**When does a signed payment ever wait?** When a company's account needs two signatures, for example: one person signs on Monday, and the other one on Wednesday. If the supplier changes wallets on Tuesday, an ordinary payment still goes to the old one, and a payment with Mergen stops. [examples/two-approvals](examples/two-approvals) has both in one run. In a recorded one the ordinary payment [went through](https://stellar.expert/explorer/testnet/tx/725c1b09561e0532ac8697da5d061b64556db9fccbb35e34915d36bcae6ccae9), and the other one was [refused](https://stellar.expert/explorer/testnet/tx/84f1b12a4a38ce602d53f7e007f92789e2c32947a1b3a0670e87d6406f34689f). It needs no `pnpm dev`: `node examples/run.mjs two-approvals`.
-
 The same proof runs against the public site: `pnpm build && MERGEN_ORIGIN=https://mergen-pi.vercel.app pnpm chain:proof`.
+
+**When does a signed payment ever wait?** When a company's account needs two signatures, for example: one person signs on Monday, and the other one on Wednesday. If the supplier moves the number to a new wallet on Tuesday, an ordinary payment still goes to the old one, and a payment with Mergen stops. [examples/two-approvals](examples/two-approvals) has both in one run. In a recorded one the ordinary payment [went through](https://stellar.expert/explorer/testnet/tx/4cc1bfe13cf1bf29e5e56194bd82a1823d0823c33584fa131dba71ac5545509d), and the other one was [refused](https://stellar.expert/explorer/testnet/tx/f2b92d9c5760c91c9334b2b191508ecf481e3de7f8e312f944535c0fdaeb4cc4). It needs no `pnpm dev`: `node examples/run.mjs two-approvals`.
 
 ### 2. The code on Stellar is this code
 
