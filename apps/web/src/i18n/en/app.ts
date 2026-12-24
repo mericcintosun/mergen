@@ -69,7 +69,7 @@ export const en = {
 
   setup: {
     title: "Get paid by phone number",
-    lead: "Three steps. You only do the first one.",
+    lead: "Three steps, and the first one is yours.",
     leadOwn: "Three steps. The second is with Telegram.",
     /** Somebody came back to their wallet, and it has no number. */
     leadBack: "Your wallet is ready. It has no number yet.",
@@ -154,7 +154,7 @@ export const en = {
           "Nothing has come back yet. Go on in the other tab, or open it again. If nothing comes back, allow windows for this page, then reload it.",
         refused: "You left the practice login. You can try again.",
         taken:
-          "Someone else is practising with that number. Nothing was linked. Try again and pick another one.",
+          "That number is in use for practice right now. Nothing was linked. Try again and pick another one.",
         not_proven:
           "The answer does not fit here, or it is too old by now. Nothing was linked. Try again. If it goes on like this, look whether the clock of this device is right.",
       },
@@ -246,7 +246,7 @@ export const en = {
 
   pictures: {
     mine: "Your three pictures",
-    mineHint: "Whoever pays you sees the same three. That is how they know it is you.",
+    mineHint: "Whoever pays you with Mergen sees the same three. That is how they know it is you.",
     /** The person looks at their own number, as somebody who pays it sees it. */
     mineSeen: "Whoever pays you sees the same three here.",
     theirs: "Their three pictures",
@@ -277,7 +277,7 @@ export const en = {
     share: "Share",
     /** The link leads to Pay. It never carries the number: that stands in the words. */
     shareText:
-      "You can pay me by phone number: {{number}}. Open {{page}} or send to {{address}} from any Stellar wallet.",
+      "You can pay me by phone number: {{number}}. Open {{page}}, or send to {{address}} from a wallet on Stellar’s test network.",
     shareNumber: "You can pay me by phone number: {{number}}. Open {{page}}",
     shared: "Copied. Send it to whoever pays you.",
     move: "Change wallet",
@@ -455,7 +455,7 @@ export const en = {
     familiar: {
       same: "The same person as last time.",
       moved: "The same person, with a new wallet.",
-      "someone-else": "This number belongs to someone else now.",
+      "someone-else": "This number may belong to someone else now.",
     },
     review: "Continue",
     keypad: {
@@ -598,10 +598,10 @@ export const en = {
       first: "First time? Ask them for their three pictures.",
       isNew: "This number was linked {{ago}}. Compare the pictures with them.",
       mine: "Your own number. Another payer is asked to compare these with you.",
-      moved: "They moved their number to a new wallet {{ago}}. It is still the same person.",
-      changedTitle: "This number has a new owner",
+      moved: "They moved their number to a new wallet {{ago}}. Their old wallet approved it.",
+      changedTitle: "This number may have a new owner",
       changed:
-        "Last time it belonged to someone else. Ask the person you want to pay for their pictures.",
+        "The pictures are not the ones from last time. Ask the person you want to pay for theirs.",
       sure: "The pictures match",
       dont: "Don’t send",
       rate: "That is {{money}} right now. If the rate jumps, nothing is sent.",
@@ -634,7 +634,7 @@ export const en = {
       repeats: "It repeats every month, {{times}} times. You can stop it in Activity.",
       repeatsNext:
         "The next one is due on {{date}}. It goes out within a day, if the number is linked then.",
-      repeatFailed: "That did not work. Nothing was set up.",
+      repeatFailed: "That did not work. Look in Activity before you try again.",
     },
     failed: {
       title: "Not sent",

@@ -7,7 +7,7 @@ export const privacy: SiteWords["privacy"] = {
 
   keeps: {
     title: "Qué guarda Mergen",
-    body: "Un solo vínculo entre tu número y tu billetera. Tu número se vuelve ilegible antes de guardarse. Un número inventado queda vinculado 7 días; uno del acceso de práctica, 1; el tuyo, 30.",
+    body: "Un solo vínculo entre tu número y tu billetera. Tu número se vuelve ilegible antes de guardarse. Un número inventado queda vinculado 7 días; el tuyo, 30. Uno de práctica, o el tuyo en una billetera de prueba rápida, 1.",
     card: {
       label: "Dura 1, 7 o 30 días",
       number: "Tu número, ilegible",
@@ -20,13 +20,13 @@ export const privacy: SiteWords["privacy"] = {
     body: "Mergen no te pide tu nombre ni tus contactos. Tu número nunca aparece en la barra de direcciones. Cuando vinculas tu propio número, nuestros servidores no lo reciben.",
     card: {
       label: "Nunca se guarda",
-      items: ["Tu nombre", "Tus contactos", "El número en sí"],
+      items: ["Tu nombre", "Tus contactos", "Una lista de números"],
     },
   },
 
   device: {
     title: "Qué se queda en tu dispositivo",
-    body: "Una billetera creada aquí se abre con tu huella o tu rostro. Al cerrar la página se bloquea, y al abrirla de nuevo vuelve.",
+    body: "Una billetera creada aquí se abre con tu huella o tu rostro. Tu número y a quién le pagaste se guardan con ella, bloqueados igual. Al cerrar la página se bloquea, y al abrirla de nuevo vuelve.",
     note: "Algunos dispositivos aún no pueden hacer esto. Reciben una billetera para una sola visita, que desaparece al cerrar la página.",
     figure: {
       tab: "Mergen",
@@ -42,7 +42,7 @@ export const privacy: SiteWords["privacy"] = {
   everyone: {
     title: "Qué puede ver cualquiera",
     body: "La red de prueba de Stellar es pública. Cualquiera puede ver qué billetera le pagó a cuál, cuánto y la nota. Los números de teléfono nunca se muestran ahí. Aun así, quien sabe el tuyo puede encontrar tu billetera.",
-    note: "Ese historial queda para siempre, incluso después de que un vínculo termina. Si vinculas tu propio número, ahí queda la confirmación de Telegram, sin el número. Con ella, Telegram podría descubrir cuál es tu billetera. Mergen también podría, probando todos los números posibles.",
+    note: "Ese historial queda también después de que un vínculo termina, hasta que Stellar reinicia su red de prueba. Si vinculas tu propio número, ahí queda la confirmación de Telegram, sin el número. Con ella, Telegram podría descubrir cuál es tu billetera. Mergen también podría, probando todos los números posibles.",
   },
 
   notReal: {

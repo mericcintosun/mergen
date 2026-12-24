@@ -25,19 +25,19 @@ export const howItWorks = {
     {
       id: "wallet",
       title: "Start with a wallet",
-      body: "Make one here with your fingerprint or your face. Or use the Stellar wallet you have.",
+      body: "Make one here with your fingerprint or your face. Or link the Stellar wallet you have, if it works with Mergen.",
       note: "There is nothing to write down. Your device opens the wallet for you.",
     },
     {
       id: "number",
       title: "Get a number",
       body: "Link a phone number to your wallet. Take a made-up one, or use your own.",
-      note: "A made-up number stays linked for 7 days, and one from the practice login for 1. Your own stays for 30, once Telegram confirms that it is yours. You can keep it for longer.",
+      note: "A made-up number stays linked for 7 days, and your own for 30, once Telegram confirms that it is yours. You can keep both for longer. A practice number lasts 1 day, and so does your own in a quick test wallet.",
     },
     {
       id: "paid",
       title: "Get paid",
-      body: "People pay the number from the wallet they already use. The money lands in yours.",
+      body: "People pay the number, many from the wallet they already use. The money lands in yours.",
     },
     {
       id: "change",
@@ -72,15 +72,15 @@ export const howItWorks = {
     },
     {
       q: "Do I need a new wallet?",
-      a: "No. You can link the Stellar wallet you already have. Without one, make a wallet here with your fingerprint or your face.",
+      a: "Not if you have Varial, Rabet, Hana or OneKey in this browser: you can link that one. Otherwise, make a wallet here with your fingerprint or your face.",
     },
     {
       q: "What are the three pictures?",
-      a: "They stand for the person behind a number. You and the person paying you see the same three. They stay when you change wallets. They change when someone else gets the number.",
+      a: "They stand for the person behind a number. You and whoever pays you with Mergen see the same three. They stay when you change wallets. They change when someone else gets the number.",
     },
     {
       q: "How is this different from a payment link or a username?",
-      a: "A link carries one payment, even to someone without a wallet. A username works inside one app. A number works from the wallets people already have. It stays the same when you change yours.",
+      a: "A link carries one payment, even to someone without a wallet. A username works inside one app. A number works from many of the wallets people already have. It stays the same when you change yours.",
     },
     {
       q: "What happens if I lose my phone or delete the wallet?",
@@ -88,7 +88,7 @@ export const howItWorks = {
     },
     {
       q: "Can I use my real number?",
-      a: "Yes, as a trial on the test network. You log in with Telegram, which confirms that the number is yours. Your device then shows Stellar that this is true, without showing the number. The link lasts 30 days, because numbers change hands. To keep your number for longer, you log in again. Just looking? The app has a practice login, with a made-up number.",
+      a: "Yes, as a trial on the test network. You log in with Telegram, which confirms that the number is yours. Your device then shows Stellar that this is true, without showing the number. The link lasts 30 days, or 1 in a quick test wallet, because numbers change hands. To keep your number for longer, you log in again. Just looking? The app has a practice login, with a made-up number.",
     },
     {
       q: "Do I have to trust Mergen?",
@@ -100,7 +100,7 @@ export const howItWorks = {
     },
     {
       q: "Can someone else take my number?",
-      a: "Not while it is linked to your wallet. After a link ends, the number can go to someone else. The pictures change then, and payments meant for you stop.",
+      a: "Not while it is linked to your wallet. After a link ends, the number can go to someone else. The pictures change then. Whoever paid you with Mergen before is warned, and monthly payments to you stop.",
     },
     {
       q: "Who can see my number?",

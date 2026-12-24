@@ -52,7 +52,7 @@ export const wallets = {
 
 export const pictures = {
   title: "Same person, same pictures.",
-  lead: "Three small pictures stand for you. The person paying you sees the same three.",
+  lead: "Three small pictures stand for you. Whoever pays you with Mergen sees the same three.",
   body: "Change wallets, and they stay. If someone else gets the number, the pictures change.",
   note: "Stellar draws them at random. Nobody picks them, not even us.",
   figure: {
@@ -116,7 +116,7 @@ export const ownNumber = {
 
 export const monthly = {
   title: "Set it once.",
-  lead: "Send the same amount every month. It follows the person to their new wallet.",
+  lead: "Send the same amount every month, up to five more times. It follows the person to their new wallet.",
   body: "Each payment goes out by itself, within a day of its date. If the number is not linked then, it waits for up to a month. If they turn the number off, it stops.",
   note: "The money stays in your wallet until each payment.",
   figure: {
@@ -148,7 +148,7 @@ export const compare = {
       address: "Any Stellar wallet",
       username: "People in the same app",
       link: "One sender, from the app that made it",
-      mergen: "Any Stellar wallet",
+      mergen: "Many Stellar wallets",
     },
     {
       id: "change",
@@ -194,8 +194,8 @@ export const mainnet = {
   /** The line under the hero button that leads to this section. */
   heroLink: "Also on Stellar’s main network",
   title: "On Stellar’s main network, with real money.",
-  lead: "Mergen runs there too. The demo above still uses test money.",
-  note: "The number is made up and belongs to nobody. Anyone can check each step on Stellar.",
+  lead: "There we linked a made-up number and paid it. Everything above is on the test network, with test money.",
+  note: "The number belongs to nobody. Anyone can check each step on Stellar.",
   figure: {
     label: "A real link on Stellar’s main network",
     linkedSince: "Linked since",
@@ -244,7 +244,7 @@ export const privacy = {
   points: [
     "Stellar’s public record never shows your number.",
     "When you link your own number, Telegram confirms it. Our servers do not get it.",
-    "You can turn the link off at any moment.",
+    "With your wallet, you can turn the link off at any moment.",
   ],
   more: "See what Mergen keeps",
   image: {

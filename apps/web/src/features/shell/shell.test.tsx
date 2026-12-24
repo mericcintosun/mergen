@@ -8,6 +8,7 @@ import {
   DAY,
   NOW,
   PASSKEY,
+  TEST,
   addressOf,
   claimBy,
   hashOf,
@@ -17,6 +18,7 @@ import {
   recordView,
   run,
 } from "@/state/test-kit";
+import type { Wallet } from "@/state/wallets/types";
 import NumberScreen from "../number/number-screen";
 import { leave, show, words } from "../test-screen";
 import { AppMenu } from "./app-menu";
@@ -161,12 +163,12 @@ describe("getting ready while the person reads", () => {
 });
 
 describe("what the menu says about this demo", () => {
-  /** A number of this kind, linked to the wallet made here. */
-  const withA = (source: NumberSource): State =>
+  /** A number of this kind, linked to the wallet made here or to a test wallet. */
+  const withA = (source: NumberSource, wallet: Wallet = PASSKEY): State =>
     run(
       createInitialState(),
-      { type: "SETUP_STARTED", how: "passkey", source },
-      { type: "SETUP_DONE", ...claimBy(PASSKEY), source, at: NOW },
+      { type: "SETUP_STARTED", how: wallet.kind, source },
+      { type: "SETUP_DONE", ...claimBy(wallet), source, at: NOW },
     );
   const about = async (state?: State) => {
     const menu = (
@@ -193,6 +195,13 @@ describe("what the menu says about this demo", () => {
     const practice = await about(withA("practice"));
     expect(practice.says("shell.about.bodyDay")).toBe(true);
     expect(practice.says("shell.about.body", { days: 1 })).toBe(false);
+  });
+
+  it("is a day for a number of one's own in a test wallet, which is gone with the page", async () => {
+    const own = await about(withA("telegram", TEST));
+    expect(own.says("shell.about.bodyDay")).toBe(true);
+    expect(own.says("shell.about.body", { days: 30 })).toBe(false);
+    expect((await about(withA("demo", TEST))).says("shell.about.body", { days: 7 })).toBe(true);
   });
 });
 

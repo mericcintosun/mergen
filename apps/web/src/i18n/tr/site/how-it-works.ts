@@ -9,19 +9,19 @@ export const howItWorks: SiteWords["howItWorks"] = {
     {
       id: "wallet",
       title: "Bir cüzdanla başla",
-      body: "Parmak izin ya da yüzünle burada bir tane oluştur. Ya da zaten kullandığın Stellar cüzdanını seç.",
+      body: "Parmak izin ya da yüzünle burada bir tane oluştur. Ya da Mergen’le çalışıyorsa, zaten kullandığın Stellar cüzdanını bağla.",
       note: "Bir yere yazman gereken bir şey yok. Cüzdanı cihazın açar.",
     },
     {
       id: "number",
       title: "Bir numara al",
       body: "Cüzdanına bir telefon numarası bağla. Uydurma bir numara al ya da kendininkini kullan.",
-      note: "Uydurma numara 7 gün bağlı kalır, prova girişiyle alınan 1 gün. Kendi numaran, Telegram senin olduğunu onaylayınca 30 gün kalır. Bu süreyi uzatabilirsin.",
+      note: "Uydurma numara 7 gün bağlı kalır. Kendi numaran, Telegram senin olduğunu onaylayınca 30 gün kalır. İkisini de uzatabilirsin. Prova numarası 1 gün kalır, hızlı test cüzdanındaki kendi numaran da.",
     },
     {
       id: "paid",
       title: "Para al",
-      body: "İnsanlar numaraya zaten kullandıkları cüzdandan gönderir. Para senin cüzdanına gelir.",
+      body: "İnsanlar numaraya gönderir, çoğu zaten kullandığı cüzdandan. Para senin cüzdanına gelir.",
     },
     {
       id: "change",
@@ -56,15 +56,15 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "Yeni bir cüzdana ihtiyacım var mı?",
-      a: "Hayır. Zaten kullandığın Stellar cüzdanını bağlayabilirsin. Cüzdanın yoksa burada parmak izin ya da yüzünle bir tane oluştur.",
+      a: "Bu tarayıcıda Varial, Rabet, Hana ya da OneKey varsa hayır, onu bağlayabilirsin. Yoksa burada parmak izin ya da yüzünle bir cüzdan oluştur.",
     },
     {
       q: "Üç resim ne işe yarıyor?",
-      a: "Bir numaranın arkasındaki kişiyi temsil ederler. Sen de sana para gönderen kişi de aynı üçünü görürsünüz. Cüzdan değiştirince aynı kalırlar. Numara başkasına geçince değişirler.",
+      a: "Bir numaranın arkasındaki kişiyi temsil ederler. Sen de sana Mergen’le para gönderen kişi de aynı üçünü görürsünüz. Cüzdan değiştirince aynı kalırlar. Numara başkasına geçince değişirler.",
     },
     {
       q: "Bunun para bağlantısından ya da kullanıcı adından farkı ne?",
-      a: "Bağlantı tek bir gönderim taşır, cüzdanı olmayan birine bile. Kullanıcı adı tek bir uygulamanın içinde çalışır. Numara ise insanların zaten kullandığı cüzdanlardan çalışır. Sen cüzdan değiştirince de aynı kalır.",
+      a: "Bağlantı tek bir gönderim taşır, cüzdanı olmayan birine bile. Kullanıcı adı tek bir uygulamanın içinde çalışır. Numara ise insanların zaten kullandığı birçok cüzdandan çalışır. Sen cüzdan değiştirince de aynı kalır.",
     },
     {
       q: "Telefonumu kaybedersem ya da cüzdanı silersem ne olur?",
@@ -72,7 +72,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "Gerçek numaramı kullanabilir miyim?",
-      a: "Evet, test ağında ve deneme olarak. Telegram ile giriş yaparsın, numaranın senin olduğunu o onaylar. Sonra cihazın bunun doğru olduğunu Stellar’a kanıtlar, numarayı göstermeden. Bağlantı 30 gün sürer, çünkü numaralar el değiştirir. Süreyi uzatmak için yeniden giriş yaparsın. Önce denemek ister misin? Uygulamada uydurma bir numarayla prova girişi de var.",
+      a: "Evet, test ağında ve deneme olarak. Telegram ile giriş yaparsın, numaranın senin olduğunu o onaylar. Sonra cihazın bunun doğru olduğunu Stellar’a kanıtlar, numarayı göstermeden. Bağlantı 30 gün sürer, hızlı test cüzdanında 1 gün, çünkü numaralar el değiştirir. Süreyi uzatmak için yeniden giriş yaparsın. Önce denemek ister misin? Uygulamada uydurma bir numarayla prova girişi de var.",
     },
     {
       q: "Mergen’e güvenmem gerekiyor mu?",
@@ -84,7 +84,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "Numaramı başkası alabilir mi?",
-      a: "Cüzdanına bağlı olduğu sürece hayır. Bağlantı bittikten sonra numara başkasına geçebilir. O zaman resimler değişir ve sana gönderilmek istenen para durur.",
+      a: "Cüzdanına bağlı olduğu sürece hayır. Bağlantı bittikten sonra numara başkasına geçebilir. O zaman resimler değişir. Sana daha önce Mergen’le gönderenler uyarılır, her ay gelen para da durur.",
     },
     {
       q: "Numaramı kim görebilir?",

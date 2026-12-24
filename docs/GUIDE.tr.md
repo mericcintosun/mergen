@@ -78,11 +78,11 @@ Numarası olan herkesin üç küçük resmi de vardır. Örneğin 🦊 🌙 🍋
 
 **Sonrasında** karşılaştırmayı Mergen yapar:
 
-| Mergen'in yazdığı              | Ne demek                                                     |
-| ------------------------------ | ------------------------------------------------------------ |
-| Geçen seferki kişi.            | Her şey eskisi gibi.                                         |
-| Aynı kişi, yeni bir cüzdanla.  | Cüzdan değiştirmiş. Yapman gereken bir şey yok.              |
-| Bu numara artık başka birinin. | Dur. Para göndereceğin kişiye numarasını ve resimlerini sor. |
+| Mergen'in yazdığı                       | Ne demek                                                     |
+| --------------------------------------- | ------------------------------------------------------------ |
+| Geçen seferki kişi.                     | Her şey eskisi gibi.                                         |
+| Aynı kişi, yeni bir cüzdanla.           | Cüzdan değiştirmiş. Yapman gereken bir şey yok.              |
+| Bu numara artık başka birinin olabilir. | Dur. Para göndereceğin kişiye numarasını ve resimlerini sor. |
 
 Resimleri kimse seçmez, biz de seçemeyiz. Kurayla belirlenirler ve numara başkasına geçince değişirler.
 

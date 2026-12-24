@@ -9,19 +9,19 @@ export const howItWorks: SiteWords["howItWorks"] = {
     {
       id: "wallet",
       title: "Empieza con una billetera",
-      body: "Crea una aquí con tu huella o tu rostro. O usa la billetera Stellar que ya tienes.",
+      body: "Crea una aquí con tu huella o tu rostro. O vincula la billetera Stellar que ya tienes, si funciona con Mergen.",
       note: "No hay nada que anotar. Tu dispositivo abre la billetera por ti.",
     },
     {
       id: "number",
       title: "Consigue un número",
       body: "Vincula un número de teléfono a tu billetera. Usa uno inventado o el tuyo.",
-      note: "Un número inventado queda vinculado 7 días, y uno del acceso de práctica, 1. El tuyo queda 30, cuando Telegram confirma que es tuyo. Puedes conservarlo más tiempo.",
+      note: "Un número inventado queda vinculado 7 días, y el tuyo, 30, cuando Telegram confirma que es tuyo. Puedes conservar los dos más tiempo. Un número de práctica dura 1 día, igual que el tuyo en una billetera de prueba rápida.",
     },
     {
       id: "paid",
       title: "Recibe pagos",
-      body: "La gente paga al número desde la billetera que ya usa. El dinero llega a la tuya.",
+      body: "La gente paga al número, muchos desde la billetera que ya usan. El dinero llega a la tuya.",
     },
     {
       id: "change",
@@ -56,15 +56,15 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "¿Necesito una billetera nueva?",
-      a: "No. Puedes vincular la billetera Stellar que ya tienes. Si no tienes una, crea una aquí con tu huella o tu rostro.",
+      a: "No, si tienes Varial, Rabet, Hana u OneKey en este navegador: puedes vincular esa. Si no, crea una aquí con tu huella o tu rostro.",
     },
     {
       q: "¿Qué son las tres imágenes?",
-      a: "Representan a la persona detrás de un número. Tú y quien te paga ven las mismas tres. Se quedan cuando cambias de billetera. Cambian cuando otra persona recibe el número.",
+      a: "Representan a la persona detrás de un número. Tú y quien te paga con Mergen ven las mismas tres. Se quedan cuando cambias de billetera. Cambian cuando otra persona recibe el número.",
     },
     {
       q: "¿En qué se diferencia de un enlace de pago o un nombre de usuario?",
-      a: "Un enlace lleva un solo pago, incluso a alguien sin billetera. Un nombre de usuario funciona dentro de una app. Un número funciona desde las billeteras que la gente ya tiene. Sigue igual cuando cambias la tuya.",
+      a: "Un enlace lleva un solo pago, incluso a alguien sin billetera. Un nombre de usuario funciona dentro de una app. Un número funciona desde muchas de las billeteras que la gente ya tiene. Sigue igual cuando cambias la tuya.",
     },
     {
       q: "¿Qué pasa si pierdo mi teléfono o borro la billetera?",
@@ -72,7 +72,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "¿Puedo usar mi número real?",
-      a: "Sí, como ensayo en la red de prueba. Entras con Telegram, que confirma que el número es tuyo. Luego tu dispositivo le demuestra a Stellar que es cierto, sin mostrar el número. El vínculo dura 30 días, porque los números cambian de dueño. Para conservar tu número más tiempo, entras de nuevo. ¿Solo estás mirando? La app tiene un acceso de práctica, con un número inventado.",
+      a: "Sí, como ensayo en la red de prueba. Entras con Telegram, que confirma que el número es tuyo. Luego tu dispositivo le demuestra a Stellar que es cierto, sin mostrar el número. El vínculo dura 30 días, o 1 en una billetera de prueba rápida, porque los números cambian de dueño. Para conservar tu número más tiempo, entras de nuevo. ¿Solo estás mirando? La app tiene un acceso de práctica, con un número inventado.",
     },
     {
       q: "¿Tengo que confiar en Mergen?",
@@ -84,7 +84,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "¿Otra persona puede quedarse con mi número?",
-      a: "No mientras esté vinculado a tu billetera. Cuando un vínculo termina, el número puede pasar a otra persona. Entonces las imágenes cambian y los pagos para ti se detienen.",
+      a: "No mientras esté vinculado a tu billetera. Cuando un vínculo termina, el número puede pasar a otra persona. Entonces las imágenes cambian. Quien ya te pagó con Mergen recibe un aviso, y los pagos mensuales para ti se detienen.",
     },
     {
       q: "¿Quién puede ver mi número?",

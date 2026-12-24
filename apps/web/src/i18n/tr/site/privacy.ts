@@ -7,7 +7,7 @@ export const privacy: SiteWords["privacy"] = {
 
   keeps: {
     title: "Mergen neyi saklar",
-    body: "Numaranla cüzdanın arasındaki tek bir bağlantıyı. Numaran saklanmadan önce karıştırılır. Uydurma numara 7 gün bağlı kalır, prova girişiyle alınan 1 gün, kendi numaran 30 gün.",
+    body: "Numaranla cüzdanın arasındaki tek bir bağlantıyı. Numaran saklanmadan önce karıştırılır. Uydurma numara 7 gün bağlı kalır, kendi numaran 30 gün. Prova numarası ve hızlı test cüzdanındaki kendi numaran 1 gün kalır.",
     card: {
       label: "1, 7 ya da 30 gün sürer",
       number: "Numaran, karıştırılmış hâlde",
@@ -20,13 +20,13 @@ export const privacy: SiteWords["privacy"] = {
     body: "Mergen adını ya da rehberini sormaz. Numaran adres çubuğunda hiç görünmez. Kendi numaranı bağladığında, numaran sunucularımıza gelmez.",
     card: {
       label: "Asla saklanmaz",
-      items: ["Adın", "Rehberin", "Numaranın kendisi"],
+      items: ["Adın", "Rehberin", "Numaraların listesi"],
     },
   },
 
   device: {
     title: "Cihazında ne kalır",
-    body: "Burada oluşturduğun cüzdan parmak izin ya da yüzünle açılır. Sayfayı kapatınca kilitlenir, tekrar açınca geri gelir.",
+    body: "Burada oluşturduğun cüzdan parmak izin ya da yüzünle açılır. Numaran ve kimlere para gönderdiğin de onunla birlikte, aynı şekilde kilitli durur. Sayfayı kapatınca kilitlenir, tekrar açınca geri gelir.",
     note: "Az sayıda cihaz bunu henüz yapamıyor. Onlara tek ziyaretlik bir cüzdan verilir, sayfa kapanınca silinir.",
     figure: {
       tab: "Mergen",
@@ -42,7 +42,7 @@ export const privacy: SiteWords["privacy"] = {
   everyone: {
     title: "Herkes neyi görebilir",
     body: "Stellar’ın test ağı herkese açıktır. Hangi cüzdanın hangisine, ne kadar ve hangi notla gönderdiğini herkes görebilir. Telefon numaraları orada hiç görünmez. Yine de seninkini bilen biri cüzdanını bulabilir.",
-    note: "Bu kayıt silinmez. Bağlantı bittikten sonra da kalır. Kendi numaranı bağlarsan Telegram’ın onayı da orada durur, numaran durmaz. Telegram buna bakıp hangi cüzdanın senin olduğunu bulabilir. Mergen de olası bütün numaraları deneyerek bunu bulabilir.",
+    note: "Bu kayıt, bağlantı bittikten sonra da kalır. Stellar test ağını sıfırlayınca silinir. Kendi numaranı bağlarsan Telegram’ın onayı da orada durur, numaran durmaz. Telegram buna bakıp hangi cüzdanın senin olduğunu bulabilir. Mergen de olası bütün numaraları deneyerek bunu bulabilir.",
   },
 
   notReal: {

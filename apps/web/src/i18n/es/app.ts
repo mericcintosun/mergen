@@ -60,7 +60,7 @@ export const app: AppWords = {
 
   setup: {
     title: "Cobra con tu número de teléfono",
-    lead: "Tres pasos. Tú solo haces el primero.",
+    lead: "Tres pasos, y el primero es tuyo.",
     leadBack: "Tu billetera está lista. Todavía no tiene un número.",
     leadOwn: "Tres pasos. El segundo es con Telegram.",
     leadPractice: "Tres pasos. El segundo es un acceso de práctica.",
@@ -129,7 +129,7 @@ export const app: AppWords = {
           "Todavía no llega nada. Continúa en la otra pestaña, o ábrela otra vez. Si no llega nada, permite las ventanas en esta página y vuelve a cargarla.",
         refused: "Saliste del acceso de práctica. Puedes intentar de nuevo.",
         taken:
-          "Otra persona está practicando con ese número. No se vinculó nada. Intenta de nuevo y elige otro.",
+          "Ese número ya se está usando para practicar. No se vinculó nada. Intenta de nuevo y elige otro.",
         not_proven:
           "La respuesta no sirve aquí, o ya es demasiado antigua. No se vinculó nada. Intenta de nuevo. Si sigue igual, revisa la hora de este dispositivo.",
       },
@@ -217,7 +217,7 @@ export const app: AppWords = {
 
   pictures: {
     mine: "Tus tres imágenes",
-    mineHint: "Quien te paga ve las mismas tres. Así sabe que eres tú.",
+    mineHint: "Quien te paga con Mergen ve las mismas tres. Así sabe que eres tú.",
     /** The person looks at their own number, as somebody who pays it sees it. */
     mineSeen: "Quien te paga ve aquí las mismas tres.",
     theirs: "Sus tres imágenes",
@@ -245,7 +245,7 @@ export const app: AppWords = {
     practice: "Este es un número de práctica. El acceso fue simulado.",
     share: "Compartir",
     shareText:
-      "Puedes pagarme con mi número de teléfono: {{number}}. Abre {{page}} o envía a {{address}} desde cualquier billetera Stellar.",
+      "Puedes pagarme con mi número de teléfono: {{number}}. Abre {{page}}, o envía a {{address}} desde una billetera en la red de prueba de Stellar.",
     shareNumber: "Puedes pagarme con mi número de teléfono: {{number}}. Abre {{page}}",
     shared: "Copiado. Envíaselo a quien te paga.",
     move: "Cambiar de billetera",
@@ -422,7 +422,7 @@ export const app: AppWords = {
     familiar: {
       same: "La misma persona que la última vez.",
       moved: "La misma persona, con una billetera nueva.",
-      "someone-else": "Este número ahora es de otra persona.",
+      "someone-else": "Este número puede ser ahora de otra persona.",
     },
     review: "Continuar",
     keypad: {
@@ -563,9 +563,9 @@ export const app: AppWords = {
       first: "¿Primera vez? Pídele sus tres imágenes.",
       isNew: "Este número se vinculó {{ago}}. Compara las imágenes con esa persona.",
       mine: "Tu propio número. A otra persona se le pide compararlas contigo.",
-      moved: "Movió su número a una billetera nueva {{ago}}. Sigue siendo la misma persona.",
-      changedTitle: "Este número cambió de dueño",
-      changed: "La última vez era de otra persona. Pídele sus imágenes a quien quieres pagar.",
+      moved: "Movió su número a una billetera nueva {{ago}}. Su billetera anterior lo aprobó.",
+      changedTitle: "Este número puede tener otro dueño",
+      changed: "Las imágenes no son las de la última vez. Pídele las suyas a quien quieres pagar.",
       sure: "Las imágenes coinciden",
       dont: "No enviar",
       rate: "Ahora equivale a {{money}}. Si el precio cambia mucho, no se envía nada.",
@@ -597,7 +597,7 @@ export const app: AppWords = {
       repeats: "Se repite cada mes, {{times}} veces. Puedes detenerlo en Actividad.",
       repeatsNext:
         "El próximo pago toca el {{date}}. Sale en un día como máximo, si para entonces el número está vinculado.",
-      repeatFailed: "No funcionó. No se programó nada.",
+      repeatFailed: "No funcionó. Mira en Actividad antes de intentarlo de nuevo.",
     },
     failed: {
       title: "No se envió",

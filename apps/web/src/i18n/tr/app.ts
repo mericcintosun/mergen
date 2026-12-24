@@ -60,7 +60,7 @@ export const app: AppWords = {
 
   setup: {
     title: "Telefon numaranla para al",
-    lead: "Üç adım. Sen yalnızca ilkini yapıyorsun.",
+    lead: "Üç adım, ilki senin.",
     leadBack: "Cüzdanın hazır. Henüz bir numarası yok.",
     leadOwn: "Üç adım. İkincisi Telegram ile.",
     leadPractice: "Üç adım. İkincisi bir prova girişi.",
@@ -129,7 +129,7 @@ export const app: AppWords = {
           "Henüz bir şey gelmedi. Diğer sekmede devam et ya da yeniden aç. Yine bir şey gelmezse bu sayfa için pencerelere izin ver ve sayfayı yeniden yükle.",
         refused: "Prova girişinden çıktın. Tekrar deneyebilirsin.",
         taken:
-          "Şu an o numarayla başka biri prova yapıyor. Hiçbir şey bağlanmadı. Tekrar dene ve başka bir numara seç.",
+          "O numara şu an provada kullanılıyor. Hiçbir şey bağlanmadı. Tekrar dene ve başka bir numara seç.",
         not_proven:
           "Yanıt buraya uymadı ya da süresi doldu. Hiçbir şey bağlanmadı. Tekrar dene. Yine olmazsa bu cihazın saatine bak.",
       },
@@ -217,7 +217,7 @@ export const app: AppWords = {
 
   pictures: {
     mine: "Üç resmin",
-    mineHint: "Sana para gönderen de aynı üçünü görür. Sen olduğunu böyle anlar.",
+    mineHint: "Sana Mergen’le para gönderen de aynı üçünü görür. Sen olduğunu böyle anlar.",
     /** The person looks at their own number, as somebody who pays it sees it. */
     mineSeen: "Sana para gönderen burada aynı üçünü görür.",
     theirs: "Onun üç resmi",
@@ -245,7 +245,7 @@ export const app: AppWords = {
     practice: "Bu bir prova numarası. Girişi gerçek değildi.",
     share: "Paylaş",
     shareText:
-      "Bana telefon numaramla para gönderebilirsin: {{number}}. Şu sayfayı aç: {{page}} ya da herhangi bir Stellar cüzdanından şu adrese gönder: {{address}}",
+      "Bana telefon numaramla para gönderebilirsin: {{number}}. Şu sayfayı aç: {{page}} ya da Stellar test ağındaki bir cüzdandan şu adrese gönder: {{address}}",
     shareNumber: "Bana telefon numaramla para gönderebilirsin: {{number}}. Şu sayfayı aç: {{page}}",
     shared: "Kopyalandı. Sana para gönderecek kişiye yolla.",
     move: "Cüzdan değiştir",
@@ -417,7 +417,7 @@ export const app: AppWords = {
     familiar: {
       same: "Geçen seferki kişi.",
       moved: "Aynı kişi, yeni bir cüzdanla.",
-      "someone-else": "Bu numara artık başka birinin.",
+      "someone-else": "Bu numara artık başka birinin olabilir.",
     },
     review: "Devam et",
     keypad: {
@@ -558,10 +558,10 @@ export const app: AppWords = {
       title: "{{money}} gönder: {{number}}",
       first: "İlk kez mi? Ona üç resmini sor.",
       isNew: "Bu numara {{ago}} bağlandı. Resimleri onunla karşılaştır.",
-      mine: "Kendi numaran. Başka biri gönderirken bu resimleri seninle karşılaştırır.",
-      moved: "Numarasını {{ago}} yeni bir cüzdana taşıdı. Hâlâ aynı kişi.",
-      changedTitle: "Bu numaranın yeni bir sahibi var",
-      changed: "Geçen sefer başka birinindi. Para göndereceğin kişiye resimlerini sor.",
+      mine: "Kendi numaran. Başka biri gönderirken ondan bu resimleri seninle karşılaştırması istenir.",
+      moved: "Numarasını {{ago}} yeni bir cüzdana taşıdı. Bunu eski cüzdanı onayladı.",
+      changedTitle: "Bu numaranın yeni bir sahibi olabilir",
+      changed: "Resimler geçen seferkiler değil. Para göndereceğin kişiye resimlerini sor.",
       sure: "Resimler aynı",
       dont: "Gönderme",
       rate: "Şu an {{money}} ediyor. Kur birden değişirse para gönderilmez.",
@@ -593,7 +593,7 @@ export const app: AppWords = {
       repeats: "Her ay tekrarlanacak, toplam {{times}} kez. Hareketler’den durdurabilirsin.",
       repeatsNext:
         "Sıradaki gönderimin günü: {{date}}. Numara o sırada bağlıysa en geç bir gün içinde yapılır.",
-      repeatFailed: "Olmadı. Hiçbir şey ayarlanmadı.",
+      repeatFailed: "Olmadı. Tekrar denemeden önce Hareketler’e bak.",
     },
     failed: {
       title: "Gönderilmedi",

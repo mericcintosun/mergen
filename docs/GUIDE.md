@@ -78,11 +78,11 @@ Everybody who has a number also has three small pictures, for example 🦊 🌙 
 
 **After that**, Mergen compares for you:
 
-| Mergen says                              | What it means                                                             |
-| ---------------------------------------- | ------------------------------------------------------------------------- |
-| The same person as last time.            | Everything is as it was.                                                  |
-| The same person, with a new wallet.      | They changed wallets. You have nothing to do.                             |
-| This number belongs to someone else now. | Stop. Ask the person you want to pay for their number and their pictures. |
+| Mergen says                                 | What it means                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------- |
+| The same person as last time.               | Everything is as it was.                                                  |
+| The same person, with a new wallet.         | They changed wallets. You have nothing to do.                             |
+| This number may belong to someone else now. | Stop. Ask the person you want to pay for their number and their pictures. |
 
 Nobody chooses the pictures, not even us. They are drawn at random, and they change when a number goes to somebody else.
 

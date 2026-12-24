@@ -115,7 +115,7 @@ test("a number moved to a new wallet stops it too, and is still the same person"
     });
     expect(await picturesOn(main)).toBe(pictures);
     await payer.getByRole("button", { name: "Continue" }).click();
-    await expect(tray.getByText(/It is still the same person\./)).toBeVisible();
+    await expect(tray.getByText(/Their old wallet approved it\./)).toBeVisible();
     await holdToSend(payer);
     await expect(tray.getByRole("heading", { name: "Sent", exact: true })).toBeVisible({
       timeout: 90_000,

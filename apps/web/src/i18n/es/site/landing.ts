@@ -50,7 +50,7 @@ export const wallets: Landing["wallets"] = {
 
 export const pictures: Landing["pictures"] = {
   title: "Misma persona, mismas imágenes.",
-  lead: "Tres imágenes pequeñas te representan. Quien te paga ve las mismas tres.",
+  lead: "Tres imágenes pequeñas te representan. Quien te paga con Mergen ve las mismas tres.",
   body: "Si cambias de billetera, se quedan. Si otra persona recibe el número, cambian.",
   note: "Stellar las saca al azar. Nadie las elige, ni siquiera nosotros.",
   figure: {
@@ -108,7 +108,7 @@ export const ownNumber: Landing["ownNumber"] = {
 
 export const monthly: Landing["monthly"] = {
   title: "Prográmalo una vez.",
-  lead: "Envía el mismo monto cada mes. El pago sigue a la persona a su billetera nueva.",
+  lead: "Envía el mismo monto cada mes, hasta cinco veces más. El pago sigue a la persona a su billetera nueva.",
   body: "Cada pago sale solo, a más tardar un día después de su fecha. Si el número no está vinculado entonces, espera hasta un mes. Si la persona lo desactiva, se detiene.",
   note: "El dinero se queda en tu billetera hasta cada pago.",
   figure: {
@@ -140,7 +140,7 @@ export const compare: Landing["compare"] = {
       address: "Cualquier billetera Stellar",
       username: "Personas en la misma app",
       link: "Una sola persona, desde la app que lo creó",
-      mergen: "Cualquier billetera Stellar",
+      mergen: "Muchas billeteras Stellar",
     },
     {
       id: "change",
@@ -180,8 +180,8 @@ export const compare: Landing["compare"] = {
 export const mainnet: Landing["mainnet"] = {
   heroLink: "También en la red principal de Stellar",
   title: "En la red principal de Stellar, con dinero real.",
-  lead: "Mergen también funciona allí. La demo de arriba sigue usando dinero de prueba.",
-  note: "El número es inventado y no es de nadie. Cualquiera puede revisar cada paso en Stellar.",
+  lead: "Allí vinculamos un número inventado y le pagamos. Todo lo de arriba está en la red de prueba, con dinero de prueba.",
+  note: "El número no es de nadie. Cualquiera puede revisar cada paso en Stellar.",
   figure: {
     label: "Un vínculo real en la red principal de Stellar",
     linkedSince: "Vinculado",
@@ -225,7 +225,7 @@ export const privacy: Landing["privacy"] = {
   points: [
     "El historial público de Stellar nunca muestra tu número.",
     "Cuando vinculas tu propio número, lo confirma Telegram. Nuestros servidores no lo reciben.",
-    "Puedes desactivar el vínculo en cualquier momento.",
+    "Con tu billetera puedes desactivar el vínculo en cualquier momento.",
   ],
   more: "Mira qué guarda Mergen",
   image: {

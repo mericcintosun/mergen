@@ -10,7 +10,7 @@ export const privacy = {
 
   keeps: {
     title: "What Mergen keeps",
-    body: "One link between your number and your wallet. Your number is scrambled before it is saved. A made-up number stays linked for 7 days, one from the practice login for 1, your own for 30.",
+    body: "One link between your number and your wallet. Your number is scrambled before it is saved. A made-up number stays linked for 7 days, your own for 30. A practice number, or your own in a quick test wallet, stays for 1.",
     card: {
       label: "Lasts 1, 7 or 30 days",
       number: "Your number, scrambled",
@@ -23,13 +23,13 @@ export const privacy = {
     body: "Mergen does not ask for your name or your contacts. Your number never shows in the address bar. When you link your own number, our servers do not get it.",
     card: {
       label: "Never kept",
-      items: ["Your name", "Your contacts", "The number itself"],
+      items: ["Your name", "Your contacts", "A list of numbers"],
     },
   },
 
   device: {
     title: "What stays on your device",
-    body: "A wallet made here opens with your fingerprint or your face. Closing the page locks it, and opening it again brings it back.",
+    body: "A wallet made here opens with your fingerprint or your face. Your number and whom you paid are kept with it, locked in the same way. Closing the page locks it, and opening it again brings it back.",
     note: "A few devices cannot do this yet. They get a wallet for one visit, gone when the page closes.",
     figure: {
       tab: "Mergen",
@@ -45,7 +45,7 @@ export const privacy = {
   everyone: {
     title: "What everyone can see",
     body: "Stellar’s test network is public. Anyone can see which wallet paid which, how much, and the note. Phone numbers are never shown there. Someone who knows yours can still find your wallet.",
-    note: "That record stays for good, even after a link has ended. If you link your own number, Telegram’s confirmation is in it, without the number. From that, Telegram could find out which wallet is yours. Mergen could too, by trying every possible number.",
+    note: "That record stays after a link has ended, until Stellar starts its test network afresh. If you link your own number, Telegram’s confirmation is in it, without the number. From that, Telegram could find out which wallet is yours. Mergen could too, by trying every possible number.",
   },
 
   notReal: {

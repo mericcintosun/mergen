@@ -78,11 +78,11 @@ Quien tiene un número también tiene tres imágenes pequeñas, por ejemplo 🦊
 
 **Después**, Mergen compara por ti:
 
-| Mergen dice                                | Qué significa                                                                   |
-| ------------------------------------------ | ------------------------------------------------------------------------------- |
-| La misma persona que la última vez.        | Todo sigue igual.                                                               |
-| La misma persona, con una billetera nueva. | Cambió de billetera. No tienes que hacer nada.                                  |
-| Este número ahora es de otra persona.      | Detente. Pídele su número y sus imágenes a la persona a la que quieres pagarle. |
+| Mergen dice                                  | Qué significa                                                                   |
+| -------------------------------------------- | ------------------------------------------------------------------------------- |
+| La misma persona que la última vez.          | Todo sigue igual.                                                               |
+| La misma persona, con una billetera nueva.   | Cambió de billetera. No tienes que hacer nada.                                  |
+| Este número puede ser ahora de otra persona. | Detente. Pídele su número y sus imágenes a la persona a la que quieres pagarle. |
 
 Nadie elige las imágenes, ni siquiera nosotros. Salen al azar, y cambian cuando un número pasa a otra persona.
 

@@ -50,7 +50,7 @@ export const wallets: Landing["wallets"] = {
 
 export const pictures: Landing["pictures"] = {
   title: "Aynı kişi, aynı resimler.",
-  lead: "Üç küçük resim seni temsil eder. Sana para gönderen kişi de aynı üçünü görür.",
+  lead: "Üç küçük resim seni temsil eder. Sana Mergen’le para gönderen de aynı üçünü görür.",
   body: "Cüzdan değiştirirsen aynı kalırlar. Numara başkasına geçerse değişirler.",
   note: "Resimleri Stellar kurayla belirler. Kimse seçemez, biz bile.",
   figure: {
@@ -108,7 +108,7 @@ export const ownNumber: Landing["ownNumber"] = {
 
 export const monthly: Landing["monthly"] = {
   title: "Bir kez ayarla.",
-  lead: "Her ay aynı tutarı gönder. Kişi cüzdan değiştirirse para onu takip eder.",
+  lead: "Aynı tutarı her ay gönder, en çok beş kez daha. Kişi cüzdan değiştirirse para onu takip eder.",
   body: "Her gönderim, günü gelince en geç bir gün içinde kendiliğinden yapılır. Numara o sırada bağlı değilse bir aya kadar bekler. Kişi numarasını kapatırsa durur.",
   note: "Para, her gönderime kadar senin cüzdanında kalır.",
   figure: {
@@ -140,7 +140,7 @@ export const compare: Landing["compare"] = {
       address: "Her Stellar cüzdanı",
       username: "Aynı uygulamayı kullananlar",
       link: "Onu hazırlayan uygulamadan tek bir kişi",
-      mergen: "Her Stellar cüzdanı",
+      mergen: "Birçok Stellar cüzdanı",
     },
     {
       id: "change",
@@ -180,7 +180,7 @@ export const compare: Landing["compare"] = {
 export const mainnet: Landing["mainnet"] = {
   heroLink: "Stellar’ın ana ağında da çalışıyor",
   title: "Stellar’ın ana ağında, gerçek parayla.",
-  lead: "Mergen orada da çalışıyor. Yukarıdaki deneme hâlâ test parasıyla.",
+  lead: "Orada uydurma bir numara bağladık ve ona para gönderdik. Yukarıdakilerin hepsi test ağında, test parasıyla.",
   note: "Numara uydurma, kimseye ait değil. Her adımı Stellar’da herkes görebilir.",
   figure: {
     label: "Stellar’ın ana ağında gerçek bir bağlantı",
@@ -225,7 +225,7 @@ export const privacy: Landing["privacy"] = {
   points: [
     "Stellar’ın herkese açık kaydı numaranı hiç göstermez.",
     "Kendi numaranı bağlarken onu Telegram onaylar. Numaran bizim sunucularımıza gelmez.",
-    "Bağlantıyı istediğin an kapatabilirsin.",
+    "Cüzdanınla bağlantıyı istediğin an kapatabilirsin.",
   ],
   more: "Mergen neyi saklıyor, gör",
   image: {

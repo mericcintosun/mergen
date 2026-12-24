@@ -25,7 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { LocalLink } from "@/i18n/local-link";
-import { claimOf, type NumberSource } from "@/state/machine";
+import { claimOf, type Mine, type NumberSource } from "@/state/machine";
 import { useMergen } from "@/state/store";
 
 export interface AppMenuProps {
@@ -43,6 +43,13 @@ const LINK_DAYS = { demo: 7, telegram: 30, practice: 1 } as const satisfies Reco
   number
 >;
 
+/** In a test wallet a number of one's own has a day too (state/effects/number.ts). */
+function linkDays(mine: Mine): number {
+  const claim = claimOf(mine);
+  if (!claim) return LINK_DAYS.demo;
+  return claim.source === "telegram" && claim.wallet.kind === "test" ? 1 : LINK_DAYS[claim.source];
+}
+
 const itemClass = "min-h-11 rounded-lg px-2.5 text-[15px]";
 
 export function AppMenu({ onStartOver, canStartOver }: AppMenuProps) {
@@ -50,7 +57,7 @@ export function AppMenu({ onStartOver, canStartOver }: AppMenuProps) {
   const { state, actions } = useMergen();
   const [aboutOpen, setAboutOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const days = LINK_DAYS[claimOf(state.mine)?.source ?? "demo"];
+  const days = linkDays(state.mine);
   return (
     <>
       {/* Not modal: a press outside the menu closes it and still reaches what was pressed.
