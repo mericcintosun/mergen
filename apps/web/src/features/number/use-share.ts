@@ -1,7 +1,8 @@
 /**
- * Sharing the number with whoever will pay it. The text also says what to type in a wallet
- * that has never heard of Mergen, when the wallet behind the number is of the kind that such a
- * wallet can pay. On a phone it goes to the apps there; elsewhere it is copied.
+ * Sharing the number with whoever will pay it. The text has the way to Pay, without the number
+ * in the link. It also says what to type in a wallet that has never heard of Mergen, when the
+ * wallet behind the number is of the kind that such a wallet can pay. On a phone it goes to the
+ * apps there; elsewhere it is copied.
  *
  * Not for a person's own number: such a wallet asks our server who it is, with the number in
  * the address of the question. That way still works, but nobody is sent there from here.
@@ -18,7 +19,10 @@ export function useShare(): (claim: Claim) => void {
   const { t } = useTranslation();
   const { state } = useMergen();
   return ({ number, record }) => {
-    const shown = { number: formatPhone(number) };
+    const shown = {
+      number: formatPhone(number),
+      page: new URL("/app/pay", window.location.origin).href,
+    };
     const text =
       isSmartAddress(record.owner) || confirmedByTelegram(state, record)
         ? t("number.shareNumber", shown)

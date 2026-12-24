@@ -36,6 +36,8 @@ async function review(payer: Page, number: string): Promise<void> {
   await payer.goto("/app/pay");
   // The digits are typed for the app: the page that the HTML holds does not hear them.
   await appStarted(payer);
+  // The sample number is there already, so the keys are away. They come back with "Change".
+  await payer.getByRole("button", { name: "Change the number" }).click();
   await payer.getByRole("button", { name: "Clear" }).click();
   await payer.keyboard.type(number.slice(3));
   await expect(payer.locator('main [data-slot="pictures"]')).toBeVisible({ timeout: 30_000 });
@@ -51,6 +53,9 @@ test("a number turned off stops a payment confirmed on the other side", async ({
   await apart(browser, testInfo, async (owner, payer) => {
     const number = await start(owner);
     await review(payer, number);
+    await expect(
+      payer.getByRole("dialog").getByText(/^This number was linked .*Compare the pictures/),
+    ).toBeVisible();
     await keyboardOff(owner);
     await expectOff(owner);
 
@@ -87,7 +92,7 @@ test("a number moved to a new wallet stops it too, and is still the same person"
       timeout: 90_000,
     });
     await holdToSend(payer);
-    await expect(tray.getByRole("heading", { name: "Number changed" })).toBeVisible({
+    await expect(tray.getByRole("heading", { name: "New wallet" })).toBeVisible({
       timeout: 90_000,
     });
     await expect(tray.getByText(/Nothing was sent\./)).toBeVisible();

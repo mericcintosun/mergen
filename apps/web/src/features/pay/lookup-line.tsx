@@ -11,10 +11,17 @@ import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AnimatePresence, m } from "motion/react";
 import { CircleAlert, TriangleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { LinkArc, Pictures, Spinner, type LinkArcState } from "@/components/brand";
 import { enter, exit } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { confirmedByTelegram, familiarity, type Lookup, type RecordInfo } from "@/state/machine";
+import {
+  confirmedByTelegram,
+  familiarity,
+  isMine,
+  type Lookup,
+  type RecordInfo,
+} from "@/state/machine";
 import { checkEntry, countryInSentence, type CountryCode } from "@/state/phone";
 import { useMergen } from "@/state/store";
 import { Confirmed, EmptySlot, PhoneDot } from "@/features/shared/parts";
@@ -38,6 +45,7 @@ function FoundRow({ record }: { record: RecordInfo }) {
   const { state } = useMergen();
   const familiar = familiarity(state, record);
   const changed = familiar === "someone-else";
+  const mine = isMine(state, record);
   return (
     <div className="flex min-h-[66px] items-center justify-between gap-4 pt-3 pb-1.5">
       <p className="min-w-0">
@@ -48,10 +56,12 @@ function FoundRow({ record }: { record: RecordInfo }) {
           )}
         >
           {changed && <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />}
-          {t(familiar === "first" ? "pictures.theirs" : `pay.familiar.${familiar}`)}
+          {mine
+            ? t("pictures.mine")
+            : t(familiar === "first" ? "pictures.theirs" : `pay.familiar.${familiar}`)}
         </span>
         <span className="mt-0.5 block text-[13px] leading-[18px] text-pretty text-muted-foreground">
-          {t("pictures.theirsHint")}
+          {t(mine ? "pictures.mineSeen" : "pictures.theirsHint")}
         </span>
         {confirmedByTelegram(state, record) && <Confirmed className="mt-1" />}
       </p>
@@ -121,6 +131,7 @@ export function LookupLine({
   national: string;
 }) {
   const { t } = useTranslation();
+  const { actions } = useMergen();
   const now = useNow(1000);
   const entry = useMemo(() => checkEntry(country, national).status, [country, national]);
 
@@ -182,7 +193,14 @@ export function LookupLine({
       case "unavailable":
         body = (
           <Words icon={<CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />}>
-            {t("pay.lookup.unavailable")}
+            {t("pay.lookup.unavailable")}{" "}
+            <Button
+              variant="link"
+              onClick={actions.retryLookup}
+              className="-my-3 h-11 px-1 text-[14px] leading-5 underline"
+            >
+              {t("tray.failed.retry")}
+            </Button>
           </Words>
         );
         break;

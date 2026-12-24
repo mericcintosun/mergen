@@ -428,7 +428,7 @@ const linked = await claimProvenNumber({
 | `taken`       | The number leads to another wallet                                                                | Unlink it or move it there, or wait for its end |
 | `unavailable` | A service or the network could not be asked, or your `deployment` names no such contract          | Try again in a moment                           |
 
-`no_proof` also comes when Telegram's answer is longer than 1,792 letters, because of a very long name. Another device does not help then, and a shorter name in Telegram does.
+`no_proof` also comes when Telegram's answer is longer than 1,792 letters, because of a very long name. Another device does not help then, and a shorter name in Telegram does. And it comes when the connection drops while `browserProver()` still fetches its files. The error that `makeProof` ends with says which it was: it begins with “Telegram's answer is too long” or with “The prover did not arrive”.
 
 It can also end like any other link: `declined`, `low_reserve` (the 0.5 XLM for the dollar line is missing), `rate_limited` with `retryAfter`, and `timeout` with a `hash`. After `timeout` the number may be linked already, so look it up before you try again.
 

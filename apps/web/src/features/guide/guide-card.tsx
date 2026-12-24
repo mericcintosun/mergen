@@ -1,7 +1,7 @@
 /**
- * The guide: five things worth trying once, each ticked by a real result and never by a press.
+ * The guide: six things worth trying once, each ticked by a real result and never by a press.
  * The next one carries the one primary button of the screen. A phone shows only that one, under
- * a bar with five parts; a large screen has room for the list. It can be hidden for good.
+ * a bar with six parts; a large screen has room for the list. It can be hidden for good.
  */
 import { useTranslation } from "react-i18next";
 import { m } from "motion/react";
@@ -10,16 +10,10 @@ import { DrawnCheck } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { enter } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import {
-  DEFAULT_AMOUNT,
-  GUIDE_STEPS,
-  guideNext,
-  isChanging,
-  type GuideStep,
-} from "@/state/machine";
-import { formatMoney } from "@/state/money";
+import { GUIDE_STEPS, guideNext, isChanging, isTrying, type GuideStep } from "@/state/machine";
 import { useMergen } from "@/state/store";
 import { primaryClass } from "../shared/parts";
+import { AfterMovePayments, theAmount } from "./after-move";
 
 export interface GuideCardProps {
   onMove?: () => void;
@@ -42,13 +36,16 @@ export function GuideCard({ onMove, onTurnOff, className }: GuideCardProps) {
   const doIt: Partial<Record<GuideStep, (() => void) | undefined>> = {
     receive: mine.kind === "linked" ? actions.payOwnNumber : undefined,
     move: mine.kind === "linked" ? onMove : undefined,
+    again: mine.kind === "linked" ? actions.sendAfterMove : undefined,
     unlink: mine.kind === "linked" ? onTurnOff : undefined,
     // "Your number is off" has this button itself.
     blocked: undefined,
   };
   const act = next ? doIt[next] : undefined;
   // The first button names an amount: the one Pay starts with, written as on every other screen.
-  const money = formatMoney(DEFAULT_AMOUNT, "USDC");
+  const money = theAmount();
+  // What came of the two payments stays on the card until the person goes on.
+  const showsPayments = mine.kind === "linked" && (next === "again" || next === "unlink");
 
   return (
     <m.section
@@ -85,11 +82,13 @@ export function GuideCard({ onMove, onTurnOff, className }: GuideCardProps) {
             />
           ))}
         </div>
+        {showsPayments && next === "unlink" && <AfterMovePayments />}
         {next && (
           <p className="text-[17px] leading-6 font-medium" aria-live="polite">
             {t(`guide.steps.${next}`)}
           </p>
         )}
+        {showsPayments && next === "again" && <AfterMovePayments className="-mt-1.5" />}
       </div>
       <ol className="hidden flex-col gap-2.5 px-5 pt-1 pb-4 lg:flex" aria-live="polite">
         {GUIDE_STEPS.map((step, i) => {
@@ -100,7 +99,7 @@ export function GuideCard({ onMove, onTurnOff, className }: GuideCardProps) {
               key={step}
               aria-current={isNext ? "step" : undefined}
               className={cn(
-                "flex items-center gap-3 text-[15px] leading-[22px] transition-colors duration-200",
+                "flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px] leading-[22px] transition-colors duration-200",
                 isNext ? "font-medium" : "text-muted-foreground",
               )}
             >
@@ -114,7 +113,10 @@ export function GuideCard({ onMove, onTurnOff, className }: GuideCardProps) {
               >
                 {isDone ? <DrawnCheck size={13} /> : i + 1}
               </span>
-              {t(`guide.steps.${step}`)}
+              <span className="min-w-0 flex-1">{t(`guide.steps.${step}`)}</span>
+              {step === "again" && showsPayments && (
+                <AfterMovePayments className="basis-full pl-9 font-normal text-foreground" />
+              )}
             </li>
           );
         })}
@@ -122,7 +124,12 @@ export function GuideCard({ onMove, onTurnOff, className }: GuideCardProps) {
       {left === null ? (
         <div className="flex items-center justify-between gap-3 border-t border-border py-2 pr-2 pl-5">
           <p className="text-[15px] leading-[22px]">{t("guide.done")}</p>
-          <Button variant="ghost" onClick={actions.restartGuide} className="h-10 rounded-xl px-3">
+          {/* It ends with the number off. Then the first thing to try again is a new number. */}
+          <Button
+            variant="ghost"
+            onClick={mine.kind === "unlinked" ? actions.startOver : actions.restartGuide}
+            className="h-10 rounded-xl px-3"
+          >
             {t("guide.again")}
           </Button>
         </div>
@@ -130,9 +137,15 @@ export function GuideCard({ onMove, onTurnOff, className }: GuideCardProps) {
         act &&
         next &&
         next !== "link" && (
-          <div className="px-4 pb-4">
-            <Button className={primaryClass} disabled={isChanging(mine)} onClick={act}>
-              {t(`guide.actions.${next}`, { money })}
+          <div className="guide-action px-4 pb-4">
+            <Button
+              className={primaryClass}
+              disabled={isChanging(mine) || isTrying(state)}
+              onClick={act}
+            >
+              {next === "again" && !guide.afterMove?.old
+                ? t("guide.afterMove.sendNew", { money })
+                : t(`guide.actions.${next}`, { money })}
             </Button>
           </div>
         )

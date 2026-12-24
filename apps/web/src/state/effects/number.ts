@@ -32,6 +32,7 @@ import {
   type Wallet,
   type WalletKind,
 } from "../wallets/types";
+import type { AfterMoveEffects } from "./after-move";
 import { joinUrl, type Shared } from "./context";
 import type { Holder, HolderOf } from "./holder";
 import type { SmartEffects } from "./smart";
@@ -77,12 +78,16 @@ function setupFailure(error: Extract<ClaimResult, { ok: false }>["error"]): Setu
 }
 
 /**
- * Whether the prover stopped because Telegram's answer does not fit (`proofInputs` in
- * packages/telegram-proof says so in these words, before it starts anything). The SDK reports
- * every failed proof as "no_proof", and this is the one that no other device gets further with.
+ * Why there is no proof. The SDK reports every failed one as "no_proof", which the screen reads
+ * as "this device cannot do it". Two of the reasons are others, and packages/telegram-proof says
+ * them in these words: Telegram's answer does not fit (`proofInputs`, before anything starts), and
+ * no other device gets further with it. Or the prover never came, and trying again is what helps.
  */
-export const isTooLong = (error: unknown): boolean =>
-  error instanceof Error && error.message.startsWith("Telegram's answer is too long");
+export function noProof(error: unknown): "name_too_long" | "no_prover" | "no_proof" {
+  const says = error instanceof Error ? error.message : "";
+  if (says.startsWith("Telegram's answer is too long")) return "name_too_long";
+  return says.startsWith("The prover did not arrive") ? "no_prover" : "no_proof";
+}
 
 export function createNumberEffects(
   shared: Shared,
@@ -91,10 +96,12 @@ export function createNumberEffects(
     wallets: WalletEffects;
     smart: SmartEffects;
     holderOf: HolderOf;
+    /** Has our test wallet approve a payment for the wallet that the number is about to leave. */
+    keepOne: AfterMoveEffects["keepOne"];
   },
 ) {
   const { dispatch, getState, config, sdk, now, horizon, txHref, faucet, passkeys, place } = shared;
-  const { ensureGuestKeys, wallets, smart, holderOf } = deps;
+  const { ensureGuestKeys, wallets, smart, holderOf, keepOne } = deps;
   /** Whose word counts for this number. */
   const attesterOf = (number: string) => vouchingFor(number, config.directory).attester;
   let inflight = false;
@@ -147,8 +154,9 @@ export function createNumberEffects(
     const known = getState().wallets.passkey;
     if (known) return { wallet: { kind: "passkey", ...known } };
     const made = await passkeys.make((creation) => {
-      // The passkey has said its part. From here on the person only waits.
-      onStage("money");
+      // The passkey has said its part. From here on the person only waits, for longer than with
+      // the other kind of wallet.
+      onStage("making");
       return smart.create(creation);
     });
     if (!made.ok) return { reason: `passkey_${made.reason}` };
@@ -160,7 +168,7 @@ export function createNumberEffects(
     // Test money for a smart wallet, now that it is there and known to be this person's: also
     // when it was created by an earlier try whose answer was lost.
     if (isSmartAddress(wallet.address)) {
-      onStage("money");
+      onStage("making");
       await smart.giveMoney(wallet.address);
     }
     return { wallet };
@@ -219,8 +227,10 @@ export function createNumberEffects(
    * large, and should be there when they come back from Telegram.
    */
   function startProver(): { make: MakeProof; close: () => void } {
-    const coming = shared.loadProver();
-    // When it does not arrive, the proof says so.
+    // When it does not arrive, the proof says so, in the words of the prover itself.
+    const coming = shared.loadProver().catch((cause: unknown) => {
+      throw new Error("The prover did not arrive.", { cause });
+    });
     coming.then((prover) => prover.prepare()).catch(() => undefined);
     return {
       make: async (request) => (await coming).prove(request),
@@ -324,7 +334,7 @@ export function createNumberEffects(
         const onNumber = (number: string) => {
           if (current()) dispatch({ type: "SETUP_NUMBER", number });
         };
-        let tooLong = false;
+        let why: ReturnType<typeof noProof> = "no_proof";
         const claim = () => {
           if (!prover || proof === "made-up") {
             prover?.close();
@@ -335,7 +345,7 @@ export function createNumberEffects(
             // Whoever has left needs no proof, and asking for one would start the prover again.
             if (!current()) throw new Error("left");
             const made = await prover.make(request).catch((error: unknown) => {
-              tooLong = isTooLong(error);
+              why = noProof(error);
               throw error;
             });
             if (!current() || !(await pressed(wallet, current))) throw new Error("left");
@@ -360,8 +370,7 @@ export function createNumberEffects(
         }
         if (!current()) return;
         if (result.ok) return finish(result.number, source, result.record, result.hash);
-        const failure: SetupFailure =
-          result.error === "no_proof" && tooLong ? "name_too_long" : setupFailure(result.error);
+        const failure = result.error === "no_proof" ? why : setupFailure(result.error);
         fail(
           holder.refusal() ?? failure,
           "retryAfter" in result ? (result.retryAfter ?? null) : null,
@@ -520,6 +529,8 @@ export function createNumberEffects(
         if (current()) dispatch({ type: "CHANGE_STAGE", stage, asked });
       };
       const onStage = stageOf(null);
+      // Nothing waits for it here: a wallet can be made only right after the press.
+      const isKept = keepOne(claim);
       try {
         const provided = await provide(how, to, onStage);
         if (!current()) return;
@@ -538,12 +549,14 @@ export function createNumberEffects(
         const { number, record } = claim;
         const { identifier, attester } = record;
         await shared.turn.wait();
+        // Approved before the change is sent, or it does not count.
+        const kept = await isKept();
         if (!current()) return;
         const moved = await sdk
           .moveNumber({ ...place, identifier, attester, from: from.owner, to: target.owner })
           .catch(() => ({ ok: false as const, error: "unavailable" as const }));
         if (!current()) return;
-        if (moved.ok) return done(wallet, moved.record, moved.hash);
+        if (moved.ok) return done(wallet, moved.record, kept, moved.hash);
         const refusal = from.refusal() ?? target.refusal();
         if (refusal) return fail(refusal);
         if (moved.error === "timeout" || moved.error === "not_found") {
@@ -552,7 +565,7 @@ export function createNumberEffects(
           const answer = await linkedOnStellar({ number, identifier }, target.address);
           if (!current()) return;
           if (answer.state === "yes")
-            return done(wallet, answer.record, "hash" in moved ? moved.hash : undefined);
+            return done(wallet, answer.record, kept, "hash" in moved ? moved.hash : undefined);
           return fail(answer.state === "unknown" ? "unknown" : "failed");
         }
         fail(moved.error === "low_reserve" ? "low_funds" : "failed");
@@ -560,9 +573,9 @@ export function createNumberEffects(
         fail("failed");
       }
 
-      function done(wallet: Wallet, record: RecordView, hash?: string): void {
+      function done(wallet: Wallet, record: RecordView, kept: boolean, hash?: string): void {
         const href = hash ? txHref(hash) : undefined;
-        dispatch({ type: "MOVE_DONE", wallet, record, href, at: now() });
+        dispatch({ type: "MOVE_DONE", wallet, record, href, kept, at: now() });
         remember();
         shared.turn.take(() => addDollars(wallet));
       }

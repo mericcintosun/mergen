@@ -107,6 +107,7 @@ async function points(file: File): Promise<Uint8Array> {
     const data = (await read(place))?.subarray(0, G1_BYTES);
     if (data && isRight(file, data)) return data;
   }
+  console.log("Fetching the points that proofs are made with (17 MB, once on this computer)…");
   for (let attempt = 1; ; attempt++) {
     try {
       const data = await download();

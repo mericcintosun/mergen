@@ -213,14 +213,20 @@ describe("what makes the proof", () => {
     expect(setupAt(other.state())).toBe("no_proof");
   });
 
-  it("is the same to the person when its code did not arrive", async () => {
+  it("blames the connection, and not the device, when it did not arrive", async () => {
     const app = setup();
     app.loadProver.mockRejectedValueOnce(new Error("offline"));
     const done = start(app, "passkey", "telegram");
     await vi.waitFor(() => expect(mineOf(app.state(), "setup").proof).not.toBeNull());
     app.effects.answerProof("token");
     await done;
-    expect(setupAt(app.state())).toBe("no_proof");
+    expect(setupAt(app.state())).toBe("no_prover");
+
+    // The same when its files break off later, in the words of packages/telegram-proof.
+    const dropped = () => Promise.reject(new Error("The prover did not arrive. A file: 503."));
+    const { app: later, done: over } = await answered({ prover: { prove: dropped } });
+    await over;
+    expect(setupAt(later.state())).toBe("no_prover");
   });
 
   it("can be stopped, and what it gives afterwards links nothing", async () => {

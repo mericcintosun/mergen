@@ -79,12 +79,14 @@ export type RecallFailure =
   | "failed";
 
 /**
- * Where setting up is. The screen shows three steps: the wallet ("wallet", "money"), the
- * number ("number", "proof") and the link ("confirm", "approve", "linking").
+ * Where setting up is. The screen shows three steps: the wallet ("wallet", "money", "making"),
+ * the number ("number", "proof") and the link ("confirm", "approve", "linking").
  */
 export type SetupStage =
   | "wallet"
   | "money"
+  /** A wallet that is a program on Stellar is being made there, and gets its test money. */
+  | "making"
   | "number"
   /** Telegram has answered. This device checks the answer and makes the proof of it. */
   | "proof"
@@ -108,6 +110,8 @@ export type SetupFailure =
   | "not_proven"
   /** This device could not make the proof. No service of ours can make it instead. */
   | "no_proof"
+  /** What makes the proof did not reach this device: the connection dropped, or a file is gone. */
+  | "no_prover"
   /** Telegram's answer has more letters than a proof can be made of. A very long name does that. */
   | "name_too_long"
   | "unavailable"
@@ -428,12 +432,33 @@ export interface StandingOrder {
 /* ------------------------------------------------------------ the guide */
 
 /** The things worth trying once, in order. Each is ticked by a real result. */
-export const GUIDE_STEPS = ["link", "receive", "move", "unlink", "blocked"] as const;
+export const GUIDE_STEPS = ["link", "receive", "move", "again", "unlink", "blocked"] as const;
 export type GuideStep = (typeof GUIDE_STEPS)[number];
+
+/** How one of the two payments after a change of wallets is doing. */
+export interface Trial {
+  /** "stopped" is Stellar's refusal, in a ledger. "failed" is anything that says nothing. */
+  status: "waiting" | "sending" | "stopped" | "arrived" | "failed";
+  /** Where anybody can look at it. */
+  href: string | null;
+}
+
+/**
+ * The step "again": two payments from our test wallet to the same number. It approved the first
+ * one for the old wallet before the change, and the second one is for the number as it is now.
+ * Stellar has to stop the first and let the second through.
+ */
+export interface AfterMove {
+  /** Null when our test wallet could not approve one in time: then there is only the new one. */
+  old: Trial | null;
+  fresh: Trial;
+}
 
 export interface Guide {
   done: Readonly<Record<GuideStep, boolean>>;
   hidden: boolean;
+  /** From a change of wallets on. Null before it, and once it was seen and the number moved again. */
+  afterMove: AfterMove | null;
 }
 
 /* ------------------------------------------------------------ all of it */

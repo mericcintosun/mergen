@@ -7,8 +7,8 @@
 import type { Wallet, WalletKind } from "../wallets/types";
 import type { Event } from "./events";
 import { SAMPLE_E164, freshGuide, freshPay, nothingReceived } from "./initial";
-import { claimOf, isChanging, isSending, record, tick } from "./shared";
-import type { Claim, Mine, NumberSource, State } from "./types";
+import { NOT_SENT, claimOf, isChanging, isSending, record, tick } from "./shared";
+import type { AfterMove, Claim, Mine, NumberSource, State } from "./types";
 
 type Setup = Extract<Mine, { kind: "setup" }>;
 
@@ -100,7 +100,7 @@ export function numberStep(state: State, event: Event): State {
       // A person's own wallet is the one they will want to pay from.
       if (wallet.kind === "passkey")
         next = { ...next, wallets: { ...next.wallets, source: "passkey" } };
-      next = tick(next, "link");
+      next = tick(forAnotherNumber(next), "link");
       if (event.restored) return next;
       return record(next, event.at, { kind: "linked", number, href: event.href ?? null });
     }
@@ -157,6 +157,7 @@ export function numberStep(state: State, event: Event): State {
       const { number } = mine.claim;
       let next = linked(state, { ...mine.claim, wallet: event.wallet, record: event.record });
       next = { ...tick(next, "move"), balance: null };
+      next = { ...next, guide: { ...next.guide, afterMove: trialsFor(next, event.kept) } };
       // As after setting up: the wallet that was made here is the one to pay from.
       if (event.wallet.kind === "passkey")
         next = { ...next, wallets: { ...next.wallets, source: "passkey" } };
@@ -175,6 +176,8 @@ export function numberStep(state: State, event: Event): State {
         mine: { kind: "unlinked", claim, at: event.unlinkedAt, readers: [] },
       };
       next = tick(next, "unlink");
+      // Neither of the two payments can be made to a number that is off.
+      next = { ...next, guide: { ...next.guide, afterMove: null } };
       const { number } = claim;
       return record(next, event.at, { kind: "unlinked", number, href: event.href ?? null });
     }
@@ -243,6 +246,22 @@ export function numberStep(state: State, event: Event): State {
     default:
       return state;
   }
+}
+
+/**
+ * The two payments after a change of wallets belong to the number that was moved. With another
+ * number, somebody who has not seen them yet needs a change of wallets first.
+ */
+function forAnotherNumber(state: State): State {
+  const { guide } = state;
+  const done = { ...guide.done, move: guide.done.move && guide.done.again };
+  return { ...state, guide: { ...guide, done, afterMove: null } };
+}
+
+/** What the next step of the guide can show now. Nothing when the person has seen it. */
+function trialsFor({ guide }: State, kept = false): AfterMove | null {
+  if (guide.done.again) return null;
+  return { old: kept ? NOT_SENT : null, fresh: NOT_SENT };
 }
 
 /** A move or an unlink that did not happen: the number is as it was, and the screen says why. */

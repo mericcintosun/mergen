@@ -22,6 +22,7 @@ import {
   incomingTotals,
   isChanging,
   setupSteps,
+  walletBefore,
   type GuideStep,
   type SendFailure,
   type SetupStage,
@@ -50,6 +51,20 @@ describe("the three steps of setting up", () => {
     // A person's own number is not done before their device has checked it.
     expect(at("proof")).toEqual(at("number"));
     expect(at("confirm")).toEqual(at("approve"));
+  });
+
+  it("begin with the wallet done for somebody who came back to one", () => {
+    expect(walletBefore(start)).toBeNull();
+    const back: State = { ...start, wallets: { ...start.wallets, passkey: PASSKEY } };
+    expect(walletBefore(back)).toMatchObject({ kind: "passkey", address: PASSKEY.address });
+    expect(setupSteps(back.mine, walletBefore(back))).toEqual({
+      wallet: "done",
+      number: "waiting",
+      link: "waiting",
+    });
+    // From the press on, the steps say what really runs.
+    const started = run(back, { type: "SETUP_STARTED", how: "passkey" });
+    expect(walletBefore(started)).toBeNull();
   });
 
   it("show the one that did not work, and keep what was done", () => {

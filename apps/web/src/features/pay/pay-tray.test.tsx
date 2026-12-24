@@ -3,12 +3,13 @@ import { act } from "react";
 import { picturesInWords } from "@mergenpay/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { formatPhone } from "@/lib/format";
-import type { LookupResult, SendFailure, State } from "@/state/machine";
+import type { LookupResult, RecordInfo, SendFailure, State } from "@/state/machine";
 import {
   DAY,
+  FRIEND,
   NOW,
   OPTION,
-  OWN,
+  OWN_TYPED,
   PASSKEY,
   TELEGRAM,
   THEIRS,
@@ -37,15 +38,21 @@ afterEach(async () => {
 
 const rates = { at: iso(NOW), dollarsPer: { XLM: 0.1 } };
 const FRIENDS = addressOf("stranger");
-const number = formatPhone(OWN);
+const number = formatPhone(FRIEND);
+/** Somebody else's number, and who has it. */
+const FRIENDS_ID = "d".repeat(64);
+const FRIEND_TYPED = FRIEND.slice(3);
+const friend = (over: Partial<RecordInfo> = {}) =>
+  foundInfo({ identifier: FRIENDS_ID, owner: FRIENDS, ...over }, FRIEND);
 
-/** The confirm step for 5 dollars to OWN, which leads to a friend's wallet. */
+/** The confirm step for 5 dollars to a friend's number. */
 function reviewed(
   from: State = linkedState(),
-  result: LookupResult = foundInfo({ owner: FRIENDS }),
+  result: LookupResult = friend(),
+  typed = FRIEND_TYPED,
 ) {
   return run(
-    lookedUp(from, result),
+    lookedUp(from, result, typed),
     { type: "RATES_READ", rates },
     { type: "AMOUNT_CHANGED", amount: 5 },
     { type: "REVIEW", now: NOW },
@@ -79,7 +86,7 @@ async function hold(page: Awaited<ReturnType<typeof show>>, ms = 1_000) {
 
 describe("the last look before money moves", () => {
   it("says that Telegram has confirmed the number, when it is somebody's own", async () => {
-    const state = reviewed(linkedState(), foundInfo({ owner: FRIENDS, attester: TELEGRAM }));
+    const state = reviewed(linkedState(), friend({ attester: TELEGRAM }));
     const page = await show(<PayTray />, { state });
     expect(page.says("number.confirmed")).toBe(true);
   });
@@ -98,6 +105,27 @@ describe("the last look before money moves", () => {
     await page.press("tray.confirm.cancel");
     expect(page.state().pay.tray.kind).toBe("closed");
     expect(page.sdk.prepareCheckedPayment).not.toHaveBeenCalled();
+  });
+
+  it("knows the person's own number, and warns them of nobody", async () => {
+    vi.useFakeTimers({ now: NOW });
+    const mine = foundInfo({ ownerSince: iso(NOW - DAY) });
+    const own = run(linkedState(), { type: "PAY_OWN" });
+    const { seq } = own.pay;
+    const state = run(
+      own,
+      { type: "LOOKUP_RESULT", seq, result: mine, at: NOW },
+      { type: "REVIEW", now: NOW },
+    );
+    const page = await show(<PayTray />, { state });
+    expect(page.says("pictures.mine")).toBe(true);
+    expect(page.says("tray.confirm.mine")).toBe(true);
+    expect(page.says("tray.confirm.isNew", { ago: "1 day ago" })).toBe(false);
+    // The next thing to see is the money, so "Done" goes there.
+    await hold(page);
+    expect(page.state().pay.tray.kind).toBe("receipt");
+    await page.press("tray.receipt.done");
+    expect(page.state()).toMatchObject({ tab: "mine", pay: { tray: { kind: "closed" } } });
   });
 
   it("sends after a hold, and nothing after a short press", async () => {
@@ -119,8 +147,7 @@ describe("the last look before money moves", () => {
   });
 
   it("stands in the way when the number has a new owner, until the pictures match", async () => {
-    const { identifier } = recordInfo();
-    const paid = { ...fromPasskey, people: { [identifier]: { mark: 1, owner: FRIENDS } } };
+    const paid = { ...fromPasskey, people: { [FRIENDS_ID]: { mark: 1, owner: FRIENDS } } };
     const page = await show(<PayTray />, { state: reviewed(paid) });
     expect(title()).toBe(words("tray.confirm.changedTitle"));
     expect(page.find("tray.confirm.passkey", { method: "Touch ID" })).toBeNull();
@@ -135,12 +162,12 @@ describe("the last look before money moves", () => {
 
   it("says since when, for a number that was linked or moved a short while ago", async () => {
     vi.useFakeTimers({ now: NOW });
-    const since = foundInfo({ owner: FRIENDS, ownerSince: iso(NOW - 2 * DAY) });
+    const since = friend({ ownerSince: iso(NOW - 2 * DAY) });
     const fresh = await show(<PayTray />, { state: reviewed(linkedState(), since) });
     expect(fresh.says("tray.confirm.isNew", { ago: "2 days ago" })).toBe(true);
 
-    const { identifier, mark } = recordInfo();
-    const paid = { ...linkedState(), people: { [identifier]: { mark, owner: "older" } } };
+    const { mark } = recordInfo();
+    const paid = { ...linkedState(), people: { [FRIENDS_ID]: { mark, owner: "older" } } };
     const moved = await show(<PayTray />, { state: reviewed(paid, since) });
     expect(moved.says("tray.confirm.moved", { ago: "2 days ago" })).toBe(true);
     expect(moved.says("tray.confirm.isNew", { ago: "2 days ago" })).toBe(false);
@@ -148,7 +175,7 @@ describe("the last look before money moves", () => {
 
   it("says how much XLM it is when it is paid in XLM", async () => {
     const inXlm = run(
-      lookedUp(linkedState(), foundInfo({ owner: FRIENDS })),
+      lookedUp(linkedState(), friend(), FRIEND_TYPED),
       { type: "RATES_READ", rates },
       { type: "AMOUNT_CHANGED", amount: 5 },
       { type: "CURRENCY_CHOSEN", currency: "XLM" },
@@ -197,7 +224,8 @@ describe("after it was sent", () => {
     // Our test wallet is gone with the page, and so would be the way to stop the payments.
     expect(page.find("tray.receipt.repeat")).toBeNull();
     await page.press("tray.receipt.done");
-    expect(page.state().pay.tray.kind).toBe("closed");
+    // It went to somebody else: the person stays where they pay.
+    expect(page.state()).toMatchObject({ tab: "pay", pay: { tray: { kind: "closed" } } });
   });
 
   it("can repeat it every month, from the wallet that stays", async () => {
@@ -306,7 +334,7 @@ describe("when there is nobody to send it to", () => {
       { type: "UNLINK_REQUESTED" },
       { type: "UNLINK_DONE", unlinkedAt: iso(NOW), at: NOW },
     );
-    const page = await at(none, off);
+    const page = await show(<PayTray />, { state: reviewed(off, none, OWN_TYPED) });
     expect(title()).toBe(words("tray.outcome.none.afterOffTitle"));
     expect(page.says("tray.outcome.none.afterOff")).toBe(true);
     expect(page.state().guide.done.blocked).toBe(true);

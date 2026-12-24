@@ -5,7 +5,7 @@ type Landing = SiteWords["landing"];
 
 export const hero: Landing["hero"] = {
   title: "Telefon numaranla para al, cüzdan değiştirsen bile.",
-  lead: "Adres değil, numaranı ver. Mergen’le gönderilen para eski cüzdanına gitmez.",
+  lead: "Adres değil, numaranı ver. Onu yeni cüzdanına taşıdığında, Mergen’le gönderilen para eskisine gidemez.",
   primary: "Dene",
   secondary: "Nasıl çalışır",
   note: "Test parasıyla ücretsiz bir deneme. Kayıt yok.",

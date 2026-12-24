@@ -39,14 +39,13 @@ async function comeBack(page: Page): Promise<void> {
 async function bePaid(page: Page): Promise<void> {
   const dialog = page.getByRole("dialog");
   await page.getByRole("button", { name: "Receive $1 from our test wallet" }).click();
-  await expect(page.getByText("Their three pictures")).toBeVisible();
+  await expect(page.getByText("Whoever pays you sees the same three here.")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await holdToSend(page);
   await expect(dialog.getByRole("heading", { name: "Sent", exact: true })).toBeVisible({
     timeout: 90_000,
   });
   await dialog.getByRole("button", { name: "Done" }).click();
-  await tab(page, "My number").click();
   await expectArrived(page);
 }
 

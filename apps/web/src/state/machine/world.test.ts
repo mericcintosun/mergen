@@ -195,6 +195,7 @@ describe("the guide", () => {
       link: true,
       receive: false,
       move: false,
+      again: false,
       unlink: false,
       blocked: false,
     });

@@ -16,7 +16,7 @@ import g1Url from "../files/bn254_g1.dat?url";
 import g2Url from "../files/bn254_g2.dat?url&no-inline";
 import readerUrl from "../files/noirc_abi_wasm_bg.wasm.gz?url";
 import { startBarretenberg } from "./barretenberg.ts";
-import { fetched } from "./fetched.ts";
+import { NotArrived, fetched } from "./fetched.ts";
 import type { Answered, Asked } from "./messages.ts";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -37,7 +37,10 @@ function unpack(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>>
 
 const say = (answer: Answered) => self.postMessage(answer);
 const sayError = (error: unknown) =>
-  say({ error: error instanceof Error ? error.message : String(error) });
+  say({
+    error: error instanceof Error ? error.message : String(error),
+    missing: error instanceof NotArrived,
+  });
 
 /** Tells the page that files still arrive, once a second at most. */
 let told = 0;

@@ -8,15 +8,16 @@ import { AnimatePresence, m } from "motion/react";
 import { NumberCard, WalletChip } from "@/components/brand";
 import { settle } from "@/lib/motion";
 import { setupSteps, type Mine } from "@/state/machine";
+import type { Wallet } from "@/state/wallets/types";
 import { EmptySlot, PhoneDot } from "../shared/parts";
 import { useWalletName } from "../wallets/use-names";
 
-export function SetupPicture({ mine }: { mine: Mine }) {
+export function SetupPicture({ mine, before = null }: { mine: Mine; before?: Wallet | null }) {
   const { t } = useTranslation();
   const nameOf = useWalletName();
   const setup = mine.kind === "setup" ? mine : null;
-  const steps = setupSteps(mine);
-  const wallet = steps.wallet === "done" ? setup?.wallet : null;
+  const steps = setupSteps(mine, before);
+  const wallet = steps.wallet === "done" ? (setup?.wallet ?? before) : null;
   // The person's own number is known a good while before its step is done.
   const number = setup?.number ?? null;
 

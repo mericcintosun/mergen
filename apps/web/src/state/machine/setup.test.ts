@@ -15,7 +15,7 @@ import {
   txHref,
   unlinkedState,
 } from "../test-kit";
-import { createInitialState, type Event } from ".";
+import { GUIDE_STEPS, createInitialState, type Event } from ".";
 
 const start = createInitialState();
 const done = (over: Partial<Extract<Event, { type: "SETUP_DONE" }>> = {}): Event => ({
@@ -32,7 +32,7 @@ describe("a fresh visit", () => {
     expect(start.guest).toEqual({ phase: "idle", owner: null, payer: null, dollars: null });
     expect(start).toMatchObject({ balance: null, rates: null, people: {}, orders: [] });
     expect(start.activity).toEqual([]);
-    expect(Object.values(start.guide.done)).toEqual([false, false, false, false, false]);
+    expect(GUIDE_STEPS.filter((step) => start.guide.done[step])).toEqual([]);
   });
 });
 

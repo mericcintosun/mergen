@@ -68,7 +68,7 @@ export const howItWorks: SiteWords["howItWorks"] = {
     },
     {
       q: "Telefonumu kaybedersem ya da cüzdanı silersem ne olur?",
-      a: "Cüzdanını cihazın bir geçiş kaydı (passkey) olarak saklar. Birçok cihaz bunları yeni telefonuna kendiliğinden taşır. Kaydı silersen cüzdan gider ve kimse geri getiremez. Numaranın bağlantısı da kendiliğinden biter. Bu en çok 7 gün sürer, kendi numaransa 30 gün.",
+      a: "Cüzdanını cihazın bir geçiş kaydı (passkey) olarak saklar. Birçok cihaz bunları yeni telefonuna kendiliğinden taşır. Kaydı silersen cüzdan gider ve kimse geri getiremez. Numaranın bağlantısı da kendiliğinden biter. Bu en çok 7 gün sürer, kendi numaransa 30 gün. O zamana kadar numarana gönderilen para yine kaybolan cüzdana gider.",
     },
     {
       q: "Gerçek numaramı kullanabilir miyim?",

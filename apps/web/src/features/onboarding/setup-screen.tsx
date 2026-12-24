@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/i18n";
 import { enter } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { walletBefore } from "@/state/machine";
 import { useMergen } from "@/state/store";
 import type { WalletKind } from "@/state/wallets/types";
 import { clockText, useNow } from "../shared/clock";
@@ -50,6 +51,7 @@ export function SetupScreen() {
   const usual = useUsualWallet();
   const [choosing, setChoosing] = useState(false);
   const { mine } = state;
+  const before = walletBefore(state);
   const how = mine.kind === "setup" ? mine.how : usual;
   const own = mine.kind === "setup" && mine.source === "telegram";
   // The person's wallet agreed and linking has started: the steps take over from the tray.
@@ -58,7 +60,7 @@ export function SetupScreen() {
   return (
     <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,420px)] lg:items-center lg:gap-16">
       <div className="lg:order-last">
-        <SetupPicture mine={mine} />
+        <SetupPicture mine={mine} before={before} />
       </div>
       <div className="flex flex-col gap-7 lg:gap-9">
         <div className="flex flex-col gap-2">
@@ -66,19 +68,16 @@ export function SetupScreen() {
             {t("setup.title")}
           </h1>
           <p className="text-[17px] leading-6 text-pretty text-muted-foreground lg:text-[19px] lg:leading-7">
-            {t(own ? "setup.leadOwn" : "setup.lead")}
+            {t(own ? "setup.leadOwn" : before ? "setup.leadBack" : "setup.lead")}
           </p>
         </div>
-        <SetupSteps mine={mine} how={how} />
+        <SetupSteps mine={mine} how={how} before={before} />
         {mine.kind === "setup" ? (
           // Where the next thing is a press, it stays in view on a small window, like "Start".
           <m.div
             key="working"
             {...fade}
-            className={cn(
-              "lg:max-w-[420px]",
-              waitsForPress(mine) && "setup-action z-10 max-lg:sticky",
-            )}
+            className={cn("lg:max-w-[420px]", waitsForPress(mine) && "setup-action z-10")}
           >
             <Working />
           </m.div>
@@ -104,8 +103,8 @@ function Start({ usual, onOwnWallet }: { usual: WalletKind; onOwnWallet: () => v
   const { state, actions } = useMergen();
   return (
     <>
-      {/* On a phone it stays at the bottom edge until its own place comes into view. */}
-      <div className="setup-action z-10 max-lg:sticky lg:max-w-[420px]">
+      {/* In a small window it stays at the bottom edge until its own place comes into view. */}
+      <div className="setup-action z-10 lg:max-w-[420px]">
         <Button className={primaryClass} onClick={() => actions.start(usual)}>
           {t("setup.start")}
         </Button>

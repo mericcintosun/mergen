@@ -17,8 +17,11 @@ import {
   linkedState,
   mineOf,
   recordView,
+  refusal,
   setup,
+  transactionOf,
   trayOf,
+  txHref,
   type World,
 } from "./test-kit";
 import { clearGuestKeys, setGuestKeys } from "./wallets/key-vault";
@@ -117,7 +120,7 @@ describe("what a press starts", () => {
 });
 
 describe("the whole thing, once", () => {
-  it("links, gets paid, moves, turns off and then refuses the next payment", async () => {
+  it("links, gets paid, moves, is paid again, turns off and refuses the next payment", async () => {
     // One number on a small Stellar of our own: who has it, and what was paid to whom.
     let owner: string | null = null;
     const { app, press, until, mine } = screen({
@@ -131,6 +134,10 @@ describe("the whole thing, once", () => {
         moveNumber: async ({ to }) => {
           owner = "publicKey" in to ? to.publicKey() : to.address;
           return { ok: true, record: recordView({ owner }), hash: hashOf("3") };
+        },
+        prepareCheckedPayment: async ({ from, to }) => {
+          if (to !== owner) throw refusal("recipient_changed");
+          return transactionOf(from);
         },
         revokeDemoNumber: async () => {
           owner = null;
@@ -175,7 +182,16 @@ describe("the whole thing, once", () => {
 
     press.moveTo("test");
     await until(() => expect(mine()).toMatchObject({ kind: "linked", claim: { wallet: TEST } }));
-    expect(next()).toBe("unlink");
+    expect(next()).toBe("again");
+
+    // Our test wallet had approved a payment for the wallet before this one. Stellar stops it.
+    vi.mocked(app.sdk.submitSigned).mockRejectedValueOnce(refusal("failed", hashOf("7")));
+    press.sendAfterMove();
+    await until(() => expect(next()).toBe("unlink"));
+    expect(app.state().guide.afterMove).toMatchObject({
+      old: { status: "stopped", href: txHref(hashOf("7")) },
+      fresh: { status: "arrived" },
+    });
 
     press.unlink();
     await until(() => expect(mineOf(app.state(), "unlinked").readers[0]?.status).toBe("not-found"));
@@ -185,7 +201,8 @@ describe("the whole thing, once", () => {
     await pay("outcome");
     expect(trayOf(app.state(), "outcome")).toMatchObject({ outcome: "none", afterUnlink: true });
     expect(next()).toBeNull();
-    expect(app.sdk.submitSigned).toHaveBeenCalledTimes(1);
+    // The first payment and the two after the change. The last one never went out.
+    expect(app.sdk.submitSigned).toHaveBeenCalledTimes(3);
     expect(app.state().activity.map((item) => item.kind)).toEqual([
       "unlinked",
       "moved",

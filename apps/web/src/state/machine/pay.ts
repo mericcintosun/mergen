@@ -122,14 +122,19 @@ function clampAmount(amount: number): number {
   return Math.min(MAX_AMOUNT, Math.max(MIN_AMOUNT, Math.round(amount)));
 }
 
-/** One event, then the rule that holds whichever case handled it. */
+/** One event, then the rules that hold whichever case handled it. */
 export function payStep(state: State, event: Event): State {
-  const next = step(state, event);
+  let next = step(state, event);
   // A note belongs to the payment being written: clearing the number clears it too.
   const cleared = event.type === "KEYPAD_CLEAR" || event.type === "DIFFERENT_NUMBER";
-  return cleared && next !== state && next.pay.note !== ""
-    ? { ...next, pay: { ...next.pay, note: "" } }
-    : next;
+  if (cleared && next !== state && next.pay.note !== "")
+    next = { ...next, pay: { ...next.pay, note: "" } };
+  // The person's own number is paid from our test wallet, as the button for it says. Another
+  // one is paid from the wallet they made here.
+  const { source, passkey } = next.wallets;
+  if (state.pay.prefill === "own" && next.pay.prefill !== "own" && source === "test" && passkey)
+    next = { ...next, wallets: { ...next.wallets, source: "passkey" } };
+  return next;
 }
 
 function step(state: State, event: Event): State {

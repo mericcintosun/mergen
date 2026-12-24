@@ -600,13 +600,14 @@ html:not(.dark):has(.landing-hero) [data-slot="header-bar"]:not([data-condensed]
   }
 
   /*
-   * The first button on a phone: at the bottom edge, with the paper fading in behind it. The
+   * The first button in a small window: at the bottom edge, with the paper fading in behind it. The
    * paper is flat and the page has grain, so it fades out below as well. That part is past
    * the strip under the button: at the bottom edge it is off the screen, and nothing shows
    * through there.
    */
   .setup-action {
     --fade-out: 0.5rem;
+    position: sticky;
     bottom: max(1rem, env(safe-area-inset-bottom));
     &::before {
       content: "";
@@ -623,9 +624,64 @@ html:not(.dark):has(.landing-hero) [data-slot="header-bar"]:not([data-condensed]
       pointer-events: none;
     }
   }
-  @media (min-width: 1024px) {
-    .setup-action::before {
-      display: none;
+  /* A large window shows all of it, unless it is a low one. */
+  @media (min-width: 1024px) and (min-height: 620px) {
+    .setup-action {
+      position: static;
+      &::before {
+        display: none;
+      }
+    }
+  }
+
+  /* The guide's button: it stays in view while its card is on the screen, whatever the card says
+     above it. The card's own colour comes up behind it. */
+  .guide-action {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -1.25rem 0 0;
+      z-index: -1;
+      border-radius: 0 0 20px 20px;
+      background: linear-gradient(to top, var(--card) calc(100% - 1.25rem), transparent);
+      pointer-events: none;
+    }
+  }
+
+  /* The keys on Pay, folded once there is nothing left to type. The room around them is for
+     their shadows, and the gap of the column goes with them. */
+  .pay-keys {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+      grid-template-rows 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      margin 280ms cubic-bezier(0.32, 0.72, 0, 1),
+      opacity 160ms;
+    & > div {
+      min-height: 0;
+      margin: -0.75rem;
+      padding: 0.75rem;
+      transition: inherit;
+      transition-property: margin, padding;
+    }
+    &[data-shown="false"] {
+      grid-template-rows: 0fr;
+      margin-bottom: -1rem;
+      opacity: 0;
+      & > div {
+        margin-block: 0;
+        padding-block: 0;
+        overflow: hidden;
+      }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pay-keys,
+    .pay-keys > div {
+      transition: none;
     }
   }
 

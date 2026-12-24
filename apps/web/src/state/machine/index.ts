@@ -28,9 +28,11 @@ export {
   confirmedByTelegram,
   guideNext,
   incomingTotals,
+  isMine,
   setupSteps,
+  walletBefore,
   type SetupStep,
   type StepState,
 } from "./selectors";
-export { claimOf, isChanging, isSending } from "./shared";
+export { claimOf, isChanging, isSending, isTrying } from "./shared";
 export * from "./types";

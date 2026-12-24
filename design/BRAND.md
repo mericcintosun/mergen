@@ -217,7 +217,7 @@ Built from shadcn/ui (installed with the CLI, Radix base, themed through CSS var
 - **Stacked toasts** (Sonner) for background events only.
 - **Setting up:** three steps that tick themselves off as real results come in, beside a picture of the number and the wallet they make. The person presses one button, once. On a phone that button stays at the bottom edge.
 - **The three pictures:** 36 px circles on a quiet fill, always in the same order. The same size and place on the owner's card and in the payer's confirm, so that two people can compare them at a glance or over the phone.
-- **The guide:** five things worth trying, each ticked only by a real result. A phone shows the next one and a bar; a large screen shows the list. It is a card in the page, not a coach-mark tour, and it can be hidden.
+- **The guide:** six things worth trying, each ticked only by a real result. A phone shows the next one and a bar; a large screen shows the list. It is a card in the page, not a coach-mark tour, and it can be hidden.
 - **Command menu** (cmdk, ⌘K or Ctrl K, in the app): real actions and the choice of look, no animation.
 
 ## Cliches this design avoids

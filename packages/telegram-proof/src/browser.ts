@@ -17,6 +17,12 @@ import type { Answered, Asked } from "./messages.ts";
  */
 const MOST_MS = 3 * 60_000;
 
+/**
+ * How the error begins when the files of the prover did not come. The device may well be able to
+ * make the proof, so what helps is to try again and not another device.
+ */
+const NOT_HERE = "The prover did not arrive.";
+
 export type Prover = {
   /**
    * Begins to fetch what the prover needs, about 23 MB. Call it when somebody is likely to
@@ -24,7 +30,9 @@ export type Prover = {
    */
   prepare(): void;
   /**
-   * Rejects when this device cannot make the proof. After that, the next call starts afresh.
+   * Rejects when this device cannot make the proof, or when the connection dropped while the
+   * files still came: then the error begins with "The prover did not arrive." After that, the
+   * next call starts afresh.
    * There is one proof at a time: a second call waits for the first one.
    */
   prove: MakeProof;
@@ -64,7 +72,7 @@ export function browserProver(): Prover {
     clearTimeout(limit);
     limit = setTimeout(() => {
       if (ready) drop("The proof took longer than 3 minutes.");
-      else drop("Nothing of the prover arrived for 3 minutes.");
+      else drop(`${NOT_HERE} Nothing came for 3 minutes.`);
     }, MOST_MS);
   }
 
@@ -76,10 +84,12 @@ export function browserProver(): Prover {
     const lost = (reason: string) => {
       if (worker === started) drop(reason);
     };
-    started.onerror = () => lost("The prover could not be loaded.");
+    started.onerror = () =>
+      lost(ready ? "The prover stopped." : `${NOT_HERE} Its worker could not be loaded.`);
     started.onmessageerror = () => lost("The prover's answer could not be read.");
     started.onmessage = ({ data }: MessageEvent<Answered>) => {
-      if ("error" in data) return lost(`The proof could not be made. ${data.error}`);
+      if ("error" in data)
+        return lost(`${data.missing ? NOT_HERE : "The proof could not be made."} ${data.error}`);
       if (worker !== started) return;
       if (!("output" in data)) {
         // Once it is ready, the time is the proof's own, and nothing makes it longer.

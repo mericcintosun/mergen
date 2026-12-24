@@ -45,8 +45,16 @@ export function nothingReceived(): Incoming {
 
 export function freshGuide(): Guide {
   return {
-    done: { link: false, receive: false, move: false, unlink: false, blocked: false },
+    done: {
+      link: false,
+      receive: false,
+      move: false,
+      again: false,
+      unlink: false,
+      blocked: false,
+    },
     hidden: false,
+    afterMove: null,
   };
 }
 

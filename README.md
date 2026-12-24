@@ -85,15 +85,15 @@ The whole design, what we decided against, and similar work by others: [docs/ARC
 
 Paying a name or a number is not new. Each way is good at something:
 
-|                                 | A wallet address           | A user name in one app   | A payment link            | A number with Mergen                              |
-| ------------------------------- | -------------------------- | ------------------------ | ------------------------- | ------------------------------------------------- |
-| Who can pay it                  | Any Stellar wallet         | People who use that app  | Whoever made it, once     | Many Stellar wallets, in the app or directly      |
-| When the person changes wallets | Payments go to the old one | It stays inside that app | Every link is one payment | It moves with them                                |
-| Can the payer tell who it is    | No                         | By the name              | No                        | By three pictures, which the person cannot choose |
-| Can the person switch it off    | No                         | Depends on the app       | Until it is opened        | At once, without asking anybody                   |
-| Best for                        | Moving your own money      | Friends in the same app  | Somebody without a wallet | Being paid again and again                        |
+|                                 | A wallet address           | A name on Stellar, like `dani.xlm` or `dani*example.com`                                             | A user name in one app   | A payment link            | A number with Mergen                                                              |
+| ------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------- | --------------------------------------------------------------------------------- |
+| Who can pay it                  | Any Stellar wallet         | Wallets and apps that look such names up                                                             | People who use that app  | Whoever made it, once     | Many Stellar wallets, in the app or directly                                      |
+| When the person changes wallets | Payments go to the old one | They point the name at the new one. A plain payment that is already signed still goes to the old one | It stays inside that app | Every link is one payment | It moves with them. A Mergen payment that is already signed for the old one stops |
+| Can the payer tell who it is    | No                         | By the name                                                                                          | By the name              | No                        | By three pictures, which the person cannot choose                                 |
+| Can the person switch it off    | No                         | Depends on who keeps the names                                                                       | Depends on the app       | Until it is opened        | At once, without asking anybody                                                   |
+| Best for                        | Moving your own money      | A name to show in public                                                                             | Friends in the same app  | Somebody without a wallet | Being paid again and again                                                        |
 
-It builds on earlier work: Stellar's standard for `name*domain` addresses ([SEP-0002](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0002.md)), wallets that let their own users pay a phone number, and Celo's [ODIS](https://docs.celo.org/build/tools/libraries-sdks/contractkit/odis) and [Social Connect](https://github.com/celo-org/Social-Connect), whose blind lookup ours follows. [zkLogin](https://docs.sui.io/concepts/cryptography/zklogin) and [libID](https://github.com/libid-org/libID-circuits) prove a login in the way that ours does. What Mergen adds is the person behind the number: a mark that the network draws, a move that needs no service, and payments and permissions that name a person instead of an address. On Stellar we also found no other contract that checks the signature of a login itself.
+It builds on earlier work: Stellar's standard for `name*domain` addresses ([SEP-0002](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0002.md)), the `.xlm` names of [Soroban Domains](https://sorobandomains.org), wallets that let their own users pay a phone number, and Celo's [ODIS](https://docs.celo.org/build/tools/libraries-sdks/contractkit/odis) and [Social Connect](https://github.com/celo-org/Social-Connect), whose blind lookup ours follows. [zkLogin](https://docs.sui.io/concepts/cryptography/zklogin) and [libID](https://github.com/libid-org/libID-circuits) prove a login in the way that ours does. What Mergen adds is the person behind the number: a mark that the network draws, a move that needs no service, and payments and permissions that name a person instead of an address. On Stellar we also found no other contract that checks the signature of a login itself.
 
 ## How it uses Stellar
 
@@ -121,7 +121,7 @@ pnpm install
 pnpm dev
 ```
 
-Open http://localhost:5173/app and press **Start**. The first run prepares this machine on Stellar's test network and takes a little longer. A card in the app then offers five things to try, and ticks each one only when a real result came back: link a number, get paid, change wallets, turn it off, and try to pay it after that. **Use my own phone number** works there without an account: a page stands in for Telegram and takes made-up numbers only.
+Open http://localhost:5173/app and press **Start**. The first run prepares this machine on Stellar's test network and takes a little longer. A card in the app then offers six things to try, and ticks each one only when a real result came back: link a number, get paid, change wallets, get paid in the new wallet while Stellar stops a payment that was approved for the old one, turn the number off, and try to pay it after that. **Use my own phone number** works there without an account: a page stands in for Telegram and takes made-up numbers only.
 
 Without installing anything, the same app runs at [mergen-pi.vercel.app/app](https://mergen-pi.vercel.app/app). Every other command is in [AGENTS.md](AGENTS.md#commands).
 
@@ -146,7 +146,7 @@ pnpm chain:proof
 | A standing order that is older than the move is due           | Pays the new wallet | [`59063fa0…eb1a`](https://stellar.expert/explorer/testnet/tx/59063fa0b52f863d57a07a6aa3ba5935e5f57d7f5067ef7a423c213ececfeb1a) |
 | A payment signed **before** the number was turned off is sent | **Failed**          | [`46dfeb29…bd94`](https://stellar.expert/explorer/testnet/tx/46dfeb291b39ef9e0fa624c1120a696074a938d39a8e6e53a8c1120a9913bd94) |
 
-The same proof runs against the public site: `pnpm build && MERGEN_ORIGIN=https://mergen-pi.vercel.app pnpm chain:proof`.
+The same proof runs against the public site: `MERGEN_ORIGIN=https://mergen-pi.vercel.app pnpm chain:proof`.
 
 ### 2. The code on Stellar is this code
 
@@ -157,6 +157,8 @@ pnpm chain:verify
 It builds the contracts from this checkout and compares their SHA-256 with what the network holds, for both test deployments and the main network. That needs Rust and the Stellar CLI, and a Mac with Apple silicon, on which they were built: on Linux some come out with other bytes of the same size, and the script says which. [CI](.github/workflows/ci.yml) makes the comparison on such a Mac for every commit.
 
 ### More checks
+
+Stop `pnpm dev` first. Some of these build the packages again, and the app that it serves would load anew each time.
 
 | Claim                                                                                                                    | How to check it                                                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |

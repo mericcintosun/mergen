@@ -1,6 +1,6 @@
 // Films the story of the long video, for real, on Stellar's test network: Dani gets a number, a
-// client pays it, Dani changes wallets, the client pays again and makes it monthly, Dani turns
-// the number off, and somebody else gets it.
+// client pays it, Dani changes wallets, a payment for the old wallet is stopped, the client pays
+// again and makes it monthly, Dani turns the number off, and somebody else gets it.
 //
 //   node scripts/film/record-demo.mjs      (with the app running, see README.md)
 //
@@ -31,6 +31,11 @@ const tray = client.page.getByRole("dialog");
 const heading = (name) => tray.getByRole("heading", { name });
 /** The button under "Send $50 to …" of somebody who pays with their fingerprint. */
 const send = tray.getByRole("button", { name: /^Send with/ });
+/** The keys are folded away while somebody has the number that is written there. */
+async function clear() {
+  await client.tap(button(client, t("pay.changeNumber")));
+  await client.tap(button(client, t("pay.keypad.clearShort")));
+}
 
 /* ------------------------------------------------------- before the camera runs */
 
@@ -40,7 +45,7 @@ await client.tap(button(client, t("setup.start")));
 await client.hears(t("number.ready"));
 await wait(14_000);
 await client.tap(tab(client, t("shell.tabs.pay")));
-await client.tap(button(client, t("pay.keypad.clearShort")));
+await clear();
 const amount = client.page.getByRole("spinbutton");
 await amount.focus();
 for (let i = 0; i < 4; i++) await client.page.keyboard.press("PageUp");
@@ -119,9 +124,13 @@ await pay(1);
 await client.tap(tray.getByRole("button", { name: t("tray.receipt.done") }));
 await rest(700);
 
-// Dani changes wallets.
+// Dani changes wallets. With the guide on the screen, our test wallet approves a payment for the
+// old wallet first, and keeps it.
+await dani.tap(button(dani, t("shell.menu.label")));
+await dani.tap(dani.page.getByRole("menuitem", { name: t("shell.menu.guide") }));
+await rest(900);
 dani.mark("change");
-await dani.tap(button(dani, t("number.move")));
+await dani.tap(button(dani, t("number.move")).last());
 const second = dani.page.getByRole("dialog").getByRole("button", { name: t("move.to.test") });
 await second.waitFor();
 await rest(1_500);
@@ -136,8 +145,25 @@ if (moved.number !== number || moved.pictures !== person.pictures) {
 }
 await rest(2_600);
 
+// It sends that payment now, and then a new one.
+const guide = dani.page.locator('section[aria-labelledby="guide-title"]');
+const payment = (which, status) =>
+  guide.locator(`[data-payment="${which}"][data-status="${status}"]`).filter({ visible: true });
+await payment("old", "waiting").waitFor();
+await rest(600);
+const { y: guideAt } = await guide.boundingBox();
+dani.mark("both");
+await dani.tap(guide.getByRole("button", { name: t("guide.actions.again"), exact: true }));
+await payment("old", "stopped").waitFor({ timeout: 90_000 });
+dani.mark("oldStopped");
+await payment("fresh", "arrived").waitFor({ timeout: 90_000 });
+dani.mark("newArrived");
+await rest(3_000);
+await dani.tap(button(dani, t("guide.hide")));
+await dani.page.evaluate(() => window.scrollTo({ top: 0 }));
+
 // The client pays again, and makes it monthly.
-await client.tap(button(client, t("pay.keypad.clearShort")));
+await clear();
 await rest(400);
 await pay(2);
 client.mark("repeat");
@@ -153,16 +179,7 @@ await client.page.getByRole("region", { name: t("orders.title") }).waitFor();
 await rest(2_600);
 client.mark("listed");
 
-// A payment is ready to go when Dani turns the number off.
-await client.tap(tab(client, t("shell.tabs.pay")));
-await button(client, t("pay.review")).waitFor();
-await rest(600);
-client.mark("review3");
-await client.tap(button(client, t("pay.review")));
-await send.waitFor();
-await rest(1_500);
-client.mark("waiting");
-
+// Dani turns the number off.
 dani.mark("off");
 await dani.tap(button(dani, t("number.off")));
 const slide = dani.page.getByRole("dialog").getByRole("button", { name: t("off.slide") });
@@ -173,14 +190,6 @@ await dani.drag(slide, 290);
 await dani.page.getByText(t("off.doneTitle")).last().waitFor({ timeout: 90_000 });
 dani.mark("isOff");
 await rest(2_600);
-
-client.mark("send3");
-await client.tap(send);
-await heading(t("tray.outcome.none.title")).waitFor({ timeout: 90_000 });
-client.mark("nothing");
-await rest(2_600);
-await client.tap(tray.getByRole("button", { name: t("tray.outcome.none.action") }));
-await rest(500);
 
 // Somebody else gets the very same number.
 const { Keypair } = stellar;
@@ -198,12 +207,10 @@ const taken = await sdk.claimDemoNumber({
 });
 if (!taken.ok) throw new Error(`The number could not be given to somebody else: ${taken.error}`);
 
-await client.tap(tab(client, t("shell.tabs.activity")));
-await rest(500);
 await client.tap(tab(client, t("shell.tabs.pay")));
-await client.tap(button(client, t("pay.keypad.clearShort")));
+await clear();
 await rest(400);
-await review(4);
+await review(3);
 await heading(t("tray.confirm.changedTitle")).waitFor({ timeout: 30_000 });
 client.mark("stopped");
 const others = await tray.locator('[data-slot="pictures"]').first().getAttribute("aria-label");
@@ -212,7 +219,14 @@ await rest(3_400);
 client.mark("end");
 
 const takes = { dani: await dani.close(zero), client: await client.close(zero) };
-const facts = { ...person, number: `+44${number}`, others, amount: AMOUNT, lastLink: taken.hash };
+const facts = {
+  ...person,
+  number: `+44${number}`,
+  others,
+  amount: AMOUNT,
+  lastLink: taken.hash,
+  guideAt,
+};
 await writeFile(join(dir, "facts.json"), JSON.stringify(facts, null, 2));
 for (const [name, take] of Object.entries(takes)) {
   const length = take.frames.at(-1).t - take.frames[0].t;

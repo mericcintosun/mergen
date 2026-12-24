@@ -68,6 +68,8 @@ export const en = {
     title: "Get paid by phone number",
     lead: "Three steps. You only do the first one.",
     leadOwn: "Three steps. The second is with Telegram.",
+    /** Somebody came back to their wallet, and it has no number. */
+    leadBack: "Your wallet is ready. It has no number yet.",
     steps: {
       wallet: {
         title: "Make your wallet",
@@ -77,6 +79,8 @@ export const en = {
         making: "Confirm with {{method}}. You may be asked twice.",
         makingTest: "Making a test wallet…",
         money: "Adding free test money…",
+        /** The kind of wallet that is made on Stellar itself takes longer. */
+        makingSmart: "Making your wallet. This takes about 20 seconds.",
         done: "Ready.",
       },
       number: {
@@ -149,6 +153,8 @@ export const en = {
         "Telegram did not confirm the number, or its answer is too old by now. Nothing was linked. Try again.",
       no_proof:
         "This device could not finish the check. Nothing was linked. Try again. A computer may manage where a phone cannot.",
+      no_prover:
+        "The connection dropped before this device had all it needs for the check. Nothing was linked. Try again.",
       name_too_long:
         "Your name on Telegram is too long for this check. Nothing was linked. Shorten it there, then try again.",
       bad_signature: "Something went wrong. Nothing was linked.",
@@ -202,6 +208,8 @@ export const en = {
   pictures: {
     mine: "Your three pictures",
     mineHint: "Whoever pays you sees the same three. That is how they know it is you.",
+    /** The person looks at their own number, as somebody who pays it sees it. */
+    mineSeen: "Whoever pays you sees the same three here.",
     theirs: "Their three pictures",
     theirsHint: "They see the same three on their own screen.",
   },
@@ -227,9 +235,10 @@ export const en = {
     confirmed: "Telegram has confirmed this number.",
     renew: "{{ends}}. After that, log in with Telegram again.",
     share: "Share",
+    /** The link leads to Pay. It never carries the number: that stands in the words. */
     shareText:
-      "You can pay me by phone number: {{number}}. From any Stellar wallet, send to {{address}}",
-    shareNumber: "You can pay me by phone number, with Mergen: {{number}}",
+      "You can pay me by phone number: {{number}}. Open {{page}} or send to {{address}} from any Stellar wallet.",
+    shareNumber: "You can pay me by phone number: {{number}}. Open {{page}}",
     shared: "Copied. Send it to whoever pays you.",
     move: "Change wallet",
     off: "Turn off",
@@ -237,7 +246,7 @@ export const en = {
 
   move: {
     title: "Change wallet, keep your number",
-    lead: "Your number and your three pictures stay. New money goes to the new wallet.",
+    lead: "Your number and your three pictures stay. New money goes to the new wallet. What is in the old one stays there.",
     to: {
       passkey: "A new wallet here",
       passkeyBack: "Your Mergen wallet",
@@ -245,7 +254,8 @@ export const en = {
       own: "A wallet I already have",
       ownHint: "A Stellar wallet in this browser.",
       test: "A second test wallet",
-      testHint: "Just to see it work. Gone when you close this page.",
+      testHint:
+        "Just to see it work. Before you close this page, move your number back or turn it off.",
     },
     moving: "Moving your number…",
     approve: "Approve it in {{wallet}}…",
@@ -306,14 +316,30 @@ export const en = {
       link: "Link a number to a wallet",
       receive: "Get paid",
       move: "Change wallet, keep the number",
+      again: "Get paid in the new wallet",
       unlink: "Turn the number off",
       blocked: "Try to pay it after that",
     },
     actions: {
       receive: "Receive {{money}} from our test wallet",
       move: "Change wallet",
+      again: "Send both payments",
       unlink: "Turn it off",
       blocked: "Try to pay it",
+    },
+    /** Two payments after a change of wallets. The first one was approved before it. */
+    afterMove: {
+      lead: "Before the change, our test wallet approved {{money}} for your old wallet. Now it sends that payment, and then a new one.",
+      onlyNew:
+        "Our test wallet pays your number once more. Nobody has to be told about the change.",
+      sendNew: "Receive {{money}} in the new wallet",
+      old: "{{money}}, approved before the change",
+      fresh: "{{money}}, approved after it",
+      waiting: { old: "For your old wallet", fresh: "For your number" },
+      sending: "Sending…",
+      stopped: "Stopped by Stellar. No money moved.",
+      arrived: "It is in your new wallet.",
+      failed: "That did not work. Try again.",
     },
     done: "You have seen all of it.",
     again: "Start again",
@@ -324,7 +350,9 @@ export const en = {
     title: "Pay",
     to: "To",
     placeholder: "Phone number",
-    prefilled: "A sample number to try",
+    prefilled: { sample: "A sample number to try", own: "Your own number" },
+    change: "Change",
+    changeNumber: "Change the number",
     looking: "Checking…",
     invalid: "This does not look like a phone number.",
     check: {
@@ -338,7 +366,7 @@ export const en = {
       expired: "This number’s link has ended.",
       conflict: "This number cannot be paid right now.",
       rateLimited: "Too many tries. Try again in {{remaining}}.",
-      unavailable: "Could not check this number. Try again.",
+      unavailable: "Could not check this number.",
     },
     familiar: {
       same: "The same person as last time.",
@@ -466,6 +494,7 @@ export const en = {
       title: "Send {{money}} to {{number}}",
       first: "First time? Ask them for their three pictures.",
       isNew: "This number was linked {{ago}}. Compare the pictures with them.",
+      mine: "Your own number. Another payer is asked to compare these with you.",
       moved: "They moved their number to a new wallet {{ago}}. It is still the same person.",
       changedTitle: "This number has a new owner",
       changed:
@@ -539,8 +568,8 @@ export const en = {
         action: "Pay a different number",
       },
       moved: {
-        title: "Number changed",
-        body: "This number changed since you checked it. Nothing was sent.",
+        title: "New wallet",
+        body: "The wallet behind this number changed since you checked it. Nothing was sent.",
         action: "Check it again",
       },
       conflict: {
