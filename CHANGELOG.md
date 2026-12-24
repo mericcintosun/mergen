@@ -2,6 +2,26 @@
 
 Every change that a user or a developer can notice, newest first. Dates are in UTC. The commits behind each entry are in the git history.
 
+## Since v0.3.0
+
+On the site and in this repository. The packages on npm are 0.3.0.
+
+### 2026-12-24
+
+Most of this comes from five trial runs of version 0.3.0 by AI agents that had not seen the project before. They cloned it, used the public site, read the code and scored it.
+
+- **The app shows a payment being stopped.** Before a change of wallets, our test wallet approves a payment for the old wallet and keeps it. After the change it sends that one, and then a new one. Stellar stops the first, because it looks the number up again inside the payment. The second arrives in the new wallet. Both have a link to the public ledger. It is a new step in "See what it can do".
+- **[A payment that waits for a second signature](examples/two-approvals).** A company's account needs two signatures: the first on Monday, the second on Wednesday, and on Tuesday the supplier changes wallets. The example plays it on the test network, with an ordinary payment next to it. The ordinary one goes to the old wallet, and the one with Mergen is refused. Its README lists what can spoil a payment while it waits.
+- **Pay needs no scrolling.** The number keys fold away once somebody has the number, so "Continue" is on the screen, and "Change" brings them back. A number of one's own is named as such, "Done" leads to the money, and a look-up that failed can be tried again.
+- **The next press stays on the screen** while a number is being linked, in a low window too. A wallet that comes back without a number is told so.
+- **A dropped connection is not blamed on the device.** When the program that makes the proof does not arrive, the app says that and that trying again helps. The errors of `packages/telegram-proof` tell the two apart.
+- **Sharing a number also shares the page to pay it on,** without the number in the link.
+- The landing page has a section about a number of one's own, with who gets it and who does not.
+- `pnpm dev` starts without waiting for a file of 17 MB from another server. It is fetched when the first proof needs it.
+- The example [real-number](examples/real-number) takes another made-up number when the first one is in use, and unlinks it whatever happens.
+- The README compares a number with a name on Stellar, such as `dani.xlm`, and `pnpm chain:proof` runs against the public site without a build.
+- axios 1.22.0 in place of 1.21.1, which a dependency of ours brings along and which has a published vulnerability.
+
 ## v0.3.0
 
 A contract vouches for real phone numbers, in place of our number service, and the packages know it.
