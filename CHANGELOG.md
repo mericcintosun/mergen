@@ -6,6 +6,11 @@ Every change that a user or a developer can notice, newest first. Dates are in U
 
 On the site and in this repository. The packages on npm are 0.3.0.
 
+### 2026-12-25
+
+- **A sentence about other projects was wrong, and is corrected.** The README and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#similar-work) said that we had found no other contract on Stellar that checks the signature of a login. There are several, and one of them, Zarf, has been on the main network since August. Both places name them now. We know of none that does it for a phone number.
+- The [note on the curve under the proofs](SECURITY.md#known-and-not-solved-yet) says what one of the authors of the warning has added since.
+
 ### 2026-12-24: the guided tour
 
 Seven more AI agents used a local copy of the app, like somebody who sees it for the first time. Three went first, on a screen the size of a phone, one in each language. Four used the copy that came out of that: two on a phone, in Turkish and in Spanish, one as a judge and one as somebody who pays many people. All seven got through the six steps, and all seven had to guess on the way. This is what changed after that.
