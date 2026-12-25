@@ -158,7 +158,7 @@ jobs:
     name: The code on Stellar is this code
     # The deployed contracts were built on a Mac with Apple silicon, and every such Mac builds
     # the same bytes from this source. So this job runs on one, and it has to pass.
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
