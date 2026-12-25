@@ -101,6 +101,12 @@ export function numberStep(state: State, event: Event): State {
       const { clientId, nonce, practice = null } = event;
       return { ...state, mine: { ...mine, stage: "number", proof: { clientId, nonce, practice } } };
     }
+    case "PRACTICE_NUMBER": {
+      // The person may have answered, or left, while it was looked for.
+      if (mine.kind !== "setup" || !mine.proof?.practice) return state;
+      const practice = { ...mine.proof.practice, number: event.number };
+      return { ...state, mine: { ...mine, proof: { ...mine.proof, practice } } };
+    }
     case "PROOF_STARTED": {
       if (mine.kind !== "setup" && mine.kind !== "keeping") return state;
       const checking = { stage: "proof" as const, proof: null, checkingSince: event.at };

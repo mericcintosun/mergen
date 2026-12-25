@@ -156,6 +156,20 @@ describe("setting a number up", () => {
     });
   });
 
+  it("keeps a free number for the practice login for as long as that is asked", () => {
+    const free = { type: "PRACTICE_NUMBER", number: "+12125550142" } as const;
+    const begun = run(start, { type: "SETUP_STARTED", how: "passkey", source: "telegram" });
+    const practice = { clientId: "43", nonce: "m" };
+    const asked = run(begun, { type: "PROOF_ASKED", clientId: "42", nonce: "n", practice });
+    expect(run(asked, free).mine).toMatchObject({
+      proof: { clientId: "42", nonce: "n", practice: { ...practice, number: free.number } },
+    });
+    // It can come too late, or where there is no practice login.
+    const later = run(asked, { type: "PROOF_STARTED", at: NOW });
+    const without = run(begun, { type: "PROOF_ASKED", clientId: "42", nonce: "n" });
+    for (const state of [start, begun, later, without]) expect(run(state, free)).toBe(state);
+  });
+
   it("speaks of the login that the person has chosen, also when they try again", () => {
     const begun = run(start, { type: "SETUP_STARTED", how: "passkey", source: "telegram" });
     const chosen = run(begun, { type: "LOGIN_CHOSEN", login: "practice" });

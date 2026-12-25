@@ -43,10 +43,8 @@ function labelKey(login: Login, inFront: boolean, byLink: boolean) {
   return byLink ? "setup.practice.link" : "setup.practice.open";
 }
 
-const questionFor = (login: Login, proof: ProofRequest) => {
-  const { clientId, nonce } = (login === "practice" && proof.practice) || proof;
-  return { clientId, nonce };
-};
+const questionFor = (login: Login, { clientId, nonce, practice }: ProofRequest) =>
+  (login === "practice" && practice) || { clientId, nonce };
 
 /** How asking stands. It outlives the buttons, which are there only while the app waits. */
 export interface Asking {

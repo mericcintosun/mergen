@@ -42,26 +42,31 @@ const PRACTISED = "This is a practice number. The login was a pretend one.";
 /** The large files of the prover, by their names in development and in the finished site. */
 const PROVER_FILES = /\/(barretenberg\.wasm|acvm_js_bg\.wasm|bn254_g1)[^/]*$/;
 
-/** One that nobody has linked. A test that was stopped half way keeps its number for a while. */
-async function freeNumber(baseURL: string): Promise<string> {
+/** Whether nobody has linked it. */
+async function isFree(number: string, baseURL: string): Promise<boolean> {
   const file = isPublic ? demo : sandbox;
   const { rpcUrl, directory: contractId, attester, telegram } = file;
   const practice = isPublic ? { ...demo.practice, insteadOf: attester } : null;
+  const { status } = await resolvePhone(number, {
+    directory: {
+      rpcUrl,
+      contractId,
+      attester,
+      telegram: { ...telegram, insteadOf: attester },
+      practice,
+    },
+    attesterUrl: `${baseURL}/svc/attester`,
+    pepperUrl: `${baseURL}/svc/pepper`,
+    lookupKey: lookupPublicKeyFromHex(file.lookupPublicKey, file.lookupKeyVersion),
+  });
+  return status === "none" || status === "expired";
+}
+
+/** One that nobody has linked. A test that was stopped half way keeps its number for a while. */
+async function freeNumber(baseURL: string): Promise<string> {
   for (let attempt = 0; attempt < 20; attempt++) {
     const number = `+121255501${String(Math.floor(Math.random() * 100)).padStart(2, "0")}`;
-    const { status } = await resolvePhone(number, {
-      directory: {
-        rpcUrl,
-        contractId,
-        attester,
-        telegram: { ...telegram, insteadOf: attester },
-        practice,
-      },
-      attesterUrl: `${baseURL}/svc/attester`,
-      pepperUrl: `${baseURL}/svc/pepper`,
-      lookupKey: lookupPublicKeyFromHex(file.lookupPublicKey, file.lookupKeyVersion),
-    });
-    if (status === "none" || status === "expired") return number;
+    if (await isFree(number, baseURL)) return number;
   }
   throw new Error("No free number was found.");
 }
@@ -425,7 +430,6 @@ test.describe("the practice login of the public site", () => {
     page,
     baseURL,
   }) => {
-    const number = await freeNumber(baseURL!);
     await page.addInitScript(() => {
       window.open = () => null;
     });
@@ -453,8 +457,13 @@ test.describe("the practice login of the public site", () => {
     await (await follow()).getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("alert")).toHaveText(/^You left the practice login\./);
 
+    // It starts with a number that nobody uses. The address has only its last two digits.
+    await expect(link).toHaveAttribute("href", /&start=\d\d$/);
+    const start = new URL((await link.getAttribute("href"))!).searchParams.get("start")!;
+    expect(await isFree(`+121255501${start}`, baseURL!)).toBe(true);
     const login = await follow();
-    await login.getByRole("textbox", { name: "A made-up number" }).fill(number);
+    const field = login.getByRole("textbox", { name: "A made-up number" });
+    await expect(field).toHaveValue(`+1 212 555 01${start}`);
     await login.getByRole("button", { name: "Use this number" }).click();
     await expect(page.getByText("Your device is checking the answer…")).toBeVisible();
     // From here on nothing is different from the test above, so it stops before the link.

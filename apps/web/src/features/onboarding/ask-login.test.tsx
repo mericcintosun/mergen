@@ -115,6 +115,20 @@ describe("a login for somebody who only wants to see it", () => {
     });
   });
 
+  it("tells our own page a number that is free, and Telegram none", async () => {
+    const page = await chosen({
+      sdk: { resolvePhone: async () => ({ status: "none", path: "blind" }) },
+    });
+    await page.press("setup.practice.offer");
+    await page.press("setup.telegram");
+    const [practice, telegram] = open.mock.calls.map(([url]) => new URL(String(url)));
+    const [free] = vi.mocked(page.sdk.resolvePhone).mock.calls[0]!;
+    expect(practice!.searchParams.get("start")).toBe(free.slice(-2));
+    expect(telegram!.searchParams.has("start")).toBe(false);
+    // Its last two digits are enough. No address has a phone number in it.
+    expect(practice!.search).not.toContain(free.slice(1));
+  });
+
   it("says which window is open, for as long as it is", async () => {
     const page = await chosen();
     expect(page.says("setup.open.practice")).toBe(false);

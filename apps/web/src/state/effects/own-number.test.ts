@@ -1,7 +1,13 @@
-import type { DirectoryRead, MakeProof } from "@mergenpay/sdk";
+import {
+  isPracticeNumber,
+  type DirectoryRead,
+  type MakeProof,
+  type ResolveResult,
+} from "@mergenpay/sdk";
 import { proofInputs } from "@mergenpay/telegram-proof";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  NOW,
   OWN,
   PASSKEY,
   PRACTICE,
@@ -13,6 +19,8 @@ import {
   TELEGRAM,
   config,
   deferred,
+  found,
+  iso,
   linkedTo,
   mineOf,
   ownPlace,
@@ -199,8 +207,56 @@ describe("the practice login", () => {
     expect(asked.map(({ practice = false }) => practice)).toEqual([false, true]);
   });
 
+  /** Which numbers were looked up, and the one that the practice login is told to start with. */
+  const suggested = (app: Awaited<ReturnType<typeof asking>>["app"]) => ({
+    tried: vi.mocked(app.sdk.resolvePhone).mock.calls.map(([number]) => number),
+    number: mineOf(app.state(), "setup").proof?.practice?.number,
+  });
+
+  it("starts with a number that nobody uses", async () => {
+    const answers: ResolveResult[] = [
+      found(),
+      found(),
+      { status: "none", path: "blind" },
+      { status: "unavailable" },
+    ];
+    const { app } = await asking({
+      config: practising,
+      sdk: { resolvePhone: async () => answers.shift()! },
+    });
+    await vi.waitFor(() => expect(suggested(app).number).toBeDefined());
+    const { tried, number } = suggested(app);
+    expect(tried).toHaveLength(3);
+    expect(tried.every(isPracticeNumber)).toBe(true);
+    expect(number).toBe(tried.at(-1));
+
+    // A link that has ended is nobody's any more.
+    const ended = { status: "expired", path: "blind", expiredAt: iso(NOW) } as const;
+    const other = await asking({ config: practising, sdk: { resolvePhone: async () => ended } });
+    await vi.waitFor(() => expect(suggested(other.app).number).toBeDefined());
+    expect(suggested(other.app).tried).toEqual([suggested(other.app).number]);
+  });
+
+  it("does without that when no number is free, or nobody can say", async () => {
+    for (const [answer, tries] of [
+      [found(), 4],
+      [{ status: "rate_limited", retryAfter: 60 }, 1],
+      [{ status: "unavailable" }, 1],
+    ] satisfies Array<[ResolveResult, number]>) {
+      const { app } = await asking({
+        config: practising,
+        sdk: { resolvePhone: async () => answer },
+      });
+      await vi.waitFor(() => expect(suggested(app).tried).toHaveLength(tries));
+      await new Promise((later) => setTimeout(later));
+      expect(suggested(app)).toMatchObject({ number: undefined });
+      expect(suggested(app).tried).toHaveLength(tries);
+    }
+  });
+
   it("is not there where no practice contract is named", async () => {
     const { app } = await asking();
+    expect(app.sdk.resolvePhone).not.toHaveBeenCalled();
     expect(mineOf(app.state(), "setup").proof?.practice).toBeNull();
     // An answer of it, wherever it comes from, links nothing.
     app.effects.answerProof("pretend-token", "practice");

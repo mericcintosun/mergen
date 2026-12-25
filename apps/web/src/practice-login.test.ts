@@ -187,6 +187,16 @@ describe("the numbers of the practice login", () => {
     expect(`+${String((await signed()).phone_number)}`).toBe(field().value.replaceAll(" ", ""));
   });
 
+  it("start with the one that the app has found free", async () => {
+    await open("?nonce=nonce-1&lang=en&start=42");
+    expect(field().value).toBe("+1 212 555 0142");
+    // Whatever else stands there is not shown.
+    for (const start of ["7", "447700900123", "ab", ""]) {
+      await open(`?nonce=nonce-1&lang=en&start=${start}`);
+      expect(field().value, start).toMatch(/^\+1 212 555 01\d\d$/);
+    }
+  });
+
   it("are no others: a number of somebody's own is never signed here", async () => {
     await open();
     const beside = [digits - 1, digits + PRACTICE_RANGE.size].map((number) => `+${number}`);

@@ -10,9 +10,12 @@
  * nowhere on the server path, and the look-up comes back as "unavailable". There a service
  * would say which record is the number's, and this device could not check its answer.
  */
-import type { ResolveResult } from "@mergenpay/sdk";
+import { PRACTICE_RANGE, type ResolveResult } from "@mergenpay/sdk";
 import type { LookupResult, Tray } from "../machine";
 import type { Shared } from "./context";
+
+/** How many practice numbers are tried before one is left to chance. */
+const PRACTICE_TRIES = 4;
 
 export function createLookupEffects({ dispatch, config, sdk, now }: Shared) {
   /** One look-up, the way this app is set up to make them. Never throws. */
@@ -61,7 +64,23 @@ export function createLookupEffects({ dispatch, config, sdk, now }: Shared) {
     return null;
   }
 
-  return { lookup, stillTheRecipient, linkedAgain };
+  /**
+   * A practice number that leads to nobody right now. There are a hundred for everybody, and one
+   * that is linked stays so for a day: with one by chance, whoever practises can be told only
+   * afterwards that somebody else has it. Null when none was found, or nobody could say.
+   */
+  async function freePracticeNumber(): Promise<string | null> {
+    for (let tries = 0; tries < PRACTICE_TRIES; tries++) {
+      const one = Math.floor(Math.random() * PRACTICE_RANGE.size);
+      const number = `+${Number(PRACTICE_RANGE.first) + one}`;
+      const { status } = await resolve(number);
+      if (status === "none" || status === "expired") return number;
+      if (status !== "found") return null;
+    }
+    return null;
+  }
+
+  return { lookup, stillTheRecipient, linkedAgain, freePracticeNumber };
 }
 
 export type LookupEffects = ReturnType<typeof createLookupEffects>;

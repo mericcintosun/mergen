@@ -105,13 +105,18 @@ export interface LoginQuestion {
   nonce: string;
 }
 
+/** The same for the practice login, with a number to start with once a free one is known. */
+export interface PracticeQuestion extends LoginQuestion {
+  number?: string;
+}
+
 /**
  * The questions the person can answer now: Telegram's, and the practice login's where there is
  * one. An answer fits only the question it was given to, so each login has its own. Both are
  * ready before the press, because a browser opens a window only inside one.
  */
 export interface ProofRequest extends LoginQuestion {
-  practice: LoginQuestion | null;
+  practice: PracticeQuestion | null;
 }
 
 export type SetupFailure =

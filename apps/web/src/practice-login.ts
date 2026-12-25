@@ -30,7 +30,10 @@ const PRACTICE_NUMBER = /^\+121255501\d\d$/;
 const BEGINNING = "+1 212 555 01";
 const FIRST = `${BEGINNING}00`;
 const LAST = `${BEGINNING}99`;
-const anyNumber = () => BEGINNING + String(Math.floor(Math.random() * 100)).padStart(2, "0");
+
+/** The last two digits to start with: those of a number that the app has found free, or any. */
+const startWith = (named: string | null) =>
+  named && /^\d\d$/.test(named) ? named : String(Math.floor(Math.random() * 100)).padStart(2, "0");
 
 /**
  * How long ago the answer was given, in seconds, as far as it says. Telegram has a clock of its
@@ -113,9 +116,9 @@ function answer(app: Window, message: { result: string } | { error: string }): v
 }
 
 /** The number to practise with, and the two ways out of here. */
-function form(words: PracticeWords, app: Window, nonce: string): HTMLFormElement {
+function form(words: PracticeWords, app: Window, nonce: string, start: string): HTMLFormElement {
   const field = make("input", "", { id: "number", inputmode: "tel", autocomplete: "off" });
-  field.value = anyNumber();
+  field.value = BEGINNING + start;
   const range = make("p", withRange(words.range), { id: "range", class: "line" });
   const problem = make("p", "", { id: "problem", class: "line problem", role: "alert" });
   const use = make("button", words.use, { class: "primary" });
@@ -178,7 +181,7 @@ function show(): void {
   const app = window.opener as Window | null;
   // What the app asks: a word that stands for one wallet, and is signed with the number.
   const nonce = asked.get("nonce");
-  if (app && nonce) main.append(form(words, app, nonce));
+  if (app && nonce) main.append(form(words, app, nonce, startWith(asked.get("start"))));
   else {
     main.append(
       make("p", words.alone, { class: "lead" }),

@@ -46,6 +46,7 @@ export function createEffects(ctx: EffectContext) {
     wallets,
     smart,
     holderOf,
+    lookup,
     keepOne,
     take,
   });

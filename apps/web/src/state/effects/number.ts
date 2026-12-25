@@ -42,6 +42,7 @@ import {
 import type { AfterMoveEffects, Kept } from "./after-move";
 import { joinUrl, LINK_NEEDS_XLM, type Shared } from "./context";
 import type { Holder, HolderOf } from "./holder";
+import type { LookupEffects } from "./lookup";
 import type { SmartEffects } from "./smart";
 import type { WalletEffects } from "./wallets";
 
@@ -141,6 +142,7 @@ export function createNumberEffects(
     wallets: WalletEffects;
     smart: SmartEffects;
     holderOf: HolderOf;
+    lookup: LookupEffects;
     /** Has our test wallet approve a payment for the wallet that the number is about to leave. */
     keepOne: AfterMoveEffects["keepOne"];
     /** The change has worked, with this payment for the wallet before it. */
@@ -148,7 +150,8 @@ export function createNumberEffects(
   },
 ) {
   const { dispatch, getState, config, sdk, now, horizon, txHref, faucet, passkeys, place } = shared;
-  const { ensureGuestKeys, ensureSecondOwner, wallets, smart, holderOf, keepOne, take } = deps;
+  const { ensureGuestKeys, ensureSecondOwner, wallets, smart, holderOf, lookup, keepOne, take } =
+    deps;
   /** Whose word counts for this number. */
   const attesterOf = (number: string) => vouchingFor(number, config.directory).attester;
   /** Where a number comes from, when only the number is known. */
@@ -328,11 +331,19 @@ export function createNumberEffects(
         nonce,
         practice: practice && { clientId: practice.clientId, nonce: practice.nonce },
       });
+      // Looked for while the person reads, so that nothing waits for it.
+      if (practice) void suggestPracticeNumber();
     });
     onProof = null;
     if (!answer) return null;
     const started = answer.login === "practice" ? practice : telegram;
     return started ? { ...answer, salt: started.salt } : "unavailable";
+  }
+
+  /** Has the practice login start with a number that nobody uses. */
+  async function suggestPracticeNumber(): Promise<void> {
+    const number = await lookup.freePracticeNumber();
+    if (number) dispatch({ type: "PRACTICE_NUMBER", number });
   }
 
   /**

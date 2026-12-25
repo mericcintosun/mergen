@@ -55,6 +55,8 @@ export interface TelegramQuestion {
    */
   nonce: string;
   language: string;
+  /** The number that the practice login starts with. Telegram is never told one. */
+  number?: string;
 }
 
 /** What a link to Telegram's window is made of. */
@@ -90,7 +92,7 @@ export async function askTelegram(
   return answer;
 }
 
-function addressFor({ clientId, nonce, language }: TelegramQuestion, login: string): URL {
+function addressFor({ clientId, nonce, language, number }: TelegramQuestion, login: string): URL {
   const url = new URL(login, window.location.origin);
   url.search = new URLSearchParams({
     response_type: "post_message",
@@ -99,6 +101,8 @@ function addressFor({ clientId, nonce, language }: TelegramQuestion, login: stri
     scope: "openid phone",
     nonce,
     lang: language,
+    // Which of the hundred practice numbers it is. No address ever has a whole number in it.
+    ...(number && { start: number.slice(-2) }),
   }).toString();
   return url;
 }

@@ -121,6 +121,8 @@ type Report =
   | { type: "SETUP_NUMBER"; number: string }
   /** The person can log in now. `practice`: also with the practice login, where there is one. */
   | { type: "PROOF_ASKED"; clientId: string; nonce: string; practice?: LoginQuestion | null }
+  /** A practice number that nobody uses right now, for whoever takes the practice login. */
+  | { type: "PRACTICE_NUMBER"; number: string }
   /** Telegram has answered, and this device begins to check that. It can take minutes. */
   | { type: "PROOF_STARTED"; at: number }
   /** Asked for their own number, the person took a made-up one instead. */
