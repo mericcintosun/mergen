@@ -1,5 +1,4 @@
 import {
-  Account,
   Address,
   Keypair,
   Networks,
@@ -38,6 +37,7 @@ import {
   pretendToken,
 } from "../../telegram-proof/src/pretend-telegram";
 import { TESTNET_DEPLOYMENT, TESTNET_PRACTICE } from "./deployment";
+import { accountAt } from "./fake-account";
 import type { ContractOwner, Owner } from "./owner";
 import { claimProvenNumber, numberInToken, startNumberProof, type MakeProof } from "./proof";
 
@@ -240,9 +240,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", network);
   // The pauses between two looks at a ledger are not worth waiting for here.
   vi.stubGlobal("setTimeout", (run: () => void) => later(run, 0));
-  vi.spyOn(rpc.Server.prototype, "getAccount").mockImplementation(
-    async (id) => new Account(id, "7"),
-  );
+  vi.spyOn(rpc.Server.prototype, "getLedgerEntries").mockResolvedValue(accountAt(7));
   vi.spyOn(rpc.Server.prototype, "getTransaction").mockImplementation(
     async () =>
       ({

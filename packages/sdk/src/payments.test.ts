@@ -23,6 +23,7 @@ import {
   watchPayments,
 } from "./index";
 import type { IncomingPayment, PayAsset } from "./index";
+import { LATE_MS } from "./rpc";
 
 const ME = Keypair.random().publicKey();
 const PAYER = Keypair.random().publicKey();
@@ -57,9 +58,12 @@ function payment(id: string, over: Rec = {}, tx: Rec | null = { memo_type: "none
 /**
  * Just enough of Horizon.Server for these calls. It records what each request asked for, and
  * it treats cursors as Horizon does: records after the cursor in ascending order, the newest
- * ones in descending order, and nothing at all for cursor=now.
+ * ones in descending order, and nothing at all for cursor=now. A request that is `silent`, by
+ * its number, gets no answer.
  */
-function fakeHorizon(opts: { records?: Rec[]; transactions?: Record<string, Rec> } = {}) {
+function fakeHorizon(
+  opts: { records?: Rec[]; transactions?: Record<string, Rec>; silent?: number[] } = {},
+) {
   type Query = { join: string | null; order: string | null; cursor: string | null };
   const requests: Array<{ kind: "call" | "stream" } & Query> = [];
   let streamHandlers: { onmessage: (rec: unknown) => void; onerror: (e: unknown) => void } | null =
@@ -78,6 +82,8 @@ function fakeHorizon(opts: { records?: Rec[]; transactions?: Record<string, Rec>
         limit: (n: number) => ((limit = n), builder),
         call: async () => {
           requests.push({ kind: "call", ...q });
+          const number = requests.filter(({ kind }) => kind === "call").length;
+          if (opts.silent?.includes(number)) await new Promise(() => undefined);
           const { cursor } = q;
           const after = (opts.records ?? []).filter(
             (rec) =>
@@ -269,6 +275,24 @@ describe("watchPayments", () => {
       const polls = horizon.requests.filter((r) => r.kind === "call" && r.order === "asc");
       expect(polls.length).toBeGreaterThan(0);
       expect(polls.map((r) => r.cursor)).not.toContain("now");
+      stop();
+    });
+
+    it("goes on when a question gets no answer", async () => {
+      const records = [payment("1")];
+      // The one about where to begin, then the first look for something new.
+      const horizon = fakeHorizon({ records, silent: [1, 3] });
+      const got: IncomingPayment[] = [];
+      const stop = watchPayments({
+        horizon: horizon.server,
+        account: ME,
+        onPayment: (p) => got.push(p),
+      });
+      horizon.breakStream();
+      await vi.advanceTimersByTimeAsync(LATE_MS + 10);
+      records.push(payment("2"));
+      await vi.advanceTimersByTimeAsync(LATE_MS + 5_000);
+      expect(got.map((p) => p.id)).toEqual(["2"]);
       stop();
     });
 

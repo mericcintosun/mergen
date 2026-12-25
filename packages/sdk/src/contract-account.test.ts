@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildPayOperation } from "./checked-payment";
 import { readContractBalances, readContractPayments, sendToContract } from "./contract-account";
 import * as callModule from "./contract-call";
+import { LATE_MS } from "./rpc";
 
 // What a contract account holds and receives. The network is replaced; the real thing runs on
 // testnet in the app's browser tests.
@@ -227,6 +228,19 @@ describe("what a contract account received", () => {
   it("does not ask for a time that the server no longer has", async () => {
     await read({ since: at(30 * 86_400) });
     expect(getEvents.mock.lastCall![0]).toMatchObject({ startLedger: LATEST - 120_000 + 1 });
+  });
+
+  it("is read in a few seconds also when one of the servers is slow", async () => {
+    getEvents.mockResolvedValue(answer([event({})]));
+    getTransaction.mockResolvedValue(sentWith("Invoice 14"));
+    // The first question of each kind never gets an answer.
+    const silent = () => new Promise<never>(() => {});
+    vi.spyOn(rpc.Server.prototype, "getHealth").mockImplementationOnce(silent);
+    getEvents.mockImplementationOnce(silent);
+    getTransaction.mockImplementationOnce(silent);
+    const seen = read();
+    await vi.advanceTimersByTimeAsync(3 * LATE_MS);
+    expect((await seen).payments).toMatchObject([{ amount: "5", memo: "Invoice 14" }]);
   });
 
   it("is not called empty when the server cannot be asked", async () => {

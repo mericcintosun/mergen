@@ -1,17 +1,10 @@
-import {
-  Account,
-  Keypair,
-  Networks,
-  SorobanDataBuilder,
-  StrKey,
-  rpc,
-  xdr,
-} from "@stellar/stellar-sdk";
+import { Keypair, Networks, SorobanDataBuilder, StrKey, rpc, xdr } from "@stellar/stellar-sdk";
 import { bytesToHex } from "@mergenpay/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as stellar from "@stellar/stellar-sdk";
 import { prepareCheckedPayment } from "./checked-payment";
 import { signRegisterVoucher } from "./directory";
+import { accountAt } from "./fake-account";
 
 // The main network is used only when a caller names it. Everything else stays on testnet.
 vi.mock("@stellar/stellar-sdk", async (original) => {
@@ -55,9 +48,7 @@ describe("the network a transaction is for", () => {
   });
 
   it("is the one a payment is built for, so a signature is good on that network only", async () => {
-    vi.spyOn(rpc.Server.prototype, "getAccount").mockImplementation(
-      async (id) => new Account(id, "7"),
-    );
+    vi.spyOn(rpc.Server.prototype, "getLedgerEntries").mockResolvedValue(accountAt(7));
     vi.spyOn(rpc.Server.prototype, "simulateTransaction").mockResolvedValue({
       _parsed: true,
       id: "1",

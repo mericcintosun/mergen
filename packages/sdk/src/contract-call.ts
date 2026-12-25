@@ -21,7 +21,8 @@ import {
   type MergenErrorReason,
   type Refusal,
 } from "./errors";
-import { getFetch, isObject, requestJson } from "./http";
+import { isObject } from "./http";
+import { askRpc, readAccount, server, soonest } from "./rpc";
 import { comesNext, freshAccount, freshSimulation, inner, isThere, markUsed } from "./sequence";
 
 /**
@@ -143,19 +144,10 @@ export async function simulate(
     return { kind: "unavailable" };
   }
 
-  const res = await requestJson(getFetch(cfg.fetch), cfg.rpcUrl, {
-    method: "POST",
-    body: {
-      jsonrpc: "2.0",
-      id: 1,
-      method: "simulateTransaction",
-      params: { transaction: envelope },
-    },
-  });
-  if (!res || res.status !== 200 || !isObject(res.body) || !isObject(res.body.result)) {
-    return { kind: "unavailable" };
-  }
-  const result = res.body.result;
+  const result = await askRpc(cfg, "simulateTransaction", { transaction: envelope }).catch(
+    () => null,
+  );
+  if (!result) return { kind: "unavailable" };
   if (typeof result.error === "string") {
     return { kind: "refused", code: contractErrorCode(result.error) };
   }
@@ -177,19 +169,6 @@ function asSigner(signer: Keypair | TransactionSigner): TransactionSigner {
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-/**
- * How long Stellar's server has for one question. Without an end, a question that is never
- * answered would keep a payment waiting for good. An ordinary answer takes a second or two.
- */
-export const RPC_TIMEOUT_MS = 15_000;
-
-function server(rpcUrl: string): rpc.Server {
-  return new rpc.Server(rpcUrl, {
-    allowHttp: rpcUrl.startsWith("http://"),
-    timeout: RPC_TIMEOUT_MS,
-  });
-}
 
 /**
  * The answers that a moment can change. Several RPC servers stand behind one address, and they
@@ -240,7 +219,7 @@ export async function prepare(
   const networkPassphrase = passphraseOf(target);
   const once = async (): Promise<Transaction> => {
     const account = await freshAccount(
-      () => rpcServer.getAccount(source),
+      () => soonest(() => readAccount(rpcServer, source)),
       networkPassphrase,
       source,
     );
@@ -249,7 +228,7 @@ export async function prepare(
       .setTimeout(timeoutSeconds)
       .build();
     const simulated = await freshSimulation(
-      () => rpcServer.simulateTransaction(tx),
+      () => soonest(() => rpcServer.simulateTransaction(tx)),
       networkPassphrase,
     );
     if (rpc.Api.isSimulationError(simulated)) {
@@ -267,10 +246,10 @@ export async function prepare(
     } catch (err) {
       const error = err instanceof MergenError ? err : errorFromRpc(err);
       if (!PASSING.has(error.reason)) throw error;
-      // The RPC server says "not found" for an account that was just made, and also when it
-      // cannot look. So an account that is there for sure is asked for until a ledger is over.
+      // A server that is a ledger behind does not know an account that was just made. So for one
+      // that is there for sure, this goes on until a ledger is over.
       const isLate =
-        error.reason === "no_account" &&
+        error.reason !== "rejected" &&
         isThere(networkPassphrase, source) &&
         Date.now() - began < LEDGER_MS;
       if (attempt >= PREPARE_ATTEMPTS && !isLate) throw error;
@@ -298,9 +277,21 @@ export type TransactionGateway = {
 function gatewayOf(rpcUrl: string): TransactionGateway {
   const rpcServer = server(rpcUrl);
   return {
-    send: (tx) => rpcServer.sendTransaction(tx),
+    send: (tx) => {
+      // When the first machine is late, the next one gets the same transaction beside it. Then a
+      // no of one of them is not the last word while another may still have taken it.
+      let open = 0;
+      return soonest(async () => {
+        open += 1;
+        const answer = await rpcServer.sendTransaction(tx);
+        open -= 1;
+        const isTaken = answer.status === "PENDING" || answer.status === "DUPLICATE";
+        if (!isTaken && open > 0) throw new MergenError("unavailable");
+        return answer;
+      });
+    },
     status: async (hash) => {
-      const answer = await rpcServer.getTransaction(hash);
+      const answer = await soonest(() => rpcServer.getTransaction(hash));
       return {
         status: answer.status,
         ledgerTime: Number(answer.latestLedgerCloseTime),
@@ -357,11 +348,14 @@ export async function submitSigned(
     );
   for (let attempt = 1; attempt <= SEND_ATTEMPTS; attempt++) {
     let answer: Awaited<ReturnType<TransactionGateway["send"]>> | null = null;
+    const triedAt = now();
     try {
       answer = await gateway.send(signed);
     } catch {
       // The request may have arrived even though the answer did not.
       handedOver = true;
+      // Silence for that long is no broken connection: now it is time to look for it.
+      if (now() - triedAt >= HAND_OVER_AGAIN_SECONDS) break;
     }
     const status = answer?.status;
     if (status === "PENDING" || status === "DUPLICATE") {

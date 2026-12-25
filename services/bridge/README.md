@@ -73,7 +73,7 @@ Wallets and the Stellar SDK depend on these, and the tests pin each one.
 - In a query string, a leading space in `q` is read as `+`, because a literal `+` arrives as a space. `%2B` works as sent.
 - Every miss gets the same 404, byte for byte: an unknown, unlinked or expired number, a short name, another domain, `type=id` or any other type, a missing `q`, a body that is not that JSON object, an unknown path, any other method. A caller cannot tell these apart. A POST has one exception: a number without a live record gets 200 `{ "linked": false }`, the same bytes for an unknown, an unlinked and an expired one.
 - Only a record owned by a `G…` address is served.
-- The number service must answer within 2.5 seconds, or the answer is the 503. On the main network it has 6 seconds, because there it may have to ask a second Stellar server.
+- The number service must answer within 6 seconds, or the answer is the 503. That leaves it time to ask Stellar a second time when a server is slow.
 - Nothing is logged: not a URL, not a body, not a number. Observability is off in [wrangler.jsonc](wrangler.jsonc). A host that runs this service keeps its own request log, which this code does not control; see [services/hosted](../hosted/README.md#how-it-differs-from-local-development).
 
 ## Settings

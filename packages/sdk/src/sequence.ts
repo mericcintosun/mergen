@@ -1,4 +1,5 @@
 import type { FeeBumpTransaction, Transaction } from "@stellar/stellar-sdk";
+import { isMissing } from "./rpc";
 
 /**
  * Two transactions of one account, one right after the other.
@@ -50,10 +51,6 @@ export function comesNext(next: Transaction | FeeBumpTransaction): boolean {
   const last = used.get(keyOf(tx.networkPassphrase, tx.source));
   return last !== undefined && BigInt(tx.sequence) === last + 1n;
 }
-
-/** Horizon's answer about an account that it does not know. */
-const isMissing = (err: unknown): boolean =>
-  (err as { response?: { status?: number } } | null)?.response?.status === 404;
 
 /**
  * Asks again while the server that answers is behind. The last answer is taken as it is, because

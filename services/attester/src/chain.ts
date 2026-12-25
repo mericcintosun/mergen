@@ -184,7 +184,7 @@ async function newestLedger({ rpcUrl, fallbackRpcUrl }: Chain): Promise<number> 
 /**
  * Reads the live record that `attester` has for an identifier: this host's own attester, or
  * one of the two contracts. When the first RPC cannot answer and there is a second one,
- * that one is asked once. "Not linked" is an answer, so it is never asked twice.
+ * that one is asked. "Not linked" is an answer, so no other server is asked after it.
  */
 export async function readChain(
   chain: Chain,

@@ -12,3 +12,8 @@ process.exitCode = await run(process.argv.slice(2), {
     return askAtTerminal(question, process.stdin, process.stderr);
   },
 });
+
+// A slow server may still be about to answer a question that another one has settled. Nobody
+// waits for that any more, and it would keep the program running. Without such a question the
+// program is over before this timer, which does not keep it running either.
+setTimeout(() => process.exit(), 250).unref();

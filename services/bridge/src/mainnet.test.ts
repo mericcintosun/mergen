@@ -63,7 +63,7 @@ describe("the main network", () => {
     }
   });
 
-  it("gives the number service time to ask a second server, and then gives up", async () => {
+  it("gives the number service time to ask Stellar a second time, and then gives up", async () => {
     vi.useFakeTimers();
     vi.stubGlobal("AbortSignal", { ...AbortSignal, timeout: timeoutSignal });
     try {
@@ -81,7 +81,7 @@ describe("the main network", () => {
         return answer;
       };
       expect(await waited("mainnet")).toEqual({ status: 503, after: 6_000 });
-      expect(await waited(undefined)).toEqual({ status: 503, after: 2_500 });
+      expect(await waited(undefined)).toEqual({ status: 503, after: 6_000 });
     } finally {
       vi.useRealTimers();
       vi.unstubAllGlobals();

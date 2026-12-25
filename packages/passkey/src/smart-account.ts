@@ -23,6 +23,7 @@ import {
 import { KNOWN_AUTH_DIGEST_SCHEMES, createWebAuthnSigner, signerToScVal } from "smart-account-kit";
 import { fromBase64Url, type Bytes } from "./bytes";
 import { PasskeyError } from "./errors";
+import { soonest } from "./soonest";
 
 /** The published parts that a smart wallet is made of, on one network. */
 export interface SmartParts {
@@ -173,7 +174,7 @@ export async function ownerOf(
       .addOperation(new Contract(address).call(question, ...args))
       .setTimeout(30)
       .build();
-    const answer = await server.simulateTransaction(tx);
+    const answer = await soonest(() => server.simulateTransaction(tx));
     if (rpc.Api.isSimulationError(answer) || !answer.result) return undefined;
     return scValToNative(answer.result.retval);
   };
@@ -214,7 +215,7 @@ async function codeAt(
   address: string,
 ): Promise<{ code: string | null; ledger: number }> {
   const footprint = new Contract(address).getFootprint();
-  const { entries, latestLedger: ledger } = await server.getLedgerEntries(footprint);
+  const { entries, latestLedger: ledger } = await soonest(() => server.getLedgerEntries(footprint));
   const data = entries[0]?.val;
   if (!data) return { code: null, ledger };
   const value = data.type === "contractData" ? data.contractData.val : null;

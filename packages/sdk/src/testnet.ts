@@ -8,6 +8,7 @@ import {
   type xdr,
 } from "@stellar/stellar-sdk";
 import { INCLUSION_FEE } from "./contract-call";
+import { RPC_TIMEOUT_MS, soonest } from "./rpc";
 import { freshAccount, markMade } from "./sequence";
 import { classicAsset, type PayAsset } from "./checked-payment";
 import { getFetch, isObject, joinUrl, requestJson } from "./http";
@@ -142,7 +143,9 @@ export async function buyTestDollars(
 ): Promise<xdr.Operation | null> {
   try {
     const asset = classicAsset(dollars);
-    const found = await horizon.strictSendPaths(Asset.native(), DOLLARS_FROM_XLM, [asset]).call();
+    const found = await soonest(() =>
+      horizon.strictSendPaths(Asset.native(), DOLLARS_FROM_XLM, [asset]).call(),
+    );
     const best = [...found.records].sort(
       (a, b) => Number(b.destination_amount) - Number(a.destination_amount),
     )[0];
@@ -191,13 +194,15 @@ export async function createGuestKeys(
   const horizon = new Horizon.Server(opts.horizonUrl, {
     allowHttp: opts.horizonUrl.startsWith("http://"),
   });
+  // By itself, it waits for an answer for good.
+  horizon.httpClient.defaults.timeout = RPC_TIMEOUT_MS;
   const createOwner = Operation.createAccount({
     destination: owner.publicKey(),
     startingBalance: opts.ownerStartXlm ?? "5",
   });
   const submit = async (operations: xdr.Operation[]): Promise<string> => {
     const networkPassphrase = Networks.TESTNET;
-    const read = () => horizon.loadAccount(address);
+    const read = () => soonest(() => horizon.loadAccount(address));
     const source = await freshAccount(read, networkPassphrase, address);
     const builder = new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase });
     for (const operation of operations) builder.addOperation(operation);

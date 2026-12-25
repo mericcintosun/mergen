@@ -228,7 +228,8 @@ export type Refusal = {
  * is what the server's log says about an approval, for the case that one was not accepted.
  */
 export function errorFromRpc(err: unknown, refusal: Refusal | null = null): MergenError {
-  const text = err instanceof Error ? err.message : String(err);
+  // Anything can be thrown: the server's own error object, as it came, has no text of its own.
+  const text = err instanceof Error ? err.message : typeof err === "string" ? err : "";
   // The first line is how the call ended. Some servers add a log below it. When an approval was
   // not accepted, the numbers in there are those of the account's own contract, and they mean
   // something else than ours: a smart wallet's 6 is not "no account".

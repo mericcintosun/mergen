@@ -69,11 +69,8 @@ const NOT_FOUND_BODY = JSON.stringify({ detail: "not found" });
 /** The POST form's answer for a number that nobody has linked. */
 const NOT_LINKED_BODY = JSON.stringify({ linked: false });
 const UNAVAILABLE_BODY = JSON.stringify({ detail: "unavailable" });
-/**
- * How long the number service has to answer. On the main network it may ask a second Stellar
- * server when the first one stays silent, and that takes longer.
- */
-const LOOKUP_TIMEOUT_MS = { testnet: 2_500, mainnet: 6_000 };
+/** How long the number service has to answer. It may have to ask Stellar a second time. */
+const LOOKUP_TIMEOUT_MS = 6_000;
 /** Room for a name, the longest domain and the type; a larger body is not a lookup. */
 const MAX_BODY_LENGTH = 1024;
 
@@ -95,7 +92,6 @@ type Lookup = Found | { kind: "miss" } | { kind: "unavailable" };
 
 /** Asks the number service for a live record. The number goes in a POST body, never a URL. */
 async function lookup(env: BridgeEnv, number: string, clientIp: string | null): Promise<Lookup> {
-  const timeoutMs = LOOKUP_TIMEOUT_MS[onMainnet(env) ? "mainnet" : "testnet"];
   const init = (): RequestInit => ({
     method: "POST",
     headers: {
@@ -104,7 +100,7 @@ async function lookup(env: BridgeEnv, number: string, clientIp: string | null): 
     },
     // A wallet fills in the memo it is given, so it can pay into a shared account as well.
     body: JSON.stringify({ number, shared: true }),
-    signal: AbortSignal.timeout(timeoutMs),
+    signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
   });
 
   let res: Response | null = null;

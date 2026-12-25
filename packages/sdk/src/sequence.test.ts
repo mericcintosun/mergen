@@ -16,6 +16,7 @@ import { bytesToHex } from "@mergenpay/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prepareCheckedPayment } from "./checked-payment";
 import { submitSigned, type TransactionGateway } from "./contract-call";
+import { NO_ACCOUNT, accountAt } from "./fake-account";
 import { submitPayment } from "./payments";
 import { comesNext, freshAccount, freshSimulation, markMade, markUsed } from "./sequence";
 
@@ -44,6 +45,16 @@ const seenBy = (owner: Keypair, ...numbers: number[]) => {
     const number = numbers.length > 1 ? numbers.shift()! : numbers[0]!;
     return new Account(owner.publicKey(), String(number));
   });
+  return read;
+};
+
+/** What the server tells somebody who prepares a call: the last numbers it has seen, or nobody. */
+const serverSees = (...numbers: (number | null)[]) => {
+  const read = vi.fn(async () => {
+    const number = numbers.length > 1 ? numbers.shift()! : numbers[0]!;
+    return number === null ? NO_ACCOUNT : accountAt(number);
+  });
+  vi.spyOn(rpc.Server.prototype, "getLedgerEntries").mockImplementation(read);
   return read;
 };
 
@@ -231,8 +242,6 @@ const prepareNext = (payer: Keypair, networkPassphrase?: string) =>
   );
 
 describe("a payment from an account that was just made", () => {
-  /** The RPC server says the same when it knows no such account and when it cannot look. */
-  const notFound = new Error("Account not found: G…");
   beforeEach(() => {
     vi.spyOn(rpc.Server.prototype, "simulateTransaction").mockImplementation(
       simulatedBy({ ledger: 1 }),
@@ -242,25 +251,26 @@ describe("a payment from an account that was just made", () => {
   it("waits for a server that is a ledger behind", async () => {
     const payer = Keypair.random();
     markMade(Networks.TESTNET, payer.publicKey());
-    const read = seenBy(payer, 5);
-    for (let i = 0; i < 7; i++) read.mockRejectedValueOnce(notFound);
-    vi.spyOn(rpc.Server.prototype, "getAccount").mockImplementation(read);
+    const read = serverSees(...Array<null>(7).fill(null), 5);
     const next = await prepareNext(payer);
     expect(next.sequence).toBe("6");
     expect(read).toHaveBeenCalledTimes(8);
   });
 
   it("is given up after a ledger, and sooner when nobody made the account", async () => {
-    const tries = async (payer: Keypair) => {
-      const read = seenBy(payer, 5).mockRejectedValue(notFound);
-      vi.spyOn(rpc.Server.prototype, "getAccount").mockImplementation(read);
-      await expect(prepareNext(payer)).rejects.toMatchObject({ reason: "no_account" });
-      return read.mock.calls.length;
-    };
     const made = Keypair.random();
     markMade(Networks.TESTNET, made.publicKey());
-    expect(await tries(made)).toBe(9);
-    expect(await tries(Keypair.random())).toBe(4);
+    /** How often the server is asked about the account of this payer. */
+    const tries = async (payer: Keypair, read: ReturnType<typeof serverSees>, reason: string) => {
+      await expect(prepareNext(payer)).rejects.toMatchObject({ reason });
+      return read.mock.calls.length;
+    };
+    expect(await tries(made, serverSees(null), "no_account")).toBe(9);
+    expect(await tries(Keypair.random(), serverSees(null), "no_account")).toBe(4);
+    // The same while the server is too busy to look.
+    const busy = () => serverSees(null).mockRejectedValue(new Error("503"));
+    expect(await tries(made, busy(), "unavailable")).toBe(9);
+    expect(await tries(Keypair.random(), busy(), "unavailable")).toBe(4);
   });
 });
 
@@ -270,8 +280,7 @@ describe("a payment right after another one", () => {
     await through(
       submitSigned(RPC_URL, txOf(payer, 6), { gateway: gatewayOf(["PENDING"]).gateway }),
     );
-    const read = seenBy(payer, 5, 6);
-    vi.spyOn(rpc.Server.prototype, "getAccount").mockImplementation(read);
+    const read = serverSees(5, 6);
     vi.spyOn(rpc.Server.prototype, "simulateTransaction").mockImplementation(
       simulatedBy({ ledger: 1 }),
     );
@@ -284,7 +293,7 @@ describe("a payment right after another one", () => {
     const payer = Keypair.random();
     const { gateway } = gatewayOf(["PENDING"], "SUCCESS", 100);
     await through(submitSigned(RPC_URL, txOf(payer, 6, "a shared network"), { gateway }));
-    vi.spyOn(rpc.Server.prototype, "getAccount").mockImplementation(seenBy(payer, 6));
+    serverSees(6);
     const simulate = simulatedBy(
       { ledger: 99, error: "HostError: Error(Contract, #13)" },
       { ledger: 100 },
@@ -299,7 +308,7 @@ describe("a payment right after another one", () => {
     const payer = Keypair.random();
     const { gateway } = gatewayOf(["PENDING"], "SUCCESS", 100);
     await through(submitSigned(RPC_URL, txOf(payer, 6, "a strict network"), { gateway }));
-    vi.spyOn(rpc.Server.prototype, "getAccount").mockImplementation(seenBy(payer, 6));
+    serverSees(6);
     const simulate = simulatedBy({ ledger: 100, error: "HostError: Error(Contract, #13)" });
     vi.spyOn(rpc.Server.prototype, "simulateTransaction").mockImplementation(simulate);
     await expect(prepareNext(payer, "a strict network")).rejects.toMatchObject({ code: 13 });

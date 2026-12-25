@@ -1,4 +1,4 @@
-import { rpc, xdr, Account, Contract, Keypair, StrKey } from "@stellar/stellar-sdk";
+import { rpc, xdr, Contract, Keypair, StrKey } from "@stellar/stellar-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import interfaceSource from "../../../contracts/interface/src/lib.rs?raw";
 import mandateSource from "../../../contracts/mandate/src/lib.rs?raw";
@@ -12,6 +12,7 @@ import {
   explain,
   reasonForCode,
 } from "./errors";
+import { accountAt } from "./fake-account";
 
 /** Every `Name = 123,` of the error lists in the contracts' source. */
 function codesIn(source: string): Map<number, string> {
@@ -79,6 +80,8 @@ describe("what an RPC server answers", () => {
     expect(reason("HostError: Error(Auth, InvalidAction)\nEvent log")).toBe("declined");
     expect(reason("HostError: Error(Budget, ExceededLimit)")).toBe("rejected");
     expect(reason("Account not found: GABC")).toBe("no_account");
+    // A server's error object is thrown as it came. This one cannot even be turned into text.
+    expect(errorFromRpc({ toString: null }).reason).toBe("unavailable");
     expect(reason("fetch failed")).toBe("unavailable");
   });
 });
@@ -150,9 +153,7 @@ describe("an approval that is not accepted", () => {
   async function refusedCall(...names: (keyof typeof EVENTS)[]) {
     vi.useFakeTimers();
     const payer = Keypair.random().publicKey();
-    vi.spyOn(rpc.Server.prototype, "getAccount").mockImplementation(
-      async (id) => new Account(id, "7"),
-    );
+    vi.spyOn(rpc.Server.prototype, "getLedgerEntries").mockResolvedValue(accountAt(7));
     const simulate = vi
       .spyOn(rpc.Server.prototype, "simulateTransaction")
       .mockReset()

@@ -336,6 +336,38 @@ describe("coming back", () => {
     chain.offline = true;
     expect((await failure(openSmartWallet())).reason).toBe("offline");
   });
+
+  it("waits a few seconds for a slow server of Stellar's, and not for good", async () => {
+    const before = await make();
+    const silent = vi.fn(() => new Promise<Response>(() => {}));
+    // The first question of each kind never gets an answer.
+    const kinds = new Set<string>();
+    const slowAtFirst = vi.fn((url: string, init?: RequestInit) => {
+      const { method } = JSON.parse(String(init?.body)) as { method: string };
+      if (kinds.has(method)) return chain.fetch(url, init);
+      kinds.add(method);
+      return silent();
+    });
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("fetch", slowAtFirst);
+      const after = openSmartWallet();
+      for (const kind of [1, 2]) {
+        await vi.waitFor(() => expect(kinds.size).toBe(kind));
+        await vi.advanceTimersByTimeAsync(3_000);
+      }
+      expect((await after).address).toBe(before.address);
+      expect([...kinds]).toEqual(["getLedgerEntries", "simulateTransaction"]);
+
+      vi.stubGlobal("fetch", silent.mockClear());
+      const failed = failure(openSmartWallet());
+      await vi.waitFor(() => expect(silent).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect((await failed).reason).toBe("offline");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("coming back where nobody knows which kind it is", () => {

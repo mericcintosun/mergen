@@ -13,6 +13,7 @@ import {
 } from "@stellar/stellar-sdk";
 import type { PayAsset } from "./checked-payment";
 import { INCLUSION_FEE } from "./contract-call";
+import { isMissing, soonest } from "./rpc";
 import { freshAccount, markUsed } from "./sequence";
 
 /**
@@ -26,11 +27,8 @@ export async function buildPayment(opts: {
   amountXlm: string;
   memoText?: string;
 }): Promise<Transaction> {
-  const source = await freshAccount(
-    () => opts.horizon.loadAccount(opts.from),
-    Networks.TESTNET,
-    opts.from,
-  );
+  const read = () => soonest(() => opts.horizon.loadAccount(opts.from));
+  const source = await freshAccount(read, Networks.TESTNET, opts.from);
   let builder = new TransactionBuilder(source, {
     fee: INCLUSION_FEE,
     networkPassphrase: Networks.TESTNET,
@@ -188,9 +186,9 @@ export async function checkPayerFunds(opts: {
 }): Promise<PayerFunds> {
   let account: Awaited<ReturnType<Horizon.Server["loadAccount"]>>;
   try {
-    account = await opts.horizon.loadAccount(opts.account);
+    account = await soonest(() => opts.horizon.loadAccount(opts.account));
   } catch (err) {
-    if ((err as { response?: { status?: number } })?.response?.status === 404) return "no_account";
+    if (isMissing(err)) return "no_account";
     throw err;
   }
   const native = account.balances.find((line) => line.asset_type === "native");
@@ -352,14 +350,11 @@ export function watchPayments(
   // Where "now" was when watching started. A poll cannot use the word: Horizon answers
   // cursor=now with an empty page every time, so a poll from there never sees anything.
   // "0" is the beginning: an account with no payments yet has none to skip.
-  const start: Promise<string | null> = payments()
-    .order("desc")
-    .limit(1)
-    .call()
-    .then(
-      (page) => page.records[0]?.paging_token ?? "0",
-      () => null,
-    );
+  const newest = () => soonest(() => payments().order("desc").limit(1).call());
+  const start: Promise<string | null> = newest().then(
+    (page) => page.records[0]?.paging_token ?? "0",
+    () => null,
+  );
 
   const handle = (rec: Horizon.ServerApi.OperationRecord) => {
     if (stopped) return;
@@ -379,10 +374,10 @@ export function watchPayments(
       cursor ??= await start;
       if (cursor === null) {
         // Not even the starting point could be read: take it now.
-        const newest = await payments().order("desc").limit(1).call();
-        cursor = newest.records[0]?.paging_token ?? "0";
+        cursor = (await newest()).records[0]?.paging_token ?? "0";
       }
-      const page = await payments().cursor(cursor).order("asc").limit(50).call();
+      const from = cursor;
+      const page = await soonest(() => payments().cursor(from).order("asc").limit(50).call());
       for (const rec of page.records) handle(rec as Horizon.ServerApi.OperationRecord);
     } catch (e) {
       opts.onError?.(e);
@@ -415,12 +410,10 @@ export function watchPayments(
 export async function recentIncomingPayments(
   opts: { horizon: Horizon.Server; account: string; limit?: number } & IncomingOptions,
 ): Promise<IncomingPaymentSummary[]> {
-  const page = await opts.horizon
-    .payments()
-    .forAccount(opts.account)
-    .order("desc")
-    .limit(opts.limit ?? 20)
-    .call();
+  const { horizon, account, limit = 20 } = opts;
+  const page = await soonest(() =>
+    horizon.payments().forAccount(account).order("desc").limit(limit).call(),
+  );
   return [...page.records]
     .reverse()
     .flatMap((rec) => incomingOf(rec as Horizon.ServerApi.OperationRecord, opts.account, opts));
@@ -434,8 +427,7 @@ export async function readPaymentMemo(
   horizon: Horizon.Server,
   hash: string,
 ): Promise<string | null> {
-  const tx = await horizon.transactions().transaction(hash).call();
-  return textMemo(tx);
+  return textMemo(await soonest(() => horizon.transactions().transaction(hash).call()));
 }
 
 /** stellar.expert links, for example explorerUrl("https://stellar.expert/explorer/testnet", "tx", hash). */

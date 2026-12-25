@@ -21,7 +21,8 @@ import {
 } from "./contract-call";
 import type { TelegramAttester } from "./deployment";
 import { CODES, MergenError } from "./errors";
-import { getFetch, isObject, requestJson } from "./http";
+import { isObject } from "./http";
+import { askRpc } from "./rpc";
 
 /**
  * Client for the Mergen directory contract (contracts/directory) on Stellar testnet.
@@ -162,12 +163,7 @@ type LedgerSource = { rpcUrl: string; fetch?: DirectoryConfig["fetch"] };
 
 /** Asks the server for its newest closed ledger. Throws MergenError("unavailable"). */
 async function askForLedger(cfg: LedgerSource): Promise<{ sequence: number; closeTime: unknown }> {
-  const res = await requestJson(getFetch(cfg.fetch), cfg.rpcUrl, {
-    method: "POST",
-    body: { jsonrpc: "2.0", id: 1, method: "getLatestLedger" },
-  });
-  const result = res && res.status === 200 && isObject(res.body) ? res.body.result : null;
-  const { sequence, closeTime } = isObject(result) ? result : {};
+  const { sequence, closeTime } = await askRpc(cfg, "getLatestLedger");
   if (typeof sequence !== "number" || !Number.isInteger(sequence) || sequence <= 0) {
     throw new MergenError("unavailable");
   }

@@ -2,6 +2,7 @@
 import { Horizon, Networks, TransactionBuilder, type Transaction } from "@stellar/stellar-sdk";
 import type { PayAsset } from "./checked-payment";
 import { INCLUSION_FEE } from "./contract-call";
+import { isMissing, soonest } from "./rpc";
 import { freshAccount } from "./sequence";
 import { buyTestDollars } from "./testnet";
 
@@ -17,9 +18,9 @@ export async function readBalances(opts: {
 }): Promise<Record<string, string> | null> {
   let lines: Awaited<ReturnType<Horizon.Server["loadAccount"]>>["balances"];
   try {
-    ({ balances: lines } = await opts.horizon.loadAccount(opts.account));
+    ({ balances: lines } = await soonest(() => opts.horizon.loadAccount(opts.account)));
   } catch (err) {
-    if ((err as { response?: { status?: number } })?.response?.status === 404) return null;
+    if (isMissing(err)) return null;
     throw err;
   }
   const held = (asset: Pick<PayAsset, "code" | "issuer">) =>
@@ -49,7 +50,8 @@ export async function prepareTestDollars(opts: {
   if (!buy) return null;
   const { horizon, account } = opts;
   const networkPassphrase = Networks.TESTNET;
-  const source = await freshAccount(() => horizon.loadAccount(account), networkPassphrase, account);
+  const read = () => soonest(() => horizon.loadAccount(account));
+  const source = await freshAccount(read, networkPassphrase, account);
   return new TransactionBuilder(source, { fee: INCLUSION_FEE, networkPassphrase })
     .addOperation(buy)
     .setTimeout(180)
