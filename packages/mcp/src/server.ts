@@ -291,9 +291,12 @@ export function createServer(
         return refuse(`"${text}" is not in the budget. It has: ${names}.`, "not_a_listed_person");
       }
       const earlierOne = stillOpen();
-      if (earlierOne && !earlierOne.ending) {
+      if (earlierOne && (!earlierOne.ending || earlierOne.ending.status === "unknown")) {
+        const where = earlierOne.ending
+          ? "was sent, and it is not known yet how it ended"
+          : "is still on its way";
         return refuse(
-          `An earlier payment (${earlierOne.what}) is still on its way, and this assistant sends one at a time. Ask payment_status, without a hash, how it ended. Then call pay_person again only if this is another payment that the user asked for.`,
+          `An earlier payment (${earlierOne.what}) ${where}. This assistant sends one at a time. Ask payment_status, without a hash, how it ended. Then call pay_person again only if this is another payment that the user asked for.`,
           "earlier_payment_open",
         );
       }
@@ -346,6 +349,9 @@ export function createServer(
         timer = setTimeout(() => resolve(null), answerWithinMs);
       });
       const ending = await Promise.race([work, tooLong]);
+      // What is left of the budget belongs to the answer, so the same time counts for it.
+      const left = ending?.status === "paid" ? readBudget(places).catch(() => null) : null;
+      const budget = await Promise.race([left, tooLong]);
       clearTimeout(timer);
       if (ending === null) {
         return answer(
@@ -354,11 +360,12 @@ export function createServer(
         );
       }
       // A host that has stopped waiting does not read this answer: it is kept for the next call.
-      if (!ctx.mcpReq.signal.aborted && open === sending) open = null;
+      // And while nobody knows how the payment ended, no other one follows it.
+      const isRead = !ctx.mcpReq.signal.aborted;
+      if (isRead && ending.status !== "unknown" && open === sending) open = null;
       switch (ending.status) {
         case "paid": {
           const { hash } = ending;
-          const budget = await readBudget(places).catch(() => null);
           const rest = budget ? `\n${budgetLine(budget, asset)}` : "";
           return answer(`Paid ${amount} ${asset} to ${person.name}.\n${link(hash)}${rest}`, {
             status: "paid",
@@ -397,7 +404,7 @@ export function createServer(
       }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    async ({ hash: asked }) => {
+    async ({ hash: asked }, ctx) => {
       let hash = asked;
       if (hash === undefined) {
         const last = stillOpen();
@@ -409,12 +416,28 @@ export function createServer(
             { status: "unknown" },
           );
         }
-        open = null;
-        if (ending.status !== "unknown") return tell(what, ending);
+        if (ending.status !== "unknown") {
+          open = null;
+          return tell(what, ending);
+        }
         hash = ending.hash;
       }
-      const { status, ledgerTime } = await paymentStatus(deployment.rpcUrl, hash);
       const data = { hash, url: link(hash) };
+      const seen = await paymentStatus(deployment.rpcUrl, hash).catch(() => null);
+      if (!seen) {
+        return answer(
+          `Stellar could not be asked just now. Ask again in a moment, and do not pay again before the answer.\n${link(hash)}`,
+          { status: "unknown", ...data },
+        );
+      }
+      const { status, ledgerTime } = seen;
+      const end = lastMoment.get(hash);
+      const neverTaken = status === "unknown" && end !== undefined && ledgerTime > end;
+      // It keeps the next payment waiting until its own end is known, and no longer.
+      const isKnown = status !== "unknown" || neverTaken;
+      const isRead = !ctx.mcpReq.signal.aborted;
+      const { ending } = open ?? {};
+      if (isKnown && isRead && ending?.status === "unknown" && ending.hash === hash) open = null;
       if (status === "paid") return answer(`It went through.\n${link(hash)}`, { status, ...data });
       if (status === "failed") {
         return answer(
@@ -422,8 +445,7 @@ export function createServer(
           { status, ...data },
         );
       }
-      const end = lastMoment.get(hash);
-      if (end !== undefined && ledgerTime > end) {
+      if (neverTaken) {
         return answer(
           `No ledger took it, and none can any more. No money moved, so it is safe to pay again if the user still wants to.\n${link(hash)}`,
           { status: "not_paid", reason: "not_included", ...data },

@@ -12,7 +12,15 @@ import { NumberCard, Pictures, Spinner } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { textSwap } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { claimOf, guideChanges, isOn, loginBehind, newsOf, type Mine } from "@/state/machine";
+import {
+  claimOf,
+  guideChanges,
+  isOn,
+  isTrying,
+  loginBehind,
+  newsOf,
+  type Mine,
+} from "@/state/machine";
 import { formatMoney } from "@/state/money";
 import { useMergen } from "@/state/store";
 import type { Wallet } from "@/state/wallets/types";
@@ -121,7 +129,7 @@ export function NumberHome() {
           <ActionButton
             icon={ArrowLeftRight}
             onClick={() => setTray("move")}
-            disabled={busy || !on}
+            disabled={busy || !on || isTrying(state)}
             opens
           >
             {t("number.move")}

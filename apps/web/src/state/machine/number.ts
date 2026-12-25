@@ -9,7 +9,7 @@ import type { Wallet, WalletKind } from "../wallets/types";
 import type { Event } from "./events";
 import { SAMPLE_E164, freshGuide, freshPay, nothingReceived } from "./initial";
 import { hasTabs } from "./selectors";
-import { NOT_SENT, claimOf, isChanging, isSending, record, tick } from "./shared";
+import { NOT_SENT, claimOf, isChanging, isSending, isTrying, record, tick } from "./shared";
 import type { AfterMove, ChangeFailure, Claim, Mine, NumberSource, State } from "./types";
 
 type Setup = Extract<Mine, { kind: "setup" }>;
@@ -199,7 +199,8 @@ export function numberStep(state: State, event: Event): State {
 
     /* ----- move it to another wallet */
     case "MOVE_REQUESTED":
-      if (mine.kind !== "linked") return state;
+      // The two payments of the last change get their answers first: they are about that one.
+      if (mine.kind !== "linked" || isTrying(state)) return state;
       return {
         ...state,
         mine: { kind: "moving", claim: mine.claim, to: event.to, stage: "wallet", asked: null },

@@ -552,8 +552,13 @@ describe("submitSigned", () => {
    * A network that answers from two scripts, one answer per request; the last one repeats.
    * "lost" is a request whose answer never came. The clock moves with the pauses.
    */
-  function network(script: { send: string[]; status: Array<[string, number] | "lost"> }) {
-    let clock = END - 90;
+  function network(script: {
+    send: string[];
+    status: Array<[string, number] | "lost">;
+    /** What the clock says at first. */
+    from?: number;
+  }) {
+    let clock = script.from ?? END - 90;
     const asked = { send: 0, status: 0 };
     const next = <T>(list: T[], n: number) => list[Math.min(n, list.length - 1)]!;
     const gateway: TransactionGateway = {
@@ -605,6 +610,18 @@ describe("submitSigned", () => {
     // The second attempt is refused because the first one is already in a ledger.
     const net = network({ send: ["lost", "ERROR"], status: ["lost", ["SUCCESS", before]] });
     await expect(net.submit()).resolves.toEqual({ hash });
+  });
+
+  it("does not call one lost that an earlier call handed over, when nobody can say", async () => {
+    // Too late for a ledger by now, so it is refused. Whether one took it in time is another matter.
+    const sent = { send: ["ERROR"], from: END + 60 };
+    const found = network({ ...sent, status: ["lost", ["SUCCESS", END + 60]] });
+    await expect(found.submit()).resolves.toEqual({ hash });
+    const never = network({ ...sent, status: ["lost", ["NOT_FOUND", END + 60]] });
+    await expect(never.submit()).rejects.toMatchObject({ reason: "not_included", hash });
+    const offline = network({ ...sent, status: ["lost"] });
+    await expect(offline.submit()).rejects.toMatchObject({ reason: "timeout", hash });
+    expect(offline.asked).toEqual({ send: 1, status: 2 });
   });
 
   it("keeps asking until no ledger can take it any more", async () => {

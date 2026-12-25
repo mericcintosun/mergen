@@ -355,6 +355,16 @@ describe("changing the wallet behind it", () => {
     expect(page.text().split(words("move.money"))).toHaveLength(2);
   });
 
+  it("waits until the two payments of the last change have their answers", async () => {
+    const state = linkedState(PASSKEY);
+    const fresh = { status: "sending", href: null } as const;
+    const sending = { ...state, guide: { ...state.guide, afterMove: { old: null, fresh } } };
+    const page = await show(<NumberScreen />, { state: sending });
+    expect(page.find("number.move")?.disabled).toBe(true);
+    // Nothing is in the way of turning it off.
+    expect(page.find("number.off")?.disabled).toBe(false);
+  });
+
   it("says which wallet has to approve, with a way out", async () => {
     const answer = deferred<string>();
     const page = await show(<NumberScreen />, {

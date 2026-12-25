@@ -340,11 +340,11 @@ export async function submitSigned(
 
   // True once the network has the transaction, or may have it.
   let handedOver = false;
-  /** Whether a ledger has it already, because an earlier call handed it over. */
+  /** Whether a ledger has it, or may have it, because an earlier call handed it over. */
   const taken = () =>
     gateway.status(hash).then(
       ({ status }) => status === "SUCCESS" || status === "FAILED",
-      () => false,
+      () => true,
     );
   for (let attempt = 1; attempt <= SEND_ATTEMPTS; attempt++) {
     let answer: Awaited<ReturnType<TransactionGateway["send"]>> | null = null;

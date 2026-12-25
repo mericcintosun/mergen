@@ -163,6 +163,108 @@ describe("two payments after a change of wallets", () => {
     expect(world.sent).toHaveLength(2);
   });
 
+  it("sends the new one that may have arrived again, and never a second one beside it", async () => {
+    const { app, sendBoth, trials } = await moved();
+    const answer = vi.mocked(app.sdk.submitSigned).getMockImplementation()!;
+    const lost = async () => {
+      throw refusal("timeout", hashOf("a"));
+    };
+    vi.mocked(app.sdk.submitSigned).mockImplementationOnce(answer).mockImplementationOnce(lost);
+    await sendBoth();
+    expect(trials()).toMatchObject({ old: { status: "stopped" }, fresh: { status: "failed" } });
+    const { calls } = vi.mocked(app.sdk.submitSigned).mock;
+    const isSame = () => expect(calls.at(-1)![1]).toBe(calls[1]![1]);
+    vi.mocked(app.sdk.prepareCheckedPayment).mockClear();
+
+    // Still nobody to ask.
+    vi.mocked(app.sdk.submitSigned).mockImplementationOnce(lost);
+    await sendBoth();
+    expect(trials()).toMatchObject({ fresh: { status: "failed" } });
+    isSame();
+    // Now there is, and it says that this one arrived.
+    await sendBoth();
+    expect(trials()).toMatchObject({ fresh: { status: "arrived", href: txHref(hashOf("a")) } });
+    isSame();
+    expect(calls).toHaveLength(4);
+    expect(app.sdk.prepareCheckedPayment).not.toHaveBeenCalled();
+  });
+
+  it("makes another new one as soon as it is sure that the last one never arrived", async () => {
+    const { app, sendBoth, trials } = await moved();
+    const answer = vi.mocked(app.sdk.submitSigned).getMockImplementation()!;
+    const ends = (reason: DirectoryErrorReason) => async () => {
+      throw refusal(reason, hashOf("a"));
+    };
+    vi.mocked(app.sdk.submitSigned)
+      .mockImplementationOnce(answer)
+      .mockImplementationOnce(ends("timeout"))
+      .mockImplementationOnce(ends("not_included"));
+    await sendBoth();
+    await sendBoth();
+    expect(trials()).toMatchObject({ fresh: { status: "arrived" } });
+    const [, first, again, second] = vi.mocked(app.sdk.submitSigned).mock.calls;
+    expect(again![1]).toBe(first![1]);
+    expect(second![1]).not.toBe(first![1]);
+  });
+
+  it("starts with another new one after the next change", async () => {
+    const { app, sendBoth, trials } = await moved();
+    const answer = vi.mocked(app.sdk.submitSigned).getMockImplementation()!;
+    vi.mocked(app.sdk.submitSigned)
+      .mockImplementationOnce(answer)
+      .mockImplementationOnce(async () => {
+        throw refusal("timeout", hashOf("a"));
+      });
+    await sendBoth();
+    vi.mocked(app.sdk.prepareCheckedPayment).mockRejectedValueOnce(refusal("unavailable"));
+    app.dispatch({ type: "MOVE_REQUESTED", to: null });
+    await app.effects.move("test");
+    await sendBoth();
+    expect(trials()).toMatchObject({ old: null, fresh: { status: "arrived" } });
+    const [, before, after] = vi.mocked(app.sdk.submitSigned).mock.calls;
+    expect(after![1]).not.toBe(before![1]);
+  });
+
+  it("gives every kept payment a place behind the one before it", async () => {
+    const { app, sendBoth } = await moved();
+    await sendBoth();
+    // A second change, while our test wallet is where it was: a ledger may still take the first.
+    app.dispatch({ type: "GUIDE_RESTARTED" });
+    app.dispatch({ type: "MOVE_REQUESTED", to: null });
+    await app.effects.move("test");
+    await sendBoth();
+    const sent = vi.mocked(app.sdk.submitSigned).mock.calls.map(([, tx]) => tx.sequence);
+    expect(sent.filter((place) => place !== "101")).toEqual(["1101", "2101"]);
+  });
+
+  it("are waited for as long as makes sense: the new one to its end, the old one not", async () => {
+    const { app, sendBoth, trials } = await moved();
+    const answer = vi.mocked(app.sdk.submitSigned).getMockImplementation()!;
+    const slow = deferred<{ hash: string }>();
+    const never = deferred<{ hash: string }>();
+    vi.useFakeTimers();
+    try {
+      vi.mocked(app.sdk.submitSigned).mockImplementationOnce(() => never.promise);
+      const first = sendBoth();
+      await vi.advanceTimersByTimeAsync(45_000);
+      await first;
+      // It is the same payment when it is sent again, so nobody pays twice.
+      expect(trials()).toMatchObject({ old: { status: "failed" }, fresh: { status: "waiting" } });
+
+      vi.mocked(app.sdk.submitSigned)
+        .mockImplementationOnce(answer)
+        .mockImplementationOnce(() => slow.promise);
+      const second = sendBoth();
+      await vi.advanceTimersByTimeAsync(110_000);
+      expect(trials()).toMatchObject({ old: { status: "stopped" }, fresh: { status: "sending" } });
+      slow.resolve({ hash: hashOf("a") });
+      await second;
+      expect(trials()).toMatchObject({ fresh: { status: "arrived" } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("stay as they are when another change does not go through", async () => {
     const { app, sendBoth, trials } = await moved();
     const before = trials();
@@ -201,19 +303,23 @@ describe("two payments after a change of wallets", () => {
     expect(app.state().guide.done.again).toBe(true);
   });
 
-  it("never holds the change up for long", async () => {
+  it("waits for the first one on a slow line, and never holds the change up for long", async () => {
     vi.useFakeTimers();
     try {
-      const world = network();
-      const never = deferred<Transaction>();
-      const moving = moved({
-        ...world,
-        sdk: { ...world.sdk, prepareCheckedPayment: () => never.promise },
-      });
-      await vi.advanceTimersByTimeAsync(8_000);
-      const { app, trials } = await moving;
-      expect(app.state().mine.kind).toBe("linked");
-      expect(trials()!.old).toBeNull();
+      const oldAfter = async (ms: number) => {
+        const world = network();
+        const slowly: typeof world.sdk.prepareCheckedPayment = async (...asked) => {
+          await new Promise((resolve) => setTimeout(resolve, ms));
+          return world.sdk.prepareCheckedPayment!(...asked);
+        };
+        const moving = moved({ ...world, sdk: { ...world.sdk, prepareCheckedPayment: slowly } });
+        await vi.advanceTimersByTimeAsync(15_000);
+        const { app, trials } = await moving;
+        expect(app.state().mine.kind).toBe("linked");
+        return trials()!.old;
+      };
+      expect(await oldAfter(9_000)).toEqual({ status: "waiting", href: null });
+      expect(await oldAfter(60_000)).toBeNull();
     } finally {
       vi.useRealTimers();
     }

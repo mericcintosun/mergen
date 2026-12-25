@@ -73,8 +73,8 @@ async function connect(
   const [ours, theirs] = InMemoryTransport.createLinkedPair();
   await createServer(assistant, undefined, options).connect(theirs);
   await client.connect(ours);
-  return async (name: string, args: Record<string, unknown> = {}) => {
-    const result = await client.callTool({ name, arguments: args });
+  return async (name: string, args: Record<string, unknown> = {}, signal?: AbortSignal) => {
+    const result = await client.callTool({ name, arguments: args }, { signal });
     const [first] = result.content as { type: string; text: string }[];
     return { text: first!.text, data: result.structuredContent, isError: result.isError === true };
   };
@@ -204,6 +204,50 @@ describe("the assistant's tools", () => {
     expect(unknown).toMatchObject({ isError: false, data: { status: "unknown", hash: HASH } });
     expect(unknown.text).toContain("Do not pay again");
   });
+
+  it("send no other payment until it is known how the last one ended", async () => {
+    const call = await connect();
+    const ada = { person: "Ada", amount: "1" };
+    spend.mockRejectedValueOnce(new sdk.MergenError("timeout", null, HASH));
+    await call("pay_person", ada);
+    const gaveUpAt = Math.floor(Date.now() / 1000);
+
+    // Stellar cannot be asked, and then a server answers that is behind.
+    for (const noAnswer of [
+      () => Promise.reject(new Error("timeout of 15000 ms exceeded")),
+      () => Promise.resolve({ status: "unknown", ledgerTime: gaveUpAt - 60 } as const),
+    ]) {
+      status.mockImplementation(noAnswer);
+      const asked = await call("payment_status");
+      expect(asked).toMatchObject({ isError: false, data: { status: "unknown", hash: HASH } });
+      expect(asked.text).toContain("do not pay again");
+      const again = await call("pay_person", ada);
+      expect(again).toMatchObject({ isError: true, data: { reason: "earlier_payment_open" } });
+      expect(again.text).toContain("it is not known yet how it ended");
+    }
+    expect(spend).toHaveBeenCalledTimes(1);
+
+    status.mockResolvedValue({ status: "paid", ledgerTime: gaveUpAt });
+    expect((await call("payment_status")).text).toContain("It went through.");
+    expect((await call("payment_status")).data).toMatchObject({ status: "none" });
+    expect((await call("pay_person", ada)).data).toMatchObject({ status: "paid" });
+    expect(spend).toHaveBeenCalledTimes(2);
+  });
+
+  it("go on when no ledger took the last payment, also when they are asked by its hash", async () => {
+    const call = await connect();
+    const ada = { person: "Ada", amount: "1" };
+    spend.mockRejectedValueOnce(new sdk.MergenError("timeout", null, HASH));
+    await call("pay_person", ada);
+    status.mockResolvedValue({ status: "unknown", ledgerTime: Math.floor(Date.now() / 1000) + 60 });
+    // The end of another payment says nothing about this one.
+    status.mockResolvedValueOnce({ status: "paid", ledgerTime: 0 });
+    await call("payment_status", { hash: "ef".repeat(32) });
+    expect((await call("pay_person", ada)).data).toMatchObject({ reason: "earlier_payment_open" });
+    const ended = await call("payment_status", { hash: HASH });
+    expect(ended.data).toMatchObject({ status: "not_paid", reason: "not_included" });
+    expect((await call("pay_person", ada)).data).toMatchObject({ status: "paid" });
+  });
 });
 
 describe("a payment that takes longer than a host waits for a tool", () => {
@@ -275,6 +319,57 @@ describe("a payment that takes longer than a host waits for a tool", () => {
 
     spend.mockResolvedValue({ hash: HASH });
     expect((await call("pay_person", ada)).data).toMatchObject({ status: "paid" });
+  });
+
+  it("is not forgotten when the host stops waiting while the budget is being read", async () => {
+    const call = await connect(undefined, { answerWithinMs: 1_000 });
+    readBudget.mockImplementation(() => new Promise(() => undefined));
+    const host = new AbortController();
+    const first = call("pay_person", ada, host.signal);
+    await vi.waitFor(() => expect(readBudget).toHaveBeenCalled());
+    host.abort();
+    await expect(first).rejects.toThrow();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    const again = await call("pay_person", ada);
+    expect(again).toMatchObject({ isError: true, data: { reason: "earlier_payment_ended" } });
+    expect(again.text).toContain("Paid 1.5 USDC to Ada. It went through.");
+    expect(spend).toHaveBeenCalledTimes(1);
+  });
+
+  it("is told in time, also when nobody says what is left of the budget", async () => {
+    const call = await connect(undefined, { answerWithinMs: 20 });
+    readBudget.mockImplementation(() => new Promise(() => undefined));
+    const paid = await call("pay_person", ada);
+    expect(paid).toMatchObject({ isError: false, data: { status: "paid", hash: HASH } });
+    expect(paid.text).not.toContain("left for");
+    // It has been told, so the next one goes out.
+    expect((await call("pay_person", ada)).data).toMatchObject({ status: "paid" });
+    expect(spend).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the next one waiting when nobody read the answer about its end", async () => {
+    const call = await connect();
+    spend.mockRejectedValueOnce(new sdk.MergenError("timeout", null, HASH));
+    await call("pay_person", ada);
+    let tell!: () => void;
+    const paid = { status: "paid", ledgerTime: Math.floor(Date.now() / 1000) } as const;
+    status
+      .mockReset()
+      .mockImplementation(() => new Promise((resolve) => (tell = () => resolve(paid))));
+    const host = new AbortController();
+    const asked = call("payment_status", {}, host.signal);
+    await vi.waitFor(() => expect(status).toHaveBeenCalled());
+    host.abort();
+    await expect(asked).rejects.toThrow();
+    tell();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect((await call("pay_person", ada)).data).toMatchObject({ reason: "earlier_payment_open" });
+
+    status.mockResolvedValue(paid);
+    expect((await call("payment_status")).data).toMatchObject({ status: "paid" });
+    expect((await call("pay_person", ada)).data).toMatchObject({ status: "paid" });
+    expect(spend).toHaveBeenCalledTimes(2);
   });
 
   it("passes on a refusal that came late, in the same words", async () => {

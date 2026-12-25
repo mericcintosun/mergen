@@ -175,7 +175,10 @@ describe("moving the number to another wallet", () => {
   });
 
   it("needs a number that nothing else is happening to", () => {
-    for (const state of [start, moving, unlinkedState()]) {
+    const record = recordInfo({ owner: addressOf("passkey") });
+    const done = { type: "MOVE_DONE", wallet: PASSKEY, record, kept: true, at: NOW } as const;
+    const sending = run(moving, done, { type: "AFTER_MOVE_REQUESTED" });
+    for (const state of [start, moving, unlinkedState(), sending]) {
       expect(run(state, { type: "MOVE_REQUESTED", to: null })).toBe(state);
     }
     expect(
