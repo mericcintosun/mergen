@@ -2,12 +2,19 @@
 
 Every change that a user or a developer can notice, newest first. Dates are in UTC. The commits behind each entry are in the git history.
 
-## Since v0.3.0
+## v0.3.1
 
-On the site and in this repository. The packages on npm are 0.3.0.
+The app shows a payment being stopped, and says on the way what each step means.
 
 ### 2026-12-25
 
+- **The practice login starts with a number that is free.** There are a hundred for everybody, and one that is linked stays so for a day. The page picked one by chance, and on 25 December up to five of them were in use at a time, most by our own tests: one person in twenty would have been told to try again with another. Now the app looks for a free one while you read, and the page starts with it.
+- **One slow server does not hold you up.** Several servers stand behind one address of Stellar's test network. On 25 December one of them sometimes took 10 to 26 seconds for an answer that otherwise takes half a second, and linking a number ended with "Mergen did not answer". Now a question that is still open after three seconds is asked again beside the first one, and the first answer counts. A payment that is signed is sent again after three seconds as well, and usually another server gets it, while the first one may still answer. That is safe: a ledger takes the same signed payment once. Stellar's other address, which knows what a wallet holds and what arrived, is asked in the same way: there the app could have waited for minutes. A wallet that asks for the address of a number gets its answer in the same way, where it got an error after 2.5 seconds.
+- **A server that is too busy to look no longer counts as "there is no such account".** Somebody whose wallet has money could read that it has no account on this network.
+- **Asking again about a payment that is already signed no longer gets a wrong no.** Stellar refuses such a payment the second time, because it is too late for it or because a ledger has it already. When Stellar could not be asked right then which of the two it was, the SDK said that no ledger had it. Whoever paid again after that could have paid twice.
+- **While the assistant's server runs, it sends no other payment until it is known how the last one ended,** also when Stellar cannot be asked at that moment. Before, asking then was enough to forget a payment that may have been made, and the next one could have been a second one for the same thing. The same could happen when the program that the assistant runs in stopped waiting right after a payment.
+- **After a change of wallets, the new payment is followed to its end.** On a bad connection the card said "That did not work" after 45 seconds, also about a payment that arrived a little later. When the connection is gone for so long that nobody can say how it ended, the next press asks about that same payment first. A new one is made only when it is sure that the last one never arrived.
+- **A change of wallets waits up to 15 seconds for the payment that will be stopped,** where it was 8: a slow line left that step out of the tour. The next change starts only when both payments of the last one have their answers.
 - **A sentence about other projects was wrong, and is corrected.** The README and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#similar-work) said that we had found no other contract on Stellar that checks the signature of a login. There are several, and one of them, Zarf, has been on the main network since August. Both places name them now. We know of none that does it for a phone number.
 - The [note on the curve under the proofs](SECURITY.md#known-and-not-solved-yet) says what one of the authors of the warning has added since.
 
@@ -31,7 +38,7 @@ Seven more AI agents used a local copy of the app, like somebody who sees it for
 - **Whoever uses a screen reader** is told less often about the same money, and hears that a monthly payment was stopped.
 - **In Safari, the switch for the look shows a moon again,** and not a dot.
 - **The site answers what they asked.** How it works says what Stellar is, that there is no way to a bank in this demo, and how to pay many people. The answer to whether you have to trust Mergen begins with "Partly". The comparison has a row for a payment that was approved before a change of wallets, and the [payment with two signatures](examples/two-approvals) has a place on the landing page. The page on privacy says what somebody could do who breaks the mathematics behind the proof.
-- **In the packages, for the version after 0.3.0:** the SDK waits for an account that it has just had made. Several servers stand behind one address of Stellar's test network. One that is a ledger behind says that there is no such account, and the first payment from it failed with that.
+- **In the packages, 0.3.1:** the SDK waits for an account that it has just had made. Several servers stand behind one address of Stellar's test network. One that is a ledger behind says that there is no such account, and the first payment from it failed with that.
 
 ### 2026-12-24
 
@@ -52,9 +59,9 @@ Most of this comes from five trial runs of version 0.3.0 by AI agents that had n
 - The landing page has a section about a number of one's own, with who gets it and who does not.
 - `pnpm dev` starts without waiting for a file of 17 MB from another server. It is fetched in the background, while the app runs already. On Windows it starts the three services as well, and [CI](.github/workflows/ci.yml) starts it there for every change.
 - The example [real-number](examples/real-number) takes another made-up number when the first one is in use, and unlinks it also when the payment fails.
-- The README compares a number with a name on Stellar, such as `dani.xlm`, and `pnpm chain:proof` runs in a fresh clone against the public site: it builds what it needs by itself. A [job](.github/workflows/demo.yml) runs it every six hours, so we hear about it when the public site stops working.
+- The README compares a number with a name on Stellar, such as `dani.xlm`, and `pnpm chain:proof` runs in a fresh clone against the public site: it builds what it needs by itself. A [job](.github/workflows/demo.yml) runs it several times a day, so we hear about it when the public site stops working.
 - [Which wallets can pay a number](docs/INTEGRATE.md#a-wallet-that-takes-namedomain) without knowing Mergen, by their own code, and which cannot.
-- **In the packages, for the version after 0.3.0:** `claimProvenNumber` takes the length of the link (`days`) and the practice login (`practice`), and tells an account at Telegram without a phone number apart (`not_a_phone`). `Deployment.practice`, `TESTNET_PRACTICE`, `isPracticeNumber` and `PRACTICE_RANGE` are new. With `includeEnded`, `resolvePhone` and `readDirectory` also say who had a number whose link has ended (`was`). None of them is on npm yet.
+- **In the packages, 0.3.1:** `claimProvenNumber` takes the length of the link (`days`) and the practice login (`practice`), and tells an account at Telegram without a phone number apart (`not_a_phone`). `Deployment.practice`, `TESTNET_PRACTICE`, `isPracticeNumber` and `PRACTICE_RANGE` are new. With `includeEnded`, `resolvePhone` and `readDirectory` also say who had a number whose link has ended (`was`).
 - **Sentences that said more than is so** are corrected on the site, in the app, in the guides and here, in three languages. Many Stellar wallets can pay a number, and not any. A number of one's own in a test wallet is linked for a day, which the menu now says as well. New pictures mean that a number _may_ have a new owner: the same person gets new ones after turning it off. A payment that repeats ends after five times.
 - axios 1.22.0 in place of 1.21.1, which a dependency of ours brings along and which has a published vulnerability.
 
@@ -210,7 +217,8 @@ The person behind the number: one can change wallets and keep the number, and th
 - A new landing page, with figures that answer when they are pressed, a comparison with other ways to be paid, and a film of the app in use.
 - Every page is in its HTML before the scripts arrive, in each language, so the words are there at once and without scripts.
 - A demo number stays linked for 7 days instead of 24 hours.
-- An amount in a currency that writes its sign like the dollar's (pesos, Canadian dollars) is written with its letters beside the dollars, as in "about MXN 92.59".
+- An amount in a currency that writes its sign like the dollar's (pesos, Canadian dollars) is written with its letters beside the dollars, as in "about MXN 92.59". In Spanish the dollar itself is written the way each country writes it, US$ in Colombia and USD in Mexico: `$` alone means the peso there.
+- The footer and the README link to the news on X.
 - The code is in folders by what a person does (`features`), with the state apart (`state/machine`, `state/effects`, `state/wallets`).
 
 **Packages** (0.2.0, on npm under [`@mergenpay`](https://www.npmjs.com/org/mergenpay) since 19 December; `@mergen` belongs to somebody else)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- New: `PRACTICE_RANGE`, the made-up numbers +1 212 555 0100 to 0199, and `isPracticeNumber`. The practice login of `@mergenpay/sdk` links these and no others.
+
 ## 0.3.0
 
 - A number has a second identifier, with the number itself inside: `deriveNumberIdentifier(e164, pepper, keyVersion)`. Real phone numbers are stored under it, now that a contract vouches for them in our place. `identifierForNumber` makes it with `2` as its last argument (`IdentifierVersion`). `deriveIdentifier` is as it was, and stays right for made-up numbers and for an attester of your own.

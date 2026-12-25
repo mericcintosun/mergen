@@ -25,7 +25,7 @@ npm start                  # pays
 
 The key that Fystack knows a request by is made from the reference. So when an answer is lost on the way, the next run asks again with the same key, and Fystack gives back the withdrawal that it has instead of making a second one. Fystack does that for 24 hours. After that the program does not ask by itself any more, and says what to look for in the dashboard. Fystack keeps a refusal in the same way, so the next request for that line gets a new key. And if `payouts.json` is lost and the line is changed as well, Fystack refuses the old key with other details, and the program says that a new payment needs a new reference.
 
-A line that cannot be read stops the whole payout before anything is sent, and the program says which one it is. The list has the sample number, +44 7700 900 100, which is always linked, and +44 7700 900 199, which nobody has linked, so you see both answers. Each line pays 1 test XLM.
+A line that cannot be read stops the whole payout before anything is sent, and the program says which one it is. The list has the sample number, +44 7700 900 100, which is linked until 18 March 2027, and +44 7700 900 199, which nobody has linked, so you see both answers. Each line pays 1 test XLM.
 
 Exit codes: 0 done, 1 something failed, 2 not configured, 3 a payment waits for approval. Without `.env` both programs say what is missing, send nothing and stop with 2.
 

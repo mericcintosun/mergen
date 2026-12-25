@@ -1,6 +1,6 @@
 {
   "name": "@mergenpay/sdk",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Pay a phone number on Stellar. Finds the person behind a number without telling anyone which number, and pays them only if the number still leads to the same wallet.",
   "keywords": [
     "stellar",

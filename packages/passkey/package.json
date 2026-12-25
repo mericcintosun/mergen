@@ -1,6 +1,6 @@
 {
   "name": "@mergenpay/passkey",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A Stellar account that opens with a passkey: no secret words, nothing stored",
   "keywords": [
     "stellar",

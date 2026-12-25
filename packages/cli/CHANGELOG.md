@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- `mergen pay`, right after it has made its test wallet, no longer fails because a server that is a ledger behind does not know the wallet yet. The fix is in `@mergenpay/sdk` 0.3.1.
+- One slow server of Stellar's no longer holds `find` and `pay` up. This fix is in the SDK too.
+- Asked with `--attester` or `--local`, `mergen find` says of a practice number that its login was a pretend one and proves nothing. With `--json`, `practice` is `true` then.
+
 ## 0.3.0
 
 - `mergen find` and `mergen pay` work with real phone numbers, now that a contract vouches for them in our place. Version 0.2.3 does not find those: it says that nobody has linked them.

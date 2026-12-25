@@ -69,7 +69,7 @@ export type Deployment = Readonly<{
   assets: readonly PayAsset[];
   /** Every blind answer is checked against this key. */
   lookupKey: LookupPublicKey;
-  /** A made-up number that is always linked, to try things with. */
+  /** A made-up number that is linked until 18 March 2027, to try things with. */
   sampleNumber: string;
 }>;
 

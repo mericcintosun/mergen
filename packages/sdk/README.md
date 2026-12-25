@@ -106,7 +106,7 @@ A `+number*domain` address (`toFederationAddress`) trusts the server of that dom
 
 ### The practice login
 
-**This needs a version newer than 0.3.0.**
+**This needs version 0.3.1 or newer.**
 
 An app can let people try all this without a number of their own, as the app on [the public site](https://mergen-pi.vercel.app/app) does. The demo has a second contract for that. It has the same code, but it believes a pretend login, whose key everybody knows. So its word counts for the made-up numbers +1 212 555 0100 to 0199 (`PRACTICE_RANGE`) and for nothing else. No function goes by it before your deployment names it:
 

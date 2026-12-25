@@ -46,7 +46,7 @@ In Claude Code: `claude mcp add mergen -- npx -y @mergenpay/mcp`. You can add th
 | `pay_person`     | Pays a person of the budget, with an optional public note                                    | Yes           |
 | `payment_status` | How a payment ended, for the rare case that nobody could say at once                         | No            |
 
-`pay_person` answers within 40 seconds, because a host waits about a minute for a tool and tells the assistant nothing after that. If Stellar has not decided by then, the answer is that the outcome is not known yet, and `payment_status` without a hash says how it ended. Until that is known the server sends no other payment, so an assistant that tries again cannot pay twice.
+`pay_person` answers within 40 seconds, because a host waits about a minute for a tool and tells the assistant nothing after that. If Stellar has not decided by then, the answer is that the outcome is not known yet, and `payment_status` without a hash says how it ended. Until that is known the server sends no other payment, so an assistant that tries again does not pay twice. It knows that only while it runs. After a new start, look at what `list_people` says is left of the budget before you pay again.
 
 ## What Stellar refuses
 

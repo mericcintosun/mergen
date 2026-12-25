@@ -380,7 +380,7 @@ The money stays in the payer's wallet. When a payment is due, anybody can trigge
 
 ## Real phone numbers
 
-People can link the number that they really have, and nobody has to take our word for it. They log in with [Telegram](https://core.telegram.org/bots/telegram-login), and Telegram signs an answer that names their number. Their own device makes a zero-knowledge proof about that answer, and a contract on Stellar checks the signature and the proof. Nobody has a key to that contract. No server of ours gets the number for this, and we can neither link a real number nor change one. [How it works](ARCHITECTURE.md#proving-a-real-number) has every step.
+People can link the number that they really have, and nobody has to take our word for it. They log in with [Telegram](https://core.telegram.org/bots/telegram-login), and Telegram signs an answer that names their number. Their own device makes a zero-knowledge proof about that answer, and a contract on Stellar checks the signature and the proof. Nobody has a key to that contract. No server of ours gets the number for this, and no key of ours can link a real number or change one. What is left to trust is Telegram, and our page while somebody links. [How it works](ARCHITECTURE.md#proving-a-real-number) has every step.
 
 **This needs version 0.3.0 of the packages or newer.** An older one does not find a number that was linked this way, and it still goes by our word for real numbers.
 
@@ -602,14 +602,14 @@ Functions that send one transaction (`createOrder`, `submitSigned` and others) t
 
 ## Costs, limits and versions
 
-Mergen takes no fee. This is what Stellar charged on the test network on 2026-12-17, and for real numbers on 2026-12-23:
+Mergen takes no fee. This is what Stellar charged on the test network on 2026-12-17, and for real numbers on 2026-12-23 and 24:
 
 | What                                       | Who pays      | XLM           |
 | ------------------------------------------ | ------------- | ------------- |
 | A payment                                  | The payer     | 0.001         |
 | Linking a number for a week                | Its owner     | 0.032         |
-| Linking a real one for 30 days             | Its owner     | 0.06          |
-| Moving or unlinking it                     | Its owner     | 0.002, 0.0005 |
+| Linking a real one for 30 days             | Its owner     | 0.03 to 0.06  |
+| Moving or unlinking it                     | Its owner     | 0.002, 0.0004 |
 | A standing order for 4 weeks, for 5 months | The payer     | 0.20, 0.98    |
 | A budget for an assistant, for 30 days     | The payer     | 0.19          |
 | A payment by the assistant                 | The assistant | 0.02          |
@@ -620,7 +620,7 @@ A made-up number of the demo stays linked for a week, and a real one for 30 days
 
 |                     | Version or address                                         |
 | ------------------- | ---------------------------------------------------------- |
-| `@mergenpay/*`      | 0.3.0, for Node 22.12 or newer and for browsers            |
+| `@mergenpay/*`      | 0.3.1, for Node 22.12 or newer and for browsers            |
 | Stellar SDK         | `@stellar/stellar-sdk` 17.5, as a peer dependency          |
 | Contracts           | `soroban-sdk` 30                                           |
 | Directory           | `CAYS7RJY5DZUD2HOCENVGOPHNY6HNMEA6LQJDJOOPD72XOX4RVOC2ZZP` |

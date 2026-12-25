@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.1
+
+Nothing that worked with 0.3.0 has to be changed.
+
+- **A payment right after `fundAccount` or `prepareTestDollars` waits for the new account.** Several servers stand behind one address of Stellar's test network. One that is a ledger behind says that there is no such account, and the first payment failed with that. Now the SDK asks again for up to six seconds, for an account that it has had made.
+- **One slow server behind Stellar's address does not hold a call up.** A question that is still open after three seconds is asked again beside the first one, once more after three more, and the first answer counts. Before, one late answer made a look-up `unavailable` after ten seconds, and held a payment up for fifteen. `submitSigned` sends a transaction again too when it has heard nothing for three seconds, and the first server may still answer. A question ends after 15 seconds in all. With a `fetch` of your own, that one can now be called up to three times for one question. Horizon is asked in the same way. Its questions had no end at all: with one silent server, `createGuestKeys` or `checkPayerFunds` could wait for five minutes.
+- **`submitSigned` with a transaction that an earlier call has sent gives no wrong `not_included`.** Stellar refuses it the second time, because it is too late or a ledger has it. When the question which of the two it was got no answer, that counted as "no ledger has it". Now it goes on asking, and says `timeout` when nobody can tell.
+- **`no_account` means that a server has looked.** Before, a payment could end with it when the server was only too busy to answer, for a wallet that has an account. That is `unavailable` now.
+- **`claimProvenNumber` takes `days`:** for how long the link lasts. Without it, a link lasts 30 days, which is also the most. Until a link ends, only its wallet can move it or turn it off, so a wallet that will be gone soon should not get a whole month.
+- **A practice login,** for an app that lets people try how a real number is linked without a number of their own. `startNumberProof` and `claimProvenNumber` take `practice: true`, and the deployment has to name the practice contract (`TESTNET_PRACTICE`). It counts for +1 212 555 0100 to 0199 and for no other number, and such a link lasts a day. Without it, nothing is different. [How to use it](https://github.com/mericcintosun/mergen/blob/main/packages/sdk/README.md#the-practice-login)
+- New is the error `not_a_phone`: a number that Telegram gives out itself (+888…), and that works nowhere else. 0.3.0 linked such a number, and nobody could pay it.
+- With `includeEnded`, `resolvePhone` and `readDirectory` also say who had a number whose link has ended (`was`), so that an app can offer to link it again. Nobody may be paid by it.
+
 ## 0.3.0
 
 **A contract vouches for real phone numbers now, in place of our number service.** The person logs in with Telegram, their device makes a zero-knowledge proof about the answer that Telegram has signed, and a contract on Stellar checks both. No server gets the number for this. It is on the test network, not audited, and only for trying out: see [Real phone numbers](https://github.com/mericcintosun/mergen/blob/main/packages/sdk/README.md#real-phone-numbers).

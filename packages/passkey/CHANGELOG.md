@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Opening or making a smart wallet does not wait for one slow server of Stellar's: a question that is still open after three seconds is asked again beside the first one. After 15 seconds without any answer it ends in `offline`. Before, it had no end of its own.
+
 ## 0.3.0
 
 No change. The five packages always have the same version.

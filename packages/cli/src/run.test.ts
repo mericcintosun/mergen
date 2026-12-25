@@ -318,7 +318,7 @@ describe("the command line", () => {
   it("names the command as people type it, and never the bare name", async () => {
     const { text } = await runWith(["--help"]);
     expect(text).toContain("npx @mergenpay/cli pay <number> <amount>");
-    expect(text).toContain("always linked:  npx @mergenpay/cli find +447700900100");
+    expect(text).toContain("until 18 March 2027:  npx @mergenpay/cli find +447700900100");
     // `mergen` without the scope is somebody else's package on npm.
     expect(text).not.toMatch(/(^|\s)mergen (find|pay)\b/);
   });

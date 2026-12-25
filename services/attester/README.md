@@ -178,7 +178,7 @@ The local Worker needs none of the next ones. They are for a host that only read
 
 On the main network `RPC_URL` is `https://mainnet.sorobanrpc.com` unless it is set.
 
-When there is a second RPC, the first one has 2.5 seconds for a question. If it cannot answer, the second one is asked once. "Not linked" is an answer, so it is never asked twice. The newest ledger, which a voucher needs, is asked for in the same way.
+When there is a second RPC, the first one has 2.5 seconds for a question. If it cannot answer, the second one is asked. "Not linked" is an answer, so no other server is asked after it. The newest ledger, which a voucher needs, is asked for in the same way.
 
 ## Limits and logging
 

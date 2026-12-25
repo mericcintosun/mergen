@@ -24,7 +24,7 @@ Options for both
   -h, --help        this text
   -v, --version     the version
 
-Try it with the sample number, which is always linked:  npx @mergenpay/cli find +447700900100`;
+Try it with the sample number, linked until 18 March 2027:  npx @mergenpay/cli find +447700900100`;
 
 export type Command = {
   name: "find" | "pay";
