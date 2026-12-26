@@ -27,7 +27,7 @@ export const film: Landing["film"] = {
   play: "Filmi oynat",
   pause: "Filmi durdur",
   caption: "Uygulama, uydurma bir numara ve test parasıyla kullanılırken.",
-  longer: "Hikâyenin tamamını izle (2:38, İngilizce)",
+  longer: "Hikâyenin tamamını izle (2:48, İngilizce)",
 };
 
 export const wallets: Landing["wallets"] = {

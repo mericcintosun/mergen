@@ -6,11 +6,11 @@
 [![Stellar: testnet and mainnet](https://img.shields.io/badge/Stellar-testnet%20%2B%20mainnet-17181a)](#on-stellars-main-network)
 [![npm: @mergenpay/sdk](https://img.shields.io/npm/v/%40mergenpay%2Fsdk?label=%40mergenpay%2Fsdk&color=1e5a47)](https://www.npmjs.com/package/@mergenpay/sdk)
 
-**Change wallets, keep your phone number. A Mergen payment signed for your old wallet but not yet completed is stopped, and the payer keeps the money.**
+**Get paid by phone number, even after you change wallets. Once your number leads to the new wallet, a Mergen payment that was signed for the old one is stopped, and the payer keeps the money.**
 
 ![Two phones on Stellar's test network: one pays the other's phone number; the other moves the number to a new wallet, and the next payment arrives there](docs/media/mergen-loop.webp)
 
-<sub>The app in use, with test money and a made-up number. The whole story in a [2:38 film](https://youtu.be/zUP_XEoZHAQ).</sub>
+<sub>The app in use, with test money and a made-up number. The whole story in a [2:48 film](https://youtu.be/THVFqczpwew).</sub>
 
 A wallet address belongs to a wallet. Change wallets, and everybody who saved the old address pays the wrong place. Paying a phone number instead is a known idea. Mergen adds four things. The newest is the last one, on the test network: for a real number, you do not have to take our word.
 

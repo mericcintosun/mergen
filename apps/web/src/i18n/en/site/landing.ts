@@ -29,7 +29,7 @@ export const film = {
   play: "Play the film",
   pause: "Pause the film",
   caption: "The app in use, with a made-up number and test money.",
-  longer: "Watch the whole story (2:38)",
+  longer: "Watch the whole story (2:48)",
 } as const;
 
 export const wallets = {

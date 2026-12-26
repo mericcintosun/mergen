@@ -27,7 +27,7 @@ export const film: Landing["film"] = {
   play: "Reproducir el video",
   pause: "Pausar el video",
   caption: "La app en uso, con un número inventado y dinero de prueba.",
-  longer: "Mira la historia completa (2:38, en inglés)",
+  longer: "Mira la historia completa (2:48, en inglés)",
 };
 
 export const wallets: Landing["wallets"] = {
