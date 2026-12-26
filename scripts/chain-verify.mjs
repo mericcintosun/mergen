@@ -13,7 +13,7 @@
 //
 // The bytes depend on the machine that builds them. The deployed contracts were built on a Mac
 // with Apple silicon, and every such Mac builds the same bytes (CI does it for every commit).
-// On Linux two of the contracts come out with the same size and other bytes from the same
+// On Linux three of the contracts come out with the same size and other bytes from the same
 // source: this script then says which ones it confirmed and which ones it could not.
 //
 // Two contracts of the demo have the same code: the one that vouches for real numbers, and the

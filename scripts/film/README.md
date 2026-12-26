@@ -24,7 +24,7 @@ node scripts/film/demo.mjs --look
 node scripts/film/demo.mjs ~/Desktop        # the film, its subtitles and its chapters
 ```
 
-The same with `tr` for the Turkish loop, and with `es` for the Spanish one. The site shows the English film for a language until its files are in `apps/web/public/video`. One take links one number, and the long one three. `record-own.mjs` needs the sandbox (`pnpm dev`), because the public site asks the real Telegram. It turns its number off again at the end. The number service gives one address 30 an hour.
+The same with `tr` for the Turkish loop, and with `es` for the Spanish one. The site shows the English film for a language until its files are in `apps/web/public/video`. One take links one number, and the long one three. `record-demo.mjs` and `record-own.mjs` need the sandbox (`pnpm dev`): the first one uses its contracts, and for the second one the public site would ask the real Telegram. `record-own.mjs` turns its number off again at the end. The number service gives one address 30 an hour.
 
 | Setting     | Default                  | What it is                                                         |
 | ----------- | ------------------------ | ------------------------------------------------------------------ |

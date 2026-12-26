@@ -140,7 +140,7 @@ With `pnpm dev` still running:
 pnpm chain:proof
 ```
 
-[The script](scripts/chain-proof.mjs) uses the code of the app with new throwaway keys, and prints a link for every transaction. It ends with an error unless all of this is true on the network:
+[The script](scripts/chain-proof.mjs) uses the code of the app with new throwaway keys, and prints a link for each step. It ends with an error unless all of this is true on the network:
 
 | What happens                                                  | Result              | One recorded run                                                                                                               |
 | ------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |

@@ -56,7 +56,7 @@ Kimseyi beklemeden görmek istersen **Numarana $1 gönder** düğmesine bas. Ora
 
 Numaranın senin olduğunu Telegram onaylar, Stellar da bunu kendisi kontrol eder. Bizim sözümüze güvenmen gerekmez, numaran da sunucularımıza gelmez.
 
-Bağlantı 30 gün sürer, çünkü numaralar el değiştirir. Dilersen [süresini uzatabilirsin](#numaranın-süresini-uzat).
+Bağlantı 30 gün sürer, hızlı test cüzdanında 1 gün, çünkü numaralar el değiştirir. Dilersen [süresini uzatabilirsin](#numaranın-süresini-uzat).
 
 İki şeyi bilmende fayda var. Telegram hangi cüzdanın senin olduğunu bulabilir. Biz de bulabiliriz: olası bütün numaraları deneyerek ya da başka bir cüzdan bize numaranın nereye gittiğini sorunca. Numaranı bağladığın anda da sayfamızın dürüst olması gerekir, çünkü Telegram'a soran odur.
 

@@ -78,13 +78,14 @@ pnpm chain:verify
 | Real numbers   | 36,426 bytes | `4172baf31c3e404805d33dc7e7040f173afee42fc50b7c017286660dd683966a` |
 | One per number | 3,641 bytes  | `ccfd1afe093f5938c1d04b675e5562ecedfeb2605fa4b40e3c55548039ac8a27` |
 
-The build needs Rust 1.96.0 with the `wasm32v1-none` target, and the Stellar CLI. Without them the script compares with the last local build, if there is one, and says so. A build from scratch in another folder gave the same hashes, with Stellar CLI 30.0.1 on macOS. CI makes the same comparison on a Mac with Apple silicon for every commit, and it has to pass. On Linux, `pay` and `one-per-number` are the same bytes, while `directory` and `mandate` have the same size and other bytes, from the same source; the script then says which ones it confirmed. How the one for real numbers comes out on Linux is not known yet. Other versions of the toolchain have not been tried and may produce other bytes.
+The build needs Rust 1.96.0 with the `wasm32v1-none` target, and the Stellar CLI. Without them the script compares with the last local build, if there is one, and says so. A build from scratch in another folder gave the same hashes, with Stellar CLI 30.0.1 on macOS. CI makes the same comparison on a Mac with Apple silicon for every commit, and it has to pass. On Linux, `pay` and `one-per-number` are the same bytes, while `directory`, `mandate` and the one for real numbers have the same size and other bytes, from the same source; the script then says which ones it confirmed. Other versions of the toolchain have not been tried and may produce other bytes.
 
 | Exit code | Meaning                                                                                       |
 | --------- | --------------------------------------------------------------------------------------------- |
 | 0         | Every contract matches                                                                        |
 | 1         | One differs, the contracts did not build, or the network did not return the code              |
 | 2         | Nothing was built here to compare with. The script still prints the hashes that Stellar holds |
+| 3         | Some match, and the others cannot be compared on this kind of machine, such as Linux          |
 
 ## The directory contract
 

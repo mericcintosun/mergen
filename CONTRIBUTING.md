@@ -69,7 +69,7 @@ These need the test network, so no change has to pass them in CI. Run the ones y
 
 ```sh
 pnpm --filter @mergenpay/web e2e         # the app in a real browser: desktop, phone, reduced motion (about 20 minutes)
-pnpm chain:proof                      # link, pay, move, standing order and unlink, with a link to every transaction
+pnpm chain:proof                      # link, pay, move, standing order and unlink, with a link to each step
 pnpm chain:telegram                   # a number of one's own, with a pretend Telegram; after `pnpm build:packages`, without `pnpm dev`
 pnpm chain:practice                   # the practice login, with the contracts of the public site; the same two notes
 pnpm chain:orders --dry               # which standing orders are due; without --dry it makes the payments, without `pnpm dev`

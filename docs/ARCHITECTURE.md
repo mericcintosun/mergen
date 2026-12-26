@@ -308,7 +308,7 @@ sequenceDiagram
 1. `POST /v1/demo/voucher` picks a free made-up number, or takes the one that was asked for. It cannot sign for any other.
 2. A **voucher** is the attester's signature under one exact `register` call: this contract, this identifier, this owner, these two times. It is good for about 5 minutes, and useless to anybody who cannot also sign as the owner.
 3. The SDK builds the call it expects and requires the signed one to be the same, byte for byte. It also works out the identifier by its own means, so a voucher for another number is never used. (With the sandbox it uses the published test key for that and asks nobody.)
-4. `link` on the pay contract registers the number and opens the line for dollars. The owner approves both once and pays the fee: about 0.03 XLM for a link of 7 days. If any part fails, nothing is kept.
+4. `link` on the pay contract registers the number and opens the line for dollars. The owner approves both once and pays the fee. A link of 7 days cost about 0.03 XLM on 17 December 2026 and 0.008 on the 26th: what Stellar asks for storage goes up and down. If any part fails, nothing is kept.
 5. The record is read back and never described from memory: only the ledger knows the mark.
 
 When the connection drops after the transaction was sent, the SDK keeps asking for as long as a ledger could still take it. If nobody can say how it ended, the answer is `timeout`, with the number and the transaction. The app then looks that number up before it asks for another.
@@ -429,7 +429,7 @@ sequenceDiagram
 
 After an unlink, the app asks two readers whether they still find the number: the number service (`POST /v1/lookup`) and the wallet address service (`POST /address`). It says "Checked just now" when both find nothing. Both are told the number for that. So a person's own number is only looked up the blind way, as every payer's app does it.
 
-`pnpm chain:proof` runs all of this against the test network and prints a link to every transaction: a link, a payment, a standing order, a move, a payment signed before the move that fails, the order paying the new wallet, an unlink, and a payment signed before the unlink that fails. "Fails" means that a ledger took the transaction and the call in it failed there.
+`pnpm chain:proof` runs all of this against the test network and prints a link to each step: a link, a payment, a standing order, a move, a payment signed before the move that fails, the order paying the new wallet, an unlink, and a payment signed before the unlink that fails. "Fails" means that a ledger took the transaction and the call in it failed there.
 
 ### A wallet that has never heard of Mergen
 

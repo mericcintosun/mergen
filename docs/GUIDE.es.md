@@ -56,7 +56,7 @@ Presiona **Usar mi propio número de teléfono** en la primera pantalla. Necesit
 
 Telegram confirma que el número es tuyo, y Stellar lo comprueba por su cuenta. No tienes que confiar en nuestra palabra, y nuestros servidores no reciben tu número.
 
-El vínculo dura 30 días, porque los números cambian de dueño. Puedes [conservar tu número más tiempo](#conserva-tu-número-más-tiempo).
+El vínculo dura 30 días, o 1 en una billetera de prueba rápida, porque los números cambian de dueño. Puedes [conservar tu número más tiempo](#conserva-tu-número-más-tiempo).
 
 Conviene saber dos cosas. Telegram podría descubrir cuál es tu billetera. Nosotros también, probando todos los números posibles, o cuando otra billetera nos pregunta adónde lleva el tuyo. Y nuestra página tiene que ser honesta en el momento en que vinculas el número, porque es ella la que le pregunta a Telegram.
 

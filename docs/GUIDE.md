@@ -56,7 +56,7 @@ Press **Use my own phone number** on the first screen. You need the Telegram acc
 
 Telegram confirms that the number is yours, and Stellar checks that by itself. You do not have to take our word for it, and our servers do not get your number.
 
-The link lasts 30 days, because numbers change hands. You can [keep your number for longer](#keep-your-number-for-longer).
+The link lasts 30 days, or 1 in a quick test wallet, because numbers change hands. You can [keep your number for longer](#keep-your-number-for-longer).
 
 Two things are good to know. Telegram could find out which wallet is yours. So could we, by trying every possible number, or when another wallet asks us where yours leads. And our page has to be honest at the moment when you link the number, because it is the one that asks Telegram.
 

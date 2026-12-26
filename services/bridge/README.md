@@ -25,7 +25,7 @@ Wallets use the GET, as SEP-0002 defines it, and that puts the number in the que
 
 SEP-0002 has no field for the network, so an answer cannot say where its address belongs. An answer for the test network therefore carries the memo `TESTNET`: a warning for someone whose wallet is on the main network.
 
-With `MERGEN_NETWORK=mainnet` the service answers for Stellar's main network. `stellar.toml` then names that network's passphrase, and answers carry no memo, so a payment goes out as the sender wrote it. The only other difference is the time limit in the [serving rules](#serving-rules).
+With `MERGEN_NETWORK=mainnet` the service answers for Stellar's main network. `stellar.toml` then names that network's passphrase, and answers carry no memo, so a payment goes out as the sender wrote it. Nothing else is different.
 
 ## Shared accounts
 
@@ -93,4 +93,4 @@ pnpm --filter @mergenpay/bridge test       # 27 tests
 pnpm --filter @mergenpay/bridge typecheck
 ```
 
-The tests run in the Workers runtime with a fake number service. They cover `stellar.toml`, the GET and the POST lookups, every kind of miss, the answer after an unlink, shared accounts, the 503 and the preflight answer, and what is different on the main network: the passphrase, no memo and the longer time limit.
+The tests run in the Workers runtime with a fake number service. They cover `stellar.toml`, the GET and the POST lookups, every kind of miss, the answer after an unlink, shared accounts, the 503 and the preflight answer, and what is different on the main network: the passphrase and no memo.
