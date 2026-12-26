@@ -6,6 +6,11 @@ Every change that a user or a developer can notice, newest first. Dates are in U
 
 The app shows a payment being stopped, and says on the way what each step means.
 
+### 2026-12-26
+
+- **Payments of [the example with two signatures](examples/two-approvals) have waited for real.** The longest wait had been half an hour. Now some that were signed on 24 December were sent 63 hours later. The one with Mergen that was signed before the number moved was refused, and the ordinary one went to the old wallet. The one for the new wallet was paid, and so was one to a smart wallet, with the room in its fee that the example leaves. The same payment without that room was refused.
+- **[A new film](https://youtu.be/THVFqczpwew),** 2:48 long, with the payment that is stopped. The site and the README lead to it.
+
 ### 2026-12-25
 
 - **The practice login starts with a number that is free.** There are a hundred for everybody, and one that is linked stays so for a day. The page picked one by chance, and on 25 December up to five of them were in use at a time, most by our own tests: one person in twenty would have been told to try again with another. Now the app looks for a free one while you read, and the page starts with it.
